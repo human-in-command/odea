@@ -135,22 +135,27 @@ export function enrollCard(e: AdminEnrollment, reload: () => void): HTMLElement 
     onclick: () => { denyBox.hidden = false; replaceBox.hidden = true; reason.focus(); } });
   buttons.push(approveBtn, denyBtn);
 
-  return h('div', { class: 'card enr-card' },
-    h('div', { class: 'row' }, h('span', { class: 'code-big', text: e.user_code }),
-      e.kind !== 'machine' ? tag(e.kind) : null,
-      e.replace ? tag(tp('admin.replacement'), 'warn') : null),
-    h('dl', { class: 'kv enroll-kv' },
-      h('dt', { text: tp('admin.dt_machine') }), h('dd', { class: 'mono', text: e.machine }),
-      h('dt', { text: tp('admin.dt_account') }), h('dd', { class: 'mono', text: e.account || tp('admin.old_client') }),
-      h('dt', { text: tp('admin.dt_address') }), h('dd', { class: 'mono', text: e.requested_ip || '—' }),
-      h('dt', { text: tp('admin.dt_requested') }), h('dd', { text: `${when(e.requested_at)} (${ago(e.requested_at)})` }),
-      h('dt', { text: tp('admin.dt_expires') }), h('dd', { text: tp('machines.due_in', { duree: span(e.expires_in_s) }) }),
-      h('dt', { text: tp('admin.dt_polls') }), h('dd', { text: String(e.polls_count) })),
-    h('p', { class: 'faint hint', text: `${enrollmentReminder()} ${tp('admin.check_address')}` }),
-    h('div', { class: 'field' }, h('label', { for: `m-${e.user_code}`, text: tp('admin.machine_name') }), name),
-    remplaceNote,
-    h('div', { class: 'actions' }, approveBtn, denyBtn),
-    replaceBox, denyBox, msg);
+  return h('section', { class: 'mcard-card waits mcard-enroll', 'aria-label': e.machine },
+    h('div', { class: 'mcard-enroll-top' },
+      h('div', { class: 'mcard-enroll-what' },
+        h('div', { class: 'mcard-head' }, h('h2', { text: e.machine }),
+          h('span', { class: 'ml-muted', text: tp('machines.card_enroll_asks') }),
+          e.kind !== 'machine' ? tag(e.kind) : null,
+          e.replace ? tag(tp('admin.replacement'), 'warn') : null),
+        h('p', { class: 'mcard-enroll-check', text: tp('machines.card_enroll_check') })),
+      h('span', { class: 'mono mcard-enroll-code', text: e.user_code }),
+      h('div', { class: 'actions' }, approveBtn, denyBtn)),
+    remplaceNote, replaceBox, denyBox, msg,
+    h('details', { class: 'mcard-more', dataset: { key: `enroll-more|${e.user_code}` } },
+      h('summary', { text: tp('machines.details') }),
+      h('dl', { class: 'kv enroll-kv' },
+        h('dt', { text: tp('admin.dt_account') }), h('dd', { class: 'mono', text: e.account || tp('admin.old_client') }),
+        h('dt', { text: tp('admin.dt_address') }), h('dd', { class: 'mono', text: e.requested_ip || '—' }),
+        h('dt', { text: tp('admin.dt_requested') }), h('dd', { text: `${when(e.requested_at)} (${ago(e.requested_at)})` }),
+        h('dt', { text: tp('admin.dt_expires') }), h('dd', { text: tp('machines.due_in', { duree: span(e.expires_in_s) }) }),
+        h('dt', { text: tp('admin.dt_polls') }), h('dd', { text: String(e.polls_count) })),
+      h('p', { class: 'faint hint', text: `${enrollmentReminder()} ${tp('admin.check_address')}` }),
+      h('div', { class: 'field' }, h('label', { for: `m-${e.user_code}`, text: tp('admin.machine_name') }), name)));
 }
 
 let announcement: Announcement|null = null;

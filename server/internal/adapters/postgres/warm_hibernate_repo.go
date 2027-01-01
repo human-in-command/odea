@@ -187,7 +187,21 @@ func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]workerp
 		}
 		out = append(out, row)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(out))
+	for _, row := range out {
+		ids = append(ids, row.SessionID)
+	}
+	replaced, err := replacedSessions(ctx, q, r.crypto, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].AlreadyRelayed = out[i].AlreadyRelayed || replaced[out[i].SessionID]
+	}
+	return out, nil
 }
 
 func (r *OrchestrationRepo) UpdateHandoffNoteAndHibernate(

@@ -374,6 +374,8 @@ func TestChainRetryTwoAccountsSameProvider(t *testing.T) {
 	}
 	params := `{"machine_id":10,"machine":"workstation","tool":"grok","model":"grok-4.7","tool_account_id":48427,"level":"standard","rank":20,"role":"Builder","thread_id":101,"origin_thread_id":101,"choice":"odea"}`
 	svc, repo, _ := chainEnvF(t, fx, params)
+	replaced := int64(42)
+	repo.spawn.ReplacesSessionID = &replaced
 	in := TurnFailureInput{SessionKey: "key", Cause: "quota exhausted", Kind: "quota", FirstTurn: true}
 	if _, err := svc.ReportTurnFailure(ctx, conn, in); err != nil {
 		t.Fatal(err)
@@ -381,6 +383,9 @@ func TestChainRetryTwoAccountsSameProvider(t *testing.T) {
 	spawn := chainSpawnOf(repo)
 	if spawn == nil {
 		t.Fatalf("no retry: %+v", repo.createdActions)
+	}
+	if spawn.ReplacesSessionID == nil || *spawn.ReplacesSessionID != replaced {
+		t.Errorf("retry replaces %v, want %d", spawn.ReplacesSessionID, replaced)
 	}
 	if spawn.TargetToolAccountID == nil || *spawn.TargetToolAccountID != 9 {
 		t.Errorf("retry account = %v, want 9 (the other xAI account), not 48427", spawn.TargetToolAccountID)
