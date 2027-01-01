@@ -104,7 +104,6 @@ func PiCommand(goos, bin string, t Turn) ([]string, error) {
 			n, promptUnit(goos), max, goos)
 	}
 	argv := append([]string{bin}, turnArgs(t)...)
-	argv = append(argv, "--", cleanPrompt(t.Invite))
 	return argv, nil
 }
 
