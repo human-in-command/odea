@@ -243,6 +243,17 @@ func TestValidateStructureRefusesABrokenThread(t *testing.T) {
 		{"too many documents", func(s *Structure) {
 			daily(s).Documents = make([]PlanDocumentKey, PlanDocumentsMax+1)
 		}, "documents", "more than", PlanProblemTooMany},
+		{"endless key of a seat", func(s *Structure) { seatAt(s, 1).Key = SeatKey(strings.Repeat("a", 41)) }, "place", "41 characters", PlanProblemTooMany},
+		{"endless key of a thread", func(s *Structure) { daily(s).Key = PlanThreadKey(strings.Repeat("a", 41)) }, "key", "41 characters", PlanProblemTooMany},
+		{"too many seats ending a thread", func(s *Structure) { invoice(s).End.Seats = make([]SeatKey, StructureSeatsMax+1) }, "end", "51 seats whose answer", PlanProblemTooMany},
+		{"too many seats woken", func(s *Structure) { wakeup(s).Seats = make([]SeatKey, StructureSeatsMax+1) }, "wakeups", "51 seats in a wake-up", PlanProblemTooMany},
+		{"too many days", func(s *Structure) { wakeup(s).Days = make([]PlanWeekday, 8) }, "wakeups", "8 days in a wake-up", PlanProblemTooMany},
+		{"too many templates to open from", func(s *Structure) {
+			seatAt(s, 1).OpensThreads.Templates = make([]SeatThreadTemplate, StructureThreadsMax+1)
+		}, "opens_threads", "101 templates", PlanProblemTooMany},
+		{"too many parties to open for", func(s *Structure) {
+			seatAt(s, 1).OpensThreads.OnRequestOf = make([]SeatThreadRequester, 3)
+		}, "opens_threads", "3 parties", PlanProblemTooMany},
 		{"too many threads", func(s *Structure) { s.Plan.Threads = make([]PlanThread, StructureThreadsMax) }, "threads", "more than", PlanProblemTooMany},
 		{"too many seats", func(s *Structure) { s.Plan.Seats = make([]Seat, StructureSeatsMax+1) }, "seats", "more than", PlanProblemTooMany},
 		{"empty text", func(s *Structure) { wakeup(s).Text = "" }, "wakeups", "text", PlanProblemWakeupText},

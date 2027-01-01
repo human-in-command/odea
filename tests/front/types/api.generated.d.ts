@@ -2760,6 +2760,8 @@ export interface Apiv3OverviewToolAccount {
   prompt_cache_ttl: Apiv3PromptCacheChoice | null;
   unused_credit: Apiv3UnusedCredit | null;
   at_zero: Apiv3AtZero | null;
+  credit_per_month_usd: number | null;
+  credit_renews_on: string | null;
   created_at: string;
   plan: string | null;
   manual_only: boolean;
@@ -4006,7 +4008,7 @@ export interface Apiv3SubscriptionRequestRecorded {
 }
 
 /** Go: odea/shared/apiv3.SubscriptionSetting */
-export type Apiv3SubscriptionSetting = 'entrust_key' | 'mode' | 'preferred_tool' | 'prompt_cache_ttl';
+export type Apiv3SubscriptionSetting = 'credit_per_month_usd' | 'credit_renews_on' | 'entrust_key' | 'mode' | 'preferred_tool' | 'prompt_cache_ttl';
 
 /** Go: odea/shared/apiv3.TakeAnnouncementResponse */
 export interface Apiv3TakeAnnouncementResponse {
@@ -11835,6 +11837,9 @@ export interface UiQuotaAccountItem {
   measurement_capabilities: UiQuotaMeasurementCapabilities;
   machine_access: UiQuotaMachineAccess[] | null;
   consumption: UiQuotaKeyConsumption | null;
+  credit_per_month_usd: number | null;
+  credit_renews_on: string | null;
+  credit_used_percent: number | null;
   entrust_stops_tools: string[] | null;
   entrust_from_machines: string[] | null;
   key_entrustment: UiQuotaKeyEntrustment | null;

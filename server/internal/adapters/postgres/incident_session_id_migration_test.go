@@ -36,7 +36,7 @@ func TestIncidentSessionIDMigration000151(t *testing.T) {
 	}
 	laptop, agent := newMachine("laptop")
 	_, otherAgent := newMachine("tower")
-	if _, err := pool.Exec(ctx, `ALTER TABLE sessions DROP CONSTRAINT sessions_code_key`); err != nil {
+	if _, err := pool.Exec(ctx, `ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_code_key`); err != nil {
 		t.Fatalf("let sessions share a code: %v", err)
 	}
 	newSession := func(agentID int64, code, key string) int64 {

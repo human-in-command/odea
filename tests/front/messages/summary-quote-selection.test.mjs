@@ -146,7 +146,7 @@ class FakeNode {
     }
     return ev;
   }
-  click() { this.bubble('click'); }
+  click() { if (this.disabled || this.getAttribute?.('disabled') != null) return; this.bubble('click'); }
   matches(sel) {
     return sel.split(',').some((part) => {
       const s = part.trim();

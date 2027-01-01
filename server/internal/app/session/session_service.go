@@ -135,13 +135,37 @@ func (s *Service) DeclareSession(ctx context.Context, actor domain.Actor, in Dec
 		return DeclareSessionResult{}, err
 	}
 	s.recordDeclaredSessionPresence(ctx, res, now)
-	if s.spawnAttacher != nil && (in.ActionID != nil || idn.sessionKey != "") {
+	if s.mayAnswerLaunch(in, idn) {
 		_ = s.spawnAttacher.AttachDeclaredSession(ctx, actor.MachineID, res.Session, in.ActionID)
 		if refreshed, getErr := s.stores.Queries.GetSessionByID(ctx, res.Session.ID); getErr == nil { // best effort: the declaration is saved and answered as written
 			res.Session = refreshed
 		}
+		s.acceptInvitationsAfterLaunch(ctx, res, now)
 	}
 	return res, nil
+}
+
+func (s *Service) mayAnswerLaunch(in DeclareSessionInput, idn declareSessionIdentity) bool {
+	return s.spawnAttacher != nil && (in.ActionID != nil || idn.sessionKey != "")
+}
+
+// The line of an accepted invitation names the session by its code, which a
+// handoff gives only at attachment (#3111).
+func (s *Service) acceptInvitationsAfterLaunch(ctx context.Context, res DeclareSessionResult, now time.Time) {
+	if res.Outcome == "attached" {
+		return
+	}
+	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := s.tx.WithinTx(bounded, func(txCtx context.Context) error {
+		_, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, res.Session.AgentID, res.Session.ID, now)
+		return err
+	}); err != nil {
+		slog.Warn("session: pending invitations left waiting",
+			slog.Int64("session_id", res.Session.ID),
+			slog.String("error", err.Error()),
+		)
+	}
 }
 
 type declareSessionIdentity struct {
@@ -370,9 +394,16 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 		}
 		outcome, relaunchOf, relaunchOfCode = "resumed", &resumable.ID, resumable.Code
 		created.RelaunchState = "restarted"
+		resumed, err := s.stores.Queries.GetSessionByID(txCtx, created.ID)
+		if err != nil {
+			return DeclareSessionResult{}, err
+		}
+		created.Code = resumed.Code
 	}
-	if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
-		return DeclareSessionResult{}, err
+	if !s.mayAnswerLaunch(in, idn) {
+		if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
+			return DeclareSessionResult{}, err
+		}
 	}
 	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, created.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD, idn.folder)
 	if err != nil {
@@ -430,10 +461,13 @@ func (s *Service) resolveDeclaredSessionAccount(ctx context.Context, machineID i
 
 func (s *Service) allocateDeclaredSessionCode(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, agent domain.Agent, roleToCreate string, instID, accID *int64, now time.Time) (domain.Session, error) {
 	var created domain.Session
-	for attempt := 0; attempt < 5; attempt++ {
+	for attempt := 0; attempt < 10; attempt++ {
 		code, err := shared.RandomFromAlphabet(sessionCodeAlphabet, 5)
 		if err != nil {
 			return domain.Session{}, err
+		}
+		if !domain.CanBeSessionCode(code) {
+			continue
 		}
 		created, err = s.stores.Lifecycle.CreateSession(txCtx, domain.Session{
 			AgentID:        agent.ID,
@@ -496,72 +530,4 @@ func (s *Service) recordDeclaredSessionPresence(ctx context.Context, res Declare
 		p.ActivityState = "idle"
 	}
 	_ = s.ephemeral.UpsertPresence(ctx, p, presenceTTL)
-}
-
-func (s *Service) GetSession(ctx context.Context, actor domain.Actor, sessionID int64) (domain.SessionDetail, error) {
-	if !actor.IsAuthenticated() {
-		return domain.SessionDetail{}, domain.Unauthorized(
-			apiv3.CodeMissingToken,
-			"Authentication is required.",
-			"Provide a valid machine token or interface session.",
-		)
-	}
-	detail, err := s.stores.Queries.GetSessionByID(ctx, sessionID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.SessionDetail{}, domain.NotFound(
-				apiv3.CodeUnknownSession,
-				fmt.Sprintf("Session %d was not found.", sessionID),
-				"Verify the session identifier and retry.",
-			).WithResource("session", sessionID)
-		}
-		return domain.SessionDetail{}, err
-	}
-	if actor.Kind == domain.ActorOperator {
-		if !domain.CanReadWorkingResource(domain.WorkingReadProjectWork, domain.WorkingReadRelation{
-			Owner: detail.OwnerUserID > 0 && detail.OwnerUserID == actor.UserID,
-		}) {
-			return domain.SessionDetail{}, domain.NotFound(
-				apiv3.CodeUnknownSession,
-				fmt.Sprintf("Session %d was not found.", sessionID),
-				"Verify the session identifier and retry.",
-			).WithResource("session", sessionID)
-		}
-	} else if detail.MachineID != actor.MachineID {
-		return domain.SessionDetail{}, domain.Forbidden(
-			apiv3.CodeForeignSession,
-			"You cannot access a session belonging to another machine.",
-			"Use a credential for the owning machine or an operator account.",
-		)
-	}
-	return detail, nil
-}
-
-func (s *Service) ListConnectorSessions(ctx context.Context, actor domain.Actor) ([]domain.SessionDetail, error) {
-	if actor.MachineID <= 0 {
-		return nil, domain.Forbidden(
-			apiv3.CodeConnectorOnly,
-			"A machine token is required to list connector sessions.",
-			"Authenticate with X-Odea-Token from an enrolled machine.",
-		)
-	}
-	return s.stores.Queries.ListActiveSessions(ctx, domain.SessionFilter{
-		MachineID: actor.MachineID,
-	})
-}
-
-func (s *Service) ListSessions(ctx context.Context, actor domain.Actor) ([]domain.SessionDetail, error) {
-	if !actor.IsAuthenticated() {
-		return nil, domain.Unauthorized(
-			apiv3.CodeMissingToken,
-			"Authentication is required to list sessions.",
-			"Provide a valid machine token or interface session.",
-		)
-	}
-	if actor.UserID <= 0 {
-		return []domain.SessionDetail{}, nil
-	}
-	return s.stores.Queries.ListActiveSessions(ctx, domain.SessionFilter{
-		OwnerUserID: actor.UserID,
-	})
 }
