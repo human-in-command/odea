@@ -54,6 +54,10 @@ func TestForYouHistoryOutcomes(t *testing.T) {
 		{"secret withdrawn", SecretApprovalHistoryOutcome("withdrawn"), apiv3.ForYouHistoryOutcomeWithdrawn},
 		{"session end approved", SessionEndHistoryOutcome("approved"), apiv3.ForYouHistoryOutcomeApproved},
 		{"session end refused", SessionEndHistoryOutcome("refused"), apiv3.ForYouHistoryOutcomeDenied},
+		{"structure accepted", StructureRequestHistoryOutcome("applied"), apiv3.ForYouHistoryOutcomeApproved},
+		{"structure refused", StructureRequestHistoryOutcome("refused"), apiv3.ForYouHistoryOutcomeDenied},
+		{"structure closed", StructureRequestHistoryOutcome("closed"), apiv3.ForYouHistoryOutcomeClosed},
+		{"structure outdated", StructureRequestHistoryOutcome("outdated"), apiv3.ForYouHistoryOutcomeSuperseded},
 		{"session end withdrawn", SessionEndHistoryOutcome("withdrawn"), apiv3.ForYouHistoryOutcomeWithdrawn},
 	} {
 		if !tc.got.Valid() {

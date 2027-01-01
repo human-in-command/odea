@@ -76,3 +76,23 @@ func TestAStructureIsArchivedAndRestoredWithNothingLost(t *testing.T) {
 		t.Errorf("recorded = %+v", last)
 	}
 }
+
+func TestArchivingClosesTheRequestsThatWaited(t *testing.T) {
+	service, store := benchWithARequest(t)
+	ctx := context.Background()
+	for _, crew := range []int64{1, 2} {
+		if _, err := service.Remove(ctx, alice, crew, Decision{}); err != nil {
+			t.Fatalf("remove: %v", err)
+		}
+	}
+	if _, err := service.Archive(ctx, alice, 1, ""); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+	if cards, err := service.PendingRequests(ctx, alice.UserID); err != nil || len(cards) != 0 {
+		t.Errorf("cards = %+v, %v", cards, err)
+	}
+	wantRefusal(t, "accept on an archived structure", service.Accept(ctx, alice, 3, Decision{}), apiv3.CodeAlreadyResolved)
+	if store.records[0].ArchivedAt == nil {
+		t.Error("the structure is not archived")
+	}
+}

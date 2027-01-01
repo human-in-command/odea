@@ -46,6 +46,11 @@ func TestForYouBadge(t *testing.T) {
 			want: 1,
 		},
 		{
+			name: "requests about structures counted",
+			in:   ForYouBadgeCounts{StructureRequests: 2},
+			want: 2,
+		},
+		{
 			name: "session ends counted once they wait for the owner or stalled",
 			in: ForYouBadgeCounts{
 				SessionEnds: 2,

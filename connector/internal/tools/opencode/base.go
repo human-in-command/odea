@@ -123,8 +123,9 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	for _, e := range batch {
 		parts = append(parts, e.Text)
 	}
+	invite := strings.Join(parts, "\n\n")
 	modern := a.modernCLI(bin)
-	argv, err := OpenCodeCommand(a.Goos, bin, Turn{Invite: strings.Join(parts, "\n\n"), Folder: folder,
+	argv, err := OpenCodeCommand(a.Goos, bin, Turn{Invite: invite, Folder: folder,
 		Resumption: resumed, Args: a.confArgs(), Model: id.Model, Variant: id.Variant, Modern: modern,
 		PaidKey: !id.SpineAccess().FreeOnly()})
 	if err != nil {
@@ -142,7 +143,11 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if err := a.checkGlobalMCP(env); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env}, 0, true
+	prompt, err := turnspine.PipePrompt(a.SpineTurnsRoot(), turnspine.TurnUnitName(Tool, name), cleanPrompt(invite))
+	if err != nil {
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+	}
+	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: prompt}, 0, true
 }
 
 // A transient 502/503 while the endpoint warms up is retried with the same

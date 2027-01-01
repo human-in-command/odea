@@ -43,18 +43,18 @@ func TestLaunchIsolation(t *testing.T) {
 	d := contract.Launch{Name: "relais", Instruction: "fais", Permission: "bypassPermissions"}
 	cmd, err := LaunchCommand("claude", d)
 	if err != nil || strings.Join(cmd, " ") !=
-		"claude --bg --permission-mode bypassPermissions -n relais "+withoutIsolation+" fais" {
+		"claude --bg --permission-mode bypassPermissions -n relais "+withoutIsolation {
 		t.Fatalf("par défaut, sans isolation : %v %v", cmd, err)
 	}
 	d.Isolation = "worktree"
 	cmd, err = LaunchCommand("claude", d)
-	if err != nil || strings.Join(cmd, " ") != "claude --bg --permission-mode bypassPermissions -n relais fais" {
+	if err != nil || strings.Join(cmd, " ") != "claude --bg --permission-mode bypassPermissions -n relais" {
 		t.Fatalf("isolation worktree : aucun réglage, %v %v", cmd, err)
 	}
 	// The setting is ONE argument (JSON, not split on spaces).
 	d.Isolation = ""
 	cmd, _ = LaunchCommand("claude", d)
-	if cmd[len(cmd)-3] != "--settings" || cmd[len(cmd)-2] != `{"worktree":{"bgIsolation":"none"}}` {
+	if cmd[len(cmd)-2] != "--settings" || cmd[len(cmd)-1] != `{"worktree":{"bgIsolation":"none"}}` {
 		t.Errorf("--settings et son JSON en deux arguments : %q", cmd)
 	}
 }
@@ -63,7 +63,7 @@ func TestPureLaunch(t *testing.T) {
 	d := contract.Launch{Folder: "/x", Name: "relais", Instruction: "fais", Permission: "bypassPermissions",
 		RemoteControl: true, Args: []string{"--model", "opus"}}
 	cmd, err := LaunchCommand("claude", d)
-	if err != nil || strings.Join(cmd, " ") != "claude --bg --permission-mode bypassPermissions -n relais --remote-control relais "+withoutIsolation+" --model opus fais" {
+	if err != nil || strings.Join(cmd, " ") != "claude --bg --permission-mode bypassPermissions -n relais --remote-control relais "+withoutIsolation+" --model opus" {
 		t.Errorf("%v %v", cmd, err)
 	}
 	for _, bad := range []contract.Launch{{Name: "n", Instruction: "c", Permission: "tout"},
@@ -87,14 +87,14 @@ func TestLaunchModel(t *testing.T) {
 		Model: "claude-opus-5-5", Args: []string{"--suite"}}
 	cmd, err := LaunchCommand("claude", with)
 	if err != nil || strings.Join(cmd, " ") !=
-		"claude --bg --permission-mode bypassPermissions -n relais --model claude-opus-5-5 "+withoutIsolation+" --suite fais" {
+		"claude --bg --permission-mode bypassPermissions -n relais --model claude-opus-5-5 "+withoutIsolation+" --suite" {
 		t.Fatalf("avec modèle : %v %v", cmd, err)
 	}
 	without := with
 	without.Model = ""
 	cmd, err = LaunchCommand("claude", without)
 	if err != nil || strings.Join(cmd, " ") !=
-		"claude --bg --permission-mode bypassPermissions -n relais "+withoutIsolation+" --suite fais" {
+		"claude --bg --permission-mode bypassPermissions -n relais "+withoutIsolation+" --suite" {
 		t.Fatalf("sans modèle, la ligne reste celle d'avant : %v %v", cmd, err)
 	}
 }
@@ -104,7 +104,7 @@ func TestLaunchEffort(t *testing.T) {
 		Model: "claude-opus-5-5", Reasoning: "low"}
 	cmd, err := LaunchCommand("claude", d)
 	if err != nil || strings.Join(cmd, " ") !=
-		"claude --bg --permission-mode bypassPermissions -n relais --model claude-opus-5-5 --effort low "+withoutIsolation+" fais" {
+		"claude --bg --permission-mode bypassPermissions -n relais --model claude-opus-5-5 --effort low "+withoutIsolation {
 		t.Fatalf("avec effort : %v %v", cmd, err)
 	}
 }

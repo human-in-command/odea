@@ -136,7 +136,7 @@ func (b *fakePiBench) runFakeModels(_ string, env []string) ([]verboseModel, err
 	return models, nil
 }
 
-func (b *fakePiBench) runFakeTurn(argv []string, folder string, env []string, output, _ string) (currentTurn, error) {
+func (b *fakePiBench) runFakeTurn(argv []string, folder string, env []string, _, output, _ string) (currentTurn, error) {
 	engineArgv := argv
 	if isRelayLaunch(argv) {
 		for idx, arg := range argv {

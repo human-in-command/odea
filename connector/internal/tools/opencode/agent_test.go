@@ -63,7 +63,7 @@ func TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries(t *testing
 	}
 
 	starts := 0
-	a.Start = func(_ []string, _ string, _ []string) (currentTurn, error) {
+	a.Start = func(_ []string, _ string, _ []string, _ string) (currentTurn, error) {
 		starts++
 		return newFakeTurn(`{"type":"step_finish","sessionID":"ses_fast123456","part":{"reason":"stop","tokens":{"input":1,"output":1}}}`, nil), nil
 	}
@@ -139,7 +139,7 @@ func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
 			})
 		}
 		var launchEnv []string
-		a.Start = func(_ []string, _ string, env []string) (currentTurn, error) {
+		a.Start = func(_ []string, _ string, env []string, _ string) (currentTurn, error) {
 			launchEnv = append([]string(nil), env...)
 			return newFakeTurn(`{"type":"step_finish","sessionID":"ses_fast123456","part":{"reason":"stop","tokens":{"input":1,"output":1}}}`, nil), nil
 		}

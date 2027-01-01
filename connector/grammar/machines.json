@@ -294,6 +294,23 @@
           "help": "launch on a major version of the tool that Odea was not tested with, confirmed once per machine and tool (refused with 409 untested_major_version otherwise)"
         },
         {
+          "name": "replaces",
+          "flags": [
+            "--replaces"
+          ],
+          "type": "string",
+          "value": "session",
+          "help": "the new session takes over this paused session, which Odea then no longer relaunches"
+        },
+        {
+          "name": "confirm_paused_role",
+          "flags": [
+            "--confirm-paused-role"
+          ],
+          "type": "flag",
+          "help": "launch although a paused session holds this role in this thread"
+        },
+        {
           "name": "file",
           "former": "fichier",
           "flags": [

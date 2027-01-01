@@ -225,6 +225,8 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 		ConfirmExhausted:       confirmExhausted,
 		ConfirmUntestedVersion: a.Bool("confirm_untested_version"),
 		ConfirmRunning:         confirmRunning,
+		Replaces:               a.String("replaces"),
+		ConfirmPausedRole:      a.Bool("confirm_paused_role"),
 	}
 	if a.Has("role") {
 		role := a.String("role")

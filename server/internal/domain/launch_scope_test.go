@@ -76,7 +76,7 @@ func TestLaunchElsewhereRefusalNamesTheSettingAsTheScreenDoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	whatToDo := launchElsewhereRefusal().WhatToDo
-	for _, key := range []string{"machines.tab_rights_folders", "machines.rights", "machines.right_launch"} {
+	for _, key := range []string{"machines.card_open", "machines.card_rights", "machines.card_elsewhere_label"} {
 		marker := "'" + key + "': '"
 		at := strings.Index(string(raw), marker)
 		if at < 0 {

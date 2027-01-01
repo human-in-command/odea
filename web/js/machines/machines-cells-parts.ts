@@ -6,12 +6,12 @@ import { deprecatedMark } from './machines-pure.ts';
 import { toolConnectionStatus } from './machines-tools-pure.ts';
 import { projectPath, sheetlessPath } from '../projects/repositories-pure.ts';
 import { UNREAD_LABELS, unreadAt } from './machines-view-pure.ts';
-import { slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.ts';
+import { summarizeBulkResult } from './machines-pending-pure.ts';
 import { nonNativeProvider, projectSessions, toolSessions } from './machines-board-pure.ts';
 import { toolPath } from './tool-sheet-pure.ts';
 import { contextBadge, unreadLine } from './machines-inventory.ts';
 import type { BoardColumn, BoardToolRow } from './machines-board-pure.ts';
-import type { PendingDecisionItem, PendingViewState, PendingGroup } from './machines-pending-pure.ts';
+import type { PendingDecisionItem, PendingGroup } from './machines-pending-pure.ts';
 import type { View } from './machine-connect.ts';
 import type { MachineListViewState } from './machines-list-pure.ts';
 import type { ProjectIn, ToolRow } from './machines-inventory.ts';
@@ -21,7 +21,6 @@ export const CHOICES = '/api/v3/ui/machines/choices';
 
 export const SAID: Record<string, string> = { on: 'machines.used', off: 'machines.ignored', none: 'machines.not_there' };
 
-export const safeId = (s: unknown): string => String(s).replace(/[^A-Za-z0-9_-]/g, '_');
 
 export const onMachine = (what: string, c: {name?: string | null}): string => tp('machines.on_machine', { quoi: what, machine: c.name });
 
@@ -82,7 +81,7 @@ export function pendingItemLabel(x: PendingDecisionItem & {detail?: string | nul
       kindTag,
       h('a', { class: 'ml-name-link', href: projectHref(String(x.machine), { key: x.key }, claimed), text: x.label }),
       contextBadge(claimed.get(`${x.machine}|${x.key}`)),
-      x.detail ? h('span', { class: 'mono ml-pend-path', text: x.detail, title: x.detail }) : null,
+      x.detail ? h('span', { class: 'mono ml-pend-path', title: x.detail }, ...x.detail.split(/(?<=\/)/).flatMap((part) => [part, h('wbr')])) : null,
       toolsTxt ? h('span', { class: 'ml-muted', text: `· ${toolsTxt}` }) : null,
     ];
   }
@@ -90,10 +89,6 @@ export function pendingItemLabel(x: PendingDecisionItem & {detail?: string | nul
 }
 
 export const noCell = (c: {unread?: string[]}) => (unreadAt('tools', c.unread) ? unreadLine('tools') : h('span', { class: 'ml-cell-none', text: '—' }));
-
-export const unreadTab = (tab: string, c: {unread?: string[]}) => ((tab === 'tools' || tab === 'projects') && unreadAt(tab, c.unread) ? unreadLine(tab, 'ml-empty') : null);
-
-export const tabLabel = (place: 'tools'|'projects', count: number, c: {unread?: string[]}) => `${tp(UNREAD_LABELS[place])}${unreadAt(place, c.unread) ? '' : ` (${count})`}`;
 
 export function machineState(c: BoardColumn): HTMLElement {
   if (c.health === 'unread') return unreadLine('state', 'ml-state');
@@ -122,13 +117,7 @@ export function toolConnectionNodes(o: {credentialMissing?: boolean, etat?: stri
 
 export const safeSubRow = (main: HTMLElement, right: HTMLElement, msg: HTMLElement, extra: HTMLElement | null = null): HTMLElement => h('div', { class: 'ml-sub-row' }, main, right, msg, extra);
 
-export type { BoardColumn, BoardToolRow, PendingDecisionItem, PendingViewState, PendingGroup, View, MachineListViewState, ProjectIn, ToolRow, ScreenModel };
-export type PendingGroupView = PendingGroup & {
-  visibleItems: PendingDecisionItem[],
-  hiddenItemsCount: number,
-  canFold: boolean,
-  expanded: boolean
-};
+export type { BoardColumn, BoardToolRow, PendingDecisionItem, PendingGroup, View, MachineListViewState, ProjectIn, ToolRow, ScreenModel };
 export type BulkErrorInfo = ReturnType<typeof summarizeBulkResult> & { machine: string };
 export type CellsContext = {
   getAsking: () => string | null,
@@ -136,8 +125,6 @@ export type CellsContext = {
   setFocusTarget: (k: string | null) => void,
   getPendingDrawn: () => PendingDecisionItem[],
   getPendingGroups: () => PendingGroup[],
-  getPendingState: () => PendingViewState,
-  setPendingState: (next: PendingViewState) => void,
   getBulkError: (k: string) => BulkErrorInfo | null,
   setBulkError: (k: string, info: BulkErrorInfo) => void,
   clearBulkError: (k: string) => void,
@@ -145,10 +132,10 @@ export type CellsContext = {
   getFocusedKey: () => string | null,
   saveView: () => void,
   show: (change: Partial<MachineListViewState>) => void,
-  examined: Set<string>,
   redraw: () => void,
   focusOn: (key: string) => void,
-  openMachineTab: (machineId: string | number, tab?: string, then?: string | null) => void,
+  openMachine: (machineId: string | number, then?: string | null) => void,
+  save: (button: HTMLButtonElement, msg: HTMLElement, call: () => Promise<unknown>) => unknown,
   reload: () => Promise<void>,
   connectView: View
 };
