@@ -42,6 +42,7 @@ func TestStructureClosedLists(t *testing.T) {
 	checkPlanList(t, "objects", AllStructureObjects())
 	checkPlanList(t, "changes", AllStructureChangeKinds())
 	checkPlanList(t, "ready sessions", AllStructureReadySessions())
+	checkPlanList(t, "replay gaps", AllStructureReplayGapCauses())
 	if len(AllSeatConstraints()) != 10 || len(AllPlanThreadConstraints()) != 6 {
 		t.Errorf("a seat has 10 constraints and a thread 6, got %d and %d",
 			len(AllSeatConstraints()), len(AllPlanThreadConstraints()))

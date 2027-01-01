@@ -32,7 +32,7 @@ class GenRefDocsTest(unittest.TestCase):
         pages = gen_ref_docs.build_all(ROOT)
         self.assertIn("`odea write`", pages["commands.md"])
         self.assertIn("`claude-code`", pages["models-catalog.md"])
-        self.assertIn("`claude` | `Claude` | `2.1.224`", pages["tool-versions.md"])
+        self.assertIn("`claude-code` | `2.1.224`", pages["tool-versions.md"])
         self.assertIn("`--bg`", pages["design-tokens.md"])
         self.assertIn("`internal_error`", pages["errors.md"])
 

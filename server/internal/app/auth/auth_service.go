@@ -347,7 +347,7 @@ func (s *Service) resolveMachineActor(ctx context.Context, creds authports.AuthC
 }
 
 func (s *Service) attachResolvedSession(ctx context.Context, creds authports.AuthCredentials, machine domain.Machine, actor domain.Actor, now time.Time) (domain.Actor, error) {
-	sessDetail, err := s.resolveSessionRef(ctx, creds.SessionRef)
+	sessDetail, err := s.resolveSessionRef(ctx, creds, machine.ID)
 	if err != nil {
 		return domain.Actor{}, err
 	}
@@ -430,15 +430,16 @@ func (s *Service) shouldTouchSession(sessionID int64, dbLastSeen, now time.Time)
 	return true
 }
 
-func (s *Service) resolveSessionRef(ctx context.Context, ref string) (domain.SessionDetail, error) {
+func (s *Service) resolveSessionRef(ctx context.Context, creds authports.AuthCredentials, machineID int64) (domain.SessionDetail, error) {
+	ref := creds.SessionRef
 	// Resolve by session code first: random 5-character codes can consist solely
 	// of digits (2-9), which would otherwise be misread as a numeric session ID.
-	detail, err := s.stores.SessionsLookup.GetSessionByCode(ctx, ref)
-	if err == nil {
-		return detail, nil
-	}
-	if !errors.Is(err, domain.ErrNotFound) {
+	relays, err := s.stores.SessionsLookup.ListRelaysByCode(ctx, ref)
+	if err != nil {
 		return domain.SessionDetail{}, fmt.Errorf("resolve session code %q: %w", ref, err)
+	}
+	if len(relays) > 0 {
+		return chooseRelay(relays, creds, machineID)
 	}
 	if id, parseErr := strconv.ParseInt(ref, 10, 64); parseErr == nil && id > 0 {
 		detail, err := s.stores.SessionsLookup.GetSessionByID(ctx, id)

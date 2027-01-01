@@ -133,7 +133,7 @@ func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return "Mistral Vibe" }
 
 func (*Agent) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "2.22.0", Max: "3.99.99"}
+	return toolcompat.Tested(Tool)
 }
 
 func (a *Agent) vibeHome() string {

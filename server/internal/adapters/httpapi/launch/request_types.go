@@ -40,7 +40,7 @@ type launchReasonBody struct {
 }
 
 type threadLaunchBody struct {
-	_              struct{} `api:"name=LaunchIn"`
+	_              struct{} `api:"name=LaunchIn,optional"`
 	OriginThreadID int64    `json:"origin_thread_id" api:"hidden"`
 	Machine        string   `json:"machine" api:"required,max=63,min=1"`
 	Tool           string   `json:"tool" api:"null,max=40"`
@@ -62,30 +62,32 @@ type threadLaunchBody struct {
 	PromptCacheTTL string   `json:"prompt_cache_ttl" api:"null,max=10"`
 	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
-	ConfirmExhausted bool            `json:"confirm_exhausted" api:"default=false"`
-	ConfirmRunning   bool            `json:"confirm_running"`
-	DocIDs           []int64         `json:"doc_ids"`
-	DocReadOnly      bool            `json:"doc_readonly"`
-	ReadOnly         bool            `json:"readonly" api:"hidden"`
-	ApprovedBy       int64           `json:"approved_by"`
-	Because          string          `json:"because"`
-	OutputSchema     json.RawMessage `json:"output_schema" api:"hidden"`
-	_                string          `api:"unread,name=mode,null,max=20"`
+	ConfirmExhausted       bool            `json:"confirm_exhausted" api:"default=false"`
+	ConfirmUntestedVersion bool            `json:"confirm_untested_version" api:"default=false"`
+	ConfirmRunning         bool            `json:"confirm_running"`
+	DocIDs                 []int64         `json:"doc_ids"`
+	DocReadOnly            bool            `json:"doc_readonly"`
+	ReadOnly               bool            `json:"readonly" api:"hidden"`
+	ApprovedBy             int64           `json:"approved_by"`
+	Because                string          `json:"because"`
+	OutputSchema           json.RawMessage `json:"output_schema" api:"hidden"`
+	_                      string          `api:"unread,name=mode,null,max=20"`
 }
 
 type uiThreadLaunchBody struct {
-	_                struct{}        `api:"name=UiLaunchIn"`
-	Machine          string          `json:"machine" api:"required,max=63,min=1"`
-	Tool             string          `json:"tool" api:"null,max=40"`
-	Model            string          `json:"model" api:"null,max=100"`
-	Level            string          `json:"level" api:"null,max=30"`
-	Role             string          `json:"role" api:"required,max=60,min=1"`
-	Brief            string          `json:"brief" api:"null"`
-	Repository       string          `json:"repository" api:"null,max=100"`
-	Folder           string          `json:"folder" api:"null,max=1024"`
-	Reasoning        string          `json:"reasoning" api:"null,max=40"`
-	ConfirmExhausted bool            `json:"confirm_exhausted" api:"default=false"`
-	OutputSchema     json.RawMessage `json:"output_schema" api:"hidden"`
+	_                      struct{}        `api:"name=UiLaunchIn"`
+	Machine                string          `json:"machine" api:"required,max=63,min=1"`
+	Tool                   string          `json:"tool" api:"null,max=40"`
+	Model                  string          `json:"model" api:"null,max=100"`
+	Level                  string          `json:"level" api:"null,max=30"`
+	Role                   string          `json:"role" api:"required,max=60,min=1"`
+	Brief                  string          `json:"brief" api:"null"`
+	Repository             string          `json:"repository" api:"null,max=100"`
+	Folder                 string          `json:"folder" api:"null,max=1024"`
+	Reasoning              string          `json:"reasoning" api:"null,max=40"`
+	ConfirmExhausted       bool            `json:"confirm_exhausted" api:"default=false"`
+	ConfirmUntestedVersion bool            `json:"confirm_untested_version" api:"default=false"`
+	OutputSchema           json.RawMessage `json:"output_schema" api:"hidden"`
 }
 
 type newThreadLaunchBody struct {
@@ -113,13 +115,14 @@ type newThreadLaunchBody struct {
 	PromptCacheTTL string   `json:"prompt_cache_ttl" api:"null,max=10"`
 	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
-	ConfirmExhausted bool    `json:"confirm_exhausted" api:"default=false"`
-	ConfirmRunning   bool    `json:"confirm_running"`
-	DocIDs           []int64 `json:"doc_ids"`
-	DocReadOnly      bool    `json:"doc_readonly"`
-	ReadOnly         bool    `json:"readonly" api:"hidden"`
-	ApprovedBy       int64   `json:"approved_by"`
-	Because          string  `json:"because"`
+	ConfirmExhausted       bool    `json:"confirm_exhausted" api:"default=false"`
+	ConfirmUntestedVersion bool    `json:"confirm_untested_version" api:"default=false"`
+	ConfirmRunning         bool    `json:"confirm_running"`
+	DocIDs                 []int64 `json:"doc_ids"`
+	DocReadOnly            bool    `json:"doc_readonly"`
+	ReadOnly               bool    `json:"readonly" api:"hidden"`
+	ApprovedBy             int64   `json:"approved_by"`
+	Because                string  `json:"because"`
 	// Lightweight JSON Schema (object with required properties and scalar/array/object types) activating ephemeral task worker mode. Accepted strictly for agent sessions; UI endpoints reject it with 403.
 	OutputSchema json.RawMessage `json:"output_schema" api:"type=object,null"`
 	NewThread    *newThreadBody  `json:"new_thread" api:"required,nonnull"`

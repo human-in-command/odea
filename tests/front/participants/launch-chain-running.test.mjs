@@ -14,7 +14,7 @@ const deps = {
 
 const aLine = () => ({
   id: 2, state: 'nouvelle', tool: 'claude-code', machine: 'poste-a', repo: 'depot', role: 'Coder', brief: '',
-  chainRunning: true, confirm: null,
+  pending: { kind: 'running', why: '' }, confirm: null,
 });
 
 const serverAnswers = (body) => {
@@ -24,10 +24,9 @@ const serverAnswers = (body) => {
 };
 
 test('only a 409 launch_chain_running is a chain refusal', () => {
-  assert.equal(P.chainRunningRefusal(refusal(409, 'launch_chain_running')), true);
-  assert.equal(P.chainRunningRefusal(refusal(409, 'account_exhausted')), false);
-  assert.equal(P.chainRunningRefusal(refusal(500, 'launch_chain_running')), false);
-  assert.equal(P.chainRunningRefusal(refusal(401, 'launch_chain_running')), false);
+  assert.deepEqual(P.confirmableRefusal(refusal(409, 'launch_chain_running')), { kind: 'running', why: '' });
+  assert.equal(P.confirmableRefusal(refusal(500, 'launch_chain_running')), null);
+  assert.equal(P.confirmableRefusal(refusal(401, 'launch_chain_running')), null);
 });
 
 test('both refusals resolve in a row: the confirmations given stay on the line and go together', () => {
@@ -62,7 +61,7 @@ test('the request body itself is not mutated by a confirmation', () => {
 test('a line marked as running keeps its flag and its confirmations when it resumes', () => {
   const line = { ...aLine(), confirm: P.grantConfirm(null, deps.launchBody(aLine()), { exhausted: true }) };
   const out = P.launchRequest([line], deps);
-  assert.equal(out.launches[0].resume.chainRunning, true);
+  assert.equal(out.launches[0].resume.pending.kind, 'running');
   assert.equal(out.launches[0].resume.confirm.exhausted, true);
   assert.equal(out.launches[0].body.confirm_exhausted, true);
 });
@@ -72,4 +71,12 @@ test('a launch held by a running chain neither closes the window nor says it awa
   assert.deepEqual(P.appendOutcome({ refusal: 0, toApprove: 0, chain: 0 }), { close: true, text: '' });
   assert.equal(P.appendOutcome({ refusal: 0, toApprove: 1, chain: 0 }).close, false);
   assert.notEqual(P.appendOutcome({ refusal: 0, toApprove: 1, chain: 0 }).text, '');
+});
+
+test('a new major version is confirmed in the same table as the other two, and rides along with them', () => {
+  const body = deps.launchBody(aLine());
+  const first = P.grantConfirm(null, body, { untested: true });
+  const both = P.grantConfirm(first, P.withConfirms(body, first), { running: true });
+  const sent = P.withConfirms(body, both);
+  assert.deepEqual([sent.confirm_untested_version, sent.confirm_running, 'confirm_exhausted' in sent], [true, true, false]);
 });

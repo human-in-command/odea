@@ -81,7 +81,7 @@ func (*Agent) SupportsParallelAccounts() bool { return true }
 
 // 0.3.0-rc.3 is the lowest dsh version exercised live end to end.
 func (*Agent) TestedRange() toolcompat.VersionRange {
-	return toolcompat.VersionRange{Min: "0.3.0-rc.3", Max: "0.99.99"}
+	return toolcompat.Tested(Tool)
 }
 
 func (a *Agent) WireTrust(judge func(folder string) bool) {

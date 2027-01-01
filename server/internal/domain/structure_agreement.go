@@ -11,10 +11,10 @@ type agreementScope struct {
 	owner         bool
 }
 
-func (situation CrewSituation) needAgreement(requester CrewMember, scope agreementScope, why string) StructureAnswer {
+func (situation CrewSituation) needAgreement(requester CrewMember, ground StructureGround, scope agreementScope, why string) StructureAnswer {
 	approver := situation.approver(requester, scope)
 	return StructureAnswer{
-		Verdict: StructureVerdictAgreement, Reason: StructureReasonNotForeseen, Approver: approver,
+		Verdict: StructureVerdictAgreement, Reason: StructureReasonNotForeseen, Ground: ground, Approver: approver,
 		Why:      why,
 		WhatToDo: fmt.Sprintf("Ask for the agreement of %s. Odea makes the gesture once it is given.", approver.describe()),
 	}

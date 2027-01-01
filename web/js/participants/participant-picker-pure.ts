@@ -54,13 +54,12 @@ export type Line = {
   c?: CandidateRow;
   error?: string | null;
   approval?: Approval | null;
-  exhausted?: string | null;
-  chainRunning?: boolean;
+  pending?: PendingConfirmation | null;
   confirm?: LaunchConfirm | null;
   open?: boolean;
 };
 
-export type LaunchConfirm = { key: string, exhausted: boolean, running: boolean };
+export type LaunchConfirm = { key: string } & Record<Confirmation, boolean>;
 
 export type CandidateRow = {
   agent_type?: string | null;
@@ -94,21 +93,28 @@ export type ModelGroup = {
 
 export const fold = (v: unknown) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function exhaustedRefusal(err: unknown): { why: string } | null {
-  const { status, body } = errorInfo(err);
-  if (status !== 409 || !body || body.error !== 'account_exhausted') return null;
-  return { why: launchRefusalText(err) || (typeof body.why === 'string' ? body.why : '') };
-}
+export const CONFIRMATIONS = {
+  exhausted: { code: 'account_exhausted', flag: 'confirm_exhausted', ask: 'cp.exhausted_ask', yes: 'cp.exhausted_launch', cancelled: 'cp.cancelled_exhausted' },
+  running: { code: 'launch_chain_running', flag: 'confirm_running', ask: 'cp.chain_ask', yes: 'cp.chain_launch', cancelled: 'cp.cancelled_chain' },
+  untested: { code: 'untested_major_version', flag: 'confirm_untested_version', ask: 'cp.untested_ask', yes: 'cp.untested_launch', cancelled: 'cp.cancelled_untested' },
+} as const;
 
-export function chainRunningRefusal(err: unknown): boolean {
+export type Confirmation = keyof typeof CONFIRMATIONS;
+export type PendingConfirmation = { kind: Confirmation, why: string };
+
+const CONFIRMATION_KINDS = Object.keys(CONFIRMATIONS) as Confirmation[];
+
+export function confirmableRefusal(err: unknown): PendingConfirmation | null {
   const { status, body } = errorInfo(err);
-  return status === 409 && !!body && body.error === 'launch_chain_running';
+  const kind = status === 409 && body ? CONFIRMATION_KINDS.find((k) => CONFIRMATIONS[k].code === body.error) : undefined;
+  if (!kind) return null;
+  const why = kind === 'running' ? '' : launchRefusalText(err) || (typeof body?.why === 'string' ? body.why : '');
+  return { kind, why };
 }
 
 function launchKey(body: LaunchBody): string {
   const rest: Record<string, unknown> = { ...body };
-  delete rest.confirm_exhausted;
-  delete rest.confirm_running;
+  for (const k of CONFIRMATION_KINDS) delete rest[CONFIRMATIONS[k].flag];
   return JSON.stringify(rest);
 }
 
@@ -124,19 +130,19 @@ export function appendOutcome(t: LaunchTally): { close: boolean, text: string } 
 }
 
 export function grantConfirm(current: LaunchConfirm | null, body: LaunchBody,
-  grant: { exhausted?: boolean, running?: boolean }): LaunchConfirm {
+  grant: Partial<Record<Confirmation, boolean>>): LaunchConfirm {
   const key = launchKey(body);
-  const kept = current && current.key === key ? current : { key, exhausted: false, running: false };
-  return { key, exhausted: kept.exhausted || !!grant.exhausted, running: kept.running || !!grant.running };
+  const kept = current && current.key === key ? current : null;
+  const out = { key } as LaunchConfirm;
+  for (const k of CONFIRMATION_KINDS) out[k] = !!kept?.[k] || !!grant[k];
+  return out;
 }
 
 export function withConfirms(body: LaunchBody, confirm: LaunchConfirm | null): LaunchBody {
   if (!confirm || confirm.key !== launchKey(body)) return body;
-  return {
-    ...body,
-    ...(confirm.exhausted ? { confirm_exhausted: true } : {}),
-    ...(confirm.running ? { confirm_running: true } : {}),
-  };
+  const out: LaunchBody = { ...body };
+  for (const k of CONFIRMATION_KINDS) if (confirm[k]) out[CONFIRMATIONS[k].flag] = true;
+  return out;
 }
 
 export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }): LaunchRequest {
@@ -151,7 +157,7 @@ export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBo
           state: 'nouvelle', machine: l.machine, tool: l.tool, repo: l.repo,
           folder: l.folder, role, brief: l.brief, model: l.model,
           modelKey: l.modelKey, level: l.level, effort: l.effort, effortKey: l.effortKey,
-          exhausted: l.exhausted || null, chainRunning: !!l.chainRunning, confirm: l.confirm || null,
+          pending: l.pending || null, confirm: l.confirm || null,
         },
       });
       continue;

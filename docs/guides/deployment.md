@@ -18,10 +18,20 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 - When `ODEA_PUBLIC_URL` is set, the Guest Gateway entry link, the message to send, the agent guide, and the onboarding address (the install script, the version manifest and the getting-started sheet) always carry that address, whichever address the caller or host member used. It must be a bare origin (`http` or `https`, host, optional port); any other value is ignored and the address of the request is used. It also fixes the passkey origin, so a passkey registered on another address of the instance stops working.
 - Without `ODEA_PUBLIC_URL`, `X-Forwarded-Proto` and `X-Forwarded-Host` on onboarding endpoints are only honored when the immediate peer is loopback or on a private network; any other setup should set `ODEA_PUBLIC_URL`.
 
+### With Dokploy
+
+Tried with Dokploy v0.32.3 and Odea 1.4.0, by pasting `docker-compose.yml` into a Docker Compose service:
+
+1. Remove the two `build:` sections (three lines each) before you paste the file. Dokploy always builds what they describe, and the pasted file comes without the source code, so the deployment fails.
+2. Set `ODEA_IMAGE` and `ODEA_PUBLIC_URL` in the service's environment variables.
+3. Add a domain with HTTPS for the service `odea`, port `7820`, then deploy. Without HTTPS, browsers do not keep you signed in.
+
+Install Odea only once per server: see below.
+
 ## What to know before you expose anything
 
 - Whoever administers the server host still holds the encryption key in memory: stored content is encrypted at rest (`AES-256-GCM`, enabled by default on new installations with a durable `ODEA_SECRET_KEY`), which protects backups separated from the key, but is not end-to-end encryption (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)). Run Odea on a machine you control, keep the key separate from data backups, and treat the host admin account accordingly.
-- **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine would share the same volumes.
+- **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine share the same data, even in another folder or under another Compose project name. A restore or `docker compose down -v` in one reaches the other.
 - The threat model, known limitations and how to report vulnerabilities are in [SECURITY.md](../../.github/SECURITY.md).
 - What an AI agent may do on an instance, and the checks after an upgrade, are in [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md).
 
@@ -37,6 +47,19 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 > **The encryption key and the data belong to two different risks.** Without `ODEA_SECRET_KEY` (and any former key used when the backup was taken), an encrypted PostgreSQL and MinIO backup is **unreadable**. Conversely, an archive that bundles `agora-secrets` (or `.env`) together with `pgdata` and `minio` **protects nothing** if that archive leaks: anyone who has both the backup and the key can read everything. Encrypt any combined archive separately, or store the key apart from the data backup.
 
 Two scripts in `deploy/` back up and restore an installation made with `docker-compose.yml`. Run them from your checkout, in a shell with Bash (Linux, macOS or WSL).
+
+### Without a clone
+
+If you installed Odea from `docker-compose.yml` alone, as in the [README](../../README.md#quickstart), get the two scripts once. Run this in the folder that holds `docker-compose.yml`:
+
+```bash
+mkdir -p deploy
+curl -fsSL https://raw.githubusercontent.com/human-in-command/odea/main/deploy/backup.sh -o deploy/backup.sh
+curl -fsSL https://raw.githubusercontent.com/human-in-command/odea/main/deploy/restore.sh -o deploy/restore.sh
+chmod +x deploy/backup.sh deploy/restore.sh
+```
+
+The commands below then work from that folder as they are. Keep the scripts in `deploy/`: they look for `docker-compose.yml` in the folder above them.
 
 ### Back up
 
@@ -61,6 +84,13 @@ This works on the same machine or on another one with the same processor archite
    ```bash
    git clone https://github.com/human-in-command/odea.git
    cd odea
+   ```
+
+   Without Git, create the folder, download `docker-compose.yml`, then [get the scripts](#without-a-clone):
+
+   ```bash
+   mkdir -p odea && cd odea
+   curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
    ```
 
 2. Copy the archive and its `.sha256` file to this machine, then name the archive:
@@ -216,7 +246,7 @@ The [backup and restore](#backup-and-restore) scripts run their one-off containe
 
 ## Settings to check
 
-- `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.
+- `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup. Write it in `.env`, next to `docker-compose.yml`, then run `docker compose up -d`.
 - `ODEA_UPDATE_CHECK` (default `false`) tells the administration screen when a newer version exists. When on, the server sends GitHub one ordinary web request a day for the latest stable release, carrying nothing about the instance, and nothing installs by itself. Every server of a cluster must share it; the cluster asks once.
 - `ODEA_GOAL_REVIEW_REFUSE_AT` is the number of ignored stale goal reminders after which the messages and requests of the thread's pilot are refused until the goal is changed or confirmed (default `10`, `0` turns the refusal off).
 - Every setting is an `ODEA_*` environment variable. The reference list is the settings table of the [server reference](../reference/server.md).
@@ -262,6 +292,15 @@ When a name appears twice in `.env`, its last line wins. `1.2.0` stays on that e
    docker compose up -d
    ```
 
+   Without a clone, download the Compose file of that version instead of `git pull`. This replaces `docker-compose.yml`: your own changes belong in `.env` or `docker-compose.override.yml`.
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/v1.2.0/docker-compose.yml &&
+   printf '\nODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0\n' >> .env &&
+   docker compose pull &&
+   docker compose up -d
+   ```
+
 4. Wait about thirty seconds for the server to start, then check that it answers and runs the expected version. If the answer is empty, wait and run the commands again.
 
    ```bash
@@ -275,7 +314,7 @@ Connected `odea` connectors pick up the server's version on their own within an 
 
 Restore the backup made before the upgrade: follow [Restore](#restore) with that archive. On the same machine, skip step 1, stay in your `odea` folder and pass `--force`. The restore selects the former image, and connectors go back to the version it serves at their next hourly check; confirm it on the Machines screen. **Everything written since the backup is lost.**
 
-To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. If content encryption was turned on, [return to plain text first](#return-to-plain-text-before-going-back-to-an-older-version) so the older release can read every row and attachment. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup.
+To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. If content encryption was turned on, [return to plain text first](#return-to-plain-text-before-going-back-to-an-older-version) so the older release can read every row and attachment. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup. Do not do this from 1.5 to 1.4: since 1.5, sessions that succeed each other share one code, and a 1.4 server may deliver a message to the wrong one. Restore the backup.
 
 ### Since 1.0
 

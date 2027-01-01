@@ -76,7 +76,7 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	read, messageID, woken, err := h.deps.Content.SendDeckFeedback(r.Context(), actor.UserID, contentapp.DeckFeedbackSend{
-		Actor: actor, Thread: th, DeckID: deckID, HumanAgentID: humanAgentID, Round: round, SinceRemarkID: sinceRemID,
+		Actor: actor, Thread: th, DeckID: deckID, HumanAgentID: humanAgentID, Round: round, SinceRemarkID: sinceRemID, RefuseOlder: refusesOlder(r),
 		Compose: func(deck domain.Deck, remarks []domain.BlockRemark, accessMode string) (string, domain.DocumentEvent) {
 			return buildDeckFeedbackMessage(threadID, deck, whoName, remarks, accessMode == domain.DeckAccessModeRead)
 		},
