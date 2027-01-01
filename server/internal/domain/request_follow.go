@@ -8,6 +8,12 @@ type RequestFollow struct {
 }
 
 func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, now time.Time) RequestFollow {
+	if work.IsRemoved {
+		if !request.IsHolderGone {
+			return RequestFollow{Step: SeatWaitNothing}
+		}
+		return RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveCrewRemoved}
+	}
 	if request.IsStopping {
 		return RequestFollow{Step: SeatWaitNothing}
 	}

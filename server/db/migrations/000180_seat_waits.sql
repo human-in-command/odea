@@ -2,7 +2,8 @@
 -- left behind on the way up (#1858). One row per request received by a seat, per agreement
 -- asked, and per seat that a waiting change expects to be ready. No seat: it waits for the owner.
 -- A duration is announced once per request, whoever holds it next.
--- A new thread line says that a request is closed because its seat left the structure.
+-- A request passed to a sleeping session asks once for its wake.
+-- A new thread line says that a request is closed because its seat or its crew is gone.
 -- Additive, idempotent, single transaction. No existing row is read or changed.
 
 CREATE TABLE IF NOT EXISTS seat_waits (
@@ -18,6 +19,7 @@ CREATE TABLE IF NOT EXISTS seat_waits (
     has_announced     BOOLEAN NOT NULL DEFAULT FALSE,
     left_seats        TEXT[] NOT NULL DEFAULT '{}',
     told_lineages     BIGINT[] NOT NULL DEFAULT '{}',
+    wakes_holder      BOOLEAN NOT NULL DEFAULT FALSE,
     CHECK (num_nonnulls(request_status_id, agreement_id, change_id) = 1),
     CHECK ((change_id IS NULL) = (ready_seat_key IS NULL)),
     FOREIGN KEY (change_id, crew_id) REFERENCES structure_change_crews (change_id, crew_id)

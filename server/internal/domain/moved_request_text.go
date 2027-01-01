@@ -11,15 +11,18 @@ func (moved MovedRequest) fromSeat() string {
 }
 
 func (moved MovedRequest) why() string {
+	if moved.Cause == RequestMoveCrewRemoved {
+		return RequestUnansweredCrewRemoved.why()
+	}
 	if moved.From.Key == "" {
-		return seatLeftStructure
+		return RequestUnansweredSeatLeft.why()
 	}
 	switch moved.Cause {
 	case RequestMoveSessionEnded:
 		return fmt.Sprintf("the session of %s that held it has ended", moved.fromSeat())
 	case RequestMoveSeatFreed:
 		return fmt.Sprintf("the owner took the session that held it out of %s", moved.fromSeat())
-	case RequestMoveUnanswered:
+	case RequestMoveUnanswered, RequestMoveCrewRemoved:
 	}
 	return fmt.Sprintf("%s was reminded and has not answered", moved.fromSeat())
 }

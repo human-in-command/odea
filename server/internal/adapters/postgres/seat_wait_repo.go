@@ -19,19 +19,27 @@ const keptBySeatWaitSQL = `EXISTS (
 			WHERE kept.request_status_id = rs.id
 		)`
 
-func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]int64, error) {
-	var crews []int64
+func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]domain.FollowedCrew, error) {
+	var crews []domain.FollowedCrew
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
-		var crewID int64
-		err := rows.Scan(&crewID)
-		crews = append(crews, crewID)
+		var crew domain.FollowedCrew
+		err := rows.Scan(&crew.ID, &crew.Owner, &crew.IsRemoved)
+		crews = append(crews, crew)
 		return err
 	}, `
-		SELECT c.id FROM crews c
-		WHERE c.removed_at IS NULL
+		SELECT c.id, st.owner_user_id, c.removed_at IS NOT NULL
+		FROM crews c JOIN structures st ON st.id = c.structure_id
+		WHERE (c.removed_at IS NULL
 		  AND (EXISTS (SELECT 1 FROM seat_holds held WHERE held.crew_id = c.id AND held.ended_at IS NULL)
 		       OR EXISTS (SELECT 1 FROM seat_waits wait WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL)
-		       OR EXISTS (SELECT 1 FROM crew_agreements asked WHERE asked.crew_id = c.id AND asked.state = 'pending' AND asked.approver_seat_key IS NOT NULL))
+		       OR EXISTS (SELECT 1 FROM crew_agreements asked WHERE asked.crew_id = c.id AND asked.state = 'pending' AND asked.approver_seat_key IS NOT NULL)))
+		   OR (c.removed_at IS NOT NULL AND EXISTS (
+		       SELECT 1 FROM seat_waits wait
+		       JOIN request_statuses rs ON rs.id = wait.request_status_id AND rs.left_at IS NULL
+		       JOIN sessions hs ON hs.id = rs.session_id
+		       JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
+		       JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
+		       WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL AND `+openRequestRowSQL("m", "rs")+` AND `+goneSessionSQL("hs")+`))
 		ORDER BY c.id
 	`); err != nil {
 		return nil, fmt.Errorf("list the crews whose requests are followed: %w", err)
@@ -58,7 +66,7 @@ func ownerPauseSQL(session, resumedAlso string) string {
 
 var awaitedRequestsSQL = `
 	WITH followed AS (
-		SELECT st.owner_user_id FROM crews c JOIN structures st ON st.id = c.structure_id WHERE c.id = $1 AND c.removed_at IS NULL
+		SELECT st.owner_user_id FROM crews c JOIN structures st ON st.id = c.structure_id WHERE c.id = $1
 	)
 	SELECT rs.id, m.id, m.thread_id, m.created_at, rs.started_at, rs.eta_minutes,
 	       COALESCE(CASE WHEN held.stops_since IS NOT NULL THEN held.counts_for_key END, wait.seat_key, held.seat_key, held.counts_for_key, ''),
@@ -157,7 +165,10 @@ func (r *CrewRepo) RemindRequest(ctx context.Context, crewID int64, request doma
 		if err := r.saveRequestWait(txCtx, crewID, request.StatusID, wait); err != nil {
 			return err
 		}
-		return r.TellSession(txCtx, request.Holder.Session, request.ReminderLine(), now)
+		if _, err := QuerierFromContext(txCtx, r.pool).Exec(txCtx, `UPDATE seat_waits SET wakes_holder = TRUE WHERE request_status_id = $1`, request.StatusID); err != nil {
+			return fmt.Errorf("ask to wake the holder of request status %d: %w", request.StatusID, err)
+		}
+		return r.TellRelay(txCtx, request.Holder.Session, request.ReminderLine(), now)
 	})
 	return isWaiting, err
 }

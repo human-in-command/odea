@@ -4,7 +4,7 @@ import "fmt"
 
 func (followup AgreementFollowup) why() string {
 	if followup.From.Key == "" {
-		return seatLeftStructure
+		return RequestUnansweredSeatLeft.why()
 	}
 	if len(followup.Former) == 0 {
 		return fmt.Sprintf("no session of the seat %q is awake to answer", followup.From.Name)

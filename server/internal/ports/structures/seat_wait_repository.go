@@ -8,7 +8,7 @@ import (
 )
 
 type SeatWaitRepository interface {
-	ListFollowedCrews(ctx context.Context) ([]int64, error)
+	ListFollowedCrews(ctx context.Context) ([]domain.FollowedCrew, error)
 	ListAwaitedRequests(ctx context.Context, crewID int64) ([]domain.AwaitedRequest, error)
 	RemindRequest(ctx context.Context, crewID int64, request domain.AwaitedRequest, now time.Time) (bool, error)
 	MoveRequest(ctx context.Context, move domain.RequestMove, now time.Time) (domain.MovedRequest, bool, error)

@@ -19,8 +19,8 @@ func TestASeatedSessionIsRemindedOfWhatWaitsElsewhere(t *testing.T) {
 	}{
 		{"nothing waits", nil, nil},
 		{"only in the thread it writes in", []SeatWorkRequest{here}, nil},
-		{"one elsewhere", []SeatWorkRequest{here, there}, []string{"request #15 in thread 4", "odea write 4 --reply-to 15", "it goes to the seat above"}},
-		{"many elsewhere", many, []string{"12 requests in other threads", "#5 in thread 40 (+7 more)", "they go to the seat above"}},
+		{"one elsewhere", []SeatWorkRequest{here, there}, []string{"request #15 in thread 4", "odea write 4 --reply-to 15", "Without an answer, it goes up."}},
+		{"many elsewhere", many, []string{"request #1 in thread 40 still waits for you, and 11 more in other threads:", "odea write 40 --reply-to 1", "Without an answer, they go up."}},
 	} {
 		got := SeatRequestsReminder(tc.requests, 3)
 		if len(got) != min(len(tc.want), 1) {

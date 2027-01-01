@@ -95,7 +95,7 @@ export const NOTICE_RENDERERS = {
       ? tp('ev.answer_missing', { n: d.thread_id, qui: awaited.join(tp('ev.answer_missing_or')) })
       : tp('ev.answer_missing_no_one', { n: d.thread_id }));
   },
-  request_unanswered: (d: EventDataOf<'request_unanswered'>) => sysLine('question', 'warn', null, tp('ev.request_unanswered', { n: d.request_id })),
+  request_unanswered: (d: EventDataOf<'request_unanswered'>) => sysLine('question', 'warn', null, tp(d.cause === 'crew_removed' ? 'ev.request_unanswered_crew' : 'ev.request_unanswered', { n: d.request_id })),
   question_closed: (d: EventDataOf<'question_closed'>) => {
     const who = readableName(actorName(d));
     return sysLine('question', null, who, tp('ev.closed_question', { qui: who }));

@@ -495,7 +495,9 @@ func newHTTPDependencies(
 	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
 	structures.SetSessionStopper(svcs.launches)
 	worker.svc.SetCrewChangeRunner(structures)
-	worker.svc.SetSeatWaitFollower(structuresapp.NewSeatFollower(repos.crews, repos.observations, svcs.agreements, st.eventBus, clk))
+	follower := structuresapp.NewSeatFollower(repos.crews, repos.observations, svcs.agreements, st.eventBus, clk)
+	follower.SetSleeperWaker(repos.crews, svcs.handoffs)
+	worker.svc.SetSeatWaitFollower(follower)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}

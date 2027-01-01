@@ -61,7 +61,7 @@ func readAttentionRequests(ctx context.Context, querier Querier, ownerUserID, cr
 		facts.Requests = append(facts.Requests, request)
 		return nil
 	}, `
-		SELECT m.id, m.thread_id, held.seat_key, m.created_at, rs.started_at, rs.eta_minutes,
+		SELECT m.id, m.thread_id, held.seat_key, COALESCE(wait.asked_at, m.created_at), rs.started_at, rs.eta_minutes,
 		       `+waitingCardSQL(
 		"card.author_session IN (SELECT mine.id FROM sessions mine WHERE mine.lineage_id = s.lineage_id)",
 		"(ca.agent_type = 'human' AND ca.user_id = $2) OR (cm.is_interface AND cm.owner_user_id = $2)")+`
@@ -71,6 +71,7 @@ func readAttentionRequests(ctx context.Context, querier Querier, ownerUserID, cr
 		JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
 		JOIN seat_holds held ON held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL
 		     AND held.seat_key IS NOT NULL
+		LEFT JOIN seat_waits wait ON wait.request_status_id = rs.id AND wait.crew_id = $1 AND wait.seat_key = held.seat_key
 		WHERE `+openRequestRowSQL("m", "rs")+` AND rs.left_at IS NULL
 		ORDER BY m.id
 	`, crewID, ownerUserID)

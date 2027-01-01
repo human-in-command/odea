@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"time"
@@ -51,8 +52,13 @@ func freeSeatsOfEnded(ctx context.Context, crews *CrewRepo, now time.Time, sessi
 		return fmt.Errorf("find the places left by sessions %v: %w", sessionIDs, err)
 	}
 	for _, crewID := range slices.Sorted(maps.Keys(leaving)) {
-		if _, err := crews.PassOnRequests(ctx, domain.SeatLeave{CrewID: crewID, Lineages: leaving[crewID], Cause: domain.RequestMoveSessionEnded}, now); err != nil {
-			return fmt.Errorf("pass on the requests of sessions %v: %w", sessionIDs, err)
+		leave := domain.SeatLeave{CrewID: crewID, Lineages: leaving[crewID], Cause: domain.RequestMoveSessionEnded}
+		if err := NewTxManager(crews.pool).WithinTx(ctx, func(txCtx context.Context) error {
+			_, err := crews.PassOnRequests(txCtx, leave, now)
+			return err
+		}); err != nil {
+			slog.ErrorContext(ctx, "the seats are freed without passing on their requests",
+				slog.Int64("crew_id", crewID), slog.Any("session_ids", sessionIDs), slog.String("error", err.Error()))
 		}
 	}
 	for holdID, end := range ends {
