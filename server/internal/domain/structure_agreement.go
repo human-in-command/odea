@@ -1,0 +1,53 @@
+package domain
+
+import (
+	"fmt"
+	"slices"
+)
+
+type agreementScope struct {
+	strictlyAbove []SeatKey
+	atOrAbove     []SeatKey
+	owner         bool
+}
+
+func (situation CrewSituation) needAgreement(requester CrewMember, scope agreementScope, why string) StructureAnswer {
+	approver := situation.approver(requester, scope)
+	return StructureAnswer{
+		Verdict: StructureVerdictAgreement, Reason: StructureReasonNotForeseen, Approver: approver,
+		Why:      why,
+		WhatToDo: fmt.Sprintf("Ask for the agreement of %s. Odea makes the gesture once it is given.", approver.describe()),
+	}
+}
+
+func (situation CrewSituation) approver(requester CrewMember, scope agreementScope) CrewMember {
+	owner := CrewMember{Party: PlanPartyOwner}
+	strict := withoutEmptySeats(append([]SeatKey{situation.baseSeat(requester)}, scope.strictlyAbove...))
+	reached := withoutEmptySeats(scope.atOrAbove)
+	concerned := slices.Concat(strict, reached)
+	if scope.owner || len(concerned) == 0 {
+		return owner
+	}
+	for _, candidate := range append([]SeatKey{concerned[0]}, situation.Plan.seatsAbove(concerned[0])...) {
+		tooLow := slices.ContainsFunc(strict, func(seat SeatKey) bool {
+			return !situation.Plan.isAbove(candidate, seat)
+		}) || slices.ContainsFunc(reached, func(seat SeatKey) bool {
+			return candidate != seat && !situation.Plan.isAbove(candidate, seat)
+		})
+		if !tooLow && situation.canAgree(candidate, requester) {
+			return CrewMember{Party: PlanPartySeat, Seat: candidate}
+		}
+	}
+	return owner
+}
+
+func (situation CrewSituation) canAgree(seat SeatKey, requester CrewMember) bool {
+	return slices.ContainsFunc(situation.Sessions, func(session CrewSession) bool {
+		launchedByRequester := requester.Lineage != 0 && session.LaunchedBy == requester.Lineage
+		return session.Seat == seat && session.CanAnswer && !launchedByRequester
+	})
+}
+
+func withoutEmptySeats(seats []SeatKey) []SeatKey {
+	return slices.DeleteFunc(slices.Clone(seats), func(seat SeatKey) bool { return seat == "" })
+}

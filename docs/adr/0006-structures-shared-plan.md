@@ -65,7 +65,7 @@ One pure function takes a gesture and the current situation, and answers:
 - **agreement** of the first seat above both: the plan does not foresee it;
 - **no**: it is forbidden, or the limit is reached. The refusal is a `409` that says why and what to do instead.
 
-An agreement never goes past a limit. Nobody approves a request from their own seat, nor from a session they launched. What comes from outside and is not foreseen is refused, never submitted for agreement. Once an agreement is given, Odea makes the gesture itself and checks it again at that moment.
+An agreement never goes past a limit. Nobody approves their own request: neither their seat nor a session they launched may accept it. A session without a seat counts as the seat that launched it, so its request goes to the seat above that one. The seat above may accept a request from a seat under it, even when it launched the session that asks. What comes from outside and is not foreseen is refused, never submitted for agreement. Once an agreement is given, Odea makes the gesture itself and checks it again at that moment.
 
 The function is called on ten gestures: open a thread; enter or invite; leave or remove; launch a session; question the owner; close; wake, or schedule a wake-up for another seat; rename or change the goal; reopen; change level, in a handoff too.
 
@@ -81,7 +81,7 @@ A session that writes elsewhere or closes a thread while a request waits for it 
 
 ### When no agent reaches the lowest level
 
-Odea never goes below it. When such a seat has no session left and no agent can take it, the whole crew pauses: the current turn is finished, nothing new starts. Replying, raising an alert, closing and handing off go on. The crew starts again when an agent fits, or when the owner lowers the level or lifts the pause.
+Odea never goes below it. When such a seat has no session left and no agent can take it, the whole crew pauses: the current turn is finished, nothing new starts. Replying, raising an alert, closing and handing off go on. The crew starts again when an agent fits, or when the owner lowers the level or lifts the pause. When the pause is lifted and the seat is still empty, the crew does not pause again for that same absence.
 
 ### Who may do what
 
