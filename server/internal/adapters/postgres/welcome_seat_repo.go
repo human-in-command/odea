@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,18 +17,19 @@ var _ sessionports.WelcomeSeatRepository = (*SessionRepo)(nil)
 
 func (r *SessionRepo) GetWelcomeSeat(ctx context.Context, ownerUserID, sessionID int64) (*domain.WelcomeSeat, error) {
 	querier := QuerierFromContext(ctx, r.pool)
-	var crewID int64
+	var crewID, lineageID int64
+	var since time.Time
 	var seat, crew, structure, stored string
 	var crewKeyID, versionKeyID *string
 	err := querier.QueryRow(ctx, `
-		SELECT c.id, h.seat_key, c.name, c.content_key_id, v.name, v.plan, v.content_key_id
+		SELECT c.id, l.id, h.started_at, h.seat_key, c.name, c.content_key_id, v.name, v.plan, v.content_key_id
 		FROM session_lineages l
 		JOIN seat_holds h ON h.lineage_id = l.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
 		JOIN crews c ON c.id = h.crew_id
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE l.current_session_id = $1 AND st.owner_user_id = $2
-	`, sessionID, ownerUserID).Scan(&crewID, &seat, &crew, &crewKeyID, &structure, &stored, &versionKeyID)
+	`, sessionID, ownerUserID).Scan(&crewID, &lineageID, &since, &seat, &crew, &crewKeyID, &structure, &stored, &versionKeyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -49,6 +51,9 @@ func (r *SessionRepo) GetWelcomeSeat(ctx context.Context, ownerUserID, sessionID
 		return nil, fmt.Errorf("decode the plan of crew %d: %w", crewID, err)
 	}
 	if held.Holders, err = listSeatHolders(ctx, querier, crewID); err != nil {
+		return nil, err
+	}
+	if held.Load, err = readSeatLoad(ctx, querier, lineageID, since); err != nil {
 		return nil, err
 	}
 	return &held, nil
