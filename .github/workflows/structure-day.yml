@@ -1,0 +1,37 @@
+name: Structure day (trial, never merged)
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      - name: Play the day on the base and on the candidate
+        shell: bash
+        env:
+          BASE: 1504adbf3d2b809817ced6b6379d7f5f1a257dbc
+        run: |
+          ODEA_DAY_OUT="$RUNNER_TEMP/days" tests/contract/run-structure-day.sh "$BASE" HEAD 2>&1 |
+            python3 -I tests/contract/redact_logs.py --filter
+      - name: Redact the journals
+        id: redact
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/raw" && cp "$RUNNER_TEMP"/days/*.journal "$RUNNER_TEMP/raw/"
+          python3 -I tests/contract/redact_logs.py "$RUNNER_TEMP/raw" "$RUNNER_TEMP/redacted"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() && steps.redact.outcome == 'success'
+        with:
+          name: structure-day-journals
+          path: ${{ runner.temp }}/redacted
+          retention-days: 3
