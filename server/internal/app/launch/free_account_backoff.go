@@ -117,7 +117,7 @@ func (s *Service) recordAccountPauseInTx(
 		return nil
 	}
 	prev := domain.ReadAccountBackoff(acc.Capabilities, quota)
-	next := domain.PauseBeforeRenewal(acc, domain.AdvanceAccountBackoff(prev, reason, now, minUntil), now, s.stores.KeyCredit.Zone())
+	next := domain.AdvancePause(acc, prev, reason, now, minUntil, s.stores.KeyCredit.Zone())
 	updatedCaps := domain.WriteAccountBackoff(acc.Capabilities, quota, &next)
 	if shared {
 		updatedCaps = domain.MarkSharedRefusal(updatedCaps, domain.SharedRefusalOfPause(next))
