@@ -107,7 +107,8 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	a.Mu.Lock()
 	id := *c
 	a.Mu.Unlock()
-	argv, psEnv, err := AgentCommand(a.Goos, bin, Turn{Invite: strings.Join(parts, "\n\n"), Folder: folder,
+	invite := strings.Join(parts, "\n\n")
+	argv, psEnv, err := AgentCommand(a.Goos, bin, Turn{Invite: invite, Folder: folder,
 		Resumption: resumed, Args: a.confArgs(), Trust: true, Model: id.Model})
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
@@ -124,7 +125,11 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	sup = append(sup, [2]string{turnKeyVar, key})
 	sup = append(sup, mcpEnv...)
 	env := a.turnEnv(a.confEnv(), id.SpineRole(), sup)
-	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env}, 0, true
+	prompt, err := turnspine.PipePrompt(a.SpineTurnsRoot(), turnspine.TurnUnitName(AgentTool, name), cleanPrompt(invite, a.Goos))
+	if err != nil {
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+	}
+	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: prompt}, 0, true
 }
 
 // Cursor reports an exhausted plan on the "cycle" window, at once.

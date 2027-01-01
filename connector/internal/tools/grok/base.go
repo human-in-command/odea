@@ -1,7 +1,6 @@
 package grok
 
 import (
-	"os"
 	"strings"
 	"time"
 
@@ -103,41 +102,26 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		parts = append(parts, e.Text)
 	}
 	prompt := strings.Join(parts, "\n\n")
-	// The prompt goes to a private 0600 file (--prompt-file): every local user can read a
-	// command line. It is deleted with the turn's outputs.
-	promptFile := ""
-	if pf, err := a.writePromptFile(turnspine.TurnUnitName(Tool, name), prompt); err == nil {
-		promptFile = pf
-	}
-	argv, err := GrokCommand(a.Goos, bin, Turn{
-		Invite:     prompt,
-		PromptFile: promptFile,
-		Folder:     folder,
-		Resumption: resumed,
-		Args:       a.confArgs(),
-		Model:      id.Model,
-	})
-	if err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
+	turn := Turn{Invite: prompt, Folder: folder, Resumption: resumed, Args: a.confArgs(), Model: id.Model}
+	if _, err := GrokCommand(a.Goos, bin, turn); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
 	lease, err := a.resumeCredential(c, id.SpineAccess(), id.SpineRole())
 	if err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
 		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}
 	env := a.accessEnv(a.confEnv(), id.SpineRole(), lease, turnspine.Identity(&a.Core, c)...)
 	if err := a.checkGlobalMCP(env); err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: promptFile}, 0, true
+	promptFile, err := turnspine.WritePrompt(a.SpineTurnsRoot(), turnspine.TurnUnitName(Tool, name), cleanPrompt(prompt))
+	if err != nil {
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+	}
+	turn.PromptFile = promptFile
+	argv, _ := GrokCommand(a.Goos, bin, turn)
+	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env,
+		PromptFile: turnspine.PromptFile{Path: promptFile}}, 0, true
 }
 
 // The quota may be written in the JSON error or on stderr only: QuotaExhaustion reads both.

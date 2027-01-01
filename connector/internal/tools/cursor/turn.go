@@ -80,8 +80,8 @@ func argsWithoutBypass(args []string) []string {
 }
 
 // turnArgs: the CLI arguments, in the measured order.
-func turnArgs(t Turn, goos string) []string {
-	a := []string{"-p", cleanPrompt(t.Invite, goos), "--output-format", "json", "--workspace", t.Folder,
+func turnArgs(t Turn) []string {
+	a := []string{"-p", "--output-format", "json", "--workspace", t.Folder,
 		"--force", "--approve-mcps"}
 	if t.Trust {
 		a = append(a, "--trust")
@@ -107,7 +107,7 @@ func AgentCommand(goos, bin string, t Turn) ([]string, [][2]string, error) {
 		return nil, nil, fmt.Errorf("prompt of %d %s exceeds limit of %d (%s): never truncated silently",
 			n, promptUnit(goos), max, goos)
 	}
-	args := turnArgs(t, goos)
+	args := turnArgs(t)
 	if goos != "windows" {
 		return append([]string{bin}, args...), nil, nil
 	}

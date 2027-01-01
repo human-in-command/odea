@@ -1,6 +1,7 @@
 package pi
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,25 +13,27 @@ import (
 // Windows has no relay: its turns keep `--mode json` and the queue.
 func (a *Agent) relaysTurns() bool { return a.Goos != "windows" }
 
-func (a *Agent) turnArgvAndPrompt(goos, bin string, t Turn, unitHint string) ([]string, string, error) {
+func (a *Agent) turnArgvAndPrompt(goos, bin string, t Turn, unitHint string) ([]string, turnspine.PromptFile, error) {
+	none := turnspine.PromptFile{}
 	argv, err := PiCommand(goos, bin, t)
-	if err != nil || !a.relaysTurns() {
-		return argv, "", err
+	if err != nil {
+		return nil, none, err
+	}
+	root := a.SpineTurnsRoot()
+	if !a.relaysTurns() {
+		prompt, err := turnspine.PipePrompt(root, safeName(unitHint), cleanPrompt(t.Invite))
+		return argv, prompt, err
 	}
 	self, err := os.Executable()
 	if err != nil || self == "" {
-		return argv, "", nil
+		return nil, none, fmt.Errorf("pi not started: the connector cannot locate its own program, which hands pi its text (%v): restart the connector, then retry", err)
 	}
-	root := a.SpineTurnsRoot()
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return nil, "", err
-	}
-	prompt := filepath.Join(root, safeName(unitHint)+".prompt")
-	if err := os.WriteFile(prompt, []byte(promptLine(t.Invite)+"\n"), 0o600); err != nil {
-		return nil, "", err
+	path, err := turnspine.WritePrompt(root, safeName(unitHint), promptLine(t.Invite)+"\n")
+	if err != nil {
+		return nil, none, err
 	}
 	engine := append([]string{bin}, rpcArgs(t)...)
-	return relayArgv(self, prompt, engine), prompt, nil
+	return relayArgv(self, path, engine), turnspine.PromptFile{Path: path}, nil
 }
 
 var unsafeRe = regexp.MustCompile(`[^0-9A-Za-z_.-]`)

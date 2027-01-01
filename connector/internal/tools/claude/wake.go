@@ -17,6 +17,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/turnspine"
 )
 
 const watchS = 500 * time.Millisecond
@@ -206,7 +207,7 @@ func (c *Claude) drive(l *claudeDelivery) {
 	if c.finishedBeforeWake(r, "before claude --resume -p") {
 		return
 	}
-	pid, err := c.resumeTurn(r, ResumeCommand(bin, l.key, text, mode), folder)
+	pid, err := c.resumeTurn(r, ResumeCommand(bin, l.key, mode), folder, text)
 	if err != nil {
 		c.lmu.Lock()
 		r.Output = ""
@@ -221,7 +222,7 @@ func (c *Claude) drive(l *claudeDelivery) {
 }
 
 // Called with lmu not held. The output goes to a file, read at the end of the turn.
-func (c *Claude) resumeTurn(r *launchedConversation, cmd []string, folder string) (int, error) {
+func (c *Claude) resumeTurn(r *launchedConversation, cmd []string, folder, text string) (int, error) {
 	c.lmu.Lock()
 	env, role, job := r.Env, r.Role, r.Job
 	c.lmu.Unlock()
@@ -231,8 +232,14 @@ func (c *Claude) resumeTurn(r *launchedConversation, cmd []string, folder string
 	}
 	n := fmt.Sprintf("%s-%d-%d", job, time.Now().UnixMilli(), resumeNumber.Add(1))
 	base := filepath.Join(d, n)
+	input := base + ".prompt"
+	if err := turnspine.WritePromptAt(input, text); err != nil {
+		return 0, err
+	}
 	// The PID stays that of the turn: systemd-run replaces itself with the command.
-	pid, err := c.start(c.outsideService(cmd, "odea-claude-"+n), folder, LaunchEnv(os.Environ(), env, role), base+".json", base+".err")
+	pid, err := c.start(c.outsideService(cmd, "odea-claude-"+n), folder, LaunchEnv(os.Environ(), env, role), input, base+".json", base+".err")
+	// The started turn keeps its own handle: removed at once where the system allows it, else at the turn's end.
+	_ = os.Remove(input)
 	if err != nil {
 		return 0, err
 	}
@@ -251,6 +258,7 @@ func (c *Claude) turnEnd(r *launchedConversation) {
 	c.lmu.Lock()
 	output := r.Output
 	c.lmu.Unlock()
+	_ = os.Remove(strings.TrimSuffix(output, ".json") + ".prompt")
 	b, _ := os.ReadFile(output)
 	ok := TurnSucceeded(b)
 	e, a := c.inProgressFolder(r.Key), c.pendingFolder(r.Key)

@@ -128,8 +128,9 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	for _, e := range batch {
 		parts = append(parts, e.Text)
 	}
+	invite := strings.Join(parts, "\n\n")
 	argv, err := DshCommand(a.Goos, bin, Turn{
-		Invite:    strings.Join(parts, "\n\n"),
+		Invite:    invite,
 		Folder:    folder,
 		SessionID: id.SessionID, // always set here: a delivered turn resumes the session
 		Patch:     patch,

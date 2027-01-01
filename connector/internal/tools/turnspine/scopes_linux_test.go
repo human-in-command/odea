@@ -22,7 +22,7 @@ func leaveSleep(t *testing.T, core *Core[*recConv], key string) int {
 	cv := &recConv{Record: Record{Key: key, Job: key, FirstDone: make(chan struct{})}}
 	Retain(core, cv)
 	script := "setsid sleep 300 </dev/null >/dev/null 2>&1 & echo $! > " + pidFile
-	if _, err := LaunchTurn(core, cv, []string{"/bin/sh", "-c", script}, dir, os.Environ(), ""); err != nil {
+	if _, err := LaunchTurn(core, cv, []string{"/bin/sh", "-c", script}, dir, os.Environ(), PromptFile{}); err != nil {
 		t.Fatal(err)
 	}
 	core.Jobs.Wait()

@@ -107,7 +107,7 @@ func TestPromptCachePersistedAndRepeatedOnBgWake(t *testing.T) {
 		t.Fatalf("reloaded conversation = %+v, want prompt_cache_ttl=5m isolation=aucune", conv)
 	}
 
-	cmd := BgResumeCommand("/x/claude", key, "bypassPermissions", "Cache 5m", "", "", conv.Isolation, conv.PromptCacheTTL, "hello")
+	cmd := BgResumeCommand("/x/claude", key, "bypassPermissions", "Cache 5m", "", "", conv.Isolation, conv.PromptCacheTTL)
 	idx := slices.Index(cmd, "--settings")
 	if idx < 0 || idx+1 >= len(cmd) || cmd[idx+1] != `{"promptCacheTtl":"5m","worktree":{"bgIsolation":"none"}}` {
 		t.Fatalf("BgResumeCommand = %q", cmd)

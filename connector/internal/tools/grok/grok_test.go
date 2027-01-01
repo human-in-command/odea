@@ -479,7 +479,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	a.WorkRoot = func(string) string { return repo }
 	a.Trust = func(string) bool { return true }
 	a.Checked = func(string) bool { return true }
-	a.Start = func(argv []string, folder string, env []string) (currentTurn, error) {
+	a.Start = func(argv []string, folder string, env []string, input string) (currentTurn, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		calls = append(calls, append([]string(nil), argv...))
@@ -1178,7 +1178,7 @@ func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
 			})
 		}
 		var launchEnv []string
-		a.Start = func(_ []string, _ string, env []string) (currentTurn, error) {
+		a.Start = func(_ []string, _ string, env []string, _ string) (currentTurn, error) {
 			launchEnv = append([]string(nil), env...)
 			return newFakeTurn(streamOK, "", nil), nil
 		}

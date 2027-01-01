@@ -318,7 +318,7 @@ func TestUnknownModelOnStderrGivesUpAtOnce(t *testing.T) {
 	// The end of a turn leaves jobs that journal: they end before the test does.
 	t.Cleanup(a.Jobs.Wait)
 	a.LaunchFile = nil
-	a.Start = func(_ []string, _ string, _ []string) (currentTurn, error) {
+	a.Start = func(_ []string, _ string, _ []string, _ string) (currentTurn, error) {
 		return newFakeTurn("", errors.New("exit status 1"), stderrLine+"\n"), nil
 	}
 	a.OnTurn(func(r contract.TurnResult) { events = append(events, r) })
@@ -477,7 +477,7 @@ func TestMemorizeKeepsFingerprintOfNewAgentStart(t *testing.T) {
 	a.Convs[conv.SpineKey()] = conv
 	a.ByJob[conv.SpineJob()] = conv
 
-	turn, scope, err := turnspine.LaunchProcess(&a.Core, []string{"/bin/sh", "-c", "sleep 30"}, repo, nil, "cursor-5-1")
+	turn, scope, err := turnspine.LaunchProcess(&a.Core, []string{"/bin/sh", "-c", "sleep 30"}, repo, nil, "cursor-5-1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -535,7 +535,7 @@ func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
 		}
 		var launchEnv []string
 		a.LaunchFile = nil
-		a.Start = func(_ []string, _ string, env []string) (turnspine.Turn, error) {
+		a.Start = func(_ []string, _ string, env []string, _ string) (turnspine.Turn, error) {
 			launchEnv = append([]string(nil), env...)
 			return newFakeTurn(pongResult, nil, ""), nil
 		}

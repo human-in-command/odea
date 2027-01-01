@@ -183,6 +183,7 @@ func ServerTurnMain(argv []string) int {
 		run = attachArgs(run, url)
 	}
 	cmd := exec.Command(o.bin, run...)
+	cmd.Stdin = os.Stdin
 	stdout, stderr := maskedWriter(os.Stdout, secrets...), maskedWriter(os.Stderr, secrets...)
 	cmd.Stdout, cmd.Stderr, cmd.Env = stdout, stderr, os.Environ()
 	cmd.WaitDelay = turnspine.OutputsWait // a grandchild holding the pipes does not hold the helper
