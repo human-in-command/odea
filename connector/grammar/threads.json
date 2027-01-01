@@ -126,7 +126,7 @@
           ],
           "type": "string",
           "value": "key",
-          "help": "open the thread from this template of your structure: its goal, participants, documents, wake-ups and end are already set (you must hold a seat)",
+          "help": "open the thread from this template of your structure: its goal, participants, documents, wake-ups and end are already set (40 characters at most; you must hold a seat)",
           "max": 40
         }
       ],
