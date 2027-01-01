@@ -56,56 +56,80 @@ export function outlineOf(level: string) {
   return levelSection(level).points.filter((_, i) => i % OUTLINE_STEP === 0).map((p) => [-p.y, p.x]);
 }
 
-function towerShape(T: TowerThree, level: string) {
-  const loop = outlineOf(level), n = loop.length;
-  const position: number[] = [], normal: number[] = [], cap: number[] = [], hollow: number[] = [], index: number[] = [];
+export interface RoofRing { scale: number; y: number; up: number; slant: number }
+
+export function roofProfile(roof: string, depth: number, flare: number): { rings: RoofRing[]; peak: number; slant: number } {
+  const ring = (scale: number, y: number, up: number, slant = 0): RoofRing => ({ scale, y, up, slant });
+  const foot = flare > 0 ? [ring(1 + flare, 0, 0), ring(1 + flare, 0, 0.35), ring(1, 0, 0.8)] : [ring(1, 0, 0)];
+  const deep = roof === 'flat' ? 0 : depth;
+  const slant = roof === 'shard' ? deep : 0;
+  const tops: Record<string, RoofRing[]> = {
+    spire: [ring(1, 1, -deep)],
+    gem: [ring(1, 1, -0.55 * deep), ring(1 - Math.min(0.5, 0.4 * deep), 1, 0)],
+    anvil: [ring(1, 1, -0.5 * deep), ring(1 + 0.28 * deep, 1, -0.5 * deep), ring(1 + 0.28 * deep, 1, 0)],
+    shard: [ring(1, 1, 0, slant)],
+    dome: [ring(1, 1, -deep), ring(0.92, 1, -0.6 * deep), ring(0.72, 1, -0.28 * deep), ring(0.42, 1, -0.08 * deep)],
+  };
+  const top = tops[roof] || [ring(1, 1, 0)];
+  return { rings: [...foot, ...top], peak: -slant / 2, slant };
+}
+
+function towerShape(T: TowerThree, level: string, { roof, roofDepth, footFlare }: { roof: string; roofDepth: number; footFlare: number }) {
+  const loop = outlineOf(level), count = loop.length;
+  const { rings, peak, slant } = roofProfile(roof, roofDepth, footFlare);
+  const position: number[] = [], normal: number[] = [], cap: number[] = [], hollow: number[] = [], lift: number[] = [], index: number[] = [];
   const out = loop.map((_, i) => {
-    const a = loop[(i + n - 1) % n], b = loop[(i + 1) % n], u = b[0] - a[0], v = b[1] - a[1], l = Math.hypot(u, v) || 1;
-    return [v / l, -u / l];
+    const prev = loop[(i + count - 1) % count], next = loop[(i + 1) % count], u = next[0] - prev[0], v = next[1] - prev[1], len = Math.hypot(u, v) || 1;
+    return [v / len, -u / len];
   });
   const far = Math.max(...loop.map(([x, z]) => Math.hypot(x, z)));
-  for (let i = 0; i <= n; i++) {
-    const [x, z] = loop[i % n], [a, b] = out[i % n], h = Math.hypot(x, z) / far;
-    for (const y of [0, 1]) {
-      position.push(x, y, z);
-      normal.push(a, 0, b);
-      cap.push(0);
-      hollow.push(h);
+  const upOf = (ring: RoofRing, x: number) => ring.up - ring.slant * (1 - x) / 2;
+  const vertex = (x: number, y: number, z: number, way: number[], kind: number, hol: number, up: number) => {
+    const len = Math.hypot(way[0], way[1], way[2]) || 1;
+    position.push(x, y, z);
+    normal.push(way[0] / len, way[1] / len, way[2] / len);
+    cap.push(kind);
+    hollow.push(hol);
+    lift.push(up);
+  };
+  for (let band = 0; band + 1 < rings.length; band++) {
+    const low = rings[band], high = rings[band + 1], base = position.length / 3;
+    const wall = high.y > low.y, rise = high.up - low.up, grow = high.scale - low.scale;
+    for (let i = 0; i <= count; i++) {
+      const [x, z] = loop[i % count], [a, b] = out[i % count], h = Math.hypot(x, z) / far;
+      const way = wall ? [a, 0, b] : rise ? [a * rise, -grow, b * rise] : [0, -Math.sign(grow), 0];
+      for (const ring of [low, high]) vertex(x * ring.scale, ring.y, z * ring.scale, way, 0, h, upOf(ring, x));
+    }
+    for (let i = 0; i < count; i++) {
+      const at = base + i * 2;
+      index.push(at, at + 1, at + 2, at + 2, at + 1, at + 3);
     }
   }
-  for (let i = 0; i < n; i++) {
-    const a = i * 2;
-    index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
-  }
+  const last = rings[rings.length - 1];
   const center = position.length / 3;
-  position.push(0, 1, 0);
-  normal.push(0, 1, 0);
-  cap.push(1);
-  hollow.push(1);
-  for (let i = 0; i <= n; i++) {
-    const [x, z] = loop[i % n];
-    position.push(x, 1, z);
-    normal.push(0, 1, 0);
-    cap.push(2);
-    hollow.push(1);
+  vertex(0, 1, 0, [-slant / 2, 1, 0], 1, 1, peak);
+  for (let i = 0; i <= count; i++) {
+    const [x, z] = loop[i % count], [a, b] = out[i % count], rise = slant ? 0 : Math.max(0, peak - last.up);
+    vertex(x * last.scale, 1, z * last.scale, slant ? [-slant / 2, 1, 0] : [a * rise, 1, b * rise], 2, 1, upOf(last, x));
   }
-  for (let i = 0; i < n; i++) index.push(center, center + 2 + i, center + 1 + i);
+  for (let i = 0; i < count; i++) index.push(center, center + 2 + i, center + 1 + i);
   const g = new T.InstancedBufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(position, 3));
   g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
   g.setAttribute('cap', new T.Float32BufferAttribute(cap, 1));
   g.setAttribute('hol', new T.Float32BufferAttribute(hollow, 1));
+  g.setAttribute('up', new T.Float32BufferAttribute(lift, 1));
   g.setIndex(index);
   return g;
 }
 
-const VERTEX = `attribute vec4 iPlace; attribute vec3 iColor; attribute vec4 iRun, iState; attribute float cap, hol;
+const VERTEX = `attribute vec4 iPlace; attribute vec3 iColor; attribute vec4 iRun, iState; attribute float cap, hol, up;
   varying vec3 vC, vN, vV; varying vec4 vR, vS; varying vec2 vPos; varying float vCap, vHol, vY, vH;
-  void main(){ vC=iColor; vR=iRun; vS=iState; vPos=position.xz; vCap=cap; vHol=hol; vN=normal; vH=iPlace.w; vY=position.y*vH;
+  void main(){ vC=iColor; vR=iRun; vS=iState; vPos=position.xz; vCap=cap; vHol=hol; vN=normal; vH=iPlace.w; vY=clamp(position.y*vH+up*iPlace.z,0.0,vH);
     vec3 p=vec3(position.x*iPlace.z,vY,position.z*iPlace.z)+vec3(iPlace.x,0.0,iPlace.y); vV=cameraPosition-p;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); if(vH<0.05) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 
-const HEAD = `uniform float uLight, uEdgeMix, uLine; uniform vec3 uPaper;
+const HEAD = `uniform float uLight, uEdgeMix, uLine, uFacet; uniform vec3 uPaper;
   varying vec3 vC, vN, vV; varying vec4 vR, vS; varying vec2 vPos; varying float vCap, vHol, vY, vH;
   const float FL=${BLOCK_HEIGHT.toFixed(1)};
   float ln(float d, float w){ return 1.0-smoothstep(w-0.6,w+0.6,d); }
@@ -138,7 +162,10 @@ const SOLID = `
     col=mix(col,edge,uEdgeMix*max(rim,foot));
     col=mix(col,uPaper,vS.z*0.80);`;
 
-const fragment = (glass: boolean) => `${HEAD}${glass ? GLASS : SOLID}
+const FACETS = `
+    if(uFacet>0.5){ if(roof) col*=0.52+0.74*clamp(dot(n,normalize(vec3(-0.62,0.70,0.36))),0.0,1.0); else if(n.y>0.2) col=mix(col,white,0.30*n.y); }`;
+
+const fragment = (glass: boolean) => `${HEAD}${glass ? GLASS : SOLID}${FACETS}
     gl_FragColor=vec4(col,a);
     #include <colorspace_fragment>
   }`;
@@ -153,7 +180,7 @@ function each(T: TowerThree, g: TowerGeometry, name: string, values: number[], s
 export type TowerSkin = typeof PLAIN_SKIN;
 
 export function circuitTowers(T: TowerThree, items: CircuitTower[], { glass, light, paper, skin = PLAIN_SKIN }: { glass: boolean; light: boolean; paper: string; skin?: TowerSkin }): TowerMesh {
-  const g = towerShape(T, items[0].level);
+  const g = towerShape(T, items[0].level, skin);
   each(T, g, 'iPlace', items.flatMap((s) => [s.x, s.z, s.r, s.h]), 4);
   each(T, g, 'iColor', items.flatMap((s) => [s.color.r, s.color.g, s.color.b]), 3);
   each(T, g, 'iRun', items.flatMap(runOf), 4);
@@ -162,7 +189,7 @@ export function circuitTowers(T: TowerThree, items: CircuitTower[], { glass, lig
   const mesh = new T.Mesh(g, new T.ShaderMaterial({
     uniforms: {
       uLight: { value: light ? 1 : 0 }, uPaper: { value: new T.Color(paper) },
-      uEdgeMix: { value: skin.towerEdgeMix }, uLine: { value: skin.towerLine },
+      uEdgeMix: { value: skin.towerEdgeMix }, uLine: { value: skin.towerLine }, uFacet: { value: skin.roof === 'flat' ? 0 : 1 },
     },
     vertexShader: VERTEX, fragmentShader: fragment(glass),
     transparent: glass, depthWrite: !glass, side: glass ? T.DoubleSide : T.FrontSide,
