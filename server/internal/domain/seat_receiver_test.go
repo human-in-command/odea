@@ -26,13 +26,14 @@ func TestOpenSeatsForListsOnlySeatsOpenToTheAudience(t *testing.T) {
 		{Key: "billing", Name: "Billing", OpensThreads: &SeatThreadOpening{OnRequestOf: []SeatThreadRequester{SeatThreadForOutside}}},
 		{Key: "agents", Name: "Agents", OpensThreads: &SeatThreadOpening{OnRequestOf: []SeatThreadRequester{SeatThreadForOwnerAgents}}},
 		{Key: "closed", Name: "Closed"},
+		{Key: "top", Name: "Top"},
 	}}
-	outside := OpenSeatsFor(9, "Support", plan, PlanPartyOutside)
-	if len(outside) != 1 || outside[0].Address != "crew:9/billing" || outside[0].CrewName != "Support" {
+	outside := OpenSeatsFor(9, "Support", "Keep the desk", plan, PlanPartyOutside)
+	if len(outside) != 1 || outside[0].Address != "crew:9/billing" || outside[0].CrewName != "Support" || outside[0].StructurePurpose != "" {
 		t.Fatalf("outside listing = %+v, want only crew:9/billing", outside)
 	}
-	agents := OpenSeatsFor(9, "Support", plan, PlanPartyOwnerAgents)
-	if len(agents) != 1 || agents[0].Seat != "agents" {
-		t.Fatalf("owner agents listing = %+v, want only the agents seat", agents)
+	agents := OpenSeatsFor(9, "Support", "Keep the desk", plan, PlanPartyOwnerAgents)
+	if len(agents) != 2 || agents[0].Seat != "agents" || agents[1].Seat != "top" || agents[0].StructurePurpose != "Keep the desk" {
+		t.Fatalf("owner agents listing = %+v, want the agents seat and the top seat", agents)
 	}
 }
