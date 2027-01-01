@@ -23,16 +23,16 @@ func TestAnAgreementIsRemindedThenMovesUp(t *testing.T) {
 	asleep := waitSession(20, "office")
 	asleep.CanAnswer = false
 	full := []CrewSession{waitSession(10, "billing"), waitSession(20, "office"), waitSession(30, "lead")}
-	reminded := pendingWait("office", waitStart)
-	reminded.RemindedAt = waitStart.Add(2 * time.Hour)
+	reminded := pendingWait("office", seatWaitStart)
+	reminded.RemindedAt = seatWaitStart.Add(2 * time.Hour)
 	paused := reminded
 	paused.IsOnHold = true
 	answered := reminded
 	answered.Agreement.State = CrewAgreementAccepted
 	atOwner := reminded
 	atOwner.Agreement.Approver = owner
-	lowered := pendingWait("billing", waitStart)
-	lowered.RemindedAt, lowered.Agreement.Asker = waitStart.Add(2*time.Hour), waitRequester(20, "office")
+	lowered := pendingWait("billing", seatWaitStart)
+	lowered.RemindedAt, lowered.Agreement.Asker = seatWaitStart.Add(2*time.Hour), waitRequester(20, "office")
 	for _, tc := range []struct {
 		name     string
 		wait     AgreementWait
@@ -42,18 +42,18 @@ func TestAnAgreementIsRemindedThenMovesUp(t *testing.T) {
 		approver CrewMember
 		tell     []int64
 	}{
-		{"before the delay", pendingWait("office", waitStart), full, time.Hour, SeatWaitNothing, office, nil},
-		{"a reminder", pendingWait("office", waitStart), full, 2 * time.Hour, SeatWaitRemind, office, []int64{20}},
+		{"before the delay", pendingWait("office", seatWaitStart), full, time.Hour, SeatWaitNothing, office, nil},
+		{"a reminder", pendingWait("office", seatWaitStart), full, 2 * time.Hour, SeatWaitRemind, office, []int64{20}},
 		{"the seat above", reminded, full, 4 * time.Hour, SeatWaitMoveUp, lead, []int64{30}},
 		{"the owner when nobody is above", reminded, full[:2], 4 * time.Hour, SeatWaitMoveUp, owner, nil},
-		{"at once when nobody of the seat is awake", pendingWait("office", waitStart), []CrewSession{asleep, full[2]}, time.Minute, SeatWaitMoveUp, lead, []int64{30}},
-		{"the colleague of a session that ended", pendingWait("office", waitStart), []CrewSession{waitSession(21, "office"), full[2]}, time.Minute, SeatWaitNothing, office, []int64{21}},
+		{"at once when nobody of the seat is awake", pendingWait("office", seatWaitStart), []CrewSession{asleep, full[2]}, time.Minute, SeatWaitMoveUp, lead, []int64{30}},
+		{"the colleague of a session that ended", pendingWait("office", seatWaitStart), []CrewSession{waitSession(21, "office"), full[2]}, time.Minute, SeatWaitNothing, office, []int64{21}},
 		{"above the seat that asked", lowered, full, 4 * time.Hour, SeatWaitMoveUp, lead, []int64{30}},
 		{"a paused crew", paused, full, 9 * time.Hour, SeatWaitNothing, office, nil},
 		{"already answered", answered, full, 9 * time.Hour, SeatWaitNothing, office, nil},
 		{"already at the owner", atOwner, full, 9 * time.Hour, SeatWaitNothing, owner, nil},
 	} {
-		got := CrewWork{Situation: waitSituation(tc.sessions...)}.FollowAgreement(tc.wait, waitStart.Add(tc.after))
+		got := CrewWork{Situation: waitSituation(tc.sessions...)}.FollowAgreement(tc.wait, seatWaitStart.Add(tc.after))
 		if got.Step != tc.step || got.Approver != tc.approver || !slices.Equal(got.Tell, tc.tell) {
 			t.Errorf("%s: %+v, want %s to %+v, telling %v", tc.name, got, tc.step, tc.approver, tc.tell)
 		}

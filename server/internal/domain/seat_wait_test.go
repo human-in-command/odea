@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-var waitStart = time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+var seatWaitStart = time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
 
 func waitPlan() StructurePlan {
 	seat := func(key, above SeatKey) Seat {
@@ -29,12 +29,12 @@ func waitRequester(lineage int64, seat SeatKey) CrewMember {
 
 func TestASeatIsRemindedAfterItsDelayThenItsRequestMovesUp(t *testing.T) {
 	t.Parallel()
-	hour := func(hours float64) time.Time { return waitStart.Add(time.Duration(hours * float64(time.Hour))) }
-	asked := SeatWait{Seat: "billing", AskedAt: waitStart}
-	reminded := SeatWait{Seat: "billing", AskedAt: waitStart, RemindedAt: hour(2)}
-	announced := SeatWait{Seat: "billing", AskedAt: waitStart, AnnouncedUntil: hour(5)}
-	announcedLate := SeatWait{Seat: "billing", AskedAt: waitStart, RemindedAt: hour(2), AnnouncedUntil: hour(3)}
-	resumed := SeatWait{Seat: "billing", AskedAt: waitStart, RemindedAt: hour(2), ResumedAt: hour(9)}
+	hour := func(hours float64) time.Time { return seatWaitStart.Add(time.Duration(hours * float64(time.Hour))) }
+	asked := SeatWait{Seat: "billing", AskedAt: seatWaitStart}
+	reminded := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: hour(2)}
+	announced := SeatWait{Seat: "billing", AskedAt: seatWaitStart, AnnouncedUntil: hour(5)}
+	announcedLate := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: hour(2), AnnouncedUntil: hour(3)}
+	resumed := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: hour(2), ResumedAt: hour(9)}
 	held := reminded
 	held.IsOnHold = true
 	already := reminded
@@ -69,7 +69,7 @@ func TestASeatIsRemindedAfterItsDelayThenItsRequestMovesUp(t *testing.T) {
 
 func TestARequestGoesToTheFirstHeldSeatAbove(t *testing.T) {
 	t.Parallel()
-	wait := SeatWait{Seat: "billing", AskedAt: waitStart}
+	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart}
 	holder, outside := waitSession(10, "billing"), CrewMember{Party: PlanPartyOutside, Lineage: 90}
 	for _, tc := range []struct {
 		name      string
@@ -107,7 +107,7 @@ func TestARequestGoesToTheFirstHeldSeatAbove(t *testing.T) {
 
 func TestAnEndedSessionLeavesItsRequestToTheColleagueWithTheFewest(t *testing.T) {
 	t.Parallel()
-	wait := SeatWait{Seat: "billing", AskedAt: waitStart}
+	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart}
 	asleep := waitSession(12, "billing")
 	asleep.CanAnswer = false
 	crew := waitSituation(waitSession(10, "billing"), waitSession(11, "billing"), asleep, waitSession(13, "billing"), waitSession(20, "office"))
@@ -135,7 +135,7 @@ func TestAnEndedSessionLeavesItsRequestToTheColleagueWithTheFewest(t *testing.T)
 
 func TestAFreedSessionKeepsItsRequestWhenNobodyCanTakeIt(t *testing.T) {
 	t.Parallel()
-	wait := SeatWait{Seat: "billing", AskedAt: waitStart}
+	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart}
 	alone := waitSituation(waitSession(10, "billing"))
 	if got := alone.ReceiverWhenSessionLeaves(wait, 10, RequestMoveSeatFreed, CrewMember{}, nil); got != (RequestReceiver{CrewMember: waitRequester(10, "billing")}) {
 		t.Errorf("a freed session that still runs: %+v, want it to keep the request", got)
@@ -151,8 +151,8 @@ func TestAFreedSessionKeepsItsRequestWhenNobodyCanTakeIt(t *testing.T) {
 
 func TestAPassedRequestCountsAgainForWhoeverReceivesIt(t *testing.T) {
 	t.Parallel()
-	later := waitStart.Add(4 * time.Hour)
-	wait := SeatWait{Seat: "billing", AskedAt: waitStart, RemindedAt: waitStart.Add(2 * time.Hour)}
+	later := seatWaitStart.Add(4 * time.Hour)
+	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: seatWaitStart.Add(2 * time.Hour)}
 	above := wait.PassedTo(RequestReceiver{CrewMember: waitRequester(20, "office")}, later)
 	if above.Seat != "office" || !above.AskedAt.Equal(later) || !above.RemindedAt.IsZero() || !slices.Equal(above.LeftSeats, []SeatKey{"billing"}) {
 		t.Errorf("moved up: %+v", above)
@@ -165,13 +165,13 @@ func TestAPassedRequestCountsAgainForWhoeverReceivesIt(t *testing.T) {
 
 func TestADurationIsAnnouncedOnceWhoeverHoldsTheRequest(t *testing.T) {
 	t.Parallel()
-	wait := SeatWait{Seat: "billing", AskedAt: waitStart}
+	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart}
 	if refusal := wait.CheckAnnouncement(10); refusal != nil {
 		t.Fatalf("the first duration is refused: %+v", refusal)
 	}
-	wait.HasAnnounced, wait.AnnouncedUntil = true, waitStart.Add(time.Hour)
+	wait.HasAnnounced, wait.AnnouncedUntil = true, seatWaitStart.Add(time.Hour)
 	for _, receiver := range []CrewMember{waitRequester(11, "billing"), waitRequester(20, "office")} {
-		passed := wait.PassedTo(RequestReceiver{CrewMember: receiver}, waitStart)
+		passed := wait.PassedTo(RequestReceiver{CrewMember: receiver}, seatWaitStart)
 		if passed.CheckAnnouncement(10) == nil || !passed.AnnouncedUntil.IsZero() {
 			t.Errorf("passed to the seat %s, a second duration is allowed: %+v", receiver.Seat, passed)
 		}
@@ -182,8 +182,8 @@ func TestTheSeatThatAskedIsAStepOfTheWayUp(t *testing.T) {
 	t.Parallel()
 	crew := waitSituation(waitSession(10, "billing"), waitSession(11, "billing"), waitSession(20, "office"), waitSession(30, "lead"))
 	requester := waitRequester(20, "office")
-	hour := func(hours int) time.Time { return waitStart.Add(time.Duration(hours) * time.Hour) }
-	wait := SeatWait{Seat: "billing", AskedAt: waitStart, RemindedAt: hour(2)}
+	hour := func(hours int) time.Time { return seatWaitStart.Add(time.Duration(hours) * time.Hour) }
+	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: hour(2)}
 	back := wait.PassedTo(crew.ReceiverAbove(wait, requester, nil), hour(4))
 	if back.Seat != "office" || !back.RemindedAt.Equal(hour(4)) || crew.Plan.NextWaitStep(back, hour(5)) != SeatWaitNothing {
 		t.Fatalf("back to the seat that asked: %+v", back)
