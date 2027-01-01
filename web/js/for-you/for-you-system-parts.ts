@@ -10,15 +10,21 @@ import type { StructureRequestCard } from './for-you-structure-request-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
 
-function changeNodes(card: StructureRequestCard): Node {
+function changeDetail(card: StructureRequestCard): Node | null {
+  const rows = requestRows(card);
+  if (!rows.length) return null;
   const table = h('table', { class: 'pt-structure-table' },
     h('thead', {}, h('tr', {}, ...['what', 'before', 'after'].map((column) => h('th', { text: tp(`structures.req_column_${column}`) })))),
-    h('tbody', {}, ...requestRows(card).map((row) => h('tr', {},
+    h('tbody', {}, ...rows.map((row) => h('tr', {},
       h('td', { text: row.label }), h('td', { text: row.before }), h('td', { text: row.after })))));
+  return h('details', { class: 'pt-sys-details' }, h('summary', { text: tp('structures.req_detail') }),
+    card.plans && plansMissing(card) ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') }) : null, table);
+}
+
+function changeNodes(card: StructureRequestCard): Node {
   return h('div', { class: 'pt-structure' },
     h('p', { class: 'pt-structure-why' }, h('b', { text: tp('structures.req_why') }), h('span', { text: card.reason })),
-    h('details', { class: 'pt-sys-details' }, h('summary', { text: tp('structures.req_detail') }),
-      card.plans && plansMissing(card) ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') }) : null, table));
+    changeDetail(card));
 }
 
 function extraNodes(view: SystemView): Node | null {

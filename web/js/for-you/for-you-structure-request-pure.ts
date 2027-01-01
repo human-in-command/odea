@@ -187,6 +187,7 @@ function changeRows(card: StructureRequestCard, change: StructureDifferenceJSON)
 }
 
 export function requestRows(card: StructureRequestCard): ChangeRow[] {
+  if (card.gesture === 'archive') return [];
   const rows = plansMissing(card) ? [] : (card.comparison.changes || []).flatMap((change) => changeRows(card, change));
   const modes = modeNames(card);
   if (modes) rows.push({ label: tp('structures.req_mode_label'), ...modes });
