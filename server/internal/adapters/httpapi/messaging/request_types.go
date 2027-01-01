@@ -108,7 +108,6 @@ type uiInviteBody struct {
 	_       struct{} `api:"name=UiInvitationBody"`
 	Agent   string   `json:"agent" api:"required,max=200,min=1"`
 	History *bool    `json:"history" api:"nonnull,default=true"`
-	Reason  string   `json:"reason" api:"hidden"`
 }
 
 type participantRemovalBody struct {
