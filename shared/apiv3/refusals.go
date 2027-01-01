@@ -249,6 +249,7 @@ const (
 	CodeDocumentArchived            RefusalCode = "document_archived"
 	CodeDocumentAttachment          RefusalCode = "document_attachment"
 	CodeDocumentNotPinned           RefusalCode = "document_not_pinned"
+	CodeNewerVersionReady           RefusalCode = "newer_version_ready"
 	CodeBlockArchived               RefusalCode = "block_archived"
 	CodeBlockDecided                RefusalCode = "block_decided"
 	CodePanelTaken                  RefusalCode = "panel_taken"
