@@ -76,17 +76,17 @@ func HandoffNoteReminderDueAt(_, now time.Time) time.Time {
 	return now.Add(HandoffNoteReminderGraceFloor)
 }
 
-func BuildHandoffNoteReminderLine(triggerKind string, dueAt time.Time) string {
+func BuildHandoffNoteReminderLine(sessionCode, sessionRole, triggerKind string, dueAt time.Time) string {
 	var line string
 	switch strings.TrimSpace(triggerKind) {
 	case HandoffTriggerHibernate:
-		line = "Warm hibernation reminder: your turn ended without depositing your handoff note. " +
+		line = sessionCode + " (" + sessionRole + "): handoff note requested, you write it. Warm hibernation reminder: your turn ended without depositing your handoff note. " +
 			"Deposit your handoff note now (odea help handoff-note; then odea handoff-note)"
 	case HandoffTriggerAuto:
-		line = "Auto handoff reminder: your turn ended without depositing your handoff note. " +
+		line = sessionCode + " (" + sessionRole + "): handoff note requested, you write it. Auto handoff reminder: your turn ended without depositing your handoff note. " +
 			"Deposit your handoff note now (odea help handoff-note; then odea handoff-note)"
 	default:
-		line = "Handoff reminder: your turn ended without depositing the requested handoff note. " +
+		line = sessionCode + " (" + sessionRole + "): handoff note requested, you write it. Handoff reminder: your turn ended without depositing the requested handoff note. " +
 			"Deposit your handoff note now (odea help handoff-note; then odea handoff-note)"
 	}
 	if !dueAt.IsZero() {

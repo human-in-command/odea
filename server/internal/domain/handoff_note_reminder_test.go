@@ -147,8 +147,8 @@ func TestBuildHandoffNoteReminderLine(t *testing.T) {
 		"":          "Handoff reminder:",
 		"unknown":   "Handoff reminder:",
 	} {
-		line := BuildHandoffNoteReminderLine(trigger, due)
-		if !strings.HasPrefix(line, prefix) {
+		line := BuildHandoffNoteReminderLine("code", "role", trigger, due)
+		if !strings.Contains(line, prefix) {
 			t.Errorf("trigger %q: line %q lacks prefix %q", trigger, line, prefix)
 		}
 		if !strings.Contains(line, "odea handoff-note") {
@@ -161,7 +161,7 @@ func TestBuildHandoffNoteReminderLine(t *testing.T) {
 			t.Errorf("trigger %q: line exceeds breadcrumb max: %d runes", trigger, utf8.RuneCountInString(line))
 		}
 	}
-	zeroLine := BuildHandoffNoteReminderLine("manual", time.Time{})
+	zeroLine := BuildHandoffNoteReminderLine("code", "role", "manual", time.Time{})
 	if strings.Contains(zeroLine, "before") || !strings.HasSuffix(zeroLine, ".") {
 		t.Fatalf("zero due line = %q, want no deadline clause", zeroLine)
 	}

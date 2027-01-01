@@ -12,7 +12,7 @@ import (
 )
 
 func TestHandoffLineRequestAndBounds(t *testing.T) {
-	line := HandoffLineRequest("operator", 5)
+	line := HandoffLineRequest("code", "role", "operator", 5)
 	if !strings.Contains(line, "odea help handoff-note") {
 		t.Fatalf("expected odea help handoff-note reference, got %q", line)
 	}
@@ -24,7 +24,7 @@ func TestHandoffLineRequestAndBounds(t *testing.T) {
 	}
 
 	longRequester := strings.Repeat("agent-name-", 30)
-	bounded := HandoffLineRequest(longRequester, 10)
+	bounded := HandoffLineRequest("code", "role", longRequester, 10)
 	if n := utf8.RuneCountInString(bounded); n > HandoffBreadcrumbMax {
 		t.Fatalf("bounded line length %d exceeds %d: %q", n, HandoffBreadcrumbMax, bounded)
 	}
@@ -32,7 +32,7 @@ func TestHandoffLineRequestAndBounds(t *testing.T) {
 		t.Fatalf("bounded line lost help reference: %q", bounded)
 	}
 
-	autoLine := HandoffAutoLineRequest(312000, 300000, 5)
+	autoLine := HandoffAutoLineRequest("code", "role", 312000, 300000, 5)
 	if !strings.Contains(autoLine, "312 k") || !strings.Contains(autoLine, "300 k") || !strings.Contains(autoLine, "odea help handoff-note") {
 		t.Fatalf("unexpected auto line: %q", autoLine)
 	}

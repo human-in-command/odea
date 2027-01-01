@@ -115,7 +115,14 @@ func (s *Service) claimAndSendHandoffNoteReminder(ctx context.Context, reminderR
 		return false, nil
 	}
 	graceDueAt := domain.HandoffNoteReminderDueAt(*h.DueAt, now)
-	line := domain.BuildHandoffNoteReminderLine(h.TriggerKind, graceDueAt)
+	role := ""
+	code := ""
+	sess, err2 := s.sessions.GetSessionByID(ctx, h.SessionID)
+	if err2 == nil {
+		code = sess.Code
+		role = sess.Role
+	}
+	line := domain.BuildHandoffNoteReminderLine(code, role, h.TriggerKind, graceDueAt)
 	claimed := false
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
