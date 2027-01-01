@@ -379,6 +379,9 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	if tag.RowsAffected() == 0 {
 		return false, 0, nil
 	}
+	if err := settleSessionWakes(ctx, query, r.crypto, sessionID); err != nil {
+		return false, 0, err
+	}
 
 	var receiptUpto int64
 	if briefMessageID > 0 {

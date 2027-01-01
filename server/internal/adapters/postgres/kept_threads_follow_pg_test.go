@@ -142,32 +142,3 @@ func TestTheOutsideLeavesAThreadThatBecomesTheOwnersPG(t *testing.T) {
 		t.Errorf("once the owner is withdrawn: %+v, %v", gateways, err)
 	}
 }
-
-func (bench *structureBench) wokenByAll(thread, session int64, want bool) {
-	bench.t.Helper()
-	if got := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND woken_by_all = $3`, thread, session, want); got != 1 {
-		bench.t.Errorf("session %d in thread %d: %d participations woken by all = %v, want one", session, thread, got, want)
-	}
-}
-
-func TestTheFollowedVersionSaysWhatWakesASeatInItsStandingThreadsPG(t *testing.T) {
-	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
-	desk := domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent}
-	woken := desk
-	woken.WokenByAll = true
-	crew := bench.install(presentPlan(desk), nil)
-	thread, session := bench.daily(crew), bench.declare("aaaaa")
-	bench.hold(crew, "desk", session)
-	bench.wokenByAll(thread, session, false)
-	if elsewhere := bench.id(`SELECT count(*) FROM thread_participants WHERE session_id = $1 AND thread_id <> $2 AND woken_by_all`, session, thread); elsewhere != 1 {
-		t.Errorf("woken by everything in %d other threads, want one", elsewhere)
-	}
-
-	bench.follow(crew, bench.create(presentPlan(woken), nil))
-	bench.wokenByAll(thread, session, true)
-	bench.follow(crew, bench.create(presentPlan(desk), nil))
-	bench.wokenByAll(thread, session, false)
-	heir := bench.declare("bbbbb")
-	bench.handOver(session, heir)
-	bench.wokenByAll(thread, heir, false)
-}

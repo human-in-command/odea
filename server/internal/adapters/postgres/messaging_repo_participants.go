@@ -38,7 +38,10 @@ func (r *MessagingRepo) AddParticipant(ctx context.Context, p domain.ThreadParti
 		return domain.ThreadParticipant{}, false, fmt.Errorf("add participant to thread %d: %w", p.ThreadID, err)
 	}
 	out.JoinedAt = joined
-	return out, true, nil
+	if out.SessionID == nil {
+		return out, true, nil
+	}
+	return out, true, settleSessionWakes(ctx, q, r.crypto, *out.SessionID)
 }
 
 func (r *MessagingRepo) GetThreadMaxMessageID(ctx context.Context, threadID int64) (int64, error) {

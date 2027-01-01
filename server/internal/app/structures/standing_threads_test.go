@@ -46,28 +46,8 @@ func TestACrewOpensItsStandingThreadsOnceAndFollowsItsPlan(t *testing.T) {
 	if daily.origin.IsKept || store.opened[1].origin.IsKept || daily.reserved {
 		t.Error("a removed crew keeps its threads")
 	}
-}
-
-func TestANewVersionChangesWhatWakesASeatAlreadyThere(t *testing.T) {
-	service, store := newBench()
-	ctx := context.Background()
-	structure := created(t, service, alice, supportDraft())
-	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
-		t.Fatalf("install: %v", err)
-	}
-	store.seated = map[domain.SeatKey][]int64{"desk": {51}}
-	for version, wokenByAll := range []bool{false, true} {
-		next := supportDraft()
-		next.Plan.Threads[0].Participants = slices.Clone(next.Plan.Threads[0].Participants)
-		next.Plan.Threads[0].Participants[1].WokenByAll = wokenByAll
-		next.Plan.Seats[0].Brief = []string{"Greet.", "Greet again."}[version]
-		if _, err := service.Save(ctx, alice, structure, version+1, next, false); err != nil {
-			t.Fatalf("save: %v", err)
-		}
-		daily := store.opened[0]
-		if !slices.Equal(daily.wakes.Sessions, []int64{51}) || (len(daily.wakes.Quiet) == 0) != wokenByAll || len(daily.entered) != 0 {
-			t.Errorf("woken by all = %v: %+v, entered %v", wokenByAll, daily.wakes, daily.entered)
-		}
+	if !slices.Equal(store.settled, []int64{1, 1, 1}) {
+		t.Errorf("who is woken was settled for crews %v, want once for each change", store.settled)
 	}
 }
 

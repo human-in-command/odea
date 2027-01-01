@@ -95,7 +95,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		}
 		accepted++
 	}
-	return accepted, nil
+	return accepted, settleSessionWakes(ctx, q, r.crypto, sessionID)
 }
 
 func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason apiv3.SessionEndReason, now time.Time) (domain.SessionDetail, error) {

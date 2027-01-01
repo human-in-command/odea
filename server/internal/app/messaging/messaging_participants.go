@@ -395,9 +395,6 @@ func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, 
 		return domain.ThreadParticipant{}, false, th, err
 	}
 	if wasAdded {
-		if err := s.settleEntrantWake(txCtx, th.ID, target.ownerUserID, target.sessionID); err != nil {
-			return domain.ThreadParticipant{}, false, th, err
-		}
 		if target.sessionID != nil && domain.ShouldAdvanceEntryReceipt(*target.sessionID, wasAdded, alreadyParticipant) {
 			if err := s.seedSessionEntryThreadReceipt(txCtx, *target.sessionID, th.ID, now); err != nil {
 				return domain.ThreadParticipant{}, false, th, err
