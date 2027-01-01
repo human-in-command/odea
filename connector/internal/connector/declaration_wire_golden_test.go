@@ -72,6 +72,7 @@ func wireDeclaration() *DeclarationBodyPayload {
 		},
 		Installations:          []DeclarationInstallation{full, bare},
 		LocalAllowedGlobalMCPs: &[]string{},
+		Linger:                 apiv3.LingerInactive,
 	}
 }
 

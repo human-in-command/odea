@@ -127,6 +127,7 @@ func (h *Handler) buildMachineOverviewJSON(
 	if mine {
 		out.Scopes = declaredScopes(machDecl)
 	}
+	out.Linger = declaredLinger(machDecl)
 	if !mine {
 		owner := mr.OwnerLogin
 		out.Owner = &owner
@@ -142,6 +143,13 @@ func declaredScopes(machDecl *apiv3.Capabilities) *apiv3.MachineScopes {
 		return nil
 	}
 	return machDecl.Scopes
+}
+
+func declaredLinger(machDecl *apiv3.Capabilities) apiv3.LingerState {
+	if machDecl == nil {
+		return ""
+	}
+	return domain.NormalizeLingerState(machDecl.Linger)
 }
 
 func buildMachineInstallationsAndRepos(

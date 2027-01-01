@@ -26,6 +26,13 @@ func TestDecodeCapabilitiesReadsScopes(t *testing.T) {
 	}
 }
 
+func TestDecodeCapabilitiesReadsLinger(t *testing.T) {
+	caps, unknown := apiv3.DecodeCapabilities([]byte(`{"linger":"inactive"}`))
+	if unknown != 0 || caps.Linger != apiv3.LingerInactive {
+		t.Fatalf("caps = %+v, unknown = %d; want linger read", caps, unknown)
+	}
+}
+
 func TestReadAccountMachine(t *testing.T) {
 	t.Parallel()
 	if _, ok := ReadAccountMachine([]byte(`"x"`)); ok {

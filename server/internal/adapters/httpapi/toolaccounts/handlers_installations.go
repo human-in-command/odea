@@ -71,14 +71,19 @@ type connectorInstallationsBody struct {
 	System                 map[string]json.RawMessage `json:"system" api:"null"`
 	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps" api:"null"`
 	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"null"`
+	Linger                 *apiv3.LingerState         `json:"linger" api:"null"`
 	Installations          []rawInstallation          `json:"installations" api:"required,max=20"`
 }
 
 // machineDeclaration is nil when the body says nothing about the machine itself.
 func machineDeclaration(body connectorInstallationsBody, localAllowedGlobalMCPs *[]string, now time.Time) *toolaccountsapp.MachineDeclaration {
 	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
+	var linger apiv3.LingerState
+	if body.Linger != nil {
+		linger = domain.NormalizeLingerState(*body.Linger)
+	}
 	if !hasContract && len(body.Connector) == 0 && len(body.Machine) == 0 && len(body.Roots) == 0 &&
-		len(body.Inventory) == 0 && len(body.System) == 0 && localAllowedGlobalMCPs == nil && body.Scopes == nil {
+		len(body.Inventory) == 0 && len(body.System) == 0 && localAllowedGlobalMCPs == nil && body.Scopes == nil && linger == "" {
 		return nil
 	}
 	var contractRaw json.RawMessage
@@ -93,6 +98,7 @@ func machineDeclaration(body connectorInstallationsBody, localAllowedGlobalMCPs 
 		Inventory:              body.Inventory,
 		LocalAllowedGlobalMCPs: localAllowedGlobalMCPs,
 		Scopes:                 domain.NormalizeMachineScopes(body.Scopes),
+		Linger:                 linger,
 	}
 	mergeMachineDeclarationCaps(&machCaps, body.Machine)
 	capsBytes, _ := json.Marshal(machCaps)

@@ -315,6 +315,7 @@ type MachineOverview struct {
 	// Scopes: the systemd scopes no living session owns, on the caller's own
 	// machines only.
 	Scopes *MachineScopes `json:"scopes,omitempty"`
+	Linger LingerState    `json:"linger,omitempty"`
 	Load   *MachineLoad   `json:"load,omitempty"`
 
 	PendingProjectCommands int `json:"pending_project_commands,omitempty"`
