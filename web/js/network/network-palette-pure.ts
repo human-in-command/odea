@@ -1,8 +1,8 @@
 import { SLOT_COLORS } from '../core/tints-pure.ts';
 
 export const SCENE_FOLD = Object.freeze({
-  fond: '#03050b', brume: '0.0011',
-  'aurore-1': 'rgba(96,110,255,.17)', 'aurore-2': 'rgba(40,190,255,.10)', 'aurore-3': 'rgba(60,70,220,.11)',
+  fond: '#050b20', brume: '0.0011',
+  'aurore-1': 'rgba(80,120,255,.30)', 'aurore-2': 'rgba(40,190,255,.18)', 'aurore-3': 'rgba(70,80,240,.22)',
   'depot-0': '#78a6fd', 'depot-1': '#b88dfe', 'depot-2': '#ff6ea7', 'depot-3': '#189d0a', 'depot-4': '#09bae1',
   'depot-5': '#aed5ff', 'depot-6': '#55c44b', 'depot-7': '#2d84ff', 'depot-8': '#8273ff', 'depot-9': '#e875e0',
   'depot-10': '#fe7a6c', 'depot-11': '#03997e', 'depot-12': '#79eac2', 'depot-13': '#ecbcff', 'depot-14': '#ffbdc0',
@@ -74,6 +74,13 @@ export function buildScenePalette(readSceneVar: (key: string) => string, readMut
     },
   };
 }
+
+export const VIEW_LIGHTS = {
+  dark: { key: '#fff1d6', rim: '#d8e6ff', sky: '#dfe6f5', floor: '#26221b' },
+  light: { key: '#fff1d6', rim: '#d8e6ff', sky: '#fbf8f0', floor: '#8f887c' },
+};
+
+export const PLAIN_SKIN = { towerEdge: '#ffffff', towerEdgeMix: 0, towerShade: '#000000', towerShadeMix: 0 };
 
 export const EDITORIAL_METAL_DEFAULTS = Object.freeze({
   goldDark: 0xe6c373,

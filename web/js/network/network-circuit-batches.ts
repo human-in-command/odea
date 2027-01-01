@@ -107,7 +107,7 @@ function drawCircuit(
     let objects = had?.objects;
     if (had?.sig !== sig) {
       if (had) discard(scene, had);
-      objects = (items.length ? [circuitTowers(V.THREE as unknown as Parameters<typeof circuitTowers>[0], items, { glass: items[0].glass, light: P.clair, paper })] : []) as unknown as Lot['objects'];
+      objects = (items.length ? [circuitTowers(V.THREE as unknown as Parameters<typeof circuitTowers>[0], items, { glass: items[0].glass, light: P.clair, paper, skin: P.finish })] : []) as unknown as Lot['objects'];
       for (const o of objects!) scene.add(o);
       g.columnLots!.set(kind, { sig, objects });
     }

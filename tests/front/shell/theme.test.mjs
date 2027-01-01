@@ -746,6 +746,25 @@ cas('3D scene Editorial repository palette: 20 distinct tones, >= 4.5:1 contrast
   }
 });
 
+const { viewFinish } = await import(STATIC + 'js/network/network-view-finish-pure.ts');
+
+cas('3D view finish: each palette but Editorial has its own, and repaints neither gold nor white', () => {
+  for (const theme of ['sombre', 'clair']) {
+    const finishOf = (palette) => {
+      const own = jetonsDe(new RegExp(`^:root\\[data-theme="${theme}"\\]\\[data-palette="${palette}"\\]$`));
+      for (const name of Object.keys(own).filter((k) => k.startsWith('view-'))) {
+        assert.ok(!/human|gold|message|white/.test(name), `${palette} ${name}`);
+      }
+      return JSON.stringify(viewFinish((name) => own[name.slice(2)] || '', theme === 'clair'));
+    };
+    const plain = JSON.stringify(viewFinish(() => '', theme === 'clair'));
+    const seen = ['sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne'].map(finishOf);
+    assert.equal(new Set(seen).size, seen.length, theme);
+    assert.ok(!seen.includes(plain), theme);
+    assert.equal(finishOf('editorial'), plain, theme);
+  }
+});
+
 cas('no project wears gold, which is the human\'s, and no two projects look alike, in any palette', () => {
   for (const [name, tokens] of TOUTES_PALETTES) {
     const repos = T.SLOT_COLORS.map((_, i) => hex6(tokens[`scene-depot-${i}`]));

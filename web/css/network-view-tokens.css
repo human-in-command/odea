@@ -61,3 +61,177 @@
   --partition-grid: rgba(16, 20, 24, 0.1);
   --partition-alone: rgba(60, 80, 130, 0.07);
 }
+:root[data-theme="sombre"][data-palette="sideral"] {
+  --view-finish-rough: 0.8;
+  --view-finish-glow: 2.4;
+  --view-finish-env: 1.2;
+  --view-ground-fill: 1.4;
+  --view-ground-rim: 0.8;
+  --view-tower-edge-mix: 0.7;
+  --view-tower-edge: #a9c8ff;
+  --view-cross: #b9ccff;
+  --view-light-rim: #7fa6ff;
+  --view-light-sky: #c9d8ff;
+  --view-light-floor: #0e1640;
+  --view-project-name-bg: rgba(8, 16, 48, .9);
+}
+:root[data-theme="sombre"][data-palette="emeraude"] {
+  --view-finish-rough: 0.35;
+  --view-finish-metal: 0.55;
+  --view-finish-env: 1.8;
+  --view-finish-glow: 1.3;
+  --view-ground-fill: 2.4;
+  --view-ground-rim: 0.7;
+  --view-tower-edge-mix: 0.75;
+  --view-tower-shade-mix: 0.55;
+  --view-plate-line: 0.8;
+  --view-tower-edge: #9ff5dc;
+  --view-tower-shade: #06382b;
+  --view-cross: #a8e8d6;
+  --view-light-key: #eafff4;
+  --view-light-rim: #7ff0cc;
+  --view-light-sky: #cdf5e6;
+  --view-light-floor: #0a2a20;
+  --view-project-name-bg: rgba(4, 30, 22, .82);
+}
+:root[data-theme="sombre"][data-palette="forge"] {
+  --view-finish-rough: 2.2;
+  --view-finish-env: 1.5;
+  --view-finish-glow: 0.5;
+  --view-track-width: 1.35;
+  --view-ground-fill: 1;
+  --view-ground-rim: 2.6;
+  --view-tower-edge-mix: 0.65;
+  --view-tower-shade-mix: 0.5;
+  --view-plate-line: 1.9;
+  --view-tower-edge: #f0a064;
+  --view-tower-shade: #3a1a0a;
+  --view-cross: #d39a72;
+  --view-light-key: #ffd2a0;
+  --view-light-rim: #ff9a55;
+  --view-light-sky: #f2d5bc;
+  --view-light-floor: #3a1c0c;
+  --view-project-name-bg: rgba(36, 19, 10, .95);
+}
+:root[data-theme="sombre"][data-palette="obsidienne"] {
+  --view-finish-rough: 6;
+  --view-finish-metal: 0.12;
+  --view-finish-env: 0.35;
+  --view-finish-glow: 1.6;
+  --view-track-width: 1.1;
+  --view-ground-fill: 2;
+  --view-ground-rim: 0.35;
+  --view-tower-shade-mix: 0.4;
+  --view-plate-line: 0.6;
+  --view-tower-shade: #1c1630;
+  --view-cross: #9d96b4;
+  --view-light-key: #eee9ff;
+  --view-light-rim: #b6a8e0;
+  --view-light-sky: #d6d2e4;
+  --view-light-floor: #1a1626;
+  --view-project-name-bg: #1d1a28;
+}
+:root[data-theme="sombre"][data-palette="nocturne"] {
+  --view-finish-rough: 3;
+  --view-finish-metal: 0.3;
+  --view-finish-env: 0.6;
+  --view-finish-glow: 1.5;
+  --view-track-width: 0.6;
+  --view-ground-fill: 0.25;
+  --view-ground-rim: 0.5;
+  --view-tower-edge-mix: 0.9;
+  --view-plate-line: 0.55;
+  --view-tower-edge: #e4dcc0;
+  --view-cross: #cfc6a4;
+  --view-light-key: #fff0d0;
+  --view-light-rim: #c9dcb0;
+  --view-light-sky: #e8e4cc;
+  --view-light-floor: #2a2818;
+  --view-project-name-bg: rgba(22, 21, 14, .92);
+}
+:root[data-theme="clair"][data-palette="sideral"] {
+  --view-finish-rough: 0.8;
+  --view-finish-glow: 2.4;
+  --view-finish-env: 1.2;
+  --view-ground-fill: 1.4;
+  --view-ground-rim: 0.8;
+  --view-tower-edge-mix: 0.7;
+  --view-tower-edge: #1f46b8;
+  --view-cross: #4a62a8;
+  --view-light-rim: #9dbbff;
+  --view-light-sky: #e4ecff;
+  --view-light-floor: #7a86b0;
+  --view-project-name-bg: #f7f9ff;
+}
+:root[data-theme="clair"][data-palette="emeraude"] {
+  --view-finish-rough: 0.35;
+  --view-finish-metal: 0.55;
+  --view-finish-env: 1.8;
+  --view-finish-glow: 1.3;
+  --view-ground-fill: 2.4;
+  --view-ground-rim: 0.7;
+  --view-tower-edge-mix: 0.75;
+  --view-tower-shade-mix: 0.55;
+  --view-plate-line: 0.8;
+  --view-tower-edge: #06634e;
+  --view-tower-shade: #0b5c48;
+  --view-cross: #3d7a68;
+  --view-light-rim: #a8ecd6;
+  --view-light-sky: #e8fbf3;
+  --view-light-floor: #6d9486;
+  --view-project-name-bg: #f2fcf7;
+}
+:root[data-theme="clair"][data-palette="forge"] {
+  --view-finish-rough: 2.2;
+  --view-finish-env: 1.5;
+  --view-finish-glow: 0.5;
+  --view-track-width: 1.35;
+  --view-ground-fill: 1;
+  --view-ground-rim: 2.6;
+  --view-tower-edge-mix: 0.65;
+  --view-tower-shade-mix: 0.5;
+  --view-plate-line: 1.9;
+  --view-tower-edge: #7a3008;
+  --view-tower-shade: #6b2d0c;
+  --view-cross: #8a6450;
+  --view-light-key: #ffe2bd;
+  --view-light-rim: #ffb989;
+  --view-light-sky: #fdf0e2;
+  --view-light-floor: #9c755a;
+  --view-project-name-bg: #fdf4ea;
+}
+:root[data-theme="clair"][data-palette="obsidienne"] {
+  --view-finish-rough: 6;
+  --view-finish-metal: 0.12;
+  --view-finish-env: 0.35;
+  --view-finish-glow: 1.6;
+  --view-track-width: 1.1;
+  --view-ground-fill: 2;
+  --view-ground-rim: 0.35;
+  --view-tower-shade-mix: 0.4;
+  --view-plate-line: 0.6;
+  --view-tower-shade: #2c3342;
+  --view-cross: #6b7180;
+  --view-light-key: #f4f5f8;
+  --view-light-rim: #d5d9e2;
+  --view-light-sky: #eef0f4;
+  --view-light-floor: #7e838f;
+  --view-project-name-bg: #eef0f3;
+}
+:root[data-theme="clair"][data-palette="nocturne"] {
+  --view-finish-rough: 3;
+  --view-finish-metal: 0.3;
+  --view-finish-env: 0.6;
+  --view-finish-glow: 1.5;
+  --view-track-width: 0.6;
+  --view-ground-fill: 0.25;
+  --view-ground-rim: 0.5;
+  --view-tower-edge-mix: 0.9;
+  --view-plate-line: 0.55;
+  --view-tower-edge: #503bb8;
+  --view-cross: #7a6aa8;
+  --view-light-rim: #d3c6ff;
+  --view-light-sky: #f3eefc;
+  --view-light-floor: #8d82a8;
+  --view-project-name-bg: #fdfbff;
+}
