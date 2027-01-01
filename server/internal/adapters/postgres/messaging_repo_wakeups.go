@@ -308,12 +308,12 @@ func (r *MessagingRepo) ResolveSessionLineageID(ctx context.Context, sessionID i
 
 func (r *MessagingRepo) FindThreadCrewPlan(ctx context.Context, threadID int64) (domain.CrewThreadOrigin, domain.StructurePlan, bool, bool, error) {
 	var (
-		origin         domain.CrewThreadOrigin
-		kind, key      string
-		seat           string
-		ownerUserID    int64
-		stored, keyID  *string
-		isRemoved      bool
+		origin        domain.CrewThreadOrigin
+		kind, key     string
+		seat          string
+		ownerUserID   int64
+		stored, keyID *string
+		isRemoved     bool
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT ct.thread_id, ct.crew_id, ct.structure_id, c.version_number, ct.plan_object, ct.plan_key,

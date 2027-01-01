@@ -129,7 +129,7 @@ func resolveSelfWakeupRecipients(ctx context.Context, q Querier, threadID, linea
 		  AND s.lineage_id = $2
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'
+		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')
 		  ))
 		ORDER BY s.id ASC
 	`, threadID, lineageID)
@@ -152,9 +152,9 @@ func resolveSeatWakeupRecipients(ctx context.Context, q Querier, threadID, crewI
 			  AND h.ended_at IS NULL
 			  AND a.agent_type <> 'human'
 			  AND (s.ended_at IS NULL OR EXISTS (
-			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
 			  ))
-			ORDER BY h.seat_key, h.held_at ASC, h.id ASC
+			ORDER BY h.seat_key, h.started_at ASC, h.id ASC
 		`, threadID, crewID, seatNames)
 		return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
 	}
@@ -193,9 +193,9 @@ func resolveStandingCrewWakeupRecipients(ctx context.Context, q Querier, threadI
 			  AND h.ended_at IS NULL
 			  AND a.agent_type <> 'human'
 			  AND (s.ended_at IS NULL OR EXISTS (
-			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
 			  ))
-			ORDER BY h.seat_key, h.held_at ASC, h.id ASC
+			ORDER BY h.seat_key, h.started_at ASC, h.id ASC
 		) seated
 		UNION
 		SELECT s.id, COALESCE(s.lineage_id, 0)
@@ -227,7 +227,7 @@ func resolveThreadWakeupRecipients(ctx context.Context, q Querier, threadID int6
 		  AND a.agent_type <> 'human'
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'
+		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')
 		  ))
 		ORDER BY s.id ASC
 	`, threadID)
@@ -249,14 +249,6 @@ func collectWakeupTargets(ctx context.Context, q Querier, query string, args ...
 		targets = append(targets, t)
 	}
 	return targets, rows.Err()
-}
-
-func (r *WorkerRepo) CountWakeupRecipients(ctx context.Context, threadID int64) (int, error) {
-	rec, err := r.ResolveWakeupRecipients(ctx, workerports.WakeupRow{ThreadID: threadID})
-	if err != nil {
-		return 0, err
-	}
-	return len(rec.Targets), nil
 }
 
 func (r *WorkerRepo) MarkWakeupFired(

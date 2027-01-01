@@ -2,17 +2,20 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 )
 
 func quietFeedbackForOthers(ctx context.Context, querier Querier, state domain.DeliverySessionState, items []domain.DeliveryItem, sysMeta map[int64]deliverySystemMeta) error {
 	var (
-		line        []int64
-		lineageID   int64
-		loadedLine  bool
+		line       []int64
+		lineageID  int64
+		loadedLine bool
 	)
 	for i := range items {
 		meta, ok := sysMeta[items[i].MessageID]
@@ -21,8 +24,9 @@ func quietFeedbackForOthers(ctx context.Context, querier Querier, state domain.D
 		}
 		if meta.event == string(domain.EventKindWake) {
 			if !loadedLine {
-				if err := querier.QueryRow(ctx, `SELECT COALESCE(lineage_id, 0) FROM sessions WHERE id = $1`, state.SessionID).Scan(&lineageID); err != nil {
-					lineageID = 0
+				err := querier.QueryRow(ctx, `SELECT COALESCE(lineage_id, 0) FROM sessions WHERE id = $1`, state.SessionID).Scan(&lineageID)
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+					return fmt.Errorf("read lineage of session %d: %w", state.SessionID, err)
 				}
 				loadedLine = true
 			}

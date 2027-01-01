@@ -2,11 +2,12 @@ package apiv3
 
 // ThreadWakeup is one wakeup included in a thread detail response.
 type ThreadWakeup struct {
-	Body               string           `json:"body"`
-	Cadence            string           `json:"cadence"`
-	Days               *string          `json:"days"`
-	EndLabel           string           `json:"end_label"`
-	EndReason          *string          `json:"end_reason"`
+	Body      string  `json:"body"`
+	Cadence   string  `json:"cadence"`
+	Days      *string `json:"days"`
+	EndLabel  string  `json:"end_label"`
+	EndReason *string `json:"end_reason"`
+	// Empty when the wake-up is endless (while the thread is open).
 	EndsAt             string           `json:"ends_at"`
 	FinishedAt         *string          `json:"finished_at"`
 	FinishedLabel      *string          `json:"finished_label"`

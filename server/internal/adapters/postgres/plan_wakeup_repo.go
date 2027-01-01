@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"odea/server/internal/domain"
+	messagingports "odea/server/internal/ports/messaging"
 	structuresports "odea/server/internal/ports/structures"
 )
 
@@ -151,7 +150,7 @@ func (r *CrewRepo) ScheduleTemplateWakeups(ctx context.Context, origin domain.Cr
 	return r.CreatePlanWakeups(ctx, origin, built)
 }
 
-var _ structuresports.PlanWakeupRepository = (*MessagingRepo)(nil)
+var _ messagingports.PlanWakeupRepository = (*MessagingRepo)(nil)
 
 func (r *MessagingRepo) ListActivePlanWakeups(ctx context.Context, threadID int64) ([]domain.ActivePlanWakeup, error) {
 	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).ListActivePlanWakeups(ctx, threadID)
@@ -164,9 +163,3 @@ func (r *MessagingRepo) CreatePlanWakeups(ctx context.Context, origin domain.Cre
 func (r *MessagingRepo) StopPlanWakeups(ctx context.Context, wakeupIDs []int64, reason string, at time.Time) error {
 	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).StopPlanWakeups(ctx, wakeupIDs, reason, at)
 }
-
-func (r *MessagingRepo) StopCrewThreadWakeups(ctx context.Context, threadIDs []int64, reason string, at time.Time) error {
-	return (&CrewRepo{pool: r.pool, crypto: r.crypto}).StopCrewThreadWakeups(ctx, threadIDs, reason, at)
-}
-
-var _ = pgx.ErrNoRows

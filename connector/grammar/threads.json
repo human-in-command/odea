@@ -807,7 +807,7 @@
       "name": "wake",
       "former": "reveil",
       "family": "Threads",
-      "summary": "schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included)",
+      "summary": "schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included, unless --seat or --self)",
       "args": [
         {
           "name": "thread",
@@ -933,7 +933,7 @@
             "--self"
           ],
           "type": "flag",
-          "help": "wake only your session lineage across handoffs (cannot be combined with --seat)"
+          "help": "wake only this session, or the one that takes over from it (cannot be combined with --seat)"
         }
       ],
       "text_name": "text",
