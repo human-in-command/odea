@@ -1,0 +1,172 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+)
+
+type handedRequest struct {
+	statusID int64
+	session  int64
+	address  string
+}
+
+func (r *CrewRepo) PassOnRequests(ctx context.Context, leave domain.SeatLeave, now time.Time) ([]domain.MovedRequest, error) {
+	var passed []domain.MovedRequest
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		awaited, err := r.ListAwaitedRequests(txCtx, leave.CrewID)
+		if err != nil || !leave.HasRequests(awaited) {
+			return err
+		}
+		observations := StructureObservationRepo{pool: r.pool, crypto: r.crypto, levels: NewOrchestrationRepo(r.pool)}
+		work, isWorking, err := observations.ReadCrewWork(txCtx, leave.CrewID, domain.AskedGesture{})
+		if err != nil || !isWorking {
+			return err
+		}
+		for _, move := range leave.Moves(work, awaited) {
+			moved, hasMoved, err := r.MoveRequest(txCtx, move, now)
+			if err != nil {
+				return err
+			}
+			if hasMoved {
+				passed = append(passed, moved)
+			}
+		}
+		return nil
+	})
+	return passed, err
+}
+
+func (r *CrewRepo) MoveRequest(ctx context.Context, move domain.RequestMove, now time.Time) (domain.MovedRequest, bool, error) {
+	var moved domain.MovedRequest
+	isWaiting := false
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		var err error
+		if isWaiting, err = r.lockAwaitedRequest(txCtx, move.Request); err != nil || !isWaiting {
+			return err
+		}
+		moved, err = r.moveLockedRequest(txCtx, move, now)
+		return err
+	})
+	return moved, isWaiting, err
+}
+
+func (r *CrewRepo) moveLockedRequest(ctx context.Context, move domain.RequestMove, now time.Time) (domain.MovedRequest, error) {
+	for {
+		receiver := move.Receiver()
+		if move.IsKeptByHolder(receiver) {
+			return move.Moved(receiver, move.Request.Holder.Address), r.saveRequestWait(ctx, move.Work.CrewID, move.Request.StatusID, move.Request.Wait)
+		}
+		handed := handedRequest{statusID: move.Request.StatusID, address: move.Request.Holder.Address}
+		if !receiver.IsRequester {
+			var err error
+			if handed, err = r.handRequest(ctx, move, receiver, now); err != nil {
+				return domain.MovedRequest{}, err
+			}
+		}
+		if handed.statusID == 0 && receiver.Party == domain.PlanPartySeat {
+			move = move.Without(receiver.Lineage)
+			continue
+		}
+		if receiver.Lineage != 0 && !receiver.IsRequester {
+			move.Open[move.Request.Holder.Lineage]--
+			move.Open[receiver.Lineage]++
+		}
+		moved := move.Moved(receiver, handed.address)
+		statusID := handed.statusID
+		if statusID == 0 {
+			statusID = move.Request.StatusID
+		}
+		if err := r.saveRequestWait(ctx, move.Work.CrewID, statusID, move.Request.Wait.PassedTo(receiver, now)); err != nil || handed.statusID == 0 {
+			return moved, err
+		}
+		return moved, r.tellMove(ctx, move, moved, handed, now)
+	}
+}
+
+func (r *CrewRepo) handRequest(ctx context.Context, move domain.RequestMove, receiver domain.RequestReceiver, now time.Time) (handedRequest, error) {
+	if receiver.Party != domain.PlanPartySeat {
+		return r.handRequestToOwner(ctx, move)
+	}
+	querier := QuerierFromContext(ctx, r.pool)
+	var handed handedRequest
+	if err := querier.QueryRow(ctx, `
+		SELECT s.id, a.name || '@' || m.name || '#' || s.code
+		FROM session_lineages l
+		JOIN sessions s ON s.id = l.current_session_id
+		JOIN agents a ON a.id = s.agent_id
+		JOIN machines m ON m.id = a.machine_id
+		WHERE l.id = $1
+	`, receiver.Lineage).Scan(&handed.session, &handed.address); err != nil {
+		return handed, fmt.Errorf("find the session of lineage %d: %w", receiver.Lineage, err)
+	}
+	messageID := move.Request.Request.MessageID
+	passed, err := r.PassRequests(ctx, domain.SeatRequestPass{
+		OwnerUserID: move.Work.Situation.Owner, MessageIDs: []int64{messageID},
+		FromSessions: []int64{move.Request.Holder.Session}, ToSession: handed.session,
+	}, now)
+	if err != nil || len(passed) == 0 {
+		return handed, err
+	}
+	if err := querier.QueryRow(ctx, `SELECT id FROM request_statuses WHERE message_id = $1 AND session_id = $2`, messageID, handed.session).Scan(&handed.statusID); err != nil {
+		return handed, fmt.Errorf("find request %d at session %d: %w", messageID, handed.session, err)
+	}
+	return handed, nil
+}
+
+func (r *CrewRepo) handRequestToOwner(ctx context.Context, move domain.RequestMove) (handedRequest, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	var handed handedRequest
+	var human int64
+	var login string
+	err := querier.QueryRow(ctx, `
+		WITH human AS (
+			SELECT a.id, u.login FROM agents a JOIN users u ON u.id = a.user_id
+			WHERE a.user_id = $2 AND a.agent_type = 'human' ORDER BY a.id LIMIT 1
+		)
+		UPDATE request_statuses rs
+		SET agent_id = human.id, session_id = NULL, started_at = NULL, eta_minutes = NULL,
+		    received_at = NULL, received_mode = NULL, received_session = NULL
+		FROM human, messages m JOIN threads t ON t.id = m.thread_id
+		WHERE rs.id = $1 AND m.id = rs.message_id AND `+openRequestRowSQL("m", "rs")+`
+		  AND ((t.scope = 'personal' AND t.owner_user_id = $2)
+		       OR EXISTS (SELECT 1 FROM thread_participants already WHERE already.thread_id = t.id AND already.agent_id = human.id))
+		  AND NOT EXISTS (SELECT 1 FROM request_statuses mine WHERE mine.message_id = m.id AND mine.agent_id = human.id)
+		RETURNING rs.id, human.id, human.login
+	`, move.Request.StatusID, move.Work.Situation.Owner).Scan(&handed.statusID, &human, &login)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return handed, nil
+	}
+	if err != nil {
+		return handed, fmt.Errorf("pass request status %d to the owner: %w", move.Request.StatusID, err)
+	}
+	handed.address = domain.FormatHumanHandle(login)
+	if _, err := querier.Exec(ctx, `UPDATE messages SET for_agent = $2, for_session = NULL WHERE id = $1 AND for_session = $3`,
+		move.Request.Request.MessageID, human, move.Request.Holder.Session); err != nil {
+		return handed, fmt.Errorf("address request %d to the owner: %w", move.Request.Request.MessageID, err)
+	}
+	return handed, nil
+}
+
+func (r *CrewRepo) tellMove(ctx context.Context, move domain.RequestMove, moved domain.MovedRequest, handed handedRequest, now time.Time) error {
+	if handed.session != 0 {
+		if err := r.TellSession(ctx, handed.session, moved.LineToReceiver(), now); err != nil {
+			return err
+		}
+	}
+	if move.CanTell(move.Request.Requester) {
+		if err := r.TellSession(ctx, move.Request.Requester.Session, moved.LineToRequester(), now); err != nil {
+			return err
+		}
+	}
+	if moved.Receiver.IsRequester || moved.Cause == domain.RequestMoveSessionEnded {
+		return nil
+	}
+	return r.TellSession(ctx, move.Request.Holder.Session, moved.LineToFormerHolder(), now)
+}

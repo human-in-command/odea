@@ -36,7 +36,7 @@ func (r *UIRepo) GetOwnedMachine(ctx context.Context, machineID, ownerUserID int
 	return m, nil
 }
 
-func revokeMachineTokensAndSessions(ctx context.Context, q Querier, machineID int64, now time.Time, revokedBy, reason string) (int64, error) {
+func revokeMachineTokensAndSessions(ctx context.Context, q Querier, crews *CrewRepo, machineID int64, now time.Time, revokedBy, reason string) (int64, error) {
 	if _, err := q.Exec(ctx, `
 		UPDATE machine_tokens
 		SET revoked_at = $1, revoked_by = $2, revoked_reason = $3
@@ -56,7 +56,7 @@ func revokeMachineTokensAndSessions(ctx context.Context, q Querier, machineID in
 	if err := expirePendingEntryRequestsForMachine(ctx, q, machineID, now); err != nil {
 		return 0, err
 	}
-	if err := freeEndedSeatsOfMachine(ctx, q, machineID, now); err != nil {
+	if err := freeEndedSeatsOfMachine(ctx, crews, machineID, now); err != nil {
 		return 0, err
 	}
 	return sessTag.RowsAffected(), nil
@@ -65,7 +65,7 @@ func revokeMachineTokensAndSessions(ctx context.Context, q Querier, machineID in
 func (r *UIRepo) RevokeMachine(ctx context.Context, machineID int64, now time.Time, revokedBy, reason string) (int64, error) {
 	var sessionsEnded int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
-		n, err := revokeMachineTokensAndSessions(txCtx, r.q(txCtx), machineID, now, revokedBy, reason)
+		n, err := revokeMachineTokensAndSessions(txCtx, r.q(txCtx), &CrewRepo{pool: r.pool, crypto: r.crypto}, machineID, now, revokedBy, reason)
 		if err != nil {
 			return err
 		}
@@ -85,7 +85,7 @@ func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID, actorUserID int
 		if err := closeMachinePending(txCtx, q, r.crypto, machineID, now); err != nil {
 			return err
 		}
-		n, err := revokeMachineTokensAndSessions(txCtx, q, machineID, now, revokedBy, reason)
+		n, err := revokeMachineTokensAndSessions(txCtx, q, &CrewRepo{pool: r.pool, crypto: r.crypto}, machineID, now, revokedBy, reason)
 		if err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID, a
 		if err := closeMachinePending(txCtx, q, r.crypto, srcMachineID, now); err != nil {
 			return err
 		}
-		n, err := revokeMachineTokensAndSessions(txCtx, q, srcMachineID, now, revokedBy, reason)
+		n, err := revokeMachineTokensAndSessions(txCtx, q, &CrewRepo{pool: r.pool, crypto: r.crypto}, srcMachineID, now, revokedBy, reason)
 		if err != nil {
 			return err
 		}
