@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
+import nodeTest from 'node:test';
+import { currentAppLanguage, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
 import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer, heldSignature } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
 import { entryText, entryTitle, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
-setAppLanguage('en');
+const test = (name, body) => nodeTest(name, async () => {
+  const previous = currentAppLanguage();
+  setAppLanguage('en');
+  try {
+    await body();
+  } finally {
+    setAppLanguage(previous);
+  }
+});
 
 const version = (plan, more = {}) => ({ plan, name: 'Support', purpose: 'Answers', documents: {}, ...more });
 const plan = (heldBy) => version({ seats: [{ key: 'dev', name: 'Developer', held_by: heldBy }], threads: [], templates: [] });
