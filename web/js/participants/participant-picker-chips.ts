@@ -9,7 +9,7 @@ import { api, clear, h, doSessionName, toolName } from '../core/core.ts';
 import {
   agentName, approvalBody, approvalRequested, launchSentence,
 } from '../machines/machines-pure.ts';
-import { chainRunningRefusal, exhaustedRefusal, withChainConfirm } from './participant-picker-pure.ts';
+import { chainRunningRefusal, exhaustedRefusal, grantConfirm } from './participant-picker-pure.ts';
 import { avatar, isHumanType } from './participant-picker-cards.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
@@ -117,7 +117,8 @@ async function launchExhausted(ctx: PickerContext, l: Line, { yes, no, state }: 
   if (!l.exhausted || !opts.launch) return;
   yes.disabled = no.disabled = true;
   state.textContent = tp('cp.launching');
-  const reqBody = { ...ctx.launchBody(l), confirm_exhausted: true };
+  l.confirm = grantConfirm(l.confirm || null, ctx.launchBody(l), { exhausted: true });
+  const reqBody = ctx.launchBody(l);
   try {
     await opts.launch(reqBody);
   } catch (e) {
@@ -164,7 +165,8 @@ async function launchChainRunning(ctx: PickerContext, l: Line, { yes, no, state 
   if (!l.chainRunning || !opts.launch) return;
   yes.disabled = no.disabled = true;
   state.textContent = tp('cp.launching');
-  const reqBody = withChainConfirm(ctx.launchBody(l));
+  l.confirm = grantConfirm(l.confirm || null, ctx.launchBody(l), { running: true });
+  const reqBody = ctx.launchBody(l);
   try {
     await opts.launch(reqBody);
   } catch (e) {

@@ -56,8 +56,11 @@ export type Line = {
   approval?: Approval | null;
   exhausted?: string | null;
   chainRunning?: boolean;
+  confirm?: LaunchConfirm | null;
   open?: boolean;
 };
+
+export type LaunchConfirm = { key: string, exhausted: boolean, running: boolean };
 
 export type CandidateRow = {
   agent_type?: string | null;
@@ -102,8 +105,27 @@ export function chainRunningRefusal(err: unknown): boolean {
   return status === 409 && !!body && body.error === 'launch_chain_running';
 }
 
-export function withChainConfirm(body: LaunchBody): LaunchBody {
-  return { ...body, confirm_running: true };
+function launchKey(body: LaunchBody): string {
+  const rest: Record<string, unknown> = { ...body };
+  delete rest.confirm_exhausted;
+  delete rest.confirm_running;
+  return JSON.stringify(rest);
+}
+
+export function grantConfirm(current: LaunchConfirm | null, body: LaunchBody,
+  grant: { exhausted?: boolean, running?: boolean }): LaunchConfirm {
+  const key = launchKey(body);
+  const kept = current && current.key === key ? current : { key, exhausted: false, running: false };
+  return { key, exhausted: kept.exhausted || !!grant.exhausted, running: kept.running || !!grant.running };
+}
+
+export function withConfirms(body: LaunchBody, confirm: LaunchConfirm | null): LaunchBody {
+  if (!confirm || confirm.key !== launchKey(body)) return body;
+  return {
+    ...body,
+    ...(confirm.exhausted ? { confirm_exhausted: true } : {}),
+    ...(confirm.running ? { confirm_running: true } : {}),
+  };
 }
 
 export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }): LaunchRequest {
@@ -118,7 +140,7 @@ export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBo
           state: 'nouvelle', machine: l.machine, tool: l.tool, repo: l.repo,
           folder: l.folder, role, brief: l.brief, model: l.model,
           modelKey: l.modelKey, level: l.level, effort: l.effort, effortKey: l.effortKey,
-          exhausted: l.exhausted || null, chainRunning: !!l.chainRunning,
+          exhausted: l.exhausted || null, chainRunning: !!l.chainRunning, confirm: l.confirm || null,
         },
       });
       continue;

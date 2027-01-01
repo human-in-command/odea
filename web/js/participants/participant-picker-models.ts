@@ -36,7 +36,7 @@ export type ModelsApi = {
 import { tp } from '../i18n/i18n-pure.ts';
 import { api, toolName } from '../core/core.ts';
 import { createModelSelector } from './participant-picker-model-select.ts';
-import { launchRequest } from './participant-picker-pure.ts';
+import { launchRequest, withConfirms } from './participant-picker-pure.ts';
 import {
   autoLaunchRole, chosenModelLabel, includeAutoDraft, launchSelectionFields, modelCatalog, toolLabel,
 } from '../machines/machines-pure.ts';
@@ -130,6 +130,7 @@ function createLineEdits(ctx: PickerContext) {
     l.effort = l.effort || '';
     l.effortKey = l.effortKey || null;
     l.chainRunning = !!l.chainRunning;
+    l.confirm = l.confirm || null;
     l.open = !!(l.error || l.approval || l.exhausted || l.chainRunning);
     lines.push(l);
   }
@@ -194,7 +195,7 @@ export function createModels(ctx: PickerContext): ModelsApi {
   const launchBody: ModelsApi['launchBody'] = (l) => {
     const o: Partial<LaunchOffer> = offerOf(l) || {};
     const roleFinal = draftAutoRole(l);
-    return {
+    const base: LaunchBody = {
       machine: l.machine,
       tool: l.tool,
       ...(l.folder ? { folder: l.folder.path } : { repository: l.repo }),
@@ -207,6 +208,7 @@ export function createModels(ctx: PickerContext): ModelsApi {
         effort: l.effort,
       }),
     };
+    return withConfirms(base, 'confirm' in l ? l.confirm || null : null);
   };
 
   function embeddedDraft() {
