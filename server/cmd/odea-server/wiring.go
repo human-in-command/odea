@@ -298,7 +298,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	}, clk, logger)
 	agreements.SetGestures(messagingSvc, launchSvc, messagingSvc)
 	gestures.SetAgreementDesk(agreements)
-	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc)
+	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc, sessionSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,

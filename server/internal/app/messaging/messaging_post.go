@@ -50,6 +50,7 @@ func (s *Service) makePost(ctx context.Context, actor domain.Actor, in PostMessa
 	if created.Kind != domain.MessageKindSystem {
 		created.UnwokenNote = s.wakeHibernatedForMessage(ctx, thread, created.AuthorSession, created, actor.Kind == domain.ActorOperator)
 	}
+	s.noteOwnerLeftOut(ctx, &created, in)
 	shared.RecordPostMessageConduct(ctx, s.conductRepo, s.logger, conductCapture, now)
 	created.Reminders = s.withStepsReminder(ctx, actor, thread, created.Reminders, now)
 	return created, nil
@@ -544,6 +545,7 @@ func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thre
 	if err != nil {
 		return nil, err
 	}
+	parts, isOwnerLeftOut := s.leaveOwnerOut(txCtx, th.ID, author.agentID, parts)
 	soleSessions := soleParticipatingSessions(parts)
 	recipients := make([]resolvedTarget, 0, len(parts))
 	seen := make(map[string]struct{}, len(parts))
@@ -571,11 +573,7 @@ func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thre
 		})
 	}
 	if len(recipients) == 0 {
-		return nil, domain.InvalidInput(
-			apiv3.CodeRecipientRequired,
-			fmt.Sprintf("Thread %d has no other participant to receive this request.", th.ID),
-			"Invite a recipient to the thread or post a plain message without 'request'.",
-		)
+		return nil, noRecipientLeft(th.ID, isOwnerLeftOut)
 	}
 	return recipients, nil
 }

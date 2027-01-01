@@ -7,6 +7,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	structuresapp "odea/server/internal/app/structures"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type agreementHandler struct {
@@ -30,11 +31,7 @@ func (handler agreementHandler) handleList(resp http.ResponseWriter, req *http.R
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	shown := agreementsJSON{Agreements: make([]agreementJSON, 0, len(waiting))}
-	for _, agreement := range waiting {
-		shown.Agreements = append(shown.Agreements, agreementToJSON(agreement))
-	}
-	httpx.WriteJSON(resp, http.StatusOK, shown)
+	httpx.WriteJSON(resp, http.StatusOK, apiv3.AgreementsResponse{Agreements: domain.ShownAgreements(waiting)})
 }
 
 func (handler agreementHandler) handleAnswer(resp http.ResponseWriter, req *http.Request) {
@@ -54,5 +51,5 @@ func (handler agreementHandler) handleAnswer(resp http.ResponseWriter, req *http
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	httpx.WriteJSON(resp, http.StatusOK, agreementToJSON(domain.WaitingAgreement{CrewAgreement: settled}))
+	httpx.WriteJSON(resp, http.StatusOK, domain.WaitingAgreement{CrewAgreement: settled}.Shown())
 }

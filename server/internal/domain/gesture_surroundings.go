@@ -24,6 +24,12 @@ func (around GestureSurroundings) CrewsTouchedBy(asked AskedGesture) []int64 {
 	return slices.DeleteFunc(slices.Compact(touched), func(crewID int64) bool { return crewID == 0 })
 }
 
+func (around GestureSurroundings) CrewsOfThread() []int64 {
+	crews := []int64{around.Opener.Hold.CrewID, around.Origin.CrewID}
+	slices.Sort(crews)
+	return slices.DeleteFunc(slices.Compact(crews), func(crewID int64) bool { return crewID == 0 })
+}
+
 func (around GestureSurroundings) author(asked AskedGesture, crewID int64) CrewMember {
 	if asked.Person != 0 {
 		return CrewMember{Party: PlanPartyOwner, Account: asked.Person}

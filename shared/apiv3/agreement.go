@@ -1,0 +1,19 @@
+package apiv3
+
+type Agreement struct {
+	ID            int64          `json:"id"`
+	CrewID        int64          `json:"crew_id"`
+	StructureID   int64          `json:"structure_id"`
+	State         AgreementState `json:"state"`
+	Act           string         `json:"act"`
+	Why           string         `json:"why"`
+	AskedBy       string         `json:"asked_by,omitempty"`
+	AskerSeat     string         `json:"asker_seat,omitempty"`
+	ApproverSeat  string         `json:"approver_seat,omitempty"`
+	GivenReason   string         `json:"given_reason,omitempty"`
+	ThreadID      int64          `json:"thread_id,omitempty"`
+	ThreadSubject string         `json:"thread_subject,omitempty"`
+	AnswerReason  string         `json:"answer_reason,omitempty"`
+	MadeThreadID  int64          `json:"made_thread_id,omitempty"`
+	CreatedAt     string         `json:"created_at"`
+}

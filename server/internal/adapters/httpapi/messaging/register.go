@@ -36,6 +36,7 @@ type Deps struct {
 	LookupActionActor       func(ctx context.Context, actor domain.Actor) (int64, *int64, string, error)
 	EnsureHumanAgent        func(ctx context.Context, actor domain.Actor) (int64, string, error)
 	RequireUIOperator       func(r *http.Request) (domain.Actor, error)
+	WaitingAgreements       func(ctx context.Context, actor domain.Actor) ([]domain.WaitingAgreement, error)
 }
 
 type Handler struct {
@@ -69,6 +70,7 @@ func requireCallbacks(deps Deps) {
 		{"LookupActionActor", deps.LookupActionActor == nil},
 		{"EnsureHumanAgent", deps.EnsureHumanAgent == nil},
 		{"RequireUIOperator", deps.RequireUIOperator == nil},
+		{"WaitingAgreements", deps.WaitingAgreements == nil},
 	} {
 		if callback.missing {
 			panic("messaginghttp.Register: " + callback.name + " is required")

@@ -93,6 +93,7 @@ type Service struct {
 	clock         ports.Clock
 	version       string
 	spawnAttacher SpawnAttacher
+	gestures      shared.GestureRule
 	location      *time.Location
 }
 
@@ -136,11 +137,11 @@ func (s *Service) DeclareSession(ctx context.Context, actor domain.Actor, in Dec
 	}
 	s.recordDeclaredSessionPresence(ctx, res, now)
 	if s.mayAnswerLaunch(in, idn) {
-		_ = s.spawnAttacher.AttachDeclaredSession(ctx, actor.MachineID, res.Session, in.ActionID)
+		attachErr := s.spawnAttacher.AttachDeclaredSession(ctx, actor.MachineID, res.Session, in.ActionID)
 		if refreshed, getErr := s.stores.Queries.GetSessionByID(ctx, res.Session.ID); getErr == nil { // best effort: the declaration is saved and answered as written
 			res.Session = refreshed
 		}
-		s.acceptInvitationsAfterLaunch(ctx, res, now)
+		s.acceptInvitationsAfterLaunch(ctx, res, attachErr, now)
 	}
 	return res, nil
 }
@@ -151,16 +152,19 @@ func (s *Service) mayAnswerLaunch(in DeclareSessionInput, idn declareSessionIden
 
 // The line of an accepted invitation names the session by its code, which a
 // handoff gives only at attachment (#3111).
-func (s *Service) acceptInvitationsAfterLaunch(ctx context.Context, res DeclareSessionResult, now time.Time) {
+func (s *Service) acceptInvitationsAfterLaunch(ctx context.Context, res DeclareSessionResult, attachErr error, now time.Time) {
 	if res.Outcome == "attached" {
 		return
 	}
 	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if err := s.tx.WithinTx(bounded, func(txCtx context.Context) error {
-		_, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, res.Session.AgentID, res.Session.ID, now)
-		return err
-	}); err != nil {
+	err := attachErr
+	if err == nil {
+		err = s.tx.WithinTx(bounded, func(txCtx context.Context) error {
+			return s.enterInvitedThreads(txCtx, res.Session.AgentID, res.Session.ID, now)
+		})
+	}
+	if err != nil {
 		slog.Warn("session: pending invitations left waiting",
 			slog.Int64("session_id", res.Session.ID),
 			slog.String("error", err.Error()),
@@ -401,7 +405,7 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 		created.Code = resumed.Code
 	}
 	if !s.mayAnswerLaunch(in, idn) {
-		if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
+		if err := s.enterInvitedThreads(txCtx, agent.ID, created.ID, now); err != nil {
 			return DeclareSessionResult{}, err
 		}
 	}

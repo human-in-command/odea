@@ -404,6 +404,43 @@
       ]
     },
     {
+      "name": "agreement",
+      "family": "Requests",
+      "summary": "answer a seat below that needs your agreement; alone: the agreements that wait for my seat",
+      "args": [
+        {
+          "name": "agreement",
+          "type": "int",
+          "optional": true,
+          "help": "agreement number; none: list them"
+        },
+        {
+          "name": "answer",
+          "type": "choice",
+          "optional": true,
+          "choices": [
+            "yes",
+            "no"
+          ],
+          "help": "yes: Odea does it and tells them; no: nothing is done"
+        }
+      ],
+      "opts": [
+        {
+          "name": "reason",
+          "flags": [
+            "--reason"
+          ],
+          "type": "string",
+          "value": "line",
+          "help": "why, required with no"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea agreement\nodea agreement 12 yes\nodea agreement 12 no --reason \"the lead already has a thread for it\""
+    },
+    {
       "name": "withdraw-request",
       "former": "retirer-demande",
       "family": "Requests",

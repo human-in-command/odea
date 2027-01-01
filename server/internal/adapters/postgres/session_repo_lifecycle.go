@@ -13,7 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, now time.Time) (int, error) {
+func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, heldThreadIDs []int64, now time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT pi.id, pi.thread_id, t.owner_user_id, t.team_id,
@@ -25,8 +25,9 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		  AND pi.state = 'pending'
 		  AND pi.expires_at > $2
 		  AND t.state = 'open'
+		  AND pi.thread_id <> ALL(COALESCE($3::bigint[], '{}'))
 		ORDER BY pi.id ASC
-	`, agentID, now)
+	`, agentID, now, heldThreadIDs)
 	if err != nil {
 		return 0, fmt.Errorf("list pending invitations for agent %d: %w", agentID, err)
 	}

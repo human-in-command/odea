@@ -99,7 +99,7 @@ var gestureSQL = map[string]*regexp.Regexp{
 }
 
 var sqlOutsideTheGestures = map[string]string{
-	"AcceptPendingInvitations":              "invitations judged when they were sent",
+	"AcceptPendingInvitations":              "invitations judged again by the session that enters",
 	"ApplyAcceptedProposalToBlock":          "the choices of the panel stay the same",
 	"ArchivePanelContents":                  "the contents of a panel carry no choice",
 	"ArchiveThread":                         "Odea archives",
