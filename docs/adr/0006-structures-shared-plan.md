@@ -52,10 +52,10 @@ The list is closed. Each constraint is a value, fixed or with a limit.
 | how long it has to answer | |
 | when its sessions end | |
 
-- A number may be `unlimited`. It counts for the seat, not for each of its sessions.
+- A number may be `unlimited`. For the threads a seat may open and the sessions under it, zero means never, even with an agreement. A number counts for the seat, not for each of its sessions.
 - Two seats may talk when they share a thread. There is no list of allowed pairs.
 - A request to a seat goes to one of its sessions, the one with the fewest open requests, and the exchange stays with it. One session of a seat is in a temporary thread. All are in a standing thread, and a message wakes one at most: the one it asks or answers, otherwise the oldest.
-- A thread that ends "after an answer from" a seat needs a request made to that seat in that thread, and answered. Odea sees an exchange, not an approval.
+- A thread that ends "after an answer from" a seat needs a request made to that seat in that thread, and answered. Odea sees an exchange, not an approval. The answer may be asked from the owner. An answer from the seat that opened the thread does not count.
 
 ### One rule, three answers
 

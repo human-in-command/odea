@@ -16,7 +16,7 @@ func (count PlanCount) Valid() bool {
 	if count.Unlimited {
 		return count.AtMost == 0
 	}
-	return count.AtMost >= 1
+	return count.AtMost >= 0
 }
 
 func (count PlanCount) AllowsSeveral() bool { return count.Unlimited || count.AtMost > 1 }

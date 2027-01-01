@@ -34,8 +34,8 @@ func supportStructure() Structure {
 	billing.ReinforceAt = &threshold
 	billing.Levels.Lowest = CognitiveLevelStandard
 	billing.OpensThreads = &SeatThreadOpening{
-		Total:       PlanCount{Unlimited: true},
-		PerTemplate: map[PlanThreadKey]PlanCount{"invoice": {AtMost: 3}},
+		Total:       &PlanCount{Unlimited: true},
+		Templates:   []SeatThreadTemplate{{Template: "invoice", AtMost: &threshold}},
 		OnRequestOf: []SeatThreadRequester{SeatThreadForOutside},
 	}
 	daily := standingThread("daily", presentSeat("desk"), presentSeat("billing"))
@@ -46,9 +46,13 @@ func supportStructure() Structure {
 	}
 	invoice := PlanThread{
 		Key: "invoice", Name: "One invoice",
-		Participants: []PlanParticipant{presentSeat("billing"), {Party: PlanPartyOutside, Entry: PlanParticipantMayEnter}},
-		Wakeups:      []PlanWakeup{{After: PlanDuration(26 * 3600 * 1e9), Seats: []SeatKey{"billing"}, Text: "Still open?"}},
-		End:          PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"billing"}},
+		Participants: []PlanParticipant{
+			presentSeat("billing"),
+			{Party: PlanPartySeat, Seat: "desk", Entry: PlanParticipantMayEnter},
+			{Party: PlanPartyOutside, Entry: PlanParticipantMayEnter},
+		},
+		Wakeups: []PlanWakeup{{After: PlanDuration(26 * 3600 * 1e9), Seats: []SeatKey{"billing"}, Text: "Still open?"}},
+		End:     PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"desk"}},
 	}
 	return Structure{
 		Name: "Support", Purpose: "Answer the customers of a shop.",
@@ -95,8 +99,32 @@ func checkBrokenPlans(t *testing.T, cases []brokenPlan) {
 
 func seatAt(structure *Structure, index int) *Seat { return &structure.Plan.Seats[index] }
 
+func TestValidateStructureAcceptsAnAnswerAnotherOpenerCanAskFor(t *testing.T) {
+	structure := supportStructure()
+	structure.Plan.Templates[0].End.Seats = []SeatKey{"billing"}
+	seatAt(&structure, 0).OpensThreads = &SeatThreadOpening{
+		Total: &PlanCount{AtMost: 1}, Templates: []SeatThreadTemplate{{Template: "invoice"}},
+	}
+	if refusal := ValidateStructure(structure); refusal != nil {
+		t.Fatalf("refused: %s", refusal.Why)
+	}
+}
+
+func TestValidateStructureAcceptsNeverAndTheAnswerOfTheOwner(t *testing.T) {
+	never := 0
+	structure := supportStructure()
+	seatAt(&structure, 0).SessionsUnder = &never
+	seatAt(&structure, 0).OpensThreads = &SeatThreadOpening{Total: &PlanCount{}}
+	invoice := &structure.Plan.Templates[0]
+	invoice.Participants = append(invoice.Participants, PlanParticipant{Party: PlanPartyOwner, Entry: PlanParticipantMayEnter})
+	invoice.End = PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Owner: true}
+	if refusal := ValidateStructure(structure); refusal != nil {
+		t.Fatalf("refused: %s", refusal.Why)
+	}
+}
+
 func TestValidateStructureRefusesABrokenSeat(t *testing.T) {
-	zero, one := 0, 1
+	zero, one, below := 0, 1, -1
 	checkBrokenPlans(t, []brokenPlan{
 		{"no name", func(s *Structure) { s.Name = " " }, "name", "name of the structure"},
 		{"purpose on two lines", func(s *Structure) { s.Purpose = "a\nb" }, "purpose", "is for"},
@@ -116,14 +144,32 @@ func TestValidateStructureRefusesABrokenSeat(t *testing.T) {
 		{"unlimited with a number", func(s *Structure) { seatAt(s, 0).HeldBy = PlanCount{AtMost: 2, Unlimited: true} }, "held_by", "how many"},
 		{"threshold of zero", func(s *Structure) { seatAt(s, 1).ReinforceAt = &zero }, "reinforce_at", "threshold"},
 		{"threshold on a single holder", func(s *Structure) { seatAt(s, 0).ReinforceAt = &one }, "reinforce_at", "threshold"},
-		{"empty total under", func(s *Structure) { seatAt(s, 0).SessionsUnder = &zero }, "sessions_under", "below 1"},
+		{"total under below zero", func(s *Structure) { seatAt(s, 0).SessionsUnder = &below }, "sessions_under", "below 0"},
 		{"no delay", func(s *Structure) { seatAt(s, 0).AnswerWithin = 0 }, "answer_within", "delay"},
 		{"no end of sessions", func(s *Structure) { seatAt(s, 0).SessionsEnd = "" }, "sessions_end", "sessions end"},
-		{"no total of threads", func(s *Structure) { seatAt(s, 1).OpensThreads.Total = PlanCount{} }, "opens_threads", "total"},
+		{"no total of threads", func(s *Structure) { seatAt(s, 1).OpensThreads.Total = nil }, "opens_threads", "total"},
+		{"total of threads below zero", func(s *Structure) {
+			seatAt(s, 1).OpensThreads.Total.AtMost = -1
+			seatAt(s, 1).OpensThreads.Total.Unlimited = false
+		}, "opens_threads", "total"},
 		{"unknown template", func(s *Structure) { s.Plan.Templates = nil }, "opens_threads", "does not have"},
 		{"no number for a template", func(s *Structure) {
-			seatAt(s, 1).OpensThreads.PerTemplate["invoice"] = PlanCount{}
+			seatAt(s, 1).OpensThreads.Templates[0].AtMost = &zero
 		}, "opens_threads", "no valid number"},
+		{"template listed twice", func(s *Structure) {
+			opening := seatAt(s, 1).OpensThreads
+			opening.Templates = append(opening.Templates, opening.Templates[0])
+		}, "opens_threads", "twice"},
+		{"requester that no template counts", func(s *Structure) {
+			seatAt(s, 1).OpensThreads.OnRequestOf = []SeatThreadRequester{SeatThreadForOwnerAgents}
+		}, "opens_threads", "0 of its templates"},
+		{"requester that two templates count", func(structure *Structure) {
+			second := structure.Plan.Templates[0]
+			second.Key = "refund"
+			structure.Plan.Templates = append(structure.Plan.Templates, second)
+			opening := seatAt(structure, 1).OpensThreads
+			opening.Templates = append(opening.Templates, SeatThreadTemplate{Template: "refund"})
+		}, "opens_threads", "2 of its templates"},
 		{"requester twice", func(s *Structure) {
 			seatAt(s, 1).OpensThreads.OnRequestOf = []SeatThreadRequester{SeatThreadForOutside, SeatThreadForOutside}
 		}, "opens_threads", "may ask"},
@@ -169,13 +215,35 @@ func TestValidateStructureRefusesABrokenThread(t *testing.T) {
 		{"short time", func(s *Structure) { wakeup(s).At = "9:00" }, "wakeups", "days or a time"},
 		{"day twice", func(s *Structure) { wakeup(s).Days = []PlanWeekday{PlanMonday, PlanMonday} }, "wakeups", "days or a time"},
 		{"wakes nobody", func(s *Structure) { wakeup(s).Seats = nil }, "wakeups", "wakes no seat"},
-		{"wakes an absent seat", func(s *Structure) { invoice(s).Wakeups[0].Seats = []SeatKey{"desk"} }, "wakeups", "wrongly"},
+		{"wakes a seat that may only enter", func(s *Structure) { invoice(s).Wakeups[0].Seats = []SeatKey{"desk"} }, "wakeups", "wrongly"},
+		{"after in a standing thread", func(s *Structure) {
+			wakeup(s).Days, wakeup(s).At, wakeup(s).After = nil, "", SeatAnswerWithinDefault
+		}, "wakeups", "from an opening"},
+		{"days in a template", func(s *Structure) {
+			invoice(s).Wakeups[0] = PlanWakeup{Days: []PlanWeekday{PlanMonday}, At: "09:00", Seats: []SeatKey{"billing"}, Text: "Still open?"}
+		}, "wakeups", "days of the week"},
+		{"answer awaited from the only seat that opens it", func(s *Structure) {
+			invoice(s).End.Seats = []SeatKey{"billing"}
+		}, "end", "only from the seats that may open it"},
+		{"too many participants", func(s *Structure) {
+			daily(s).Participants = make([]PlanParticipant, PlanParticipantsMax+1)
+		}, "participants", "more than"},
+		{"too many wake-ups", func(s *Structure) { daily(s).Wakeups = make([]PlanWakeup, PlanWakeupsMax+1) }, "wakeups", "more than"},
+		{"too many documents", func(s *Structure) {
+			daily(s).Documents = make([]PlanDocumentKey, PlanDocumentsMax+1)
+		}, "documents", "more than"},
+		{"too many threads", func(s *Structure) { s.Plan.Threads = make([]PlanThread, StructureThreadsMax) }, "threads", "more than"},
+		{"too many seats", func(s *Structure) { s.Plan.Seats = make([]Seat, StructureSeatsMax+1) }, "seats", "more than"},
 		{"empty text", func(s *Structure) { wakeup(s).Text = "" }, "wakeups", "text"},
 		{"document twice", func(s *Structure) { daily(s).Documents = []PlanDocumentKey{"a", "a"} }, "documents", "pinned document"},
 		{"no end", func(s *Structure) { invoice(s).End = PlanThreadEnd{} }, "end", "when it ends"},
 		{"standing thread that ends", func(s *Structure) { daily(s).End.Kind = PlanThreadEndsFreely }, "end", "cannot end"},
 		{"template that never ends", func(s *Structure) { invoice(s).End = PlanThreadEnd{Kind: PlanThreadEndsNever} }, "end", "cannot end"},
 		{"after an answer from nobody", func(s *Structure) { invoice(s).End.Seats = nil }, "end", "waits for"},
-		{"after an answer from an absent seat", func(s *Structure) { invoice(s).End.Seats = []SeatKey{"desk"} }, "end", "wrongly"},
+		{"after an answer from an absent owner", func(s *Structure) { invoice(s).End.Owner = true }, "end", "does not take part"},
+		{"owner awaited by a thread that ends freely", func(s *Structure) {
+			invoice(s).End = PlanThreadEnd{Kind: PlanThreadEndsFreely, Owner: true}
+		}, "end", "waits for"},
+		{"after an answer from an absent seat", func(s *Structure) { invoice(s).End.Seats = []SeatKey{"legal"} }, "end", "wrongly"},
 	})
 }

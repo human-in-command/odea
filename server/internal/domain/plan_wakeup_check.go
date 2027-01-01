@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-func validatePlanWakeup(thread PlanThread, wakeup PlanWakeup) *Refusal {
+func validatePlanWakeup(thread PlanThread, wakeup PlanWakeup, standing bool) *Refusal {
 	refuse := func(why, whatToDo string) *Refusal {
 		return threadRefusal(thread.Key, PlanThreadConstraintWakeups, why, whatToDo)
 	}
@@ -20,6 +20,12 @@ func validatePlanWakeup(thread PlanThread, wakeup PlanWakeup) *Refusal {
 	case forms != 1:
 		return refuse(fmt.Sprintf("A wake-up of thread %q does not say when in one way.", thread.Key),
 			"Give one of: after, every, or days with at.")
+	case standing && wakeup.After != 0:
+		return refuse(fmt.Sprintf("A wake-up of the standing thread %q counts from an opening it does not have.", thread.Key),
+			"In a standing thread, use every, or days with at.")
+	case !standing && weekly:
+		return refuse(fmt.Sprintf("A wake-up of the template %q is set on days of the week.", thread.Key),
+			"In a template, use after or every, counted from the opening.")
 	case (wakeup.After != 0 && !wakeup.After.Valid()) || (wakeup.Every != 0 && !wakeup.Every.Valid()):
 		return refuse(fmt.Sprintf("A wake-up of thread %q has a delay that is not valid.", thread.Key),
 			"Give a duration in whole minutes.")
@@ -30,9 +36,10 @@ func validatePlanWakeup(thread PlanThread, wakeup PlanWakeup) *Refusal {
 		return refuse(fmt.Sprintf("A wake-up of thread %q wakes no seat.", thread.Key), "Name the seats it wakes.")
 	}
 	for index, seat := range wakeup.Seats {
-		if !thread.hasSeat(seat) || slices.Contains(wakeup.Seats[:index], seat) {
+		present := thread.hasPresent(PlanParticipant{Party: PlanPartySeat, Seat: seat})
+		if !present || slices.Contains(wakeup.Seats[:index], seat) {
 			return refuse(fmt.Sprintf("A wake-up of thread %q names %q wrongly.", thread.Key, seat),
-				"Name seats that take part in the thread, each once.")
+				"Name seats that are present in the thread from the start, each once.")
 		}
 	}
 	if body, refusal := ValidateWakeupBody(wakeup.Text); refusal != nil || body != wakeup.Text {

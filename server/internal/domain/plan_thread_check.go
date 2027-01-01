@@ -51,7 +51,7 @@ func validatePlanThread(thread PlanThread, standing bool, seats map[SeatKey]Seat
 		return refusal
 	}
 	for _, wakeup := range thread.Wakeups {
-		if refusal := validatePlanWakeup(thread, wakeup); refusal != nil {
+		if refusal := validatePlanWakeup(thread, wakeup, standing); refusal != nil {
 			return refusal
 		}
 	}
@@ -110,9 +110,12 @@ func validatePlanThreadEnd(thread PlanThread, standing bool) *Refusal {
 	case standing != (end.Kind == PlanThreadEndsNever):
 		return refuse(fmt.Sprintf("Thread %q cannot end this way.", thread.Key),
 			"A standing thread never ends; a thread opened from a template does.")
-	case (end.Kind == PlanThreadEndsAfterAnswer) != (len(end.Seats) > 0):
-		return refuse(fmt.Sprintf("Thread %q names the seats whose answer it waits for wrongly.", thread.Key),
-			"Name at least one seat for an end after an answer, and none otherwise.")
+	case (end.Kind == PlanThreadEndsAfterAnswer) != (len(end.Seats) > 0 || end.Owner):
+		return refuse(fmt.Sprintf("Thread %q names those whose answer it waits for wrongly.", thread.Key),
+			"Name at least one seat or the owner for an end after an answer, and none otherwise.")
+	case end.Owner && !thread.hasParty(PlanPartyOwner):
+		return refuse(fmt.Sprintf("Thread %q waits for an answer from the owner, who does not take part in it.", thread.Key),
+			"Add the owner to its participants.")
 	}
 	for index, seat := range end.Seats {
 		if !thread.hasSeat(seat) || slices.Contains(end.Seats[:index], seat) {
@@ -121,6 +124,12 @@ func validatePlanThreadEnd(thread PlanThread, standing bool) *Refusal {
 		}
 	}
 	return nil
+}
+
+func (thread PlanThread) hasParty(party PlanParty) bool {
+	return slices.ContainsFunc(thread.Participants, func(participant PlanParticipant) bool {
+		return participant.Party == party
+	})
 }
 
 func (thread PlanThread) hasSeat(seat SeatKey) bool {

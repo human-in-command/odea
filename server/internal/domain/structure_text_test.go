@@ -46,6 +46,7 @@ func TestReadStructureText(t *testing.T) {
 		"number as key": `{"plan":{"seats":[{"key":12}]}}`,
 		"bad count":     `{"plan":{"seats":[{"held_by":"many"}]}}`,
 		"bad duration":  `{"plan":{"seats":[{"answer_within":"soon"}]}}`,
+		"fraction":      `{"plan":{"seats":[{"sessions_under":1.5}]}}`,
 		"zero duration": `{"plan":{"seats":[{"answer_within":"0m"}]}}`,
 		"two texts":     `{} {}`,
 	} {

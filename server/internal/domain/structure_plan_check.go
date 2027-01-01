@@ -8,6 +8,9 @@ import (
 const planKeyAdvice = "Use at most 40 lowercase letters, digits and single inner hyphens, with at least one letter."
 
 func ValidateStructurePlan(plan StructurePlan) *Refusal {
+	if refusal := validatePlanBounds(plan); refusal != nil {
+		return refusal
+	}
 	seats := make(map[SeatKey]Seat, len(plan.Seats))
 	for _, seat := range plan.Seats {
 		if _, taken := seats[seat.Key]; taken {
@@ -29,6 +32,9 @@ func ValidateStructurePlan(plan StructurePlan) *Refusal {
 		}
 	}
 	if refusal := validatePlanThreads(plan, seats); refusal != nil {
+		return refusal
+	}
+	if refusal := validateTemplateOpeners(plan); refusal != nil {
 		return refusal
 	}
 	return validateSharedThreads(plan)

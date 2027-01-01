@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"unicode/utf8"
 )
@@ -18,7 +17,7 @@ func validateSeat(seat Seat, templates map[PlanThreadKey]bool) *Refusal {
 	case utf8.RuneCountInString(seat.Brief) > SeatBriefMax:
 		return seatRefusal(seat.Key, SeatConstraintBrief, fmt.Sprintf("The brief of seat %q is too long.", seat.Key),
 			"Keep it to 1500 characters at most.")
-	case !seat.HeldBy.Valid():
+	case !seat.HeldBy.Valid() || (!seat.HeldBy.Unlimited && seat.HeldBy.AtMost < 1):
 		return seatRefusal(seat.Key, SeatConstraintHeldBy,
 			fmt.Sprintf("Seat %q does not say how many sessions may hold it.", seat.Key),
 			`Give a number of at least 1, or "unlimited".`)
@@ -26,10 +25,10 @@ func validateSeat(seat Seat, templates map[PlanThreadKey]bool) *Refusal {
 		return seatRefusal(seat.Key, SeatConstraintReinforcement,
 			fmt.Sprintf("Seat %q cannot have this reinforcement threshold.", seat.Key),
 			"Set a threshold of at least 1 on a seat that more than one session may hold, or remove it.")
-	case seat.SessionsUnder != nil && *seat.SessionsUnder < 1:
+	case seat.SessionsUnder != nil && *seat.SessionsUnder < 0:
 		return seatRefusal(seat.Key, SeatConstraintSessionsUnder,
-			fmt.Sprintf("The total of sessions under seat %q is below 1.", seat.Key),
-			"Give a total of at least 1, or remove it.")
+			fmt.Sprintf("The total of sessions under seat %q is below 0.", seat.Key),
+			"Give 0 for never, a higher total, or remove it.")
 	case !seat.AnswerWithin.Valid():
 		return seatRefusal(seat.Key, SeatConstraintAnswerWithin,
 			fmt.Sprintf("Seat %q has no valid delay to answer.", seat.Key), "Give a duration in whole minutes.")
@@ -62,18 +61,22 @@ func validateSeatThreadOpening(key SeatKey, opening *SeatThreadOpening, template
 	refuse := func(why, whatToDo string) *Refusal {
 		return seatRefusal(key, SeatConstraintOpensThreads, why, whatToDo)
 	}
-	if !opening.Total.Valid() {
-		return refuse(fmt.Sprintf("Seat %q opens threads without a total.", key), `Give a number of at least 1, or "unlimited".`)
+	if opening.Total == nil || !opening.Total.Valid() {
+		return refuse(fmt.Sprintf("Seat %q opens threads without a total.", key), `Give 0 for never, a number, or "unlimited".`)
 	}
-	for _, template := range slices.Sorted(maps.Keys(opening.PerTemplate)) {
-		if !templates[template] {
-			return refuse(fmt.Sprintf("Seat %q names the template %q, which the plan does not have.", key, template),
+	listed := map[PlanThreadKey]bool{}
+	for _, entry := range opening.Templates {
+		switch {
+		case !templates[entry.Template]:
+			return refuse(fmt.Sprintf("Seat %q names the template %q, which the plan does not have.", key, entry.Template),
 				"Name a template of the plan.")
+		case listed[entry.Template]:
+			return refuse(fmt.Sprintf("Seat %q lists the template %q twice.", key, entry.Template), "List each template once.")
+		case entry.AtMost != nil && *entry.AtMost < 1:
+			return refuse(fmt.Sprintf("Seat %q gives no valid number for the template %q.", key, entry.Template),
+				"Give a number of at least 1, or remove it.")
 		}
-		if !opening.PerTemplate[template].Valid() {
-			return refuse(fmt.Sprintf("Seat %q gives no valid number for the template %q.", key, template),
-				`Give a number of at least 1, or "unlimited".`)
-		}
+		listed[entry.Template] = true
 	}
 	for index, requester := range opening.OnRequestOf {
 		if !requester.Valid() || slices.Contains(opening.OnRequestOf[:index], requester) {
