@@ -16,8 +16,8 @@ type structureReplay struct {
 
 func (replay structureReplay) judge(recorded RecordedGesture) {
 	thread := replay.threads[recorded.Thread]
-	by := replay.lineages.identify(recorded.By, thread, recorded.At)
-	if recorded.IsAutomatic || replay.isOwner(by) || replay.isAfterItsEnd(by, recorded.At) {
+	author := replay.lineages.identify(recorded.By, thread, recorded.At)
+	if recorded.IsAutomatic || replay.isOwner(author) || replay.isAfterItsEnd(author, recorded.At) {
 		return
 	}
 	isOfThread := !slices.Contains([]StructureGestureKind{
@@ -33,7 +33,7 @@ func (replay structureReplay) judge(recorded RecordedGesture) {
 	target := replay.lineages.identify(recorded.Target, thread, recorded.At)
 	isTargetNamed := recorded.Target != (RecordedActor{}) || needsTarget(recorded.Kind)
 	switch {
-	case by == (CrewMember{}):
+	case author == (CrewMember{}):
 		replay.gaps[StructureReplayGap{Gesture: recorded.Kind, Cause: StructureReplayAuthorUnknown}]++
 		return
 	case isTargetNamed && target == (CrewMember{}):
@@ -45,7 +45,7 @@ func (replay structureReplay) judge(recorded RecordedGesture) {
 		Sessions: replay.lineages.sessionsAt(recorded.At),
 		Threads:  replay.threads.openAt(replay.plan, replay.lineages, recorded.At),
 	}
-	gestures := replay.gesturesOf(recorded, by, target, thread)
+	gestures := replay.gesturesOf(recorded, author, target, thread)
 	if len(gestures) == 0 {
 		return
 	}
@@ -65,8 +65,8 @@ func (replay structureReplay) isAfterItsEnd(member CrewMember, moment time.Time)
 	return lineage != nil && !lineage.isAlive(moment)
 }
 
-func (replay structureReplay) gesturesOf(recorded RecordedGesture, by, target CrewMember, thread *replayThread) []StructureGesture {
-	gesture := StructureGesture{Kind: recorded.Kind, By: by, Target: target, Level: recorded.Level}
+func (replay structureReplay) gesturesOf(recorded RecordedGesture, author, target CrewMember, thread *replayThread) []StructureGesture {
+	gesture := StructureGesture{Kind: recorded.Kind, By: author, Target: target, Level: recorded.Level}
 	if thread != nil && thread.isClassified {
 		gesture.Thread = thread.asCrewThread(replay.plan, replay.lineages, recorded.At)
 		gesture.Thread.Answers = thread.answersAt(replay.lineages, recorded.At)
@@ -77,7 +77,7 @@ func (replay structureReplay) gesturesOf(recorded RecordedGesture, by, target Cr
 	case StructureGestureLaunchSession:
 		return replay.launching(recorded, gesture)
 	case StructureGestureQuestionOwner:
-		if replay.lineages.baseSeat(by.Lineage) == "" || !replay.isOwner(target) {
+		if replay.lineages.baseSeat(author.Lineage) == "" || !replay.isOwner(target) {
 			return nil
 		}
 		gesture.Target, gesture.Thread = CrewMember{}, CrewThread{}
