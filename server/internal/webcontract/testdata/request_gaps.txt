@@ -146,9 +146,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | carrier | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | content_type | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | data_base64 | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | name | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready | check_writing | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready | confirm | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready | withdraw | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | mode | hidden
 POST /api/v3/ui/threads/{thread_id}/goal | goal | hidden
 POST /api/v3/ui/threads/{thread_id}/messages | (text) | hidden

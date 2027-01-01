@@ -15960,6 +15960,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckReadyIn'
+        required: false
       responses:
         '200':
           description: Successful response
