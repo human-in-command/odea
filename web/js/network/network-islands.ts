@@ -65,7 +65,7 @@ function drawIsland(c: IslandCtx, island: SceneIslandLayout, tints: Map<string, 
   const { V, scene, P, neutral } = c;
   const col = tints.get(island.repo) || P.gris;
   const grp = new V.THREE.Group();
-  const ringed = (circuitGround(V as unknown as Parameters<typeof circuitGround>[0], island, col, !!P.clair, P.finish, P.editorial ? undefined : P.fond) as unknown as SceneObject3D[]).map(neutral);
+  const ringed = (circuitGround(V as unknown as Parameters<typeof circuitGround>[0], island, col, !!P.clair, P.finish, P.finish.groundSolid ? P.fond : undefined) as unknown as SceneObject3D[]).map(neutral);
   const plateLabel = island.repo === NO_REPOSITORY ? tp('core.no_repo') : island.repo;
   const deck = sieve.decks ? sieve.decks.get(island.repo) || 0 : island.working;
   const { t, W, H, px } = plateTexture(plateLabel, col, deck);
