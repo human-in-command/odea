@@ -8,42 +8,51 @@ import (
 )
 
 func (s *Service) Replace(ctx context.Context, actor domain.Actor, crewID, structureID int64, number int, decision Decision) (StructureView, error) {
-	return s.changeCrew(ctx, actor, crewID, structureID, domain.CrewChangeReplace, decision, func(txCtx context.Context, editor domain.StructureEditor, crew domain.CrewAtWork, before domain.StructureVersion) error {
-		if refusal := domain.CheckReplacement(crew.Crew, structureID); refusal != nil {
-			return refusal
+	return s.changeCrew(ctx, actor, crewID, structureID, decision, func(txCtx context.Context, held heldCrew) (*domain.StructureChangeRecord, error) {
+		if refusal := domain.CheckReplacement(held.crew.Crew, structureID); refusal != nil {
+			return nil, refusal
 		}
-		next, err := s.versionToFollow(txCtx, editor.OwnerUserID, structureID, number)
+		next, _, err := s.versionToFollow(txCtx, held.editor.OwnerUserID, structureID, number)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		move := domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: next.Snapshot(), IsReplacement: true}
-		return s.move(txCtx, editor, []domain.CrewMove{move}, domain.CrewChangeReplace, next, decision)
+		change := crewChange{
+			record: s.newChange(held.editor, domain.CrewChangeReplace, next, 0, decision.Reason), target: next,
+			moves: []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot(), After: next.Snapshot(), IsReplacement: true}},
+		}
+		answer := held.caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeReplace})
+		return s.submit(txCtx, held.editor, held.caller, answer, change, decision.IsConfirmed)
 	})
 }
 
 func (s *Service) Remove(ctx context.Context, actor domain.Actor, crewID int64, decision Decision) (StructureView, error) {
-	return s.changeCrew(ctx, actor, crewID, 0, domain.CrewChangeRemove, decision, func(txCtx context.Context, editor domain.StructureEditor, crew domain.CrewAtWork, before domain.StructureVersion) error {
-		move := domain.CrewMove{Crew: crew, Before: before.Snapshot()}
-		return s.move(txCtx, editor, []domain.CrewMove{move}, domain.CrewChangeRemove, before, decision)
+	return s.changeCrew(ctx, actor, crewID, 0, decision, func(txCtx context.Context, held heldCrew) (*domain.StructureChangeRecord, error) {
+		change := crewChange{
+			record: s.newChange(held.editor, domain.CrewChangeRemove, held.version, 0, decision.Reason),
+			moves:  []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot()}},
+		}
+		answer := held.caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeRemove})
+		return s.submit(txCtx, held.editor, held.caller, answer, change, decision.IsConfirmed)
 	})
 }
 
 func (s *Service) SwitchMode(ctx context.Context, actor domain.Actor, crewID int64, mode domain.CrewMode, reason string) (StructureView, error) {
-	return s.changeCrew(ctx, actor, crewID, 0, domain.CrewChangeSwitchMode, Decision{Reason: reason}, func(txCtx context.Context, editor domain.StructureEditor, crew domain.CrewAtWork, before domain.StructureVersion) error {
-		if refusal := domain.CheckCrewModeChange(crew.Crew, mode); refusal != nil {
-			return refusal
+	return s.changeCrew(ctx, actor, crewID, 0, Decision{Reason: reason}, func(txCtx context.Context, held heldCrew) (*domain.StructureChangeRecord, error) {
+		if refusal := domain.CheckCrewModeChange(held.crew.Crew, mode); refusal != nil {
+			return nil, refusal
 		}
-		next := crew.Crew
-		next.Mode = mode
-		if err := s.crews.UpdateCrew(txCtx, next); err != nil {
-			return err
+		followed := held.version.Snapshot()
+		change := crewChange{
+			record: s.newChange(held.editor, domain.CrewChangeSwitchMode, held.version, 0, reason), target: held.version,
+			moves: []domain.CrewMove{{Crew: held.crew, Before: followed, After: followed, Mode: mode}},
 		}
-		return s.record(txCtx, editor, domain.CrewChangeSwitchMode, before, reason, formerCrew(crew, mode))
+		answer := held.caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeSwitchMode})
+		return s.submit(txCtx, held.editor, held.caller, answer, change, false)
 	})
 }
 
-func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, targetID int64, gesture domain.CrewChangeGesture, decision Decision,
-	change func(context.Context, domain.StructureEditor, domain.CrewAtWork, domain.StructureVersion) error,
+func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, targetID int64, decision Decision,
+	change func(context.Context, heldCrew) (*domain.StructureChangeRecord, error),
 ) (StructureView, error) {
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {
@@ -53,6 +62,7 @@ func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, ta
 		return StructureView{}, refusal
 	}
 	shownID := targetID
+	var request *domain.StructureChangeRecord
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		crew, err := s.lockCrew(txCtx, editor.OwnerUserID, crewID, targetID)
 		if err != nil {
@@ -68,18 +78,16 @@ func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, ta
 		if !caller.Sees(crew) {
 			return domain.ErrNotFound
 		}
-		if refusal := caller.AskChange(domain.StructureChangeRequest{Gesture: gesture}).ChangeRefusal(); refusal != nil {
-			return refusal
-		}
-		before, err := s.versions.GetStructureVersion(txCtx, editor.OwnerUserID, crew.StructureID, crew.Version)
+		version, err := s.versions.GetStructureVersion(txCtx, editor.OwnerUserID, crew.StructureID, crew.Version)
 		if err != nil {
 			return err
 		}
-		return change(txCtx, editor, crew, before)
+		request, err = change(txCtx, heldCrew{editor: editor, caller: caller, crew: crew, version: version})
+		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.view(ctx, editor, shownID, 0)
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: shownID}, request)
 }
 
 func (s *Service) lockCrew(ctx context.Context, ownerUserID, crewID, targetID int64) (domain.CrewAtWork, error) {

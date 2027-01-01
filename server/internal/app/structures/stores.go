@@ -12,6 +12,7 @@ type Stores struct {
 	Changes       structuresports.ChangeRepository
 	Callers       structuresports.CallerRepository
 	Owners        structuresports.OwnerRepository
+	ThreadAccess  structuresports.ThreadReader
 	Threads       structuresports.StandingThreadRepository
 	ThreadEntries structuresports.StandingThreadEntryRepository
 	CrewDocuments structuresports.CrewDocumentRepository

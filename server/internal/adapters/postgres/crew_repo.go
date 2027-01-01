@@ -61,14 +61,19 @@ func (r *CrewRepo) CreateCrew(ctx context.Context, ownerUserID int64, crew domai
 }
 
 func (r *CrewRepo) GetCrew(ctx context.Context, ownerUserID, crewID int64) (domain.Crew, error) {
+	crew, err := r.GetCrewAtWork(ctx, ownerUserID, crewID)
+	return crew.Crew, err
+}
+
+func (r *CrewRepo) GetCrewAtWork(ctx context.Context, ownerUserID, crewID int64) (domain.CrewAtWork, error) {
 	found, err := r.listCrews(ctx, ownerUserID, &crewID, nil)
 	if err != nil {
-		return domain.Crew{}, err
+		return domain.CrewAtWork{}, err
 	}
 	if len(found) == 0 {
-		return domain.Crew{}, fmt.Errorf("crew %d: %w", crewID, domain.ErrNotFound)
+		return domain.CrewAtWork{}, fmt.Errorf("crew %d: %w", crewID, domain.ErrNotFound)
 	}
-	return found[0].Crew, nil
+	return found[0], nil
 }
 
 func (r *CrewRepo) ListCrews(ctx context.Context, ownerUserID int64) ([]domain.Crew, error) {

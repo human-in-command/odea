@@ -29,14 +29,7 @@ func (r *CrewRepo) LockCrew(ctx context.Context, ownerUserID, crewID int64) (dom
 	if err := lockOwnedCrew(ctx, QuerierFromContext(ctx, r.pool), ownerUserID, crewID); err != nil {
 		return domain.CrewAtWork{}, err
 	}
-	found, err := r.listCrews(ctx, ownerUserID, &crewID, nil)
-	if err != nil {
-		return domain.CrewAtWork{}, err
-	}
-	if len(found) == 0 {
-		return domain.CrewAtWork{}, fmt.Errorf("crew %d: %w", crewID, domain.ErrNotFound)
-	}
-	return found[0], nil
+	return r.GetCrewAtWork(ctx, ownerUserID, crewID)
 }
 
 func (r *CrewRepo) LockRepositoryCrews(ctx context.Context, ownerUserID, repositoryID int64) (int, error) {
@@ -149,10 +142,12 @@ func (r *CrewRepo) GetStructureCaller(ctx context.Context, ownerUserID, sessionI
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT s.repository_id,
 		       ARRAY(SELECT relay.id FROM sessions relay WHERE relay.id = s.id OR relay.lineage_id = s.lineage_id ORDER BY relay.id),
-		       COALESCE((SELECT h.crew_id FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), 0)
+		       COALESCE((SELECT h.crew_id FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), 0),
+		       COALESCE((SELECT h.seat_key FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), ''),
+		       EXISTS (SELECT 1 FROM availabilities av WHERE av.liaison_session_id = s.id AND av.revoked_at IS NULL)
 		FROM sessions s
 		WHERE s.id = $1 AND s.ended_at IS NULL AND `+sessionOwnerUserIDSQL("$1")+` = $2
-	`, sessionID, ownerUserID).Scan(&caller.RepositoryID, &caller.Sessions, &caller.CrewID)
+	`, sessionID, ownerUserID).Scan(&caller.RepositoryID, &caller.Sessions, &caller.CrewID, &caller.Seat, &caller.IsLiaison)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = domain.ErrNotFound
 	}

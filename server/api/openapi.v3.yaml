@@ -2449,6 +2449,114 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/mode:
+    post:
+      operationId: post_crews_crew_id_mode
+      summary: Ask the owner to switch the mode of a crew
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCrewModeBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/remove:
+    post:
+      operationId: post_crews_crew_id_remove
+      summary: Ask the owner to remove a crew
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentReasonBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/replace:
+    post:
+      operationId: post_crews_crew_id_replace
+      summary: Ask the owner to give a crew another structure
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentReplaceCrewBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/enroll:
     post:
       operationId: post_enroll
@@ -5130,6 +5238,207 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3TerminateSessionResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/structures:
+    get:
+      operationId: get_structures
+      summary: List the structures of the owner
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureListJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_structures
+      summary: Create a structure as a draft
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCreateStructureBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/structures/{structure_id}:
+    get:
+      operationId: get_structures_structure_id
+      summary: Read a structure, its crews and who holds their seats
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: version
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/structures/{structure_id}/crews:
+    post:
+      operationId: post_structures_structure_id_crews
+      summary: Install a structure on a new crew that observes
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentInstallCrewBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/structures/{structure_id}/versions:
+    post:
+      operationId: post_structures_structure_id_versions
+      summary: Propose a new version of a structure
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentSaveStructureBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/structures/{structure_id}/versions/{number}/validate:
+    post:
+      operationId: post_structures_structure_id_versions_number_validate
+      summary: Ask the owner to validate a version of a structure
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentReasonBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14491,6 +14800,87 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structure-requests/{request_id}/accept:
+    post:
+      operationId: post_ui_structure_requests_request_id_accept
+      summary: Accept a request about a structure and apply it (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptStructureRequestBody'
+      responses:
+        '204':
+          description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structure-requests/{request_id}/close:
+    post:
+      operationId: post_ui_structure_requests_request_id_close
+      summary: Close a request about a structure without an answer (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structure-requests/{request_id}/refuse:
+    post:
+      operationId: post_ui_structure_requests_request_id_refuse
+      summary: Refuse a request about a structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefuseStructureRequestBody'
+      responses:
+        '204':
+          description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/structures:
     get:
       operationId: get_ui_structures
@@ -14813,7 +15203,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StructuresStructureComparisonJSON'
+                $ref: '#/components/schemas/StructureComparisonJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -26356,6 +26746,147 @@ components:
       required:
         - documents
       title: NameCrewDocumentsBody
+    AcceptStructureRequestBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+        confirm:
+          type: boolean
+          title: Confirm
+      additionalProperties: false
+      type: object
+      title: AcceptStructureRequestBody
+    RefuseStructureRequestBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      title: RefuseStructureRequestBody
+    AgentCreateStructureBody:
+      properties:
+        structure:
+          $ref: '#/components/schemas/Structure'
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+        - structure
+      title: AgentCreateStructureBody
+    AgentInstallCrewBody:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        version:
+          type: integer
+          title: Version
+        repository_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Repository Id
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+        - name
+        - version
+      title: AgentInstallCrewBody
+    AgentReasonBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+        - reason
+      title: AgentReasonBody
+    AgentCrewModeBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+        mode:
+          type: string
+          enum:
+            - observe
+            - block
+          title: Mode
+      additionalProperties: false
+      type: object
+      required:
+        - reason
+        - mode
+      title: AgentCrewModeBody
+    AgentReplaceCrewBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+        structure_id:
+          type: integer
+          title: Structure Id
+      additionalProperties: false
+      type: object
+      required:
+        - reason
+        - structure_id
+      title: AgentReplaceCrewBody
+    AgentSaveStructureBody:
+      properties:
+        structure:
+          $ref: '#/components/schemas/Structure'
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+        base_version:
+          type: integer
+          title: Base Version
+      additionalProperties: false
+      type: object
+      required:
+        - structure
+        - base_version
+      title: AgentSaveStructureBody
+    Structure:
+      properties:
+        name:
+          type: string
+          title: Name
+        purpose:
+          type: string
+          title: Purpose
+        plan:
+          $ref: '#/components/schemas/StructurePlan'
+        layout:
+          anyOf:
+            - $ref: '#/components/schemas/StructureLayout'
+            - type: 'null'
+          title: Layout
+      additionalProperties: false
+      type: object
+      title: Structure
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -32252,6 +32783,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -32556,6 +33088,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -34805,6 +35338,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -37699,6 +38233,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -38074,6 +38609,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -39547,6 +40083,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -39807,6 +40344,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -40180,6 +40718,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -42387,6 +42926,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -44636,6 +45176,36 @@ components:
           type: string
         tool:
           type: string
+    DomainCrewHeldSeat:
+      type: object
+      required:
+        - key
+        - name
+        - sessions
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        sessions:
+          type: integer
+    DomainCrewHeldSeats:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - seats
+      properties:
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainCrewHeldSeat'
     DomainDocumentEvent:
       type: object
       required:
@@ -46630,6 +47200,91 @@ components:
           type:
             - string
             - 'null'
+    ForYouStructureRequestJSON:
+      type: object
+      required:
+        - comparison
+        - created_at
+        - crews
+        - gesture
+        - held_seats
+        - id
+        - open_threads
+        - reason
+        - sessions_after
+        - sessions_before
+        - structure_id
+        - structure_name
+      properties:
+        after:
+          $ref: '#/components/schemas/StructureVersionRefJSON'
+        author:
+          $ref: '#/components/schemas/StructureAuthorJSON'
+        before:
+          $ref: '#/components/schemas/StructureVersionRefJSON'
+        comparison:
+          $ref: '#/components/schemas/StructureComparisonJSON'
+        created_at:
+          type: string
+        crews:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructureCrewJSON'
+        gesture:
+          type: string
+          enum:
+            - edit_draft
+            - install
+            - remove
+            - replace
+            - switch_mode
+            - validate
+        held_seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainCrewHeldSeats'
+        id:
+          type: integer
+        mode_after:
+          type: string
+          enum:
+            - block
+            - observe
+        mode_before:
+          type: string
+          enum:
+            - block
+            - observe
+        open_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructureOpenThreadJSON'
+        reason:
+          type: string
+        sessions_after:
+          oneOf:
+            - type: number
+            - type: string
+              enum:
+                - unlimited
+        sessions_before:
+          oneOf:
+            - type: number
+            - type: string
+              enum:
+                - unlimited
+        setup:
+          $ref: '#/components/schemas/StructureCrewSetupJSON'
+        structure_id:
+          type: integer
+        structure_name:
+          type: string
     ForYouUnapprovedRepoJSON:
       description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is the time the owner was asked to approve it; tools and spaces are always [], never null.
       type: object
@@ -46958,6 +47613,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -48092,6 +48748,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -48850,6 +49507,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -49038,6 +49696,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -49382,6 +50041,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -50108,6 +50768,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -50320,6 +50981,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -50726,16 +51388,7 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SpaceJSON'
-    StructuresDefaultDocumentJSON:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: integer
-        title:
-          type: string
-    StructuresStructureAuthorJSON:
+    StructureAuthorJSON:
       type: object
       required:
         - agent
@@ -50750,6 +51403,311 @@ components:
           type: string
         session_id:
           type: integer
+    StructureComparisonJSON:
+      type: object
+      required:
+        - changes
+        - effect
+        - ready
+      properties:
+        changes:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructureDifferenceJSON'
+        effect:
+          type: string
+          enum:
+            - none
+            - tightens
+            - widens
+        ready:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructureReadySeatJSON'
+    StructureCrewJSON:
+      type: object
+      required:
+        - holders
+        - id
+        - mode
+        - name
+        - version
+      properties:
+        holders:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: integer
+        id:
+          type: integer
+        mode:
+          type: string
+          enum:
+            - block
+            - observe
+        name:
+          type: string
+        repository_id:
+          type: integer
+        version:
+          type: integer
+    StructureCrewSetupJSON:
+      type: object
+      required:
+        - mode
+        - name
+      properties:
+        mode:
+          type: string
+          enum:
+            - block
+            - observe
+        name:
+          type: string
+        repository_id:
+          type: integer
+    StructureDifferenceJSON:
+      type: object
+      required:
+        - effect
+        - kind
+        - object
+      properties:
+        effect:
+          type: string
+          enum:
+            - none
+            - tightens
+            - widens
+        field:
+          type: string
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - added
+            - edited
+            - removed
+        object:
+          type: string
+          enum:
+            - document
+            - seat
+            - structure
+            - template
+            - thread
+    StructureOpenDocumentJSON:
+      type: object
+      required:
+        - key
+      properties:
+        id:
+          type: integer
+        key:
+          type: string
+        title:
+          type: string
+    StructureOpenThreadJSON:
+      type: object
+      required:
+        - documents
+        - key
+        - name
+      properties:
+        documents:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructureOpenDocumentJSON'
+        key:
+          type: string
+        name:
+          type: string
+    StructureReadySeatJSON:
+      type: object
+      required:
+        - seat
+        - sessions
+      properties:
+        seat:
+          type: string
+        sessions:
+          type: string
+          enum:
+            - every
+            - one
+    StructureVersionRefJSON:
+      type: object
+      required:
+        - structure_id
+        - version
+      properties:
+        structure_id:
+          type: integer
+        version:
+          type: integer
+    StructuresAgentCrewJSON:
+      type: object
+      required:
+        - holders
+        - id
+        - mode
+        - name
+        - version
+      properties:
+        holders:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type:
+              - array
+              - 'null'
+            items:
+              type: string
+        id:
+          type: integer
+        mode:
+          type: string
+          enum:
+            - block
+            - observe
+        name:
+          type: string
+        own_seat:
+          type: string
+        repository_id:
+          type: integer
+        seats_under:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuresAgentSeatLoadJSON'
+        version:
+          type: integer
+    StructuresAgentHolderLoadJSON:
+      type: object
+      required:
+        - open_requests
+        - others
+        - received
+        - sent
+        - session
+      properties:
+        open_requests:
+          type: integer
+        others:
+          type: integer
+        received:
+          type: integer
+        sent:
+          type: integer
+        session:
+          type: string
+    StructuresAgentSeatLoadJSON:
+      type: object
+      required:
+        - holders
+        - seat
+      properties:
+        holders:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresAgentHolderLoadJSON'
+        seat:
+          type: string
+    StructuresAgentStructureJSON:
+      type: object
+      required:
+        - crews
+        - documents
+        - followed_version
+        - hidden_crews
+        - id
+        - state
+        - structure
+        - text
+        - version
+      properties:
+        compared_with:
+          type: integer
+        comparison:
+          $ref: '#/components/schemas/StructureComparisonJSON'
+        crews:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresAgentCrewJSON'
+        documents:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+        followed_version:
+          type: integer
+        hidden_crews:
+          type: integer
+        id:
+          type: integer
+        missing:
+          $ref: '#/components/schemas/StructuresStructureMissingJSON'
+        request:
+          $ref: '#/components/schemas/StructuresStructureChangeJSON'
+        state:
+          type: string
+          enum:
+            - draft
+            - validated
+        structure:
+          $ref: '#/components/schemas/DomainStructure'
+        text:
+          type: string
+        validated_version:
+          type: integer
+        version:
+          type: integer
+    StructuresAgentStructureListJSON:
+      type: object
+      required:
+        - structures
+        - text
+      properties:
+        structures:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresStructureLineJSON'
+        text:
+          type: string
+    StructuresDefaultDocumentJSON:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+    StructuresStructureChangeAnswerJSON:
+      type: object
+      required:
+        - answered_at
+      properties:
+        answered_at:
+          type: string
+        reason:
+          type: string
     StructuresStructureChangeCrewJSON:
       type: object
       required:
@@ -50782,11 +51740,14 @@ components:
         - crews
         - gesture
         - id
+        - state
         - structure_id
         - version
       properties:
+        answer:
+          $ref: '#/components/schemas/StructuresStructureChangeAnswerJSON'
         author:
-          $ref: '#/components/schemas/StructuresStructureAuthorJSON'
+          $ref: '#/components/schemas/StructureAuthorJSON'
         created_at:
           type: string
         crews:
@@ -50804,10 +51765,22 @@ components:
             - replace
             - switch_mode
             - validate
+        hidden_crews:
+          type: integer
         id:
           type: integer
         reason:
           type: string
+        setup:
+          $ref: '#/components/schemas/StructureCrewSetupJSON'
+        state:
+          type: string
+          enum:
+            - applied
+            - closed
+            - outdated
+            - pending
+            - refused
         structure_id:
           type: integer
         version:
@@ -50823,94 +51796,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/StructuresStructureChangeJSON'
-    StructuresStructureComparisonJSON:
-      type: object
-      required:
-        - changes
-        - effect
-        - ready
-      properties:
-        changes:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/StructuresStructureDifferenceJSON'
-        effect:
-          type: string
-          enum:
-            - none
-            - tightens
-            - widens
-        ready:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/StructuresStructureReadySeatJSON'
-    StructuresStructureCrewJSON:
-      type: object
-      required:
-        - holders
-        - id
-        - mode
-        - name
-        - version
-      properties:
-        documents:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
-        holders:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: integer
-        id:
-          type: integer
-        mode:
-          type: string
-          enum:
-            - block
-            - observe
-        name:
-          type: string
-        repository_id:
-          type: integer
-        version:
-          type: integer
-    StructuresStructureDifferenceJSON:
-      type: object
-      required:
-        - effect
-        - kind
-        - object
-      properties:
-        effect:
-          type: string
-          enum:
-            - none
-            - tightens
-            - widens
-        field:
-          type: string
-        key:
-          type: string
-        kind:
-          type: string
-          enum:
-            - added
-            - edited
-            - removed
-        object:
-          type: string
-          enum:
-            - document
-            - seat
-            - structure
-            - template
-            - thread
     StructuresStructureHistoryEntryJSON:
       type: object
       required:
@@ -50919,7 +51804,7 @@ components:
         - state
       properties:
         author:
-          $ref: '#/components/schemas/StructuresStructureAuthorJSON'
+          $ref: '#/components/schemas/StructureAuthorJSON'
         created_at:
           type: string
         number:
@@ -50949,6 +51834,7 @@ components:
       required:
         - crews
         - documents
+        - followed_version
         - id
         - state
         - structure
@@ -50959,17 +51845,21 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/StructuresStructureCrewJSON'
+            $ref: '#/components/schemas/StructureCrewJSON'
         documents:
           type:
             - object
             - 'null'
           additionalProperties:
             $ref: '#/components/schemas/StructuresDefaultDocumentJSON'
+        followed_version:
+          type: integer
         id:
           type: integer
         missing:
           $ref: '#/components/schemas/StructuresStructureMissingJSON'
+        request:
+          $ref: '#/components/schemas/StructuresStructureChangeJSON'
         state:
           type: string
           enum:
@@ -51041,19 +51931,6 @@ components:
           type: string
         why:
           type: string
-    StructuresStructureReadySeatJSON:
-      type: object
-      required:
-        - seat
-        - sessions
-      properties:
-        seat:
-          type: string
-        sessions:
-          type: string
-          enum:
-            - every
-            - one
     ThreadSheetItemJSON:
       description: ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
       type: object
@@ -51134,6 +52011,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -51233,6 +52111,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -51624,6 +52503,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -53282,6 +54162,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -54216,6 +55097,15 @@ components:
           type: string
         duration_h:
           type: integer
+        gesture:
+          type: string
+          enum:
+            - edit_draft
+            - install
+            - remove
+            - replace
+            - switch_mode
+            - validate
         id:
           type: integer
         kind:
@@ -54231,6 +55121,7 @@ components:
             - project_alert
             - secret_approval
             - session_end
+            - structure_request
             - subscription_request
         machine_id:
           type: integer
@@ -54244,6 +55135,7 @@ components:
             - answered
             - answered_elsewhere
             - approved
+            - closed
             - denied
             - expired
             - failed
@@ -54275,6 +55167,8 @@ components:
             - 'null'
           items:
             type: string
+        structure_id:
+          type: integer
         sub_state:
           type: string
         summary:
@@ -54638,6 +55532,7 @@ components:
         - secret_approvals
         - session_ends
         - short_code
+        - structure_requests
         - subscription_requests
         - threads
         - unapproved_repositories
@@ -54762,6 +55657,12 @@ components:
             $ref: '#/components/schemas/UiForYouSessionEndJSON'
         short_code:
           type: boolean
+        structure_requests:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ForYouStructureRequestJSON'
         subscription_requests:
           type:
             - array
@@ -54821,6 +55722,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -56478,6 +57380,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -57162,6 +58065,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -58277,6 +59181,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -59480,6 +60385,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -59633,6 +60539,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -60143,6 +61050,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers
@@ -60668,6 +61576,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_requests
               - subscriptions
               - successor_presence
               - takeovers

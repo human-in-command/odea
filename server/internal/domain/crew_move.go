@@ -13,6 +13,14 @@ type CrewMove struct {
 	Before        StructureSnapshot
 	After         StructureSnapshot
 	IsReplacement bool
+	Mode          CrewMode
+}
+
+func (move CrewMove) NextMode() CrewMode {
+	if move.Mode == "" {
+		return move.Crew.Mode
+	}
+	return move.Mode
 }
 
 func (move CrewMove) KeptSeats() []SeatKey {
@@ -81,6 +89,23 @@ func (move CrewMove) changesOfSeat(former, next Seat, holders map[SeatKey][]stri
 	return changed
 }
 
+func HeldSeatsOf(moves []CrewMove) []CrewHeldSeats {
+	every := []CrewHeldSeats{}
+	for _, move := range moves {
+		if seats := move.heldSeatsToBeReady(); len(seats) > 0 {
+			every = append(every, CrewHeldSeats{CrewID: move.Crew.ID, CrewName: move.Crew.Name, Seats: seats})
+		}
+	}
+	return every
+}
+
+func (caller StructureCaller) AskMoves(moves []CrewMove) StructureAnswer {
+	if refusal := caller.CheckCrewMoves(moves, false); refusal != nil && !caller.IsOwner {
+		return askOwner(refusal.Why)
+	}
+	return allowGesture(StructureReasonForeseen)
+}
+
 func (caller StructureCaller) CheckCrewMoves(moves []CrewMove, isConfirmed bool) *Refusal {
 	if caller.IsOwner && isConfirmed {
 		return nil
@@ -89,13 +114,11 @@ func (caller StructureCaller) CheckCrewMoves(moves []CrewMove, isConfirmed bool)
 	var described []string
 	hidden := 0
 	for _, move := range moves {
-		seats := move.heldSeatsToBeReady()
-		switch {
-		case len(seats) == 0:
-		case !caller.Sees(move.Crew):
-			hidden++
-		default:
-			held := CrewHeldSeats{CrewID: move.Crew.ID, CrewName: move.Crew.Name, Seats: seats}
+		for _, held := range HeldSeatsOf([]CrewMove{move}) {
+			if !caller.Sees(move.Crew) {
+				hidden++
+				continue
+			}
 			concerned, described = append(concerned, held), append(described, held.describe())
 		}
 	}
@@ -108,9 +131,9 @@ func (caller StructureCaller) CheckCrewMoves(moves []CrewMove, isConfirmed bool)
 	why := fmt.Sprintf("This takes something away from seats that are held now (%s).", strings.Join(described, "; "))
 	if !caller.IsOwner {
 		return Forbidden(apiv3.CodeNotOwner, why+" Only the owner applies it while they are held.",
-			"Wait until their sessions have finished, or tell the owner, who may apply it now.").WithDetail("held_seats", concerned)
+			"Wait until their sessions have finished, or tell the owner, who may apply it now.").WithDetail(heldSeatsDetail, concerned)
 	}
 	return Conflict(apiv3.CodeConfirmationRequired, why,
 		"Wait until their sessions have finished, or confirm that it applies now (confirm=true). A session that loses its seat goes on without its brief and its limits.").
-		WithDetail("held_seats", concerned)
+		WithDetail(heldSeatsDetail, concerned)
 }

@@ -17,7 +17,7 @@ func (bench *structureBench) service() *structuresapp.Service {
 		Structures: bench.structures, Versions: bench.structures, Documents: bench.structures,
 		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Changes: bench.crews, Callers: bench.crews,
 		Owners: bench.sessionRepo(), Threads: bench.crews, ThreadEntries: bench.crews, CrewDocuments: bench.crews,
-	}, ports.RealClock{})
+	}, nil, ports.RealClock{})
 }
 
 func (bench *structureBench) hold(crew int64, seat domain.SeatKey, session int64) int64 {
@@ -112,12 +112,17 @@ func TestTheCallerOfAStructurePG(t *testing.T) {
 	bench.hold(crew, "desk", first)
 	bench.handOver(first, second)
 	caller, err := bench.crews.GetStructureCaller(ctx, bench.user, second)
-	if err != nil || caller.IsOwner || caller.CrewID != crew || len(caller.Sessions) != 2 || caller.Sessions[0] != first || caller.Sessions[1] != second {
+	if err != nil || caller.IsOwner || caller.IsLiaison || caller.CrewID != crew || caller.Seat != "desk" || len(caller.Sessions) != 2 || caller.Sessions[0] != first || caller.Sessions[1] != second {
 		t.Errorf("caller = %+v, %v", caller, err)
 	}
-	alone, err := bench.crews.GetStructureCaller(ctx, bench.user, bench.declare("ccccc"))
-	if err != nil || alone.CrewID != 0 || len(alone.Sessions) != 1 {
+	third := bench.declare("ccccc")
+	alone, err := bench.crews.GetStructureCaller(ctx, bench.user, third)
+	if err != nil || alone.CrewID != 0 || alone.Seat != "" || alone.IsLiaison || len(alone.Sessions) != 1 {
 		t.Errorf("a session alone = %+v, %v", alone, err)
+	}
+	bench.designate(third)
+	if liaison, err := bench.crews.GetStructureCaller(ctx, bench.user, third); err != nil || !liaison.IsLiaison {
+		t.Errorf("a liaison = %+v, %v", liaison, err)
 	}
 	if _, err := bench.crews.GetStructureCaller(ctx, bench.stranger, second); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("as another user: %v, want not found", err)

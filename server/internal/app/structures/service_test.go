@@ -36,7 +36,9 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 	for structureID, versions := range before.versions {
 		before.versions[structureID] = slices.Clone(versions)
 	}
+	tx.store.isWriting = true
 	err := run(ctx)
+	tx.store.isWriting = false
 	if err != nil {
 		before.locked = tx.store.locked
 		*tx.store = before
@@ -56,9 +58,17 @@ type memoryStore struct {
 	seated   map[domain.SeatKey][]int64
 	kept     []domain.SeatKey
 	told     map[int64]string
+	loads    map[domain.SeatKey][]domain.SeatHolderLoad
+	weighed  []domain.SeatKey
+	closed   bool
+	unread   error
 	sessions map[int64]int64
 	places   map[int64]heldPlace
 	liaisons []int64
+
+	ports.EventBus
+	isWriting bool
+	signals   []string
 }
 
 func (store *memoryStore) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {
@@ -78,10 +88,27 @@ func (store *memoryStore) LockStructure(ctx context.Context, ownerUserID, struct
 func (store *memoryStore) GetStructure(_ context.Context, ownerUserID, structureID int64) (domain.StructureRecord, error) {
 	for _, record := range store.records {
 		if record.ID == structureID && record.OwnerUserID == ownerUserID {
-			return record, nil
+			return store.withRequests(record), nil
 		}
 	}
 	return domain.StructureRecord{}, domain.ErrNotFound
+}
+
+func (store *memoryStore) withRequests(record domain.StructureRecord) domain.StructureRecord {
+	isHeld := func(number int) bool {
+		return slices.ContainsFunc(store.changes, func(change domain.StructureChangeRecord) bool {
+			return change.StructureID == record.ID && change.Version == number && change.Gesture == domain.CrewChangeEditDraft && change.State != domain.StructureChangeApplied
+		})
+	}
+	for record.LastOpen = record.LastVersion; record.LastOpen > 0 && isHeld(record.LastOpen); {
+		record.LastOpen--
+	}
+	for _, change := range store.changes {
+		if change.StructureID == record.ID && change.Gesture == domain.CrewChangeValidate && change.Version == record.FollowedVersion() {
+			record.IsHeldBack = change.State != domain.StructureChangeApplied
+		}
+	}
+	return record
 }
 
 func (store *memoryStore) ListStructures(_ context.Context, ownerUserID int64) ([]domain.StructureRecord, error) {
@@ -136,12 +163,30 @@ func (store *memoryStore) ReadableDocumentTitles(_ context.Context, _ int64, doc
 	return titles, nil
 }
 
+func (store *memoryStore) ListDocumentThreads(_ context.Context, documentIDs []int64) (map[int64][]int64, error) {
+	threads := map[int64][]int64{}
+	for _, documentID := range documentIDs {
+		threads[documentID] = []int64{300, 300 + documentID}
+	}
+	return threads, nil
+}
+
+func (store *memoryStore) ThreadReadAccess(_ context.Context, actor domain.Actor, threadID int64) (domain.ThreadReadAccess, error) {
+	if actor != helper || threadID != 307 {
+		return domain.NoThreadReadAccess(), nil
+	}
+	if store.closed {
+		return domain.ThreadReadAccess{Level: domain.ThreadReadFree}, nil
+	}
+	return domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}, nil
+}
+
 func newBench() (*Service, *memoryStore) {
 	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}, sessions: map[int64]int64{}, places: map[int64]heldPlace{}, threadStore: threadStore{named: map[int64]map[domain.PlanDocumentKey]int64{}}}
 	store.caller.Sessions = []int64{helper.SessionID}
 	return NewService(memoryTx{store: store}, Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
-	}, fixedClock{}), store
+		Structures: store, Versions: store, Documents: store, ThreadAccess: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
+	}, store, fixedClock{}), store
 }
 
 func supportDraft() Draft {
@@ -198,7 +243,7 @@ func TestADraftIsCreatedSavedAndValidated(t *testing.T) {
 	_, err = service.Validate(ctx, alice, 1, 2, 0, Decision{})
 	wantRefusal(t, "validate an unfinished draft", err, apiv3.CodeInvalidField)
 	_, err = service.Validate(ctx, helper, 1, 1, 0, Decision{})
-	wantRefusal(t, "an agent validates", err, apiv3.CodeNotOwner)
+	wantRefusal(t, "an agent validates without a reason", err, apiv3.CodeInvalidField)
 	if store.records[0].LastValidated != 0 {
 		t.Error("a refused validation was written")
 	}

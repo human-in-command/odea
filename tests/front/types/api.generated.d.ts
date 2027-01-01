@@ -1682,10 +1682,10 @@ export interface Apiv3FieldProblem {
 }
 
 /** Go: odea/shared/apiv3.ForYouHistoryKind */
-export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert' | 'secret_approval' | 'session_end' | 'subscription_request';
+export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert' | 'secret_approval' | 'session_end' | 'structure_request' | 'subscription_request';
 
 /** Go: odea/shared/apiv3.ForYouHistoryOutcome */
-export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
+export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'closed' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
 
 /** Go: odea/shared/apiv3.ForgeAlias */
 export interface Apiv3ForgeAlias {
@@ -4572,7 +4572,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'structure_requests' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UnusedCredit */
 export type Apiv3UnusedCredit = 'kept' | 'lost';
@@ -6722,6 +6722,20 @@ export interface DomainCreditMovedDetail {
 /** Go: odea/server/internal/domain.CrewChangeGesture */
 export type DomainCrewChangeGesture = 'edit_draft' | 'install' | 'remove' | 'replace' | 'switch_mode' | 'validate';
 
+/** Go: odea/server/internal/domain.CrewHeldSeat */
+export interface DomainCrewHeldSeat {
+  key: string;
+  name: string;
+  sessions: number;
+}
+
+/** Go: odea/server/internal/domain.CrewHeldSeats */
+export interface DomainCrewHeldSeats {
+  crew_id: number;
+  crew_name: string;
+  seats: DomainCrewHeldSeat[] | null;
+}
+
 /** Go: odea/server/internal/domain.CrewMode */
 export type DomainCrewMode = 'block' | 'observe';
 
@@ -7327,6 +7341,7 @@ export interface DomainLiveEvents {
   'repository.approval_requested': DomainLiveRepositoryApprovalRequested;
   'secret.approval_requested': DomainLiveSecretApprovalRequested;
   'project.color_changed': DomainLiveProjectColorChanged;
+  'structures.changed': DomainLiveStructuresChanged;
 }
 
 /** Go: odea/server/internal/domain.LiveGatewayExpired */
@@ -7630,6 +7645,9 @@ export interface DomainLiveSessionValue {
   metrics: Apiv3SessionMetricsView;
   session_id: number;
 }
+
+/** Go: odea/server/internal/domain.LiveStructuresChanged */
+export interface DomainLiveStructuresChanged {}
 
 /** Go: odea/server/internal/domain.LiveThreadClosedCold */
 export interface DomainLiveThreadClosedCold {
@@ -8038,6 +8056,9 @@ export interface DomainStructure {
 /** Go: odea/server/internal/domain.StructureChangeKind */
 export type DomainStructureChangeKind = 'added' | 'edited' | 'removed';
 
+/** Go: odea/server/internal/domain.StructureChangeState */
+export type DomainStructureChangeState = 'applied' | 'closed' | 'outdated' | 'pending' | 'refused';
+
 /** Go: odea/server/internal/domain.StructureEffect */
 export type DomainStructureEffect = 'none' | 'tightens' | 'widens';
 
@@ -8059,6 +8080,12 @@ export interface DomainStructurePlan {
 
 /** Go: odea/server/internal/domain.StructureReadySessions */
 export type DomainStructureReadySessions = 'every' | 'one';
+
+/** Go: odea/server/internal/domain.StructureRefusalDetails */
+export interface DomainStructureRefusalDetails {
+  plan_problem?: DomainPlanProblem;
+  held_seats?: DomainCrewHeldSeats[];
+}
 
 /** Go: odea/server/internal/domain.StructureVersionState */
 export type DomainStructureVersionState = 'draft' | 'validated';
@@ -8310,6 +8337,28 @@ export interface ForYouProjectAlertJSON {
   diff: SheetDiffEntryJSON[] | null;
   dispute_at?: string;
   created_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.ForYouStructureRequestJSON */
+export interface ForYouStructureRequestJSON {
+  id: number;
+  gesture: DomainCrewChangeGesture;
+  structure_id: number;
+  structure_name: string;
+  reason: string;
+  created_at: string;
+  author?: StructureAuthorJSON;
+  setup?: StructureCrewSetupJSON;
+  before?: StructureVersionRefJSON;
+  after?: StructureVersionRefJSON;
+  comparison: StructureComparisonJSON;
+  sessions_before: number | 'unlimited';
+  sessions_after: number | 'unlimited';
+  mode_before?: DomainCrewMode;
+  mode_after?: DomainCrewMode;
+  crews: StructureCrewJSON[] | null;
+  held_seats: DomainCrewHeldSeats[] | null;
+  open_threads: StructureOpenThreadJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForYouUnapprovedRepoJSON */
@@ -9347,18 +9396,134 @@ export interface SpacesListJSON {
   items: SpaceJSON[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/httpx.StructureAuthorJSON */
+export interface StructureAuthorJSON {
+  session_id: number;
+  session_code: string;
+  role?: string;
+  agent: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.StructureComparisonJSON */
+export interface StructureComparisonJSON {
+  effect: DomainStructureEffect;
+  changes: StructureDifferenceJSON[] | null;
+  ready: StructureReadySeatJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.StructureCrewJSON */
+export interface StructureCrewJSON {
+  id: number;
+  name: string;
+  repository_id?: number;
+  version: number;
+  mode: DomainCrewMode;
+  holders: Record<string, number> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.StructureCrewSetupJSON */
+export interface StructureCrewSetupJSON {
+  name: string;
+  repository_id?: number;
+  mode: DomainCrewMode;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.structureDifferenceJSON */
+export interface StructureDifferenceJSON {
+  kind: DomainStructureChangeKind;
+  object: DomainStructureObject;
+  key?: string;
+  field?: string;
+  effect: DomainStructureEffect;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.structureOpenDocumentJSON */
+export interface StructureOpenDocumentJSON {
+  key: string;
+  id?: number;
+  title?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.StructureOpenThreadJSON */
+export interface StructureOpenThreadJSON {
+  key: string;
+  name: string;
+  documents: StructureOpenDocumentJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.structureReadySeatJSON */
+export interface StructureReadySeatJSON {
+  seat: string;
+  sessions: DomainStructureReadySessions;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.StructureVersionRefJSON */
+export interface StructureVersionRefJSON {
+  structure_id: number;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentCrewJSON */
+export interface StructuresAgentCrewJSON {
+  id: number;
+  name: string;
+  repository_id?: number;
+  version: number;
+  mode: DomainCrewMode;
+  holders: Record<string, string[] | null> | null;
+  own_seat?: string;
+  seats_under?: StructuresAgentSeatLoadJSON[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentHolderLoadJSON */
+export interface StructuresAgentHolderLoadJSON {
+  session: string;
+  open_requests: number;
+  received: number;
+  sent: number;
+  others: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentSeatLoadJSON */
+export interface StructuresAgentSeatLoadJSON {
+  seat: string;
+  holders: StructuresAgentHolderLoadJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentStructureJSON */
+export interface StructuresAgentStructureJSON {
+  id: number;
+  version: number;
+  state: DomainStructureVersionState;
+  validated_version?: number;
+  structure: DomainStructure;
+  documents: Record<string, StructuresDefaultDocumentJSON> | null;
+  missing?: StructuresStructureMissingJSON;
+  crews: StructuresAgentCrewJSON[] | null;
+  hidden_crews: number;
+  compared_with?: number;
+  comparison?: StructureComparisonJSON;
+  followed_version: number;
+  request?: StructuresStructureChangeJSON;
+  text: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.agentStructureListJSON */
+export interface StructuresAgentStructureListJSON {
+  structures: StructuresStructureLineJSON[] | null;
+  text: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.defaultDocumentJSON */
 export interface StructuresDefaultDocumentJSON {
   id: number;
   title?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/structures.structureAuthorJSON */
-export interface StructuresStructureAuthorJSON {
-  session_id: number;
-  session_code: string;
-  role?: string;
-  agent: string;
+/** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
+export interface StructuresStructureChangeAnswerJSON {
+  reason?: string;
+  answered_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeCrewJSON */
@@ -9377,42 +9542,19 @@ export interface StructuresStructureChangeJSON {
   gesture: DomainCrewChangeGesture;
   structure_id: number;
   version: number;
+  state: DomainStructureChangeState;
   created_at: string;
   reason?: string;
-  author?: StructuresStructureAuthorJSON;
+  author?: StructureAuthorJSON;
+  setup?: StructureCrewSetupJSON;
+  answer?: StructuresStructureChangeAnswerJSON;
   crews: StructuresStructureChangeCrewJSON[] | null;
+  hidden_crews?: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangesJSON */
 export interface StructuresStructureChangesJSON {
   changes: StructuresStructureChangeJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/structures.structureComparisonJSON */
-export interface StructuresStructureComparisonJSON {
-  effect: DomainStructureEffect;
-  changes: StructuresStructureDifferenceJSON[] | null;
-  ready: StructuresStructureReadySeatJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/structures.structureCrewJSON */
-export interface StructuresStructureCrewJSON {
-  id: number;
-  name: string;
-  repository_id?: number;
-  version: number;
-  mode: DomainCrewMode;
-  holders: Record<string, number> | null;
-  documents?: Record<string, StructuresDefaultDocumentJSON>;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/structures.structureDifferenceJSON */
-export interface StructuresStructureDifferenceJSON {
-  kind: DomainStructureChangeKind;
-  object: DomainStructureObject;
-  key?: string;
-  field?: string;
-  effect: DomainStructureEffect;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureHistoryEntryJSON */
@@ -9422,7 +9564,7 @@ export interface StructuresStructureHistoryEntryJSON {
   created_at: string;
   validated_at?: string;
   reason?: string;
-  author?: StructuresStructureAuthorJSON;
+  author?: StructureAuthorJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureHistoryJSON */
@@ -9436,10 +9578,12 @@ export interface StructuresStructureJSON {
   version: number;
   state: DomainStructureVersionState;
   validated_version?: number;
+  followed_version: number;
+  request?: StructuresStructureChangeJSON;
   structure: DomainStructure;
   documents: Record<string, StructuresDefaultDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
-  crews: StructuresStructureCrewJSON[] | null;
+  crews: StructureCrewJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureLineJSON */
@@ -9465,12 +9609,6 @@ export interface StructuresStructureMissingJSON {
   id?: string;
   fields: Apiv3FieldProblem[] | null;
   plan_problem: DomainPlanProblem;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/structures.structureReadySeatJSON */
-export interface StructuresStructureReadySeatJSON {
-  seat: string;
-  sessions: DomainStructureReadySessions;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetItemJSON */
@@ -10441,6 +10579,8 @@ export interface UiForYouHistoryEntryJSON {
   requested_ip?: string;
   session_id?: number;
   setting?: Apiv3SubscriptionSetting;
+  structure_id?: number;
+  gesture?: DomainCrewChangeGesture;
   sub_state?: string;
   summary?: string;
   thread_id?: number;
@@ -10576,6 +10716,7 @@ export interface UiForYouPayloadJSON {
   secret_approvals: UiForYouSecretApprovalJSON[] | null;
   session_ends: UiForYouSessionEndJSON[] | null;
   short_code: boolean;
+  structure_requests: ForYouStructureRequestJSON[] | null;
   subscription_requests: UiForYouSubscriptionRequestJSON[] | null;
   threads: UiForYouThreadJSON[] | null;
   tints?: Apiv3ThreadTints;
@@ -12628,6 +12769,8 @@ export interface Routes {
   'GET /api/v3/sessions/{session_id}/capabilities': Apiv3SessionCapabilitiesResponse;
   'GET /api/v3/sessions/{session_id}/served-welcome': Apiv3SessionServedWelcomeResponse;
   'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
+  'GET /api/v3/structures': StructuresAgentStructureListJSON;
+  'GET /api/v3/structures/{structure_id}': StructuresAgentStructureJSON;
   'GET /api/v3/threads': Apiv3ThreadListResponse;
   'GET /api/v3/threads/{thread_id}': MessagingThreadDetailResponse;
   'GET /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentListResponse;
@@ -12711,7 +12854,7 @@ export interface Routes {
   'GET /api/v3/ui/structures/{structure_id}/changes': StructuresStructureChangesJSON;
   'GET /api/v3/ui/structures/{structure_id}/versions': StructuresStructureHistoryJSON;
   'GET /api/v3/ui/structures/{structure_id}/versions/{number}': StructuresStructureJSON;
-  'GET /api/v3/ui/structures/{structure_id}/versions/{number}/comparison': StructuresStructureComparisonJSON;
+  'GET /api/v3/ui/structures/{structure_id}/versions/{number}/comparison': StructureComparisonJSON;
   'GET /api/v3/ui/teams/{team_id}/agents': UiTeamAgentsJSON;
   'GET /api/v3/ui/telemetry': UiTelemetrySnapshot;
   'GET /api/v3/ui/threads': Apiv3ThreadListResponse;
@@ -12799,6 +12942,9 @@ export interface Routes {
   'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
   'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;
   'POST /api/v3/connector/wait': RuntimeConnectorWaitResponseJSON;
+  'POST /api/v3/crews/{crew_id}/mode': StructuresAgentStructureJSON;
+  'POST /api/v3/crews/{crew_id}/remove': StructuresAgentStructureJSON;
+  'POST /api/v3/crews/{crew_id}/replace': StructuresAgentStructureJSON;
   'POST /api/v3/enroll': Apiv3EnrollResponse;
   'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
   'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;
@@ -12833,6 +12979,10 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
+  'POST /api/v3/structures': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/crews': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/versions': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/versions/{number}/validate': StructuresAgentStructureJSON;
   'POST /api/v3/threads': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/shared': Apiv3AttachmentUploadResponse;
