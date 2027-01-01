@@ -32,8 +32,8 @@ func GestureAddress(actor GestureActor, name, machine, code, login string) strin
 	switch {
 	case actor.IsPerson:
 		return FormatHumanHandle(login)
-	case actor.IsGuest, machine == "":
-		return name
+	case name == "", machine == "":
+		return ""
 	case code == "":
 		return name + "@" + machine
 	}

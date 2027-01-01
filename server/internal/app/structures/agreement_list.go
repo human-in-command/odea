@@ -89,7 +89,7 @@ func (desk *AgreementDesk) describe(ctx context.Context, actor domain.Actor, agr
 	if err != nil {
 		return shown, err
 	}
-	shown.AskerReason, shown.ThreadSubject, shown.Targets = kept.Reason, kept.Subject, kept.Targets
+	shown.AskerReason, shown.Targets = kept.Reason, kept.Targets
 	crew, err := desk.crews.GetCrew(ctx, agreement.OwnerUserID, agreement.CrewID)
 	if err != nil {
 		return shown, err
@@ -103,6 +103,7 @@ func (desk *AgreementDesk) describe(ctx context.Context, actor domain.Actor, agr
 		shown.AskedBy = asker.Address()
 	}
 	if agreement.Thread == 0 {
+		shown.ThreadSubject = kept.Subject
 		return shown, nil
 	}
 	isReadable, err := desk.threads.CanReadThread(ctx, actor, agreement.Thread)

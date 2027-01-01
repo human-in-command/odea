@@ -388,26 +388,49 @@ func TestTheKeptTextGoesOnceTheAgreementIsSettled(t *testing.T) {
 	}
 }
 
-func TestTheNewNameIsShownOnlyToWhoReadsTheThread(t *testing.T) {
+func TestTheTextsOfAThreadAreShownOnlyToWhoReadsIt(t *testing.T) {
+	changes := []domain.KeptGesture{
+		{Call: domain.KeptCallRenameThread, Subject: "Kept title", NewName: "Autumn plan"},
+		{Call: domain.KeptCallSetThreadGoal, Subject: "Kept title", NewGoal: "Ship in autumn"},
+	}
 	for name, isReadable := range map[string]bool{"reads it": true, "does not": false} {
-		t.Run(name, func(t *testing.T) {
-			desk, store, maker := newDesk(t)
-			desk.SetGestures(maker, maker, openThreads{isReadable: isReadable})
-			rename := bySeat()
-			rename.Gesture = domain.StructureGestureRenameThread
-			renaming := domain.KeptGesture{Asker: asker, Call: domain.KeptCallRenameThread, NewName: "Autumn plan", Input: []byte(`{}`)}
-			_ = desk.AskAgreement(t.Context(), rename, renaming)
-			waiting, err := desk.ListWaitingAgreements(t.Context(), lead)
-			if err != nil || len(waiting) != 1 {
-				t.Fatalf("waiting = %+v, %v", waiting, err)
-			}
-			shown := waiting[0].Shown()
-			for where, text := range map[string]string{"signal": store.told[50], "act": shown.Act, "field": shown.NewSubject} {
-				if strings.Contains(text, "Autumn plan") != isReadable {
-					t.Errorf("the %s says %q", where, text)
+		for _, change := range changes {
+			t.Run(name+" "+string(change.Call), func(t *testing.T) {
+				desk, store, maker := newDesk(t)
+				desk.SetGestures(maker, maker, openThreads{isReadable: isReadable})
+				rename := bySeat()
+				rename.Gesture = domain.StructureGestureRenameThread
+				change.Asker, change.Input = asker, []byte(`{}`)
+				_ = desk.AskAgreement(t.Context(), rename, change)
+				waiting, err := desk.ListWaitingAgreements(t.Context(), lead)
+				if err != nil || len(waiting) != 1 {
+					t.Fatalf("waiting = %+v, %v", waiting, err)
 				}
-			}
-		})
+				shown := waiting[0].Shown()
+				want := [3]string{}
+				if isReadable {
+					want = [3]string{"Launch plan", change.NewName, change.NewGoal}
+				}
+				if got := [3]string{shown.ThreadSubject, shown.NewSubject, shown.NewGoal}; got != want {
+					t.Errorf("title, new name and new goal = %q, want %q", got, want)
+				}
+				for where, text := range map[string]string{"signal": store.told[50], "act": shown.Act} {
+					if strings.Contains(text, change.NewName+change.NewGoal) != isReadable || strings.Contains(text, change.Subject) {
+						t.Errorf("the %s says %q", where, text)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestTheTitleOfAThreadNotYetOpenIsTheOneAsked(t *testing.T) {
+	desk, _, _ := newDesk(t)
+	opening := bySeat()
+	opening.Gesture, opening.Thread = domain.StructureGestureOpenThread, 0
+	_ = desk.AskAgreement(t.Context(), opening, domain.KeptGesture{Asker: asker, Call: domain.KeptCallCreateThread, Subject: "Kept title", Input: []byte(`{}`)})
+	if waiting, err := desk.ListWaitingAgreements(t.Context(), lead); err != nil || len(waiting) != 1 || waiting[0].Shown().ThreadSubject != "Kept title" {
+		t.Errorf("waiting = %+v, %v", waiting, err)
 	}
 }
 

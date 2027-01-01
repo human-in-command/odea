@@ -72,3 +72,23 @@ func TestTheSignalSaysWhenTheOneWhoAsksHasNoSeat(t *testing.T) {
 		t.Errorf("the signal says %q", line)
 	}
 }
+
+func TestTheTargetsOfAnAgreementAreAddressesOnly(t *testing.T) {
+	seated, guest, person, unknown := rightActor, GestureActor{Asked: RecordedActor{Agent: 81}, IsGuest: true}, GestureActor{Asked: RecordedActor{Agent: 82}, IsPerson: true}, GestureActor{Asked: RecordedActor{Agent: 83}}
+	seated.Address = GestureAddress(seated, "reviewer", "host", "ab12", "")
+	guest.Address = GestureAddress(guest, "visitor", "gateway", "", "")
+	person.Address = GestureAddress(person, "Alice", "host", "", "alice")
+	unknown.Address = GestureAddress(unknown, "", "", "", "")
+	around := GestureSurroundings{Asked: []GestureActor{lowActor, seated, guest, person, unknown}, Present: []GestureActor{lowActor}, Opener: lowActor}
+	asked := AskedGesture{Kind: StructureGestureEnterThread, Thread: 9, By: lowActor.Asked}
+	for _, actor := range around.Asked {
+		asked.Targets = append(asked.Targets, actor.Asked)
+	}
+	want := []string{"reviewer@host#ab12", "visitor@gateway", "alice@" + HumanAddressSuffix}
+	if got := around.addressesOf(asked); !slices.Equal(got, want) {
+		t.Errorf("targets = %q, want %q", got, want)
+	}
+	if withoutMachine := GestureAddress(GestureActor{IsGuest: true}, "visitor", "", "", ""); withoutMachine != "" {
+		t.Errorf("a name alone is given as an address: %q", withoutMachine)
+	}
+}
