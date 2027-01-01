@@ -99,6 +99,17 @@ test('held seats are said once, and nothing waits for a seat', () => {
     ['These seats are held and lose something: Developer (1) and Lead (1) in Shop. Accepting applies it at once.']);
 });
 
+test('the documents a crew chose replace the defaults, and crews that differ are both named', () => {
+  const open_threads = [{ key: 'daily', name: 'Daily', documents: [{ key: 'rules', id: 7, title: 'Rules' }] }];
+  const line = (crews) => requestLines(card({ open_threads, crews })).at(-1);
+  const crew = (id, documents) => ({ id, name: `Crew ${id}`, documents });
+  const opening = 'The outside may enter the thread “Daily”. Pinned documents: ';
+  assert.equal(line([crew(1, { rules: { id: 9, title: 'Shop rules' } })]), `${opening}Shop rules.`);
+  assert.equal(line([crew(1, { rules: { id: 9, title: 'Shop rules' } }), crew(2)]), `${opening}Shop rules, Rules.`);
+  assert.equal(line([crew(1, { rules: { id: 9, title: 'Rules' } }), crew(2)]), `${opening}Rules (#9), Rules (#7).`);
+  assert.equal(line([crew(1, { rules: { id: 9 } }), crew(2, { rules: { id: 9 } })]), `${opening}#9.`);
+});
+
 test('the outside may enter a thread, which gives it nothing to read', () => {
   const open_threads = [{ key: 'daily', name: 'Daily', documents: [{ key: 'rules', id: 7, title: 'Rules' }] }];
   assert.equal(requestLines(card({ open_threads })).at(-1), 'The outside may enter the thread “Daily”. Pinned documents: Rules.');
