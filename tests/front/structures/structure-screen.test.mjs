@@ -11,6 +11,7 @@ const { loadStructures } = await import('../../../web/js/structures/structures.t
 const { source } = await import('../../../web/js/structures/structure-source.ts');
 const { server } = await import('./structure-memory.mjs');
 const { tp } = await import('../../../web/js/i18n/i18n-pure.ts');
+const { readyText } = await import('../../../web/js/structures/structure-waiting-pure.ts');
 
 await loadStructures();
 const stage = view.querySelector('.st-stage');
@@ -204,6 +205,7 @@ test('a waiting change is listed with its seats, and applied at once on request'
   named('crews').click();
   await tick();
   assert.match(view.querySelector('.st-panel').textContent, /Retrait en attente.*Billing : 1 sur 2 prêts/);
+  assert.equal(readyText({ ready: 0, expected: 1 }), '0 sur 1 prêt');
   source.applyWaiting = async () => { throw { body: { error: 'conflict', why: 'Nothing waits.' } }; };
   act('apply-now').click();
   await tick();

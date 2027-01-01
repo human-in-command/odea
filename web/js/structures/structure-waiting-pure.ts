@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { writtenAt } from './structure-lists-pure.ts';
 
 export interface AwaitedSeat { seat: string; name: string; sessions: string; ready: number; expected: number }
@@ -16,7 +16,7 @@ const TITLES: Record<string, string> = { remove: 'structures.waiting_remove', re
 
 export const waitingTitle = (waiting: WaitingChange): string => tp(TITLES[waiting.gesture] || 'structures.waiting_change');
 
-export const readyText = ({ ready, expected }: AwaitedSeat): string => tp('structures.waiting_ready', { ready, expected });
+export const readyText = ({ ready, expected }: AwaitedSeat): string => tn('structures.waiting_ready', expected, { ready, expected });
 
 export function waitingLines(waiting: WaitingChange, now: Date): string[] {
   return [
