@@ -9194,6 +9194,7 @@ export interface SessionUiUsageNamedGroup {
 export interface SessionUiUsageResponse {
   totals: SessionUiUsageTotals;
   sessions: SessionUiUsageSessionItem[] | null;
+  sessions_omitted: number;
   repositories: SessionUiUsageNamedGroup[] | null;
   threads: SessionUiUsageThreadGroup[] | null;
   models: SessionUiUsageModelGroup[] | null;
