@@ -168,6 +168,7 @@ type Deck struct {
 	ArchivedBy             string
 	PinnedAt               *time.Time
 	PinnedBy               string
+	StructureOrigin        *StructureOrigin
 	Blocks                 []Block
 	GlobalRemarks          []BlockRemark
 	Favorites              []FavoriteMark

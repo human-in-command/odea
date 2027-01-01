@@ -107,6 +107,7 @@ func DeckToJSON(d domain.Deck, includeBlocks bool) DeckResponse {
 		Pinned:                 d.PinnedAt != nil,
 		PinnedAt:               httpx.OptionalTimeString(d.PinnedAt),
 		PinnedBy:               httpx.OptionalString(d.PinnedBy),
+		StructureOrigin:        d.StructureOrigin.Shown(),
 		BlockCount:             panelCount,
 	}
 	if includeBlocks {

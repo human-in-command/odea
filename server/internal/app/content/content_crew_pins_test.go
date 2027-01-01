@@ -84,8 +84,9 @@ func (stub *crewPinStub) GetAttachment(_ context.Context, threadID, attachmentID
 
 func newCrewPinService() (*Service, *crewPinStub) {
 	stub := &crewPinStub{pin: domain.CrewPinReading{
-		DocumentID: pinnedDocument, SourceThreadID: sourceThread, PinnedAt: time.Unix(1, 0), OwnerUserID: 1,
-		IsKept: true, IsReadByOwner: true, HoldsSeat: true, TakesPart: true,
+		DocumentID: pinnedDocument, SourceThreadID: sourceThread, PinnedAt: time.Unix(1, 0),
+		Origin:   domain.StructureOrigin{CrewID: 3, Kind: domain.StructureObjectThread, Key: "daily", Constraint: "documents"},
+		Audience: domain.CrewAudience{OwnerUserID: 1, HoldsSeat: true}, IsKept: true, IsReadByOwner: true, TakesPart: true,
 	}}
 	return NewService(nil, Stores{
 		Threads: stub, Decks: stub, CrewPins: stub, DeckThreadPolicies: stub, Attachments: stub,
@@ -96,7 +97,7 @@ func TestACrewAgentReadsAPinnedDocumentAndNothingAroundIt(t *testing.T) {
 	ctx, agent := context.Background(), domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 4, SessionID: 5}
 	service, stub := newCrewPinService()
 	deck, _, err := service.GetDeckForRound(ctx, agent, standingThread, pinnedDocument, false, 0)
-	if err != nil || deck.Title != "Rules" || deck.IsOrigin || deck.AccessMode != domain.DeckAccessModeRead || deck.PinnedAt == nil {
+	if err != nil || deck.Title != "Rules" || deck.IsOrigin || deck.AccessMode != domain.DeckAccessModeRead || deck.PinnedAt == nil || deck.StructureOrigin.Key != "daily" {
 		t.Fatalf("read through the pin: %+v, %v", deck, err)
 	}
 	if deck.ThreadID != standingThread || deck.OriginThreadID != standingThread || deck.OriginThreadSubject != "" || deck.Blocks[0].ThreadID != standingThread ||
@@ -124,7 +125,7 @@ func TestACrewAgentReadsAPinnedDocumentAndNothingAroundIt(t *testing.T) {
 func TestAPinThatIsNotOpenShowsNothing(t *testing.T) {
 	ctx, agent := context.Background(), domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 4, SessionID: 5}
 	for name, refused := range map[string]func(*domain.CrewPinReading, *domain.Actor){
-		"seat left":       func(pin *domain.CrewPinReading, _ *domain.Actor) { pin.HoldsSeat = false },
+		"seat left":       func(pin *domain.CrewPinReading, _ *domain.Actor) { pin.Audience.HoldsSeat = false },
 		"thread left":     func(pin *domain.CrewPinReading, _ *domain.Actor) { pin.TakesPart = false },
 		"crew removed":    func(pin *domain.CrewPinReading, _ *domain.Actor) { pin.IsKept = false },
 		"pin removed":     func(pin *domain.CrewPinReading, _ *domain.Actor) { pin.DocumentID = 8 },
