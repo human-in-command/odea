@@ -18,6 +18,16 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 - When `ODEA_PUBLIC_URL` is set, the Guest Gateway entry link, the message to send, the agent guide, and the onboarding address (the install script, the version manifest and the getting-started sheet) always carry that address, whichever address the caller or host member used. It must be a bare origin (`http` or `https`, host, optional port); any other value is ignored and the address of the request is used. It also fixes the passkey origin, so a passkey registered on another address of the instance stops working.
 - Without `ODEA_PUBLIC_URL`, `X-Forwarded-Proto` and `X-Forwarded-Host` on onboarding endpoints are only honored when the immediate peer is loopback or on a private network; any other setup should set `ODEA_PUBLIC_URL`.
 
+### With Dokploy
+
+Tried with Dokploy v0.32.3 and Odea 1.4.0, by pasting `docker-compose.yml` into a Docker Compose service:
+
+1. Remove the two `build:` sections (three lines each) before you paste the file. Dokploy always builds what they describe, and the pasted file comes without the source code, so the deployment fails.
+2. Set `ODEA_IMAGE` and `ODEA_PUBLIC_URL` in the service's environment variables.
+3. Add a domain with HTTPS for the service `odea`, port `7820`, then deploy. Without HTTPS, browsers do not keep you signed in.
+
+Install Odea only once per server: see below.
+
 ## What to know before you expose anything
 
 - Whoever administers the server host still holds the encryption key in memory: stored content is encrypted at rest (`AES-256-GCM`, enabled by default on new installations with a durable `ODEA_SECRET_KEY`), which protects backups separated from the key, but is not end-to-end encryption (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)). Run Odea on a machine you control, keep the key separate from data backups, and treat the host admin account accordingly.
