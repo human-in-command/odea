@@ -36,6 +36,9 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	card := RequestCard{Request: request, StructureName: target.Name, After: &VersionRef{StructureID: request.StructureID, Number: request.Version}}
 	before, after := domain.StructureSnapshot{}, target.Snapshot()
 	switch request.Gesture {
+	case domain.CrewChangeArchive:
+		card.Before, card.After = card.After, nil
+		after = domain.StructureSnapshot{}
 	case domain.CrewChangeRemove:
 		card.Before, card.After = card.After, nil
 		before, after = after, before

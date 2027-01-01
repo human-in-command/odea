@@ -39,6 +39,7 @@ func TestStructureArchiveMigration000170(t *testing.T) {
 		t.Error("the migration archived a structure")
 	}
 	seed.id(change, structure, "archive")
+	pgExec(t, ctx, pool, `INSERT INTO structure_changes (structure_id, version_number, gesture, state) VALUES ($1, 1, 'archive', 'pending')`, structure)
 	seed.id(change, structure, "restore")
 	if _, err := pool.Exec(ctx, change, structure, "paint"); err == nil {
 		t.Error("an unknown gesture is accepted")

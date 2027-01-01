@@ -57,6 +57,8 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 		return target.FollowedVersion() == change.Version && change.findsItsCrews(crews)
 	case CrewChangeRemove:
 		return change.findsItsCrews(crews)
+	case CrewChangeArchive:
+		return target.LastVersion == change.Version
 	case CrewChangeSwitchMode:
 		return change.findsItsCrews(crews) && change.findsItsModes(crews)
 	}
@@ -80,6 +82,8 @@ func (change StructureChangeRecord) competesWith(other StructureChangeRecord) bo
 	switch change.Gesture {
 	case CrewChangeEditDraft, CrewChangeValidate:
 		return other.StructureID == change.StructureID && (other.Gesture == CrewChangeEditDraft || other.Gesture == CrewChangeValidate)
+	case CrewChangeArchive:
+		return other.StructureID == change.StructureID && other.Gesture == CrewChangeArchive
 	case CrewChangeInstall:
 		return other.StructureID == change.StructureID && other.Setup != nil && change.Setup != nil &&
 			sameOptionalID(other.Setup.RepositoryID, change.Setup.RepositoryID)
@@ -130,7 +134,10 @@ func CheckStructureRequestChanges(change StructureChangeRecord, lastValidated in
 		"Change something, or leave the structure as it is.")
 }
 
-func (change StructureChangeRecord) LineToAuthor(structureName string) string {
+func (change StructureChangeRecord) LineToAuthor(structureName string, isArchived bool) string {
+	if change.State == StructureChangeOutdated && isArchived {
+		return change.lineOfArchived(structureName)
+	}
 	about := fmt.Sprintf("your request #%d about the structure %q", change.ID, structureName)
 	var line string
 	switch change.State {
@@ -156,22 +163,30 @@ func (change StructureChangeRecord) waitsSomewhere() bool {
 	return slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool { return touched.State == CrewChangeWaiting })
 }
 
+func (change StructureChangeRecord) lineOfArchived(structureName string) string {
+	closed := fmt.Sprintf("The structure %q is archived: your request #%d is closed", structureName, change.ID)
+	if change.Gesture == CrewChangeArchive {
+		return closed + "."
+	}
+	return closed + ", and nothing was applied. Ask the owner to restore it, or duplicate it and work on the copy."
+}
+
 func (change StructureChangeRecord) whatWasApplied() string {
 	switch change.Gesture {
 	case CrewChangeInstall:
 		return "the crew is installed"
 	case CrewChangeEditDraft:
 		return fmt.Sprintf("its crews now follow version %d, which stays a draft", change.Version)
-	case CrewChangeArchive:
-		return "the structure is archived"
-	case CrewChangeRestore:
-		return "the structure is restored"
 	case CrewChangeValidate:
 		return fmt.Sprintf("version %d is validated, and its crews follow it", change.Version)
 	case CrewChangeReplace:
 		return "the crew now follows this structure"
 	case CrewChangeRemove:
 		return "the crew is removed"
+	case CrewChangeArchive:
+		return "the structure is archived"
+	case CrewChangeRestore:
+		return "the structure is restored"
 	case CrewChangeSwitchMode:
 		if len(change.Crews) > 0 {
 			return fmt.Sprintf("the crew %q is now in %s mode", change.Crews[0].CrewName, change.Crews[0].Mode)
