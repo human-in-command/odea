@@ -113,8 +113,11 @@ def recreate():
     sh("docker exec -d plain sh -c 'odea connector > connector.log 2>&1'")
     wait("plain declares its tool again", lambda: "ready" in sh("docker exec plain cat connector.log", quiet=True)[1], 60)
     odea.write(thread, f"Are you there? TRIAL:write:{thread}:novolume")
-    time.sleep(30)
+    begin = time.time()
+    while odea.session("plain", "worker of plain") and not odea.reply(thread, "novolume") and time.time() - begin < 360:
+        time.sleep(5)
     now = odea.session("plain", "worker of plain")
+    say(f"old session looked at for {time.time() - begin:.0f} s")
     say(f"without the volume: old session {'still listed: ' + str({k: v for k, v in now.items() if not isinstance(v, (list, dict))}) if now else 'no longer listed'}, "
         f"message answered: {bool(odea.reply(thread, 'novolume'))}")
     messages = odea.call("GET", f"/api/v3/threads/{thread}/messages")[1].get("items", [])
