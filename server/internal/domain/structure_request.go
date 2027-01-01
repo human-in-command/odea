@@ -51,7 +51,7 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 	case CrewChangeRemove:
 		return change.findsItsCrews(crews)
 	case CrewChangeArchive:
-		return true
+		return target.LastVersion == change.Version
 	}
 	return false
 }
@@ -119,7 +119,10 @@ func CheckStructureRequestChanges(change StructureChangeRecord, lastValidated in
 		"Change something, or leave the structure as it is.")
 }
 
-func (change StructureChangeRecord) LineToAuthor(structureName string) string {
+func (change StructureChangeRecord) LineToAuthor(structureName string, isArchived bool) string {
+	if change.State == StructureChangeOutdated && isArchived {
+		return change.lineOfArchived(structureName)
+	}
 	about := fmt.Sprintf("your request #%d about the structure %q", change.ID, structureName)
 	var line string
 	switch change.State {
@@ -136,6 +139,14 @@ func (change StructureChangeRecord) LineToAuthor(structureName string) string {
 		line += " The owner says: " + strings.TrimSpace(change.Answer.Reason)
 	}
 	return line
+}
+
+func (change StructureChangeRecord) lineOfArchived(structureName string) string {
+	closed := fmt.Sprintf("The structure %q is archived: your request #%d is closed", structureName, change.ID)
+	if change.Gesture == CrewChangeArchive {
+		return closed + "."
+	}
+	return closed + ", and nothing was applied. Ask the owner to restore it, or duplicate it and work on the copy."
 }
 
 func (change StructureChangeRecord) whatWasApplied() string {

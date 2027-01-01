@@ -127,3 +127,45 @@ func TestArchivingClosesTheRequestsThatWaited(t *testing.T) {
 		t.Error("the structure is not archived")
 	}
 }
+
+func TestAnArchiveRequestFallsWithANewVersion(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, helper, supportDraft())
+	asked, err := service.Archive(ctx, helper, structure, "Nobody follows it")
+	if err != nil || asked.Request == nil {
+		t.Fatalf("asked = %+v, %v", asked.Request, err)
+	}
+	if _, err := service.Save(ctx, alice, structure, 1, twoSeatDraft("Sort"), false); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	wantRefusal(t, "a request on an older version", service.Accept(ctx, alice, asked.Request.ID, Decision{}), apiv3.CodeAlreadyResolved)
+	if store.records[structure-1].ArchivedAt != nil || !strings.Contains(store.told[helper.SessionID], "nothing was applied") {
+		t.Errorf("record = %+v, told %q", store.records[structure-1], store.told[helper.SessionID])
+	}
+}
+
+func TestASecondAgentAndTheCrewsItDoesNotSee(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, helper, supportDraft())
+	if _, err := service.Archive(ctx, helper, structure, "Nobody follows it"); err != nil {
+		t.Fatalf("ask: %v", err)
+	}
+	store.caller.Sessions = []int64{41}
+	other := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 41}
+	_, err := service.Archive(ctx, other, structure, "Unused")
+	wantRefusal(t, "a second request", err, apiv3.CodeStructureRequestPending)
+
+	for _, name := range []string{"Shop", "Bakery"} {
+		if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: name, Mode: domain.CrewObserves}); err != nil {
+			t.Fatalf("install %s: %v", name, err)
+		}
+	}
+	store.caller.CrewID = 2
+	_, err = service.Archive(ctx, other, structure, "Unused")
+	wantRefusal(t, "a followed structure", err, apiv3.CodeStructureFollowed)
+	if said := err.Error(); !strings.Contains(said, `"Bakery"`) || strings.Contains(said, "Shop") || !strings.Contains(said, "crews you do not see (1)") {
+		t.Errorf("told = %q", said)
+	}
+}

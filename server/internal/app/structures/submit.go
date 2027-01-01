@@ -123,25 +123,25 @@ func (s *Service) closeOutdated(ctx context.Context, ownerUserID int64, applied 
 			continue
 		}
 		request.State = domain.StructureChangeOutdated
-		if err := s.close(ctx, ownerUserID, target.Name, request); err != nil {
+		if err := s.close(ctx, ownerUserID, target, request); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Service) close(ctx context.Context, ownerUserID int64, structureName string, request domain.StructureChangeRecord) error {
+func (s *Service) close(ctx context.Context, ownerUserID int64, target domain.StructureRecord, request domain.StructureChangeRecord) error {
 	if err := s.changes.CloseStructureChange(ctx, ownerUserID, request, s.clock.Now()); err != nil {
 		return err
 	}
-	return s.tellAuthor(ctx, structureName, request)
+	return s.tellAuthor(ctx, target, request)
 }
 
-func (s *Service) tellAuthor(ctx context.Context, structureName string, request domain.StructureChangeRecord) error {
+func (s *Service) tellAuthor(ctx context.Context, target domain.StructureRecord, request domain.StructureChangeRecord) error {
 	if request.AuthorSessionID == nil {
 		return nil
 	}
-	return s.seats.TellSession(ctx, *request.AuthorSessionID, request.LineToAuthor(structureName), s.clock.Now())
+	return s.seats.TellSession(ctx, *request.AuthorSessionID, request.LineToAuthor(target.Name, target.ArchivedAt != nil), s.clock.Now())
 }
 
 func (s *Service) stillStands(ctx context.Context, ownerUserID int64, request domain.StructureChangeRecord) (domain.StructureRecord, bool, error) {
