@@ -32,7 +32,11 @@ func TestThrowawayFile(t *testing.T) {
 	os.Mkdir(folder, 0o700)
 	link := filepath.Join(temp, "odea-lien.txt")
 	refusedLinks := []string{}
-	if err := os.Symlink(outsideTemp, link); err == nil {
+	if err := os.Symlink(outsideTemp, link); err != nil {
+		if runtime.GOOS != "windows" {
+			t.Fatal(err)
+		}
+	} else {
 		refusedLinks = append(refusedLinks, link)
 	}
 	for _, refused := range append([]string{subFolder, otherName, otherExt, outsideTemp, folder,

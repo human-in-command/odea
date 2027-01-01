@@ -5,6 +5,7 @@ package machine
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"odea/connector/internal/config"
@@ -50,7 +51,11 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(d, "projets/wt"), 0o700)
 	os.WriteFile(filepath.Join(d, "projets/wt/.git"), []byte("gitdir: x"), 0o600)
-	if os.Symlink(filepath.Join(d, "loin"), filepath.Join(d, "projets/lien")) == nil {
+	if err := os.Symlink(filepath.Join(d, "loin"), filepath.Join(d, "projets/lien")); err != nil {
+		if runtime.GOOS != "windows" {
+			t.Fatal(err)
+		}
+	} else {
 		if got := RealPath(filepath.Join(d, "projets/lien/f")); got != filepath.Join(d, "loin/f") {
 			t.Errorf("lien : %s", got)
 		}
