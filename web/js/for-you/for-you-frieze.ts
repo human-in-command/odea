@@ -59,7 +59,7 @@ function syncStageHeight() {
   const nav = $('.top .nav');
   const barTop = nav && window.getComputedStyle?.(nav).position === 'fixed' ? nav.getBoundingClientRect().top : 0;
   const px = carouselStageRoom({ viewportHeight: window.innerHeight || 900, viewportWidth: viewportWidth(),
-    stageTop: rect?.top ?? 0, stageHidden: !view.stage || view.stage.hidden, barTop });
+    stageTop: (rect?.top ?? 0) + (window.scrollY || 0), stageHidden: !view.stage || view.stage.hidden, barTop });
   if (px === null) layout.style.removeProperty?.('--p2-card-h');
   else if (px !== undefined) layout.style.setProperty('--p2-card-h', `${px}px`);
 }
@@ -510,7 +510,7 @@ export function mountFrieze(layout: HTMLElement, arriving: boolean = false) {
     }
   }
   layout.classList.add('pt-p2');
-  watchRoom();
+  watchRoom(main);
   const ribbon = view.ribbon || (view.ribbon = h('div', { class: 'pt-fr-ribbon', role: 'group', hidden: true }));
   const head = view.head || (view.head = h('div', { class: 'pt-fr-head-bar' }));
   const stage = view.stage || (view.stage = h('div', { class: 'p2-carousel-stage' }));
@@ -540,10 +540,11 @@ window.addEventListener('resize', () => {
 });
 
  let roomWatch: ResizeObserver | null = null;
-function watchRoom() {
-  if (roomWatch || typeof ResizeObserver === 'undefined') return;
+function watchRoom(main: HTMLElement) {
+  if (typeof ResizeObserver === 'undefined') return;
+  if (roomWatch) { roomWatch.observe(main); return; }
   roomWatch = new ResizeObserver(() => { if (stageConnected() && $('#view-pourtoi.on')) syncStageHeight(); });
-  for (const el of [$('#app > header.top'), $('#forfaits')]) if (el) roomWatch.observe(el);
+  for (const el of [$('#app > header.top'), $('#forfaits'), main]) if (el) roomWatch.observe(el);
 }
 
 export function refreshFrieze() {

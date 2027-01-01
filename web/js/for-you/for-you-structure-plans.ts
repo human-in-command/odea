@@ -1,4 +1,5 @@
-import { api, unfilteredPath } from '../core/core.ts';
+import { api } from '../core/core.ts';
+import { unfilteredPath } from '../core/context-filter-pure.ts';
 import type { Apiv3ProjectListResponse, StructuresStructureJSON } from '../../../tests/front/types/api.generated.js';
 import type { Plan } from '../structures/structure-model-pure.ts';
 import type { StructureRequestCard, Version } from './for-you-structure-request-pure.ts';
