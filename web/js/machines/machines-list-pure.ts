@@ -7,7 +7,6 @@ export type MachineListViewState = {
   projectQuery: string;
   projectFilterShown: boolean;
   status: string;
-  showRights: boolean;
   limit: number;
 };
 
@@ -31,6 +30,10 @@ const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is
 
 export const MACHINES_PAGE_SIZE = 25;
 
+export const MACHINE_SEARCH_FROM = 8;
+
+export const showsMachineSearch = (count: number): boolean => count >= MACHINE_SEARCH_FROM;
+
 // ids == null keeps all values when restoring from sessionStorage before the first fetch.
 export function mergeListViewState(prev: MachineListViewState | null | undefined, ids?: Array<string | number> | null): MachineListViewState {
   const p: Partial<MachineListViewState> = prev && typeof prev === 'object' ? prev : {};
@@ -45,7 +48,6 @@ export function mergeListViewState(prev: MachineListViewState | null | undefined
     projectQuery: typeof p.projectQuery === 'string' ? p.projectQuery : '',
     projectFilterShown: p.projectFilterShown === true,
     status,
-    showRights: p.showRights === true,
     limit: rawLimit,
   };
 }
