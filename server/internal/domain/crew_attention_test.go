@@ -13,7 +13,7 @@ func ago(span time.Duration) time.Time { return attentionNow.Add(-span) }
 func attentionFacts() AttentionFacts {
 	reinforceAt := 1
 	return AttentionFacts{
-		Crew: Crew{ID: 4, Version: 2, CreatedAt: ago(30 * 24 * time.Hour)},
+		Crew: Crew{ID: 4, StructureID: 9, Version: 2, CreatedAt: ago(30 * 24 * time.Hour)},
 		Plan: StructurePlan{
 			Seats: []Seat{
 				{Key: "lead", HeldBy: PlanCount{AtMost: 1}, AnswerWithin: PlanDuration(2 * time.Hour)},
@@ -51,13 +51,14 @@ func TestAnEmptySeatIsShownOnlyWhenItIsMissed(t *testing.T) {
 		t.Fatalf("nobody waits: %+v", found)
 	}
 	asked := ago(time.Minute)
-	facts.Requests = []AttentionRequest{{MessageID: 1, Seat: "billing", At: asked}}
+	facts.Agreements = []CrewAgreement{{ID: 7, State: CrewAgreementPending, CreatedAt: asked,
+		NeededAgreement: NeededAgreement{Approver: CrewMember{Party: PlanPartySeat, Seat: "billing"}}}}
 	found := facts.Attention(attentionNow)
 	if len(found) != 1 || found[0].NextStep != AttentionPlaceSession || found[0].Since != asked || found[0].CrewID != 4 {
-		t.Fatalf("a request waits: %+v", found)
+		t.Fatalf("an agreement waits: %+v", found)
 	}
 	left := ago(3 * time.Hour)
-	facts.Requests = nil
+	facts.Agreements = nil
 	facts.Holds = []SeatHold{{Seat: "lead"}, {Seat: "billing", EndedAt: &left}}
 	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].Since != left {
 		t.Fatalf("its holder left: %+v", found)
@@ -89,6 +90,20 @@ func TestASeatIsOverloadedPastItsThreshold(t *testing.T) {
 	}
 }
 
+func TestNoLaunchIsOfferedWhenTheSeatAboveIsFull(t *testing.T) {
+	facts := attentionFacts()
+	under := 2
+	facts.Plan.Seats[0].SessionsUnder = &under
+	facts.Requests = []AttentionRequest{{MessageID: 1, Seat: "billing", At: ago(2 * time.Minute)}, {MessageID: 2, Seat: "billing", At: ago(time.Minute)}}
+	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].NextStep != AttentionLaunchSession {
+		t.Fatalf("one under the lead: %+v", found)
+	}
+	facts.Holds = append(facts.Holds, SeatHold{CountsFor: "lead"})
+	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].NextStep != AttentionChangeStructure {
+		t.Errorf("the lead has all it may have: %+v", found)
+	}
+}
+
 func TestALateAnswerCountsFromItsDueDate(t *testing.T) {
 	facts := attentionFacts()
 	started, eta := ago(3*time.Hour), 240
@@ -112,19 +127,25 @@ func TestALateAnswerCountsFromItsDueDate(t *testing.T) {
 func TestARepeatedGestureIsCountedOverAWeekAndOneVersion(t *testing.T) {
 	facts := attentionFacts()
 	refused := func(at time.Time, version int, verdict StructureVerdict) StructureObservation {
-		return StructureObservation{Version: version, Verdict: verdict, Gesture: StructureGestureOpenThread, AuthorSeat: "billing", At: at}
+		return StructureObservation{StructureID: 9, Version: version, Verdict: verdict, Gesture: StructureGestureOpenThread,
+			Ground: onSeat(SeatConstraintOpensThreads), AuthorSeat: "billing", At: at}
 	}
+	elsewhere := refused(ago(time.Hour), 2, StructureVerdictNo)
+	elsewhere.StructureID = 8
+	otherRule := refused(ago(time.Hour), 2, StructureVerdictNo)
+	otherRule.Ground = onSeat(SeatConstraintPlace)
 	facts.Observations = []StructureObservation{
 		refused(ago(time.Hour), 2, StructureVerdictNo), refused(ago(48*time.Hour), 2, StructureVerdictAgreement),
 		refused(ago(8*24*time.Hour), 2, StructureVerdictNo), refused(ago(time.Hour), 1, StructureVerdictNo),
-		refused(ago(time.Hour), 2, StructureVerdictYes),
+		refused(ago(time.Hour), 2, StructureVerdictYes), elsewhere, otherRule,
 	}
 	if found := facts.Attention(attentionNow); len(found) != 0 {
 		t.Fatalf("twice: %+v", found)
 	}
 	facts.Observations = append(facts.Observations, refused(ago(2*time.Hour), 2, StructureVerdictNo))
 	found := facts.Attention(attentionNow)
-	if len(found) != 1 || found[0].Count != 3 || found[0].Since != ago(48*time.Hour) || found[0].Gesture != StructureGestureOpenThread {
+	if len(found) != 1 || found[0].Count != 3 || found[0].Since != ago(48*time.Hour) || found[0].Gesture != StructureGestureOpenThread ||
+		found[0].Constraint != "opens_threads" {
 		t.Errorf("attention = %+v", found)
 	}
 }
@@ -133,7 +154,7 @@ func TestAStandingThreadIsCrowdedByWhatThePlanDoesNotForesee(t *testing.T) {
 	facts := attentionFacts()
 	facts.Threads = []AttentionThread{{ID: 12, Key: "daily", Listeners: []AttentionListener{
 		{Party: PlanPartySeat, Seat: "lead", At: ago(time.Minute)}, {Party: PlanPartySeat, Seat: "lead", At: ago(time.Hour)},
-		{Party: PlanPartyOwnerAgents, At: ago(30 * time.Minute)},
+		{Party: PlanPartyOwnerAgents, At: ago(30 * time.Minute)}, {Party: PlanPartyOwner, At: ago(2 * time.Hour)},
 	}}}
 	found := facts.Attention(attentionNow)
 	if len(found) != 1 || found[0].Since != ago(30*time.Minute) || found[0].Count != 3 || found[0].ThreadID != 12 {

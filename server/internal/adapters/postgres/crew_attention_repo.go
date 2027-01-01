@@ -18,7 +18,7 @@ func (r *CrewRepo) ReadAttentionFacts(ctx context.Context, ownerUserID, crewID i
 	querier := QuerierFromContext(ctx, r.pool)
 	for _, read := range []func() error{
 		func() error { return readAttentionHolds(ctx, querier, crewID, &facts) },
-		func() error { return readAttentionRequests(ctx, querier, crewID, &facts) },
+		func() error { return readAttentionRequests(ctx, querier, ownerUserID, crewID, &facts) },
 		func() error { return readAttentionObservations(ctx, querier, crewID, since, &facts) },
 		func() error { return readAttentionThreads(ctx, querier, ownerUserID, crewID, &facts) },
 	} {
@@ -32,21 +32,21 @@ func (r *CrewRepo) ReadAttentionFacts(ctx context.Context, ownerUserID, crewID i
 func readAttentionHolds(ctx context.Context, querier Querier, crewID int64, facts *domain.AttentionFacts) error {
 	return eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var hold domain.SeatHold
-		var seat string
-		if err := rows.Scan(&seat, &hold.EndedAt); err != nil {
+		var seat, countsFor string
+		if err := rows.Scan(&seat, &countsFor, &hold.EndedAt); err != nil {
 			return err
 		}
-		hold.Seat = domain.SeatKey(seat)
+		hold.Seat, hold.CountsFor = domain.SeatKey(seat), domain.SeatKey(countsFor)
 		facts.Holds = append(facts.Holds, hold)
 		return nil
 	}, `
-		SELECT seat_key, ended_at FROM seat_holds
-		WHERE crew_id = $1 AND seat_key IS NOT NULL
+		SELECT COALESCE(seat_key, ''), COALESCE(counts_for_key, ''), ended_at FROM seat_holds
+		WHERE crew_id = $1
 		ORDER BY id
 	`, crewID)
 }
 
-func readAttentionRequests(ctx context.Context, querier Querier, crewID int64, facts *domain.AttentionFacts) error {
+func readAttentionRequests(ctx context.Context, querier Querier, ownerUserID, crewID int64, facts *domain.AttentionFacts) error {
 	return eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var request domain.AttentionRequest
 		var seat string
@@ -59,35 +59,25 @@ func readAttentionRequests(ctx context.Context, querier Querier, crewID int64, f
 		return nil
 	}, `
 		SELECT m.id, m.thread_id, held.seat_key, m.created_at, rs.started_at, rs.eta_minutes,
-		       EXISTS (
-		           SELECT 1
-		           FROM sessions mine
-		           JOIN messages asked ON asked.author_session = mine.id
-		           JOIN request_statuses waiting ON waiting.message_id = asked.id
-		           JOIN agents human ON human.id = waiting.agent_id AND human.agent_type = 'human'
-		           WHERE mine.lineage_id = s.lineage_id
-		             AND waiting.done_at IS NULL AND waiting.closed_at IS NULL AND waiting.left_at IS NULL
-		       )
+		       `+waitingCardSQL(
+		"card.author_session IN (SELECT mine.id FROM sessions mine WHERE mine.lineage_id = s.lineage_id)",
+		"(ca.agent_type = 'human' AND ca.user_id = $2) OR (cm.is_interface AND cm.owner_user_id = $2)")+`
 		FROM request_statuses rs
 		JOIN sessions s ON s.id = rs.session_id
-		JOIN messages m ON m.id = rs.message_id AND m.kind = 'request'
-		JOIN threads t ON t.id = m.thread_id AND t.state = 'open'
-		JOIN LATERAL (
-			SELECT h.seat_key FROM seat_holds h
-			WHERE h.crew_id = $1 AND h.lineage_id = s.lineage_id AND h.seat_key IS NOT NULL
-			ORDER BY h.id DESC
-			LIMIT 1
-		) held ON TRUE
+		JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
+		JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
+		JOIN seat_holds held ON held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL
+		     AND held.seat_key IS NOT NULL
 		WHERE rs.done_at IS NULL AND rs.closed_at IS NULL AND rs.left_at IS NULL
 		ORDER BY m.id
-	`, crewID)
+	`, crewID, ownerUserID)
 }
 
 func readAttentionObservations(ctx context.Context, querier Querier, crewID int64, since time.Time, facts *domain.AttentionFacts) error {
 	return eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var observation domain.StructureObservation
 		var gesture, verdict, seatConstraint, threadConstraint, author string
-		if err := rows.Scan(&observation.Version, &gesture, &verdict, &seatConstraint, &threadConstraint, &author,
+		if err := rows.Scan(&observation.StructureID, &observation.Version, &gesture, &verdict, &seatConstraint, &threadConstraint, &author,
 			&observation.At); err != nil {
 			return err
 		}
@@ -97,7 +87,7 @@ func readAttentionObservations(ctx context.Context, querier Querier, crewID int6
 		facts.Observations = append(facts.Observations, observation)
 		return nil
 	}, `
-		SELECT version_number, gesture, verdict, COALESCE(seat_constraint, ''), COALESCE(thread_constraint, ''),
+		SELECT structure_id, version_number, gesture, verdict, COALESCE(seat_constraint, ''), COALESCE(thread_constraint, ''),
 		       COALESCE(author_seat_key, ''), created_at
 		FROM structure_observations
 		WHERE crew_id = $1 AND created_at >= $2

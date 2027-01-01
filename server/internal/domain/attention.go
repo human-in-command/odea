@@ -14,4 +14,5 @@ type Attention struct {
 	AgreementID int64
 	Count       int
 	Gesture     StructureGestureKind
+	Constraint  string
 }

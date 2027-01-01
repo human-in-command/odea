@@ -26,7 +26,8 @@ func (facts AttentionFacts) Attention(now time.Time) []Attention {
 	slices.SortFunc(found, func(left, right Attention) int {
 		return cmp.Or(left.Since.Compare(right.Since), cmp.Compare(left.Kind, right.Kind), cmp.Compare(left.Seat, right.Seat),
 			cmp.Compare(left.ThreadID, right.ThreadID), cmp.Compare(left.MessageID, right.MessageID),
-			cmp.Compare(left.AgreementID, right.AgreementID), cmp.Compare(left.Gesture, right.Gesture))
+			cmp.Compare(left.AgreementID, right.AgreementID), cmp.Compare(left.Gesture, right.Gesture),
+			cmp.Compare(left.Constraint, right.Constraint))
 	})
 	return found
 }
@@ -66,16 +67,11 @@ func (facts AttentionFacts) missedSince(seat Seat, lostAt time.Time) (time.Time,
 	if seat.SessionsEnd == SeatSessionEndsWhenDelivered {
 		return time.Time{}, false
 	}
-	isAtWork := slices.ContainsFunc(facts.Holds, func(hold SeatHold) bool { return hold.EndedAt == nil })
+	isAtWork := slices.ContainsFunc(facts.Holds, func(hold SeatHold) bool { return hold.Seat != "" && hold.EndedAt == nil })
 	if !lostAt.IsZero() && isAtWork {
 		return lostAt, true
 	}
 	var awaited []time.Time
-	for _, request := range facts.Requests {
-		if request.Seat == seat.Key {
-			awaited = append(awaited, request.At)
-		}
-	}
 	for _, agreement := range facts.Agreements {
 		if agreement.State == CrewAgreementPending && agreement.Approver.Seat == seat.Key {
 			awaited = append(awaited, agreement.CreatedAt)
@@ -103,10 +99,21 @@ func (facts AttentionFacts) overloadOf(seat Seat, holders int) (Attention, bool)
 	}
 	slices.SortFunc(asked, time.Time.Compare)
 	next := AttentionChangeStructure
-	if seat.HeldBy.HasRoom(holders) {
+	if seat.HeldBy.HasRoom(holders) && facts.hasRoomAbove(seat.Key) {
 		next = AttentionLaunchSession
 	}
 	return Attention{Kind: AttentionSeatOverloaded, NextStep: next, Since: asked[bearable], Seat: seat.Key, Count: len(asked)}, true
+}
+
+func (facts AttentionFacts) hasRoomAbove(key SeatKey) bool {
+	situation := CrewSituation{Plan: facts.Plan}
+	for _, hold := range facts.Holds {
+		if hold.EndedAt == nil {
+			situation.Sessions = append(situation.Sessions, CrewSession{Seat: hold.Seat, Under: hold.CountsFor})
+		}
+	}
+	_, isReached := situation.sessionsUnderLimit(CrewMember{}, facts.Plan.seatsAbove(key))
+	return !isReached
 }
 
 func (facts AttentionFacts) lateRequests(now time.Time) []Attention {
@@ -145,17 +152,18 @@ func (facts AttentionFacts) lateAgreements(now time.Time) []Attention {
 
 func (facts AttentionFacts) repeatedGestures(now time.Time) []Attention {
 	type repeated struct {
-		gesture StructureGestureKind
-		author  SeatKey
-		ground  StructureGround
+		gesture    StructureGestureKind
+		author     SeatKey
+		constraint string
 	}
 	seen := map[repeated]Attention{}
 	for _, observation := range facts.Observations {
-		if observation.Verdict == StructureVerdictYes || observation.Version != facts.Crew.Version ||
+		if observation.Verdict == StructureVerdictYes || observation.StructureID != facts.Crew.StructureID ||
+			observation.Version != facts.Crew.Version ||
 			now.Sub(observation.At) > attentionRepeatWindow {
 			continue
 		}
-		key := repeated{observation.Gesture, observation.AuthorSeat, observation.Ground}
+		key := repeated{observation.Gesture, observation.AuthorSeat, observation.Ground.Constraint()}
 		series := seen[key]
 		if series.Count == 0 || observation.At.Before(series.Since) {
 			series.Since = observation.At
@@ -169,7 +177,7 @@ func (facts AttentionFacts) repeatedGestures(now time.Time) []Attention {
 			continue
 		}
 		series.Kind, series.NextStep = AttentionGestureRepeated, AttentionChangeStructure
-		series.Seat, series.Gesture = key.author, key.gesture
+		series.Seat, series.Gesture, series.Constraint = key.author, key.gesture, key.constraint
 		found = append(found, series)
 	}
 	return found
@@ -183,9 +191,19 @@ func (facts AttentionFacts) crowdedThreads() []Attention {
 			continue
 		}
 		found = append(found, Attention{Kind: AttentionThreadCrowded, NextStep: AttentionOpenThread,
-			Since: slices.MinFunc(unforeseen, time.Time.Compare), ThreadID: thread.ID, Count: len(thread.Listeners)})
+			Since: slices.MinFunc(unforeseen, time.Time.Compare), ThreadID: thread.ID, Count: thread.sessions()})
 	}
 	return found
+}
+
+func (thread AttentionThread) sessions() int {
+	listening := 0
+	for _, listener := range thread.Listeners {
+		if listener.Party != PlanPartyOwner {
+			listening++
+		}
+	}
+	return listening
 }
 
 func (plan StructurePlan) unforeseenListeners(thread AttentionThread) []time.Time {
