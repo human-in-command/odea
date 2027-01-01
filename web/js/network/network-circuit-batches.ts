@@ -1,7 +1,7 @@
 import { CIRCUIT_LEVELS, circuitTowers, glows, moveCircuitTowers } from './network-circuit-towers.ts';
 import { lightSessionColor } from './network-view-colors-pure.ts';
 import { CIRCUIT_GOLD_HOT, towerPaper } from './network-palette-pure.ts';
-import { DARK_SCENE_BACKGROUNDS, SLOT_COLORS_LIGHT, rankedShade } from '../core/tints-pure.ts';
+import { DARK_SCENE_BACKGROUNDS, SLOT_COLORS_LIGHT, projectTone, rankedShade } from '../core/tints-pure.ts';
 import { liveCircuit } from './network-circuit-life.ts';
 import { repoG5 } from './network-g5-facts.ts';
 import { NO_REPOSITORY } from './network-g5-measures-pure.ts';
@@ -86,9 +86,10 @@ export function towerColor(
   sess: Parameters<typeof lightSessionColor>[0] | null | undefined,
   themed: unknown,
   light: boolean,
+  tone?: (hex: string) => string,
 ): SceneColor {
   const color = !sess ? null
-    : light ? lightSessionColor(sess, SLOT_COLORS_LIGHT) : rankedShade(typeof themed === 'string' ? themed : null, (sess as { shade?: number }).shade, DARK_SCENE_BACKGROUNDS);
+    : light ? lightSessionColor(sess, SLOT_COLORS_LIGHT, tone) : rankedShade(typeof themed === 'string' ? themed : null, (sess as { shade?: number }).shade, DARK_SCENE_BACKGROUNDS);
   return new V.THREE.Color(color || themed as string | number | undefined);
 }
 
@@ -129,7 +130,7 @@ function drawTowers(
   const slice = replayCut() === null ? null : replaySlice(filteredWindow(), replayCut(), Date.now()) as { finMs: number } | null;
   const then = slice ? Math.min(slice.finMs, Date.now()) : null;
   const colorOf = (v: VizLike, shaft: ShaftCopy) =>
-    towerColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, light);
+    towerColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, light, (hex) => projectTone(hex, P.finish.tone, true));
   const lived = liveCircuit(g as unknown as Parameters<typeof liveCircuit>[0], columns as unknown as Parameters<typeof liveCircuit>[1],
     { then, still, light, V, colorOf } as unknown as Parameters<typeof liveCircuit>[2]) as unknown as { towers: typeof circuit; glows: GlowDrawItem[] };
   circuit.push(...lived.towers);

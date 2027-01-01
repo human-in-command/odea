@@ -80,7 +80,10 @@ export const VIEW_LIGHTS = {
   light: { key: '#fff1d6', rim: '#d8e6ff', sky: '#fbf8f0', floor: '#8f887c' },
 };
 
-export const PLAIN_SKIN = { towerEdgeMix: 0, towerLine: 1 };
+export const PLAIN_SKIN = { towerEdgeMix: 0, towerLine: 1, roof: 'flat', roofDepth: 0, footFlare: 0 };
+
+export const ROOFS = ['flat', 'spire', 'gem', 'anvil', 'shard', 'dome'];
+export const PLATE_SHAPES = ['soft', 'pill', 'square', 'cut', 'notch'];
 
 export const TOWER_PAPER = { dark: '#03050b', light: '#f4f5fb' };
 

@@ -33,6 +33,21 @@ function pageInks() {
   return inks.ink;
 }
 
+function tracePlate(g: CanvasRenderingContext2D, shape: string, edge: number, W: number, H: number, px: number) {
+  const right = W - edge, bottom = H - edge, bite = (bottom - edge) * 0.34;
+  g.beginPath();
+  if (shape === 'cut') {
+    for (const [x, y] of [[edge + bite, edge], [right - bite, edge], [right, edge + bite], [right, bottom - bite], [right - bite, bottom], [edge + bite, bottom], [edge, bottom - bite], [edge, edge + bite]]) g.lineTo(x, y);
+    g.closePath();
+  } else if (shape === 'notch') {
+    for (const [x, y] of [[edge, edge], [right - bite * 1.5, edge], [right, edge + bite * 1.5], [right, bottom], [edge, bottom]]) g.lineTo(x, y);
+    g.closePath();
+  } else {
+    const corner = shape === 'pill' ? (bottom - edge) / 2 : shape === 'square' ? 0 : px * 0.3;
+    g.roundRect(edge, edge, right - edge, bottom - edge, corner);
+  }
+}
+
 export function plateTexture(name: unknown, col: string, deck?: number) {
   const P = paletteScene();
   const ink = pageInks();
@@ -50,7 +65,7 @@ export function plateTexture(name: unknown, col: string, deck?: number) {
   c.width = Math.ceil(wn + pad * 2 + wp); c.height = H;
   const W = c.width;
   const edge = px / 14;
-  g.beginPath(); g.roundRect(edge, edge, W - 2 * edge, H - 2 * edge, px * 0.3);
+  tracePlate(g, P.finish.plateShape, edge, W, H, px);
   g.fillStyle = background; g.fill();
   g.lineWidth = edge * 1.6 * P.finish.plateLine; g.strokeStyle = col; g.stroke();
   g.font = `700 ${px}px ${mono}`; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle';
