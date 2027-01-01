@@ -173,3 +173,42 @@ test('a plan read late completes the card in place, its answers untouched', asyn
     assert.equal(card.dataset.partial, undefined);
   } finally { await restore(); }
 });
+
+test('two reads with an unreadable repository keep the same card element', async () => {
+  const { dom, restore } = environment();
+  try {
+    const { attachStructurePlans } = await import('../../../web/js/for-you/for-you-structure-plans.ts');
+    const makeRequest = () => ({ id: 10, gesture: 'install', structure_name: 'Support', reason: 'Opening', crews: [],
+      held_seats: [], open_threads: [], sessions_before: 0, sessions_after: 1, created_at: '2026-01-01T10:00:00Z',
+      setup: { name: 'Shop', repository_id: 99, mode: 'block' }, after: { structure_id: 6, version: 1 },
+      comparison: { effect: '', ready: [], changes: [] } });
+    const first = makeRequest();
+    const shown = await show(dom, 'structure_requests', first);
+    globalThis.fetch = async (path) => {
+      const body = String(path).includes('/projects')
+        ? { items: [] }
+        : { structure: { name: 'Support', purpose: '', plan: { seats: [], threads: [], templates: [] } }, documents: {} };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    const card = shown.card();
+    assert.doesNotMatch(card.textContent, /could not be read|pas pu être lu/);
+    attachStructurePlans([first], () => shown.pane.show(shown.main, shown.zone, shown.row));
+    await settle();
+    assert.equal(shown.card(), card);
+    assert.match(card.textContent, /could not be read|pas pu être lu/);
+    const details = card.querySelector('.pt-sys-details');
+    details.open = true;
+
+    const second = makeRequest();
+    attachStructurePlans([second], () => shown.pane.show(shown.main, shown.zone, shown.row));
+    shown.ptState.data = { questions: [], structure_requests: [second] };
+    shown.pane.show(shown.main, shown.zone, shown.row);
+    assert.equal(shown.card(), card);
+    assert.equal(card.querySelector('.pt-sys-details'), details);
+    assert.equal(details.open, true);
+    await settle();
+    assert.equal(shown.card(), card);
+    assert.equal(card.querySelector('.pt-sys-details'), details);
+    assert.equal(details.open, true);
+  } finally { await restore(); }
+});

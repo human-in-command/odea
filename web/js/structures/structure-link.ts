@@ -140,6 +140,7 @@ function paintLinkCard(place: LinkPlace): boolean {
       h('b', { text: tp('structures.link_readers', { count: rows.length }) }),
       h('ul', { class: 'st-answers' }, rows.map((row) => h('li', {}, h('span', { text: row.name }), h('b', { text: row.role })))),
       h('p', { class: 'st-brief-full', text: tp('structures.link_past') })),
+    card.access === 'free' ? h('p', { text: tp('structures.link_closes_free') }) : null,
     card.lost_invitations ? h('p', { text: tn('structures.link_lost', card.lost_invitations) }) : null,
     replaced ? h('p', { text: tp(replaced.closes ? 'structures.link_replaced_closes' : 'structures.link_replaced_stays', { thread: replaced.subject }) }) : null,
     h('div', { class: 'st-link-acts' },

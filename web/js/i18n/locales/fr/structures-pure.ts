@@ -217,6 +217,7 @@ export const TEXTS: Record<string, string> = {
   'structures.link_lost_other': '{n} invitations ne marcheront plus.',
   'structures.link_replaced_closes': 'Le fil « {thread} » qui tient cette place sera fermé.',
   'structures.link_replaced_stays': 'Le fil « {thread} » qui tient cette place reste ouvert, hors de l’équipe.',
+  'structures.link_closes_free': 'Il ne sera plus en accès libre.',
   'structures.link_back': 'Retour',
   'structures.link_confirm': 'Rattacher',
   'structures.link_changed': 'La liste a changé : relis-la avant de rattacher.',

@@ -217,6 +217,7 @@ export const TEXTS: Record<string, string> = {
   'structures.link_lost_other': '{n} invitations will no longer work.',
   'structures.link_replaced_closes': 'The thread “{thread}” now in this place will be closed.',
   'structures.link_replaced_stays': 'The thread “{thread}” now in this place stays open, outside the team.',
+  'structures.link_closes_free': 'It will no longer be open to every agent.',
   'structures.link_back': 'Back',
   'structures.link_confirm': 'Link',
   'structures.link_changed': 'The list changed: read it again before linking.',

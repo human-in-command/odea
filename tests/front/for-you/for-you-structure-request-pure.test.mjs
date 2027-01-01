@@ -153,9 +153,11 @@ test('installing and removing say nothing of the structure, which does not chang
   }
 });
 
-test('an install whose repository could not be read says so', () => {
+test('an install whose repository could not be read says so once read, and nothing while loading', () => {
   assert.match(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' } }),
     /for a repository whose name could not be read\./);
+  assert.equal(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' }, plans: undefined }),
+    'A crew “Crew” would be created on “Support”. It blocks what leaves the plan.');
 });
 
 test('unreadable plans give no dashes, only the totals', () => {

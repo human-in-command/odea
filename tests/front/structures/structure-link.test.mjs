@@ -13,7 +13,7 @@ const { server } = await import('./structure-memory.mjs');
 const { linkable, linkApproval } = await import('../../../web/js/structures/structure-link-pure.ts');
 
 const thread = (id, subject, extra = {}) => ({ id, subject, scope: 'personal', state: 'open', messages_count: id, last_activity_at: `2026-12-0${id}T10:00:00Z`, ...extra });
-const card = { thread_id: 4, subject: 'Refunds', crew_id: 7, structure_id: 1, version: 1, key: 'money', lost_invitations: 2,
+const card = { thread_id: 4, subject: 'Refunds', access: 'free', crew_id: 7, structure_id: 1, version: 1, key: 'money', lost_invitations: 2,
   readers: [{ party: 'seat', seat: 'billing', seat_name: 'Billing', entry: 'present', sessions: [] }, { party: 'outside', entry: 'may_enter', sessions: [] }],
   participants: [{ id: 11, handle: 'alice', party: 'outside', foreseen: true }] };
 const sent = [];
@@ -53,6 +53,7 @@ test('a standing thread takes an existing thread once its readers are approved',
   await tick();
   assert.match(panel.textContent, /Qui pourra lire · 2/);
   assert.match(panel.textContent, /alice.*invité·e, reste/);
+  assert.match(panel.textContent, /Il ne sera plus en accès libre\./);
   assert.match(panel.textContent, /2 invitations ne marcheront plus\./);
   assert.equal(sent.length, 0);
   act('link-confirm').click();

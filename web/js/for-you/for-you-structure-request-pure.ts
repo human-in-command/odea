@@ -73,7 +73,8 @@ function whatChanges(card: StructureRequestCard): string {
   }
   if (card.gesture === 'replace' || card.gesture === 'remove') return byCrews(`structures.req_what_${card.gesture}`, card);
   if (card.gesture === 'install' && card.setup?.repository_id !== undefined) {
-    return tp(card.repository ? 'structures.req_what_install_in' : 'structures.req_what_install_unread', values(card));
+    if (card.repository) return tp('structures.req_what_install_in', values(card));
+    if (card.plans) return tp('structures.req_what_install_unread', values(card));
   }
   return tp(`structures.req_what_${card.gesture}`, values(card));
 }
