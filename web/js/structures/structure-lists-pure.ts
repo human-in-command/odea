@@ -1,10 +1,10 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatHourMinute } from '../core/formats-pure.ts';
 import type {
-  StructuresStructureCrewJSON, StructuresStructureHistoryEntryJSON,
+  StructureCrewJSON, StructuresStructureHistoryEntryJSON,
 } from '../../../tests/front/types/api.generated.js';
 
-export type Crew = StructuresStructureCrewJSON;
+export type Crew = StructureCrewJSON;
 export type VersionEntry = StructuresStructureHistoryEntryJSON;
 
 export const chosenCrew = (crews: readonly Crew[], id: number | null): Crew | undefined =>
