@@ -204,6 +204,7 @@ export function entryTitle(entry: HistoryEntry, translate: (key: string, values?
     case 'subscription_request': return translate(asksKeyEntry(entry) ? 'frise.hist_key_title' : 'frise.hist_setting_title', { label: entry.title });
     case 'secret_approval': return translate('frise.hist_secret_title', { thread: entry.thread_subject || (entry.thread_id ? `#${entry.thread_id}` : '') });
     case 'session_end': return translate('frise.hist_session_title', { code: entry.title });
+    case 'structure_request': return translate('frise.hist_structure_title', { name: entry.title });
     default: return entry.title;
   }
 }
@@ -239,6 +240,7 @@ export function entryHeader(entry: HistoryEntry, translate: (key: string, values
     subscription_request: [entry.machine_name || kindLabel, actor || kindLabel],
     secret_approval: [threadOrKind, actor || kindLabel],
     session_end: [entry.title || kindLabel, entry.machine_name || kindLabel],
+    structure_request: [entry.title || kindLabel, actor || kindLabel],
   };
   return header[entry.kind] || [threadOrKind, actor || kindLabel];
 }
@@ -263,6 +265,7 @@ function subscriptionRequestText(entry: HistoryEntry, translate: (key: string, v
 
 export function entryText(entry: HistoryEntry, translate: (key: string, values?: Record<string, unknown>) => string = tp): string {
   if (entry.kind === 'subscription_request') return subscriptionRequestText(entry, translate);
+  if (entry.kind === 'structure_request' && entry.sub_state === 'outdated') return translate('frise.hist_structure_outdated');
   const text = entry.summary || entry.detail || '';
   return entry.kind === 'permission' && /^(allow|deny)$/.test(text) ? '' : text;
 }

@@ -8,6 +8,7 @@ import { applyForYouValues, concerns, forYouSessionIds } from '../core/session-v
 import { tracked } from '../threads/thread-cards.ts';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { rememberRefs } from '../messages/messages.ts';
+import { attachStructurePlans } from './for-you-structure-plans.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts } from './for-you-pure.ts';
 import { t } from '../i18n/i18n.ts';
@@ -134,12 +135,12 @@ function ptUpdateOnPlace(syncFrieze: boolean = true) {
     else if (zoneErr.firstChild) clear(zoneErr);
   }
   const title = $('.pt-h1', el);
-  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nse, nsa, nke } = waitingCounts(ptData,
+  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nse, nsa, nke, nsr } = waitingCounts(ptData,
     ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
-  if (title) writeTitle(title, forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke), nq);
+  if (title) writeTitle(title, forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nsr), nq);
   const ctx = $('.pt-ctx', el);
-  if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke));
+  if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nsr));
   for (const q of ptData.questions) {
     const m = $(`.pt-q[data-rid="${q.request_id}"] .pt-qmeta`, el);
     if (m) write(m, ageQuestion(q));
@@ -191,6 +192,7 @@ async function executeRefreshForYou(navigation?: Navigation, options?: unknown, 
         .map(followedThread));
     } catch (e) { /* followed threads will wait for the next read */ }
   }
+  await attachStructurePlans(data.structure_requests);
   const left = acceptRead(ptState, seq, data);
   if (!left) return;
   const questions = (left.questions as Question[]);
@@ -320,15 +322,15 @@ function updateHeroInPlace(hero: HTMLElement, heroTitle: string, decisions: numb
 }
 
 function buildMainSections(data: ForYouData, existingMain: HTMLElement | null = null) {
-  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards, nse, nsa, nke } = waitingCounts(data,
+  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards, nse, nsa, nke, nsr } = waitingCounts(data,
     data.questions.filter((q) => !ptState.done.has(q.request_id)).length + deckEntries(data).length);
   const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);
   const unreadNote = unreadSentence(data.unread);
-  const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards || nse || nsa || nke);
+  const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards || nse || nsa || nke || nsr);
 
-  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke);
-  let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke);
+  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nsr);
+  let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse, nsa, nke, nsr);
   if (data.guide && wholeTitle(heroTitle, nq) === t('pt.nothing')) {
     heroTitle = tp('guide.title', { nom: welcomeName(getCurrentUser()) });
     heroLine = tp('guide.sub');

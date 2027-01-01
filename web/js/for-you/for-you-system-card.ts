@@ -10,6 +10,7 @@ import { reconnectZone } from './for-you-system-reconnect.ts';
 import { providerName, toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
 import { noChoiceHeld, systemViews, viewSignature } from './for-you-system-pure.ts';
+import { sendAnswer } from './for-you-structure-request-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
 export type Row = import('./for-you-frieze-pure.ts').Row;
@@ -82,9 +83,17 @@ function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
   if (!held) { held = noChoiceHeld(); choices.set(view.key, held); }
   const block = choiceBlock(view.choices, { held, send: async (choice, reason) => {
     hooks.onFlight(true);
+    const body = choice.reason ? { ...choice.body, [choice.reason.field]: reason || null } : choice.body;
     let answer;
     try {
-      answer = await api('POST', choice.path, choice.reason ? { ...choice.body, [choice.reason.field]: reason || null } : choice.body);
+      if (view.kind !== 'structure') answer = await api('POST', choice.path, body);
+      else {
+        const outcome = await sendAnswer((sent) => api('POST', choice.path, sent), body, choice.heldSeen || '');
+        if (outcome !== 'done') {
+          hooks.onRefresh();
+          throw new Error(tp(`structures.req_${outcome}`));
+        }
+      }
     } finally {
       hooks.onFlight(false);
     }
@@ -99,6 +108,25 @@ function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
     if (!choice.stays) hooks.onSent();
     hooks.onRefresh();
   } });
+  const { close } = view;
+  if (close) {
+    const button = h('button', { class: 'pt-sys-close', type: 'button', text: tp('structures.req_close') });
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      hooks.onFlight(true);
+      try {
+        await api('POST', close.path);
+        hooks.onSent();
+      } catch (e) {
+        button.disabled = false;
+        if (errorStatus(e) !== 401) block.side.appendChild(errorBox(e));
+      } finally {
+        hooks.onFlight(false);
+      }
+      hooks.onRefresh();
+    });
+    block.side.prepend(h('div', { class: 'pt-qhead' }, button));
+  }
   return { end: null, body: [], answers: block.answers, side: block.side, chosen: block.chosen };
 }
 

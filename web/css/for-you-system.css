@@ -20,6 +20,15 @@
 :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-reply { grid-template-columns: minmax(0, 1fr); }
 .pt-fr-sys .pt-permission-reason { width: 100%; box-sizing: border-box; min-height: 42px; border-radius: 4px; }
 
+.pt-sys-close { margin-left: auto; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--faint); padding: 4px 2px; }
+.pt-sys-close:hover { color: var(--bad); }
+.pt-structure { display: grid; gap: 10px; margin-top: 10px; }
+.pt-structure-why { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 13.5px; }
+.pt-structure-why b { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.pt-structure-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.pt-structure-table :is(th, td) { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.pt-structure-table :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
+.pt-structure-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
 @media (max-width: 760px) {
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys > .pt-cwho { flex-wrap: wrap; row-gap: 4px; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys > .pt-cwho .pt-cfil { flex: 1 0 calc(100% - 19px); max-width: calc(100% - 19px); }
@@ -30,5 +39,6 @@
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-side { flex: 0 0 auto; min-height: 0; max-height: calc(var(--p2-card-h, 520px) * 0.62); overflow-y: auto; }
   .pt-fr-sys .p2-reading-fade { display: none; }
   .pt-fr-sys .pt-sys-go, .pt-sys-seen .link { display: inline-flex; align-items: center; min-height: 44px; }
-  .pt-sys-seen .btn, .pt-sys-details summary { min-height: 44px; }
+  .pt-sys-seen .btn, .pt-sys-details summary, .pt-sys-close { min-height: 44px; }
+  .pt-structure-why { grid-template-columns: minmax(0, 1fr); }
 }

@@ -208,6 +208,8 @@ const MODULES = [
   'for-you/for-you-shape-pure.ts',
   'for-you/for-you-shape.ts',
   'for-you/for-you-shared.ts',
+  'for-you/for-you-structure-plans.ts',
+  'for-you/for-you-structure-request-pure.ts',
   'for-you/for-you-subscription-request-pure.ts',
   'for-you/for-you-swipe-pure.ts',
   'for-you/for-you-swipe.ts',
