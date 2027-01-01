@@ -16,6 +16,9 @@ type Agreement struct {
 	AskerReason   string               `json:"asker_reason,omitempty"`
 	ThreadID      int64                `json:"thread_id,omitempty"`
 	ThreadSubject string               `json:"thread_subject,omitempty"`
+	Targets       []string             `json:"targets,omitempty"`
+	NewSubject    string               `json:"new_subject,omitempty"`
+	NewGoal       string               `json:"new_goal,omitempty"`
 	AnswerReason  string               `json:"answer_reason,omitempty"`
 	MadeThreadID  int64                `json:"made_thread_id,omitempty"`
 	CreatedAt     string               `json:"created_at"`

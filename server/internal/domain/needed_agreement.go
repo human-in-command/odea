@@ -11,5 +11,6 @@ type NeededAgreement struct {
 	Asker       CrewMember
 	Approver    CrewMember
 	Approvers   []int64
+	Targets     []string
 	Why         string
 }

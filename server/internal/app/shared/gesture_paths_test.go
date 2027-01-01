@@ -77,7 +77,7 @@ var notJudged = map[string]string{
 	"messaging.addInviteParticipant CreateBreadcrumb":               "tells the invited about the invitation",
 	"messaging.createReactionBreadcrumb CreateBreadcrumb":           "tells the author about a reaction",
 	"messaging.finalizePendingInviteDecision CreateBreadcrumb":      "tells the invited about the decision",
-	"messaging.installTemplate CreateWakeup":                       "written in the template, whose opening is judged",
+	"messaging.installTemplate CreateWakeup":                        "written in the template, whose opening is judged",
 	"messaging.notifyClosedLeaveRequestsInTx CreateBreadcrumb":      "Odea tells who waited for the one who leaves",
 	"messaging.openAnnouncementLiaisonThread AddParticipant":        "thread Odea opens for an announcement",
 	"messaging.openAnnouncementLiaisonThread CreateBreadcrumb":      "thread Odea opens for an announcement",
@@ -134,7 +134,7 @@ var sqlOutsideTheGestures = map[string]string{
 	"removeOrgParticipationsAndAnnounceTx":  "the person has left the organisation",
 	"removeTeamParticipationsAndAnnounceTx": "the person has left the team",
 	"settleOlderReadBlocks":                 "writes down that an older block has no choice",
-	"signalCurrentRelay":                    "Odea signals",
+	"signalRelay":                           "Odea signals",
 	"transferHandoffThread":                 "the successor takes the place of its predecessor",
 }
 

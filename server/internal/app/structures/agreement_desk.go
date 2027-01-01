@@ -23,6 +23,7 @@ type threadReader interface {
 }
 
 type AgreementDesk struct {
+	settler    agreementSettler
 	txMgr      ports.TxManager
 	agreements structuresports.AgreementRepository
 	relays     structuresports.RelayRepository
@@ -40,7 +41,8 @@ type AgreementDesk struct {
 
 func NewAgreementDesk(txMgr ports.TxManager, stores AgreementStores, clock ports.Clock, logger *slog.Logger) *AgreementDesk {
 	return &AgreementDesk{
-		txMgr: txMgr, agreements: stores.Agreements, relays: stores.Relays, works: stores.Works, crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers,
+		settler: agreementSettler{agreements: stores.Agreements, relays: stores.Relays, clock: clock},
+		txMgr:   txMgr, agreements: stores.Agreements, relays: stores.Relays, works: stores.Works, crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, callers: stores.Callers,
 		clock: clock, logger: logger,
 	}
 }
@@ -50,6 +52,7 @@ func (desk *AgreementDesk) SetGestures(messaging, launches keptGestureMaker, thr
 }
 
 func (desk *AgreementDesk) AskAgreement(ctx context.Context, needed domain.NeededAgreement, kept domain.KeptGesture) error {
+	kept.Targets = needed.Targets
 	request, err := kept.Stored()
 	if err != nil {
 		return err
@@ -68,7 +71,7 @@ func (desk *AgreementDesk) AskAgreement(ctx context.Context, needed domain.Neede
 		for _, other := range waiting {
 			if other.IsSameAs(agreement) {
 				agreement = other
-				return nil
+				return desk.askAgain(txCtx, &agreement, needed, kept)
 			}
 		}
 		if agreement.ID, err = desk.agreements.KeepAgreement(txCtx, agreement); err != nil {
@@ -81,6 +84,17 @@ func (desk *AgreementDesk) AskAgreement(ctx context.Context, needed domain.Neede
 	return agreement.Waits()
 }
 
+func (desk *AgreementDesk) askAgain(ctx context.Context, waiting *domain.CrewAgreement, needed domain.NeededAgreement, kept domain.KeptGesture) error {
+	if waiting.State != domain.CrewAgreementPending || waiting.Approver == needed.Approver {
+		return nil
+	}
+	waiting.Approver, waiting.Approvers = needed.Approver, needed.Approvers
+	if err := desk.agreements.SettleAgreement(ctx, *waiting); err != nil {
+		return err
+	}
+	return desk.signal(ctx, *waiting, kept)
+}
+
 func (desk *AgreementDesk) signal(ctx context.Context, agreement domain.CrewAgreement, kept domain.KeptGesture) error {
 	if agreement.Approver.Party != domain.PlanPartySeat {
 		return nil
@@ -89,5 +103,20 @@ func (desk *AgreementDesk) signal(ctx context.Context, agreement domain.CrewAgre
 	if err != nil || sessionID == 0 {
 		return err
 	}
-	return desk.seats.TellSession(ctx, sessionID, agreement.AskLine(kept.Asker.Address(), kept.Reason), agreement.CreatedAt)
+	isReader, err := desk.isReader(ctx, sessionID, agreement.Thread)
+	if err != nil {
+		return err
+	}
+	return desk.seats.TellSession(ctx, sessionID, agreement.AskLine(kept.Asker.Address(), kept.Reason, isReader), desk.clock.Now().UTC())
+}
+
+func (desk *AgreementDesk) isReader(ctx context.Context, sessionID, threadID int64) (bool, error) {
+	if threadID == 0 {
+		return false, nil
+	}
+	approver, isPresent, err := desk.relays.ReadRelayActor(ctx, sessionID)
+	if err != nil || !isPresent {
+		return false, err
+	}
+	return desk.threads.CanReadThread(ctx, approver, threadID)
 }

@@ -22,7 +22,7 @@ func (s *Service) SetThreadGoal(
 	goal string,
 	requireOperable bool,
 ) (domain.ThreadGoalResult, error) {
-	kept := domain.KeptGesture{Asker: actor, Call: domain.KeptCallSetThreadGoal}
+	kept := domain.KeptGesture{Asker: actor, Call: domain.KeptCallSetThreadGoal, NewGoal: goal}
 	in := threadGoalInput{ThreadID: threadID, Goal: goal, RequireOperable: requireOperable}
 	return shared.MakeGesture(ctx, s.gestures, kept, in, s.makeGoal)
 }

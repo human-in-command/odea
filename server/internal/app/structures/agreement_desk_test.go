@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -23,6 +24,8 @@ type agreementStore struct {
 	agreements []domain.CrewAgreement
 	lineages   map[int64]int64
 	ended      bool
+	sessions   []domain.CrewSession
+	plan       domain.StructurePlan
 }
 
 func (store *agreementStore) KeepAgreement(_ context.Context, agreement domain.CrewAgreement) (int64, error) {
@@ -77,18 +80,17 @@ func (store *agreementStore) ReadRelayActor(context.Context, int64) (domain.Acto
 	return relay, !store.ended, nil
 }
 
+func (store *agreementStore) TellRelay(ctx context.Context, sessionID int64, line string, now time.Time) error {
+	return store.TellSession(ctx, sessionID, line, now)
+}
+
 func (store *agreementStore) GetStructureCaller(_ context.Context, _, sessionID int64) (domain.StructureCaller, error) {
 	return domain.StructureCaller{CrewID: 1, Lineage: store.lineages[sessionID]}, nil
 }
 
 func (store *agreementStore) ReadCrewWork(context.Context, int64, domain.AskedGesture) (domain.CrewWork, bool, error) {
 	return domain.CrewWork{CrewID: 1, StructureID: 1, Version: 1, Mode: domain.CrewBlocks, Situation: domain.CrewSituation{
-		Owner: 1, Sessions: []domain.CrewSession{
-			{Lineage: 4, Seat: "writer", CanAnswer: true},
-			{Lineage: 5, Seat: "lead", CanAnswer: true},
-			{Lineage: 6, Seat: "lead", LaunchedBy: 4, CanAnswer: true},
-			{Lineage: 7, Seat: "writer", CanAnswer: true},
-		},
+		Owner: 1, Sessions: store.sessions, Plan: store.plan,
 	}}, true, nil
 }
 
@@ -122,7 +124,15 @@ func newDesk(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) {
 	t.Helper()
 	store := &agreementStore{
 		memoryStore: &memoryStore{told: map[int64]string{}, records: []domain.StructureRecord{{ID: 1, OwnerUserID: 1}}},
-		lineages:    map[int64]int64{40: 4, 50: 5, 60: 6, 70: 7},
+		lineages:    map[int64]int64{40: 4, 50: 5, 60: 6, 70: 7, 80: 8},
+		sessions: []domain.CrewSession{
+			{Lineage: 4, Seat: "writer", CanAnswer: true},
+			{Lineage: 5, Seat: "lead", CanAnswer: true},
+			{Lineage: 6, Seat: "lead", LaunchedBy: 4, CanAnswer: true},
+			{Lineage: 7, Seat: "writer", CanAnswer: true},
+			{Lineage: 8, Seat: "chief", CanAnswer: true},
+		},
+		plan: domain.StructurePlan{Seats: []domain.Seat{{Key: "writer", Above: "lead"}, {Key: "lead", Above: "chief"}, {Key: "chief"}}},
 	}
 	store.crews = []domain.CrewAtWork{{Crew: domain.Crew{ID: 1, StructureID: 1}}}
 	desk := NewAgreementDesk(memoryTx{store: store.memoryStore}, AgreementStores{
@@ -280,6 +290,122 @@ func TestTheTitleIsShownOnlyToWhoReadsTheThread(t *testing.T) {
 			}
 			if mine, err := desk.ListWaitingAgreements(context.Background(), asker); err != nil || len(mine) != 0 {
 				t.Errorf("the one who asks sees %d agreements to answer (%v)", len(mine), err)
+			}
+		})
+	}
+}
+
+func TestWhoAnswersIsReadAgainWhenTheSeatEmpties(t *testing.T) {
+	chief := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 80}
+	for name, tc := range map[string]struct {
+		left    []domain.CrewSession
+		by      domain.Actor
+		seat    domain.SeatKey
+		isOwner bool
+	}{
+		"the seat above answers": {left: []domain.CrewSession{{Lineage: 5, Seat: "lead"}, {Lineage: 6, Seat: "lead", LaunchedBy: 4, CanAnswer: true}, {Lineage: 8, Seat: "chief", CanAnswer: true}}, by: chief, seat: "chief"},
+		"nobody is left above":   {left: []domain.CrewSession{{Lineage: 5, Seat: "lead"}, {Lineage: 8, Seat: "chief"}}, by: alice, isOwner: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			desk, store, maker := newDesk(t)
+			_ = desk.AskAgreement(t.Context(), bySeat(), closer)
+			if cards, err := desk.ListWaitingAgreements(t.Context(), alice); err != nil || len(cards) != 0 {
+				t.Errorf("while the seat is held, the owner sees %+v, %v", cards, err)
+			}
+			store.sessions = tc.left
+			waiting, err := desk.ListWaitingAgreements(t.Context(), tc.by)
+			if err != nil || len(waiting) != 1 || (waiting[0].Approver.Party == domain.PlanPartyOwner) != tc.isOwner || waiting[0].Approver.Seat != tc.seat {
+				t.Fatalf("waiting = %+v, %v", waiting, err)
+			}
+			settled, err := desk.AnswerAgreement(t.Context(), tc.by, 1, domain.AgreementAnswer{IsAccepted: true})
+			if err != nil || settled.State != domain.CrewAgreementMade {
+				t.Fatalf("settled = %+v, %v", settled, err)
+			}
+			if given := maker.made[0].Given[0].By; given.Seat != tc.seat || (given.Party == domain.PlanPartyOwner) != tc.isOwner {
+				t.Errorf("given by %+v", given)
+			}
+		})
+	}
+}
+
+func TestAskingAgainTellsWhoAnswersNow(t *testing.T) {
+	desk, store, _ := newDesk(t)
+	_ = desk.AskAgreement(t.Context(), bySeat(), closer)
+	above := needed(domain.CrewMember{Party: domain.PlanPartySeat, Seat: "chief"})
+	above.Approvers = []int64{8}
+	for range 2 {
+		var refusal *domain.Refusal
+		if err := desk.AskAgreement(t.Context(), above, closer); !errors.As(err, &refusal) || !strings.Contains(refusal.WhatToDo, `seat "chief"`) {
+			t.Fatalf("asking again gives %v", err)
+		}
+	}
+	if len(store.agreements) != 1 || store.agreements[0].Approver.Seat != "chief" || strings.Count(store.told[80], "Agreement 1") != 1 {
+		t.Errorf("agreements = %+v, the seat above reads %q", store.agreements, store.told[80])
+	}
+}
+
+func TestAnUnreadableAgreementHidesNoOther(t *testing.T) {
+	desk, store, _ := newDesk(t)
+	toOwner := needed(domain.CrewMember{Party: domain.PlanPartyOwner})
+	_ = desk.AskAgreement(t.Context(), toOwner, closer)
+	other := closer
+	other.Input = []byte(`{"ThreadID":8}`)
+	_ = desk.AskAgreement(t.Context(), toOwner, other)
+	store.agreements[0].Request = "{"
+	if waiting, err := desk.ListWaitingAgreements(t.Context(), alice); err != nil || len(waiting) != 1 || waiting[0].ID != 2 {
+		t.Errorf("waiting = %+v, %v", waiting, err)
+	}
+}
+
+func TestTheAgreementsOfARemovedCrewFall(t *testing.T) {
+	desk, store, maker := newDesk(t)
+	_ = desk.AskAgreement(t.Context(), bySeat(), closer)
+	if err := desk.settler.dropPending(t.Context(), 2); err != nil || store.agreements[0].State != domain.CrewAgreementPending {
+		t.Fatalf("removing another crew leaves %s, %v", store.agreements[0].State, err)
+	}
+	if err := desk.settler.dropPending(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	fallen := store.agreements[0]
+	if fallen.State != domain.CrewAgreementNotMade || fallen.Request != "" || len(maker.made) != 0 {
+		t.Errorf("fallen = %+v, %d gestures made", fallen, len(maker.made))
+	}
+	if told := store.told[40]; !strings.Contains(told, "not done. The structure was removed") || strings.Contains(told, "accepted") {
+		t.Errorf("the one who asked reads %q", told)
+	}
+}
+
+func TestTheKeptTextGoesOnceTheAgreementIsSettled(t *testing.T) {
+	for name, answer := range map[string]domain.AgreementAnswer{"made": {IsAccepted: true}, "refused": {Reason: "Still in use."}} {
+		desk, store, _ := newDesk(t)
+		_ = desk.AskAgreement(t.Context(), bySeat(), closer)
+		if store.agreements[0].Request == "" {
+			t.Fatalf("%s: nothing is kept while it waits", name)
+		}
+		if _, err := desk.AnswerAgreement(t.Context(), lead, 1, answer); err != nil || store.agreements[0].Request != "" {
+			t.Errorf("%s: %q stays, %v", name, store.agreements[0].Request, err)
+		}
+	}
+}
+
+func TestTheNewNameIsShownOnlyToWhoReadsTheThread(t *testing.T) {
+	for name, isReadable := range map[string]bool{"reads it": true, "does not": false} {
+		t.Run(name, func(t *testing.T) {
+			desk, store, maker := newDesk(t)
+			desk.SetGestures(maker, maker, openThreads{isReadable: isReadable})
+			rename := bySeat()
+			rename.Gesture = domain.StructureGestureRenameThread
+			renaming := domain.KeptGesture{Asker: asker, Call: domain.KeptCallRenameThread, NewName: "Autumn plan", Input: []byte(`{}`)}
+			_ = desk.AskAgreement(t.Context(), rename, renaming)
+			waiting, err := desk.ListWaitingAgreements(t.Context(), lead)
+			if err != nil || len(waiting) != 1 {
+				t.Fatalf("waiting = %+v, %v", waiting, err)
+			}
+			shown := waiting[0].Shown()
+			for where, text := range map[string]string{"signal": store.told[50], "act": shown.Act, "field": shown.NewSubject} {
+				if strings.Contains(text, "Autumn plan") != isReadable {
+					t.Errorf("the %s says %q", where, text)
+				}
 			}
 		})
 	}

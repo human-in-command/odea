@@ -58,6 +58,16 @@ func (around GestureSurroundings) find(asked RecordedActor) GestureActor {
 	return found
 }
 
+func (around GestureSurroundings) addressesOf(asked AskedGesture) []string {
+	var addresses []string
+	for _, touched := range slices.Concat(asked.Targets, asked.Named) {
+		if address := around.find(touched).Address; address != "" && touched != asked.By {
+			addresses = append(addresses, address)
+		}
+	}
+	return addresses
+}
+
 func (around GestureSurroundings) threadSeenBy(crewID, threadID int64) CrewThread {
 	if threadID == 0 {
 		return CrewThread{}

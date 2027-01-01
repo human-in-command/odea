@@ -17,6 +17,13 @@ type CrewAgreement struct {
 	AnsweredAt        time.Time
 }
 
+func (agreement CrewAgreement) WithoutRequest() CrewAgreement {
+	if agreement.State != CrewAgreementPending && agreement.State != CrewAgreementAccepted {
+		agreement.Request = ""
+	}
+	return agreement
+}
+
 func (agreement CrewAgreement) IsSameAs(other CrewAgreement) bool {
 	return agreement.Asker.Lineage == other.Asker.Lineage && agreement.Request == other.Request
 }

@@ -42,9 +42,10 @@ func (r *CrewRepo) ListPendingAgreements(ctx context.Context, crewID int64) ([]d
 }
 
 func (r *CrewRepo) ListPendingOwnerAgreements(ctx context.Context, ownerUserID int64) ([]domain.CrewAgreement, error) {
-	agreements, err := r.readAgreements(ctx, `st.owner_user_id = $1 AND ag.approver_seat_key IS NULL AND ag.state = 'pending' ORDER BY ag.id`, ownerUserID)
+	agreements, err := r.readAgreements(ctx, `st.owner_user_id = $1 AND ag.state = 'pending'
+		AND EXISTS (SELECT 1 FROM crews c WHERE c.id = ag.crew_id AND c.removed_at IS NULL) ORDER BY ag.id`, ownerUserID)
 	if err != nil {
-		return nil, fmt.Errorf("list the agreements that wait for user %d: %w", ownerUserID, err)
+		return nil, fmt.Errorf("list the agreements that wait in the crews of user %d: %w", ownerUserID, err)
 	}
 	return agreements, nil
 }
@@ -73,14 +74,19 @@ func (r *CrewRepo) SettleAgreement(ctx context.Context, agreement domain.CrewAgr
 	if err := sealOwnerTexts(r.crypto, crewAgreementTexts, &texts); err != nil {
 		return err
 	}
+	var answeredAt *time.Time
+	if !agreement.AnsweredAt.IsZero() {
+		answeredAt = &agreement.AnsweredAt
+	}
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		UPDATE crew_agreements
 		SET state = $2, request = $3, why = $4, answer_reason = $5, content_key_id = $6, answered_by_session = $7, answered_by_user = $8,
-		    made_thread_id = $9, made_wakeup_id = $10, answered_at = $11
+		    made_thread_id = $9, made_wakeup_id = $10, answered_at = $11, approver_seat_key = $12
 		WHERE id = $1
 	`, agreement.ID, string(agreement.State), texts.values[0], texts.values[1], texts.values[2], texts.keyID,
 		positiveInt64Ptr(&agreement.AnsweredBySession), positiveInt64Ptr(&agreement.AnsweredByUser),
-		positiveInt64Ptr(&agreement.Made.ThreadID), positiveInt64Ptr(&agreement.Made.WakeupID), agreement.AnsweredAt); err != nil {
+		positiveInt64Ptr(&agreement.Made.ThreadID), positiveInt64Ptr(&agreement.Made.WakeupID), answeredAt,
+		nonEmptyStringPtr(string(agreement.Approver.Seat))); err != nil {
 		return fmt.Errorf("settle agreement %d: %w", agreement.ID, err)
 	}
 	return nil
@@ -118,7 +124,7 @@ func (r *CrewRepo) ReadRelayActor(ctx context.Context, sessionID int64) (domain.
 		JOIN agents a ON a.id = relay.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		JOIN users u ON u.id = m.owner_user_id
-		WHERE asked.id = $1 AND relay.ended_at IS NULL AND m.retired_at IS NULL AND u.state = 'active'
+		WHERE asked.id = $1 AND `+keepsItsPlaceSQL+` AND m.retired_at IS NULL AND u.state = 'active'
 	`, sessionID).Scan(&actor.UserID, &actor.UserLogin, &accountKind, &actor.MachineID, &actor.MachineName, &actor.MachineIsInterface,
 		&actor.LaunchesElsewhere, &actor.SessionID, &actor.SessionCode, &actor.AgentID, &actor.AgentName, &actor.AgentType, &actor.Repo)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -129,6 +135,10 @@ func (r *CrewRepo) ReadRelayActor(ctx context.Context, sessionID int64) (domain.
 	}
 	actor.AccountKind = domain.AccountKind(accountKind)
 	return actor, true, nil
+}
+
+func (r *CrewRepo) TellRelay(ctx context.Context, sessionID int64, line string, now time.Time) error {
+	return signalRelay(ctx, QuerierFromContext(ctx, r.pool), r.crypto, sessionID, keepsItsPlaceSQL, line, now)
 }
 
 func (r *CrewRepo) readAgreements(ctx context.Context, whereSQL string, scopeID int64) ([]domain.CrewAgreement, error) {

@@ -71,8 +71,8 @@ func TestAnAgreementIsKeptSealedAndSettledPG(t *testing.T) {
 	if got := numbers(bench.crews.ListPendingAgreements(ctx, crew)); !slices.Equal(got, []int64{toLead.ID, toOwner.ID}) {
 		t.Errorf("the crew waits for %v", got)
 	}
-	if got := numbers(bench.crews.ListPendingOwnerAgreements(ctx, bench.user)); !slices.Equal(got, []int64{toOwner.ID}) {
-		t.Errorf("the owner is waited for by %v", got)
+	if got := numbers(bench.crews.ListPendingOwnerAgreements(ctx, bench.user)); !slices.Equal(got, []int64{toLead.ID, toOwner.ID}) {
+		t.Errorf("in the crews of the owner, %v wait", got)
 	}
 	if got := numbers(bench.crews.ListPendingOwnerAgreements(ctx, bench.stranger)); len(got) != 0 {
 		t.Errorf("another account is shown %v", got)

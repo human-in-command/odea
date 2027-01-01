@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"log/slog"
 
 	"odea/server/internal/domain"
 )
@@ -22,16 +23,43 @@ func (desk *AgreementDesk) ListWaitingAgreements(ctx context.Context, actor doma
 	for _, agreement := range agreements {
 		shown, err := desk.describe(ctx, actor, agreement)
 		if err != nil {
-			return nil, err
+			desk.logUnreadable(ctx, "agreement_id", agreement.ID, err)
+			continue
 		}
 		waiting = append(waiting, shown)
 	}
 	return waiting, nil
 }
 
+func (desk *AgreementDesk) logUnreadable(ctx context.Context, name string, number int64, err error) {
+	desk.logger.ErrorContext(ctx, "an agreement that waits could not be read", slog.Int64(name, number), slog.Any("error", err))
+}
+
+func (desk *AgreementDesk) ownerAgreements(ctx context.Context, ownerUserID int64) ([]domain.CrewAgreement, error) {
+	pending, err := desk.agreements.ListPendingOwnerAgreements(ctx, ownerUserID)
+	if err != nil {
+		return nil, err
+	}
+	works := map[int64]domain.CrewWork{}
+	var mine []domain.CrewAgreement
+	for _, agreement := range pending {
+		work, isRead := works[agreement.CrewID]
+		if !isRead {
+			if work, _, err = desk.works.ReadCrewWork(ctx, agreement.CrewID, domain.AskedGesture{}); err != nil {
+				desk.logUnreadable(ctx, "crew_id", agreement.CrewID, err)
+			}
+			works[agreement.CrewID] = work
+		}
+		if agreement.Approver = work.ApproverOf(agreement); agreement.Approver.Party == domain.PlanPartyOwner {
+			mine = append(mine, agreement)
+		}
+	}
+	return mine, nil
+}
+
 func (desk *AgreementDesk) agreementsFor(ctx context.Context, actor domain.Actor, editor domain.StructureEditor) ([]domain.CrewAgreement, error) {
 	if editor.SessionID == nil {
-		return desk.agreements.ListPendingOwnerAgreements(ctx, editor.OwnerUserID)
+		return desk.ownerAgreements(ctx, editor.OwnerUserID)
 	}
 	caller, err := desk.callers.GetStructureCaller(ctx, editor.OwnerUserID, *editor.SessionID)
 	if err != nil || caller.CrewID == 0 {
@@ -48,6 +76,7 @@ func (desk *AgreementDesk) agreementsFor(ctx context.Context, actor domain.Actor
 	var mine []domain.CrewAgreement
 	for _, agreement := range pending {
 		if work.CheckAgreementAnswer(agreement, actor, caller.Lineage) == nil {
+			agreement.Approver = work.ApproverOf(agreement)
 			mine = append(mine, agreement)
 		}
 	}
@@ -60,7 +89,7 @@ func (desk *AgreementDesk) describe(ctx context.Context, actor domain.Actor, agr
 	if err != nil {
 		return shown, err
 	}
-	shown.AskerReason, shown.ThreadSubject = kept.Reason, kept.Subject
+	shown.AskerReason, shown.ThreadSubject, shown.Targets = kept.Reason, kept.Subject, kept.Targets
 	crew, err := desk.crews.GetCrew(ctx, agreement.OwnerUserID, agreement.CrewID)
 	if err != nil {
 		return shown, err
@@ -81,6 +110,7 @@ func (desk *AgreementDesk) describe(ctx context.Context, actor domain.Actor, agr
 		return shown, err
 	}
 	thread, err := desk.threads.LoadThread(ctx, agreement.Thread)
-	shown.ThreadSubject = thread.Subject
+	shown.ThreadSubject, shown.IsReader = thread.Subject, true
+	shown.NewSubject, shown.NewGoal = kept.NewName, kept.NewGoal
 	return shown, err
 }

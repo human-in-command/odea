@@ -56,6 +56,11 @@ func (s *Service) move(ctx context.Context, editor domain.StructureEditor, moves
 		if err := s.settleStandingThreads(ctx, editor.OwnerUserID, next, move.Before.Structure.Plan, version); err != nil {
 			return err
 		}
+		if gesture == domain.CrewChangeRemove {
+			if err := s.settler.dropPending(ctx, next.ID); err != nil {
+				return err
+			}
+		}
 		touched = append(touched, formerCrew(move.Crew, next.Mode))
 	}
 	return s.record(ctx, editor, gesture, version, decision.Reason, touched...)

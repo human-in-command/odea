@@ -59,7 +59,7 @@ func (s *Service) RemoveParticipant(ctx context.Context, actor domain.Actor, thr
 }
 
 func (s *Service) RenameThreadParity(ctx context.Context, actor domain.Actor, thread domain.ThreadSummary, threadID int64, subject string) (RenameThreadParityResult, error) {
-	kept := domain.KeptGesture{Asker: actor, Call: domain.KeptCallRenameThread}
+	kept := domain.KeptGesture{Asker: actor, Call: domain.KeptCallRenameThread, NewName: subject}
 	return shared.MakeGesture(ctx, s.gestures, kept, threadRenameInput{Thread: thread, ThreadID: threadID, Subject: subject}, s.makeRename)
 }
 
@@ -68,7 +68,7 @@ func (s *Service) makeGoal(ctx context.Context, actor domain.Actor, in threadGoa
 }
 
 func (s *Service) repeatRename(ctx context.Context, actor domain.Actor, input threadRenameInput) (RenameThreadParityResult, error) {
-	thread, err := s.LoadThread(ctx, input.ThreadID)
+	thread, _, err := s.loadAuthorizedThread(ctx, actor, input.ThreadID, false)
 	if err != nil {
 		return RenameThreadParityResult{}, err
 	}

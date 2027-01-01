@@ -182,3 +182,33 @@ func TestSetMessageHiddenParity(t *testing.T) {
 		}
 	})
 }
+
+func TestAnAgreedRenameChecksTheAccessAgain(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		present []int64
+		isMade  bool
+	}{
+		"still in the thread": {present: []int64{5}, isMade: true},
+		"no longer in it":     {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			owner := int64(3)
+			names := &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{CreatedBy: 5}}
+			thread := newStubEntryReceiptRepo(domain.Thread{ID: 10, Subject: "Old", State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner, Access: domain.ThreadAccessInvitation})
+			for _, agentID := range tc.present {
+				thread.participants = append(thread.participants, domain.ThreadParticipant{ThreadID: 10, AgentID: agentID})
+			}
+			svc := newEntryReceiptTestService(thread, time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC))
+			svc.stores.ThreadMetadataActions = names
+			kept := domain.KeptGesture{
+				Asker: domain.Actor{Kind: domain.ActorSession, UserID: owner, AgentID: 5, SessionID: 50, AgentName: "claude", MachineName: "m"},
+				Call:  domain.KeptCallRenameThread, Input: []byte(`{"ThreadID":10,"Subject":"Autumn"}`),
+			}
+			_, err := svc.RepeatKeptGesture(context.Background(), kept)
+			if (err == nil) != tc.isMade || (names.renamedTo == "Autumn") != tc.isMade {
+				t.Errorf("renamed to %q, %v", names.renamedTo, err)
+			}
+		})
+	}
+}

@@ -12,6 +12,9 @@ type KeptGesture struct {
 	Call    KeptCall         `json:"call"`
 	Reason  string           `json:"reason,omitempty"`
 	Subject string           `json:"subject,omitempty"`
+	Targets []string         `json:"targets,omitempty"`
+	NewName string           `json:"new_name,omitempty"`
+	NewGoal string           `json:"new_goal,omitempty"`
 	Input   json.RawMessage  `json:"input"`
 }
 

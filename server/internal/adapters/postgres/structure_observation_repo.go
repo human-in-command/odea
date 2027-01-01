@@ -37,14 +37,15 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 	var around domain.GestureSurroundings
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var actor domain.GestureActor
-		var part, seat, countsFor string
+		var part, seat, countsFor, name, machine, code, login string
 		if err := rows.Scan(&part, &actor.Asked.Agent, &actor.Asked.Session, &actor.Session, &actor.Account, &actor.IsPerson, &actor.IsGuest,
-			&actor.Lineage, &actor.Hold.CrewID, &seat, &countsFor); err != nil {
+			&actor.Lineage, &actor.Hold.CrewID, &seat, &countsFor, &name, &machine, &code, &login); err != nil {
 			return err
 		}
 		actor.Hold.Seat, actor.Hold.CountsFor = domain.SeatKey(seat), domain.SeatKey(countsFor)
 		switch part {
 		case "asked":
+			actor.Address = domain.GestureAddress(actor, name, machine, code, login)
 			around.Asked = append(around.Asked, actor)
 		case "present":
 			around.Present = append(around.Present, actor)
@@ -67,7 +68,8 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 		)
 		SELECT actor.part, actor.agent_id, actor.session_id, COALESCE(s.id, 0), COALESCE(a.user_id, m.owner_user_id, 0),
 		       COALESCE(a.agent_type = 'human', FALSE), COALESCE(a.agent_type = 'guest', FALSE),
-		       COALESCE(s.lineage_id, -s.id, 0), COALESCE(held.crew_id, 0), COALESCE(held.seat_key, ''), COALESCE(held.counts_for_key, '')
+		       COALESCE(s.lineage_id, -s.id, 0), COALESCE(held.crew_id, 0), COALESCE(held.seat_key, ''), COALESCE(held.counts_for_key, ''),
+		       COALESCE(a.name, ''), COALESCE(m.name, ''), COALESCE(s.code, ''), COALESCE(person.login, '')
 		FROM actor
 		LEFT JOIN sessions s ON s.id = CASE
 			WHEN actor.session_id <> 0 THEN actor.session_id
@@ -75,6 +77,7 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 		END
 		LEFT JOIN agents a ON a.id = COALESCE(s.agent_id, actor.agent_id)
 		LEFT JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN users person ON person.id = a.user_id
 		LEFT JOIN LATERAL (
 			SELECT h.crew_id, h.seat_key, h.counts_for_key
 			FROM seat_holds h
@@ -168,12 +171,13 @@ func readCrewSessions(ctx context.Context, querier Querier, crewID, repeatedActi
 		var session domain.CrewSession
 		var seat, under string
 		var run, launcher crewSessionRun
+		var isAwake bool
 		err := rows.Scan(&session.Lineage, &seat, &under, &run.tool, &run.model, &run.reasoning, &run.parameters,
-			&session.LaunchedBy, &launcher.tool, &launcher.model, &launcher.reasoning, &launcher.parameters)
+			&session.LaunchedBy, &launcher.tool, &launcher.model, &launcher.reasoning, &launcher.parameters, &isAwake)
 		if err != nil {
 			return err
 		}
-		session.Seat, session.Under, session.CanAnswer = domain.SeatKey(seat), domain.SeatKey(under), session.Lineage != 0
+		session.Seat, session.Under, session.CanAnswer = domain.SeatKey(seat), domain.SeatKey(under), session.Lineage != 0 && isAwake
 		if session.Level, err = run.level(choices); err != nil {
 			return err
 		}
@@ -188,7 +192,8 @@ func readCrewSessions(ctx context.Context, querier Querier, crewID, repeatedActi
 		SELECT COALESCE(h.lineage_id, 0), COALESCE(h.seat_key, ''), COALESCE(h.counts_for_key, ''),
 		       COALESCE(holder.agent_type, ''), COALESCE(relay.model, ''), COALESCE(relay.reasoning, ''), `+replayKeysSQL("spawn.parameters", replayLaunchKeys)+`,
 		       COALESCE(launcher.lineage_id, -launcher.id, 0),
-		       COALESCE(launching.agent_type, ''), COALESCE(launcher.model, ''), COALESCE(launcher.reasoning, ''), `+replayKeysSQL("launcher_spawn.parameters", replayLaunchKeys)+`
+		       COALESCE(launching.agent_type, ''), COALESCE(launcher.model, ''), COALESCE(launcher.reasoning, ''), `+replayKeysSQL("launcher_spawn.parameters", replayLaunchKeys)+`,
+		       relay.id IS NOT NULL AND relay.ended_at IS NULL
 		FROM seat_holds h
 		LEFT JOIN session_lineages l ON l.id = h.lineage_id
 		LEFT JOIN sessions relay ON relay.id = l.current_session_id

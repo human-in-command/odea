@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -28,7 +29,7 @@ func (value StructureGestureKind) asAct(threadID int64) string {
 	case StructureGestureReopenThread:
 		return "reopen " + where
 	case StructureGestureWake:
-		return "wake someone in " + where
+		return "wake everyone in " + where
 	case StructureGestureLaunchSession:
 		return "launch a session"
 	case StructureGestureQuestionOwner:
@@ -43,7 +44,42 @@ func (value StructureGestureKind) asAct(threadID int64) string {
 	return string(value)
 }
 
-func (agreement CrewAgreement) Act() string { return agreement.Gesture.asAct(agreement.Thread) }
+func (agreement CrewAgreement) Act(isReader bool) string {
+	kept, err := ReadKeptGesture(agreement.Request)
+	plain := agreement.Gesture.asAct(agreement.Thread)
+	if err != nil {
+		return plain
+	}
+	if agreement.Gesture == StructureGestureRenameThread {
+		return agreement.changeAct(plain, kept, isReader)
+	}
+	people := strings.Join(kept.Targets, ", ")
+	if people == "" {
+		return plain
+	}
+	where := "a thread"
+	if agreement.Thread != 0 {
+		where = fmt.Sprintf("thread %d", agreement.Thread)
+	}
+	sentences := map[StructureGestureKind]string{
+		StructureGestureEnterThread: "bring " + people + " into " + where,
+		StructureGestureLeaveThread: "remove " + people + " from " + where,
+		StructureGestureWake:        "wake " + people + " in " + where,
+		StructureGestureOpenThread:  "open a thread with " + people,
+	}
+	return cmp.Or(sentences[agreement.Gesture], plain)
+}
+
+func (agreement CrewAgreement) changeAct(plain string, kept KeptGesture, isReader bool) string {
+	next := kept.NewName
+	if kept.Call == KeptCallSetThreadGoal {
+		plain, next = fmt.Sprintf("change the goal of thread %d", agreement.Thread), kept.NewGoal
+	}
+	if !isReader || next == "" {
+		return plain
+	}
+	return fmt.Sprintf("%s to %q", plain, next)
+}
 
 const otherCrewAsked = "Odea now asks the other crew that this gesture touches. Do not do it again: Odea does it once it is agreed, and tells you the answer."
 
@@ -56,9 +92,13 @@ func (agreement CrewAgreement) Waits() *Refusal {
 		agreement.ID, agreement.Approver.describe()))
 }
 
-func (agreement CrewAgreement) AskLine(asker, reason string) string {
-	line := fmt.Sprintf("Agreement %d, for %s: %s, of seat %q, wants to %s. Not foreseen: %s", agreement.ID, agreement.Approver.describe(),
-		asker, agreement.Asker.Seat, agreement.Act(), agreement.Why)
+func (agreement CrewAgreement) AskLine(asker, reason string, isReader bool) string {
+	place := "without a seat"
+	if agreement.Asker.Seat != "" {
+		place = fmt.Sprintf("of seat %q", agreement.Asker.Seat)
+	}
+	line := fmt.Sprintf("Agreement %d, for %s: %s, %s, wants to %s. Not foreseen: %s", agreement.ID, agreement.Approver.describe(),
+		asker, place, agreement.Act(isReader), agreement.Why)
 	if reason = strings.TrimSpace(reason); reason != "" {
 		line += " Reason given: " + reason
 	}
@@ -73,7 +113,8 @@ func (agreement CrewAgreement) ReasonForOthers() string {
 }
 
 func (agreement CrewAgreement) AnswerLine() string {
-	line := fmt.Sprintf("Agreement %d, to %s: ", agreement.ID, agreement.Act())
+	isAnswered := agreement.AnsweredBySession != 0 || agreement.AnsweredByUser != 0
+	line := fmt.Sprintf("Agreement %d, to %s: ", agreement.ID, agreement.Act(false))
 	switch agreement.State {
 	case CrewAgreementMade:
 		line += "accepted, and done."
@@ -83,7 +124,10 @@ func (agreement CrewAgreement) AnswerLine() string {
 	case CrewAgreementRefused:
 		line += "refused."
 	case CrewAgreementNotMade:
-		line += "accepted, but not done."
+		line += "not done."
+		if isAnswered {
+			line = strings.TrimSuffix(line, "not done.") + "accepted, but not done."
+		}
 	case CrewAgreementAccepted:
 		line += "agreed by one crew. " + otherCrewAsked
 	case CrewAgreementPending:

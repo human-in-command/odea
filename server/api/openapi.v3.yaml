@@ -26715,6 +26715,10 @@ components:
           type: integer
         made_thread_id:
           type: integer
+        new_goal:
+          type: string
+        new_subject:
+          type: string
         state:
           type: string
           enum:
@@ -26725,6 +26729,10 @@ components:
             - refused
         structure_id:
           type: integer
+        targets:
+          type: array
+          items:
+            type: string
         thread_id:
           type: integer
         thread_subject:

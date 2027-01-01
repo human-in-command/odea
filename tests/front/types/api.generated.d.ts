@@ -180,6 +180,9 @@ export interface Apiv3Agreement {
   asker_reason?: string;
   thread_id?: number;
   thread_subject?: string;
+  targets?: string[];
+  new_subject?: string;
+  new_goal?: string;
   answer_reason?: string;
   made_thread_id?: number;
   created_at: string;
