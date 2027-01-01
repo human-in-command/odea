@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 )
 
 func validateTemplateOpeners(plan StructurePlan) *Refusal {
@@ -48,18 +49,31 @@ func validateTemplateOpeners(plan StructurePlan) *Refusal {
 func validateRequesterTemplates(seat Seat, templates map[PlanThreadKey]PlanThread) *Refusal {
 	for _, requester := range seat.OpensThreads.OnRequestOf {
 		party := requester.party()
-		counting := 0
+		var counting []string
 		for _, entry := range seat.OpensThreads.Templates {
 			if templates[entry.Template].hasParty(party) {
-				counting++
+				counting = append(counting, fmt.Sprintf("%q", entry.Template))
 			}
 		}
-		if counting != 1 {
-			return seatRefusal(seat.Key, SeatConstraintOpensThreads,
-				fmt.Sprintf("Seat %q opens threads for %q, and %d of its templates count it among their participants.",
-					seat.Key, requester, counting),
-				"List exactly one template in which that requester takes part.")
+		if len(counting) != 1 {
+			return requesterTemplatesRefusal(seat.Key, requester, counting)
 		}
 	}
 	return nil
+}
+
+func requesterTemplatesRefusal(seat SeatKey, requester SeatThreadRequester, counting []string) *Refusal {
+	asker := "another agent of the owner"
+	if requester == SeatThreadForOutside {
+		asker = "someone from outside"
+	}
+	why := fmt.Sprintf("When %s asks seat %q for a thread, Odea must know which template to open. ", asker, seat)
+	if len(counting) == 0 {
+		return seatRefusal(seat, SeatConstraintOpensThreads,
+			why+"None of the templates this seat may open has them among its participants.",
+			"Add them to the participants of one of these templates, or stop this seat from opening threads at their request.")
+	}
+	return seatRefusal(seat, SeatConstraintOpensThreads,
+		why+fmt.Sprintf("Several have them among their participants: %s.", strings.Join(counting, ", ")),
+		"Keep them in only one of these templates, or leave only one of them in the list of this seat.")
 }
