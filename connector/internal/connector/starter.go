@@ -32,6 +32,8 @@ type starterStore struct {
 
 var starterGitTools = map[string]bool{}
 
+var gitVersionCheck = func(p string) error { return exec.Command(p, "--version").Run() }
+
 func newStarterStore(home, statePath string) *starterStore {
 	return &starterStore{home: home, goos: runtime.GOOS, statePath: statePath, gitInit: gitInit,
 		hasGit: func() bool {
@@ -39,7 +41,7 @@ func newStarterStore(home, statePath string) *starterStore {
 			if p == "" {
 				return false
 			}
-			return exec.Command(p, "--version").Run() == nil
+			return gitVersionCheck(p) == nil
 		},
 		needsGit: func(tool string) bool { return starterGitTools[tool] }}
 }

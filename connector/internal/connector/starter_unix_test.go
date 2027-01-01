@@ -3,6 +3,7 @@
 package connector
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -126,10 +127,13 @@ func TestAllowedLaunchFolderHiddenOrExcludedUnix(t *testing.T) {
 
 func TestHasGitFalseWhenGitDoesNotRun(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(""), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
+	prev := gitVersionCheck
+	gitVersionCheck = func(string) error { return fmt.Errorf("git does not run") }
+	t.Cleanup(func() { gitVersionCheck = prev })
 	store := newStarterStore(t.TempDir(), filepath.Join(t.TempDir(), "starter.json"))
 	if store.hasGit() {
 		t.Fatal("a git that does not run counts as installed")
