@@ -122,14 +122,30 @@ func TestAnEndedSessionLeavesItsRequestToTheColleagueWithTheFewest(t *testing.T)
 		{"awake first when they have as many", requester, map[int64]int{11: 2, 12: 0, 13: 0}, 13},
 		{"never the one who asked", waitRequester(13, "billing"), map[int64]int{11: 2, 12: 3}, 11},
 	} {
-		got := crew.ReceiverWhenSessionLeaves(wait, 10, tc.asks, tc.open)
+		got := crew.ReceiverWhenSessionLeaves(wait, 10, RequestMoveSessionEnded, tc.asks, tc.open)
 		if got != (RequestReceiver{CrewMember: waitRequester(tc.want, "billing")}) {
 			t.Errorf("%s: %+v, want the session %d", tc.name, got, tc.want)
 		}
 	}
 	alone := waitSituation(waitSession(10, "billing"), waitSession(30, "lead"))
-	if got := alone.ReceiverWhenSessionLeaves(wait, 10, CrewMember{}, nil); got.Seat != "lead" || got.Lineage != 30 {
+	if got := alone.ReceiverWhenSessionLeaves(wait, 10, RequestMoveSessionEnded, CrewMember{}, nil); got.Seat != "lead" || got.Lineage != 30 {
 		t.Errorf("without a colleague: %+v, want the first held seat above", got)
+	}
+}
+
+func TestAFreedSessionKeepsItsRequestWhenNobodyCanTakeIt(t *testing.T) {
+	t.Parallel()
+	wait := SeatWait{Seat: "billing", AskedAt: waitStart}
+	alone := waitSituation(waitSession(10, "billing"))
+	if got := alone.ReceiverWhenSessionLeaves(wait, 10, RequestMoveSeatFreed, CrewMember{}, nil); got != (RequestReceiver{CrewMember: waitRequester(10, "billing")}) {
+		t.Errorf("a freed session that still runs: %+v, want it to keep the request", got)
+	}
+	if got := alone.ReceiverWhenSessionLeaves(wait, 10, RequestMoveSessionEnded, CrewMember{}, nil); got.Party != PlanPartyOwner {
+		t.Errorf("an ended session: %+v, want the owner", got)
+	}
+	led := waitSituation(waitSession(10, "billing"), waitSession(30, "lead"))
+	if got := led.ReceiverWhenSessionLeaves(wait, 10, RequestMoveSeatFreed, CrewMember{}, nil); got.Lineage != 30 {
+		t.Errorf("a freed session under a held seat: %+v, want the seat above", got)
 	}
 }
 
@@ -187,12 +203,12 @@ func TestTheSeatThatAskedIsAStepOfTheWayUp(t *testing.T) {
 	if next := back.PassedTo(above, hour(6)); !slices.Equal(next.LeftSeats, []SeatKey{"billing", "office"}) || next.Seat != "lead" || !next.RemindedAt.IsZero() {
 		t.Errorf("then: %+v", next)
 	}
-	colleague := crew.ReceiverWhenSessionLeaves(back, 10, requester, nil)
+	colleague := crew.ReceiverWhenSessionLeaves(back, 10, RequestMoveSessionEnded, requester, nil)
 	if kept := back.PassedTo(colleague, hour(5)); colleague.Lineage != 11 || kept.Seat != "office" || !kept.RemindedAt.Equal(hour(4)) {
 		t.Errorf("a colleague takes it over meanwhile: %+v, %+v", colleague, kept)
 	}
 	crew.Sessions = crew.Sessions[1:]
-	again := crew.ReceiverWhenSessionLeaves(back, 11, requester, nil)
+	again := crew.ReceiverWhenSessionLeaves(back, 11, RequestMoveSessionEnded, requester, nil)
 	if kept := back.PassedTo(again, hour(5)); !again.IsRequester || kept.Seat != "office" || slices.Contains(kept.LeftSeats, "office") || !kept.RemindedAt.Equal(hour(5)) {
 		t.Errorf("nobody holds it any more: %+v, %+v", again, kept)
 	}

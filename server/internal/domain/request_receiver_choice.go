@@ -40,10 +40,14 @@ func (situation CrewSituation) ReceiverAbove(wait SeatWait, requester CrewMember
 	return RequestReceiver{CrewMember: CrewMember{Party: PlanPartyOwner, Account: situation.Owner}, IsRequester: isRequester}
 }
 
-func (situation CrewSituation) ReceiverWhenSessionLeaves(wait SeatWait, leaving int64, requester CrewMember, open map[int64]int) RequestReceiver {
+func (situation CrewSituation) ReceiverWhenSessionLeaves(wait SeatWait, leaving int64, cause RequestMoveCause, requester CrewMember, open map[int64]int) RequestReceiver {
 	wait.Seat = situation.session(leaving).Seat
 	if colleague := situation.holderWithFewestRequests(wait.Seat, []int64{leaving, requester.Lineage}, open); colleague != 0 {
 		return RequestReceiver{CrewMember: CrewMember{Party: PlanPartySeat, Seat: wait.Seat, Lineage: colleague}}
 	}
-	return situation.ReceiverAbove(wait, requester, open)
+	receiver := situation.ReceiverAbove(wait, requester, open)
+	if receiver.Party == PlanPartyOwner && cause == RequestMoveSeatFreed {
+		return RequestReceiver{CrewMember: CrewMember{Party: PlanPartySeat, Seat: wait.Seat, Lineage: leaving}}
+	}
+	return receiver
 }
