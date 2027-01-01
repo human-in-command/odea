@@ -23,7 +23,7 @@ func welcomeSeatLoad(openRequests int, load WelcomeSeatLoad) string {
 	if load.Sent > 0 {
 		sent = strconv.Itoa(load.Sent)
 	}
-	text += " · since this place was taken, " + received + " received and " + sent + " sent"
+	text += " · since this place was taken, " + received + " received in the threads you are still in and " + sent + " sent"
 	if load.Others > 0 {
 		text += ", with " + welcomeCounted(load.Others, "other")
 	}
