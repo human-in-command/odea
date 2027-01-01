@@ -81,6 +81,7 @@ function whatChanges(card: StructureRequestCard): string {
 function whatAccepting(card: StructureRequestCard): string {
   const followed = (card.crews || []).length > 0;
   if (card.gesture === 'install') return tp(`structures.req_mode_${card.setup?.mode || 'observe'}`);
+  if (card.gesture === 'archive') return tp('structures.req_accept_archive');
   if (card.gesture === 'switch_mode') return card.mode_after ? tp(`structures.req_mode_${card.mode_after}`) : '';
   if (!followed && (card.gesture === 'edit_draft' || card.gesture === 'validate')) {
     return tp(`structures.req_accept_${card.gesture}_alone`, values(card));

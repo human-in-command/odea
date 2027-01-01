@@ -210,3 +210,9 @@ test('history names the structure and says when nothing was applied', () => {
   assert.equal(entryTitle(entry), 'Structure “Support”');
   assert.equal(entryText(entry), 'The structure changed in the meantime: nothing is applied.');
 });
+
+test('a request to archive says what leaves, and that it comes back', () => {
+  const asked = card({ gesture: 'archive', crews: [], after: undefined, plans: {}, comparison: { effect: '', changes: [], ready: [] } });
+  assert.equal(requestTitle(asked), 'Archive “Support”?');
+  assert.equal(requestLines(asked)[0], 'The structure leaves the list. Nothing is erased, and you can restore it.');
+});

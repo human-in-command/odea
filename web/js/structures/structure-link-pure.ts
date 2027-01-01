@@ -1,21 +1,8 @@
 import { tp } from '../i18n/i18n-pure.ts';
+import type { StructuresThreadLinkJSON, StructuresThreadLinkReaderJSON } from '../../../tests/front/types/api.generated.js';
 
-export interface LinkReader { party: string; seat?: string; seat_name?: string; entry: 'present' | 'may_enter'; sessions: readonly string[] | null }
-
-export interface LinkParticipant { id: number; handle: string; party: string; foreseen: boolean }
-
-export interface LinkCard {
-  thread_id: number;
-  subject: string;
-  crew_id: number;
-  structure_id: number;
-  version: number;
-  key: string;
-  readers: readonly LinkReader[] | null;
-  participants: readonly LinkParticipant[] | null;
-  lost_invitations: number;
-  replaced_thread?: { id: number; subject: string; closes: boolean };
-}
+export type LinkReader = StructuresThreadLinkReaderJSON;
+export type LinkCard = StructuresThreadLinkJSON;
 
 export interface OpenThread { id: number; subject: string; scope: string; state: string; messages_count: number; last_activity_at: string }
 
