@@ -5,7 +5,7 @@ import { formatDiffValue, formatPreflightField } from '../projects/repositories-
 import { invitationMessage } from '../threads/gateway-pure.ts';
 import { formatShortDateTime } from '../core/formats-pure.ts';
 import { gatewayProposalView } from './for-you-sections-pure.ts';
-import { requestRows } from './for-you-structure-request-pure.ts';
+import { plansMissing, requestRows } from './for-you-structure-request-pure.ts';
 import type { StructureRequestCard } from './for-you-structure-request-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
@@ -17,7 +17,8 @@ function changeNodes(card: StructureRequestCard): Node {
       h('td', { text: row.label }), h('td', { text: row.before }), h('td', { text: row.after })))));
   return h('div', { class: 'pt-structure' },
     h('p', { class: 'pt-structure-why' }, h('b', { text: tp('structures.req_why') }), h('span', { text: card.reason })),
-    h('details', { class: 'pt-sys-details' }, h('summary', { text: tp('structures.req_detail') }), table));
+    h('details', { class: 'pt-sys-details' }, h('summary', { text: tp('structures.req_detail') }),
+      plansMissing(card) ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') }) : null, table));
 }
 
 export function extraNodes(view: SystemView): Node | null {

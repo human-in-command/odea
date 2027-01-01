@@ -182,7 +182,7 @@ function structureRequestView(card: StructureRequestCard): SystemView {
   const { author } = card;
   return makeView('structure', card.id, card, {
     urgent: true, yields: true, asks: true, at: card.created_at,
-    who: author ? author.role || `${author.agent}#${author.session_code}` : 'Odea', project: tp('structures.req_badge'),
+    who: card.structure_name, project: author ? author.role || `${author.agent}#${author.session_code}` : 'Odea',
     screen: { href: '/structures', label: tp('structures.req_see') }, title: requestTitle(card), lines: requestLines(card),
     close: { path: `${path}/close` }, stamp: `${currentAppLanguage()}:${JSON.stringify(card)}`,
     choices: [
