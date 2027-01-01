@@ -17,6 +17,7 @@ type Deps struct {
 	Commit            string
 	UnknownMigrations []string
 	Clock             ports.Clock
+	Location          *time.Location
 	Logger            *slog.Logger
 	Metrics           *httpx.Metrics
 	Telemetry         *httpx.UiTelemetryCollector
@@ -29,6 +30,7 @@ type Deps struct {
 	PasskeyRPID       string
 	PasskeyOrigin     string
 	PublicURL         string
+	SecretKeyState    domain.ContentKeyState
 	QueryCommandUsage func(ctx context.Context, viewerUserID int64, now time.Time) domain.CommandUsageReport
 	UpdateStatus      func(ctx context.Context) (domain.UpdateStatus, error)
 }

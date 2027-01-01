@@ -254,5 +254,31 @@ cas('update line: only an https link, and only allowlisted fields reach the scre
   assert.equal(P.sanitizeOverview({}).update, null);
 });
 
+cas('missing settings: one row per missing code with its env var and localized effect, none when complete', () => {
+  assert.deepEqual(P.missingSettings(null), []);
+  assert.deepEqual(P.missingSettings({}), []);
+  assert.deepEqual(P.missingSettings({ missing_settings: [] }), []);
+
+  const out = P.sanitizeOverview({
+    system: { db_ok: true, missing_settings: ['public_url', 'passkey_rp_id', 'timezone', 'secret_key'] },
+  });
+  setAppLanguage('en');
+  const enRows = P.missingSettings(out.system);
+  assert.deepEqual(enRows.map((r) => r.envVar), [
+    'ODEA_PUBLIC_URL',
+    'ODEA_PASSKEY_RP_ID',
+    'ODEA_TIMEZONE',
+    'ODEA_SECRET_KEY',
+  ]);
+  assert.match(enRows[0].effect, /Guest links/);
+  assert.match(enRows[2].effect, /UTC/);
+
+  setAppLanguage('fr');
+  const frRows = P.missingSettings(out.system);
+  assert.match(frRows[0].effect, /liens d’accès invité/);
+  assert.match(frRows[3].effect, /clé durable/);
+  assert.deepEqual(P.missingSettings({ missing_settings: ['unknown_code'] }), []);
+});
+
 console.log(`${n - echecs}/${n} cas`);
 if (echecs) throw new Error(`${echecs} failure(s)`);

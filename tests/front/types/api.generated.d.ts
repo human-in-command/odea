@@ -5434,6 +5434,7 @@ export interface AuthAdminConsoleSystemJSON {
   active_machines: number;
   pending_enrollments: number;
   unknown_migrations?: string[];
+  missing_settings?: DomainInstallationSetting[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUpdateJSON */
@@ -6970,6 +6971,9 @@ export type DomainHumanSecretState = 'available' | 'consumed' | 'destroyed' | 'e
 
 /** Go: odea/server/internal/domain.IncidentKind */
 export type DomainIncidentKind = 'auto_handoff_suspended' | 'config_drift' | 'empty_turn' | 'health_alert' | 'hook_failure' | 'other' | 'session_stuck' | 'shim_error' | 'wake_failure';
+
+/** Go: odea/server/internal/domain.InstallationSetting */
+export type DomainInstallationSetting = 'passkey_rp_id' | 'public_url' | 'secret_key' | 'timezone';
 
 /** Go: odea/server/internal/domain.InvitationState */
 export type DomainInvitationState = 'expired' | 'pending' | 'revoked' | 'used';

@@ -40879,6 +40879,15 @@ components:
           type: string
         db_ok:
           type: boolean
+        missing_settings:
+          type: array
+          items:
+            type: string
+            enum:
+              - passkey_rp_id
+              - public_url
+              - secret_key
+              - timezone
         pending_enrollments:
           type: integer
         unknown_migrations:

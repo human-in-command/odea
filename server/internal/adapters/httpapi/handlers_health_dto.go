@@ -289,6 +289,7 @@ func (rt *Router) registerAuthRoutes() {
 		Commit:            rt.deps.Commit,
 		UnknownMigrations: rt.deps.UnknownMigrations,
 		Clock:             rt.deps.Clock,
+		Location:          rt.deps.Location,
 		Logger:            rt.deps.Logger,
 		Metrics:           rt.deps.Metrics,
 		Telemetry:         rt.telemetry,
@@ -301,6 +302,7 @@ func (rt *Router) registerAuthRoutes() {
 		PasskeyRPID:       rt.deps.PasskeyRPID,
 		PasskeyOrigin:     rt.deps.PasskeyOrigin,
 		PublicURL:         rt.deps.PublicURL,
+		SecretKeyState:    rt.deps.SecretKeyState,
 		QueryCommandUsage: rt.queryCommandUsage,
 		UpdateStatus:      rt.deps.UpdateStatus,
 	})

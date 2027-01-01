@@ -1,7 +1,7 @@
 import { formatShortDayDateTime } from '../core/formats-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import type { sanitizeEncryption } from './admin-encryption-pure.ts';
-import type { DomainAccountKind, Reply } from '../../../tests/front/types/api.generated.js';
+import type { DomainAccountKind, DomainInstallationSetting, Reply } from '../../../tests/front/types/api.generated.js';
 
 export type AdmStorage = {
   getItem: ((k: string) => (string|null));
@@ -63,6 +63,7 @@ export type AdmSystem = {
   active_machines?: number;
   pending_enrollments?: number;
   unknown_migrations?: string[]|null;
+  missing_settings?: DomainInstallationSetting[]|null;
 };
 export type AdmUser = {
   id: number;
@@ -286,7 +287,7 @@ export function filterMachines(machines: AdmMachine[]|null|undefined, { query = 
 }
 
 const SYSTEM_FIELDS = ['version', 'commit', 'db_ok', 'active_sessions', 'active_machines',
-  'pending_enrollments', 'unknown_migrations'];
+  'pending_enrollments', 'unknown_migrations', 'missing_settings'];
 const USER_FIELDS = ['id', 'login', 'display_name', 'platform_admin', 'kind', 'state',
   'machine_count', 'session_count', 'created_at'];
 const ORG_FIELDS = ['id', 'name', 'member_count', 'team_count'];
@@ -362,6 +363,30 @@ export function updateLine(update: AdmUpdate|null|undefined): UpdateLine|null {
     }
     default: return null;
   }
+}
+
+export type MissingSettingRow = {
+  code: DomainInstallationSetting;
+  envVar: string;
+  effect: string;
+};
+
+const MISSING_SETTING_VARS: Record<DomainInstallationSetting, { envVar: string, key: string }> = {
+  public_url: { envVar: 'ODEA_PUBLIC_URL', key: 'adm.missing_setting_public_url' },
+  passkey_rp_id: { envVar: 'ODEA_PASSKEY_RP_ID', key: 'adm.missing_setting_passkey_rp_id' },
+  timezone: { envVar: 'ODEA_TIMEZONE', key: 'adm.missing_setting_timezone' },
+  secret_key: { envVar: 'ODEA_SECRET_KEY', key: 'adm.missing_setting_secret_key' },
+};
+
+export function missingSettings(system: AdmSystem|null|undefined): MissingSettingRow[] {
+  const list = system && Array.isArray(system.missing_settings) ? system.missing_settings : [];
+  const out: MissingSettingRow[] = [];
+  for (const code of list) {
+    const spec = MISSING_SETTING_VARS[code];
+    if (!spec) continue;
+    out.push({ code, envVar: spec.envVar, effect: admT(spec.key) });
+  }
+  return out;
 }
 
 export function functionalRows(telemetry: {endpoints?: Array<{route: string, method: string, count: number, p95_ms: number}> | null} | null | undefined): Array<{name: string, summary: string, detail: string}> {

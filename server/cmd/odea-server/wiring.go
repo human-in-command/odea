@@ -517,6 +517,7 @@ func newHTTPDependencies(
 		PasskeyRPID:       cfg.PasskeyRPID,
 		PasskeyOrigin:     cfg.PublicURL,
 		PublicURL:         cfg.PublicURL,
+		SecretKeyState:    domain.ContentKeyStateOf(cfg.SecretKeyHex),
 		StaticDir:         cfg.StaticDir,
 		BinariesDir:       cfg.BinariesDir,
 		ThumbnailCacheDir: cfg.ThumbnailCacheDir,
