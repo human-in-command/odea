@@ -117,10 +117,13 @@ console.log(`OK — ${n} cases.`);
 {
   const { eventRendering } = await import('../../../web/js/events/events-pure.ts');
   const content = 'Wakeup #41 scheduled for 2026-12-08T08:28:04Z.';
+  const { mock } = await import('node:test');
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T12:00:00Z') });
   for (const m of [{ kind: 'system', content }, { kind: 'system', event: 'wake', content, event_data: null }]) {
     const r = eventRendering(m);
     assert.equal(r.famille, 'reveil');
     assert.equal(r.texte, 'Réveil 41 programmé pour le 08/12 09:28');
   }
+  mock.timers.reset();
   assert.equal(eventRendering({ kind: 'system', content: 'autre chose' }).famille, 'neutre');
 }
