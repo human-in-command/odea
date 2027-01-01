@@ -64,8 +64,6 @@ func TestRereadDeclaresConfirmedDeeperReposAndPlainFolders(t *testing.T) {
 			got = inst.Repositories
 		}
 	}
-	// Confirmed deeper entries come before depth-scanned root entries; missing,
-	// excluded, root conflict, home dir, and "/" are omitted.
 	if len(got) != 3 {
 		t.Fatalf("expected 3 declared repositories, got %+v", got)
 	}

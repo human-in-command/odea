@@ -17,8 +17,6 @@ type recordedLegacyReq struct {
 	Signal   map[string]string `json:"signal"`
 }
 
-// olderService: an exchange with a service of the first protocol, French
-// envelope and signals. It records the requests of its own version.
 func olderService(t *testing.T, seen *[]recordedLegacyReq) func([]byte) (*Response, error) {
 	return func(raw []byte) (*Response, error) {
 		var req recordedLegacyReq
@@ -109,7 +107,6 @@ func TestOlderVersionRefusalOnly(t *testing.T) {
 	}
 }
 
-// pipeMachine: a peer of an unknown process, for a server fed by net.Pipe.
 type pipeMachine struct{ contract.Machine }
 
 func (pipeMachine) Peer(net.Conn) (int, int, error) { return 0, 0, errors.New("pipe") }
@@ -169,7 +166,6 @@ func trialServer(watched chan watchSignal) *Server {
 	}
 }
 
-// open: a connection to the server, the request already written.
 func open(t *testing.T, s *Server, query string) net.Conn {
 	client, server := net.Pipe()
 	t.Cleanup(func() { client.Close() })
@@ -223,8 +219,6 @@ func TestCurrentProtocolEndToEnd(t *testing.T) {
 	watch(t, watched, "sess_a")
 }
 
-// An older process still in memory: its ping is answered in its words, and its
-// idle watch is held as before.
 func TestOlderCallerOfNewService(t *testing.T) {
 	watched := make(chan watchSignal, 1)
 	s := trialServer(watched)

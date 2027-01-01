@@ -1,8 +1,5 @@
 package api
 
-// After a network change, an HTTP/2 connection that died without being
-// closed must not be reused indefinitely.
-
 import (
 	"testing"
 )

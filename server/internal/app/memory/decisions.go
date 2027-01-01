@@ -53,8 +53,8 @@ func (d *Decisions) SearchDecisions(ctx context.Context, actor domain.Actor, que
 type decisionRequest struct {
 	filter     memoryports.DecisionFilter
 	limit      int
-	project    string // keep only the project of this name
-	ownProject bool   // keep only the caller's project
+	project    string
+	ownProject bool
 }
 
 type decisionViewer struct {

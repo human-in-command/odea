@@ -1,7 +1,5 @@
 package connector
 
-// The repair of hooks at the connector's startup.
-
 import (
 	"errors"
 	"strings"
@@ -10,11 +8,10 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// hooksTool: a tool with hooks, whose state and settings are scripted.
 type hooksTool struct {
 	name         string
-	currentState string // what Verify says
-	err          error  // the error of Set
+	currentState string
+	err          error
 	placements   int
 	binar        string
 }
@@ -65,7 +62,6 @@ func TestRepairHooksInstallsMissing(t *testing.T) {
 	if len(l) != 1 || !strings.Contains(l[0], "zcode") || !strings.Contains(l[0], "absent") || !strings.Contains(l[0], "posés") {
 		t.Fatalf("journal : %q", l)
 	}
-	// A second time: everything is in place, nothing to say, nothing to set.
 	if l := c.RepairHooks(); len(l) != 0 || zcode.placements != 1 {
 		t.Fatalf("second passage : %q, %d poses", l, zcode.placements)
 	}
@@ -81,8 +77,6 @@ func TestRepairHooksIncompleteAndNone(t *testing.T) {
 	}
 }
 
-// The owner's choice is respected: a tool excluded in Odea, still to be
-// confirmed, or not installed on the machine, is not set.
 func TestRepairHooksRespectsChoice(t *testing.T) {
 	excluded := &hooksTool{name: "exclu", currentState: "/h/c.json absent"}
 	missing := &hooksTool{name: "absent", currentState: "/h/c.json absent"}
@@ -102,8 +96,6 @@ func TestRepairHooksFailureSaid(t *testing.T) {
 	}
 }
 
-// joiningTool: a tool with hooks that carries contract.Joins; `ordre`
-// notes the setting and the joining in the order they happen.
 type joiningTool struct {
 	hooksTool
 	order *[]string
@@ -115,9 +107,6 @@ func (o *joiningTool) Install(bin string) (string, error) {
 }
 func (o *joiningTool) Join() { *o.order = append(*o.order, "rejoindre "+o.name) }
 
-// RepairHooks makes the selected tools that carry it join (Codex: the
-// client of its daemon), after their hooks are repaired; never an excluded
-// or undetected tool.
 func TestRepairHooksJoin(t *testing.T) {
 	var order []string
 	retained := &joiningTool{hooksTool: hooksTool{name: "codex", currentState: "incomplets (/h/hooks.json)"}, order: &order}
@@ -132,13 +121,11 @@ func TestRepairHooksJoin(t *testing.T) {
 	}
 }
 
-// A tool the owner confirms while the connector runs gets its hooks at once,
-// once; a tool still to be confirmed does not.
 func TestHookConfirmedTools(t *testing.T) {
 	a := &hooksTool{name: "a", currentState: "in place"}
 	b := &hooksTool{name: "b", currentState: "/h/c.json absent"}
 	c := hooksConnector(map[*hooksTool]string{a: "confirmed", b: "detected"}, "a", "b")
-	c.hookedTools = c.confirmedTools() // as RepairHooks leaves it at startup
+	c.hookedTools = c.confirmedTools()
 	c.states["b"] = "confirmed"
 	if l := c.HookConfirmedTools(); len(l) != 0 || b.placements != 0 {
 		t.Fatalf("without HooksOnConfirm: %q, %d set", l, b.placements)
@@ -157,7 +144,6 @@ func TestHookConfirmedTools(t *testing.T) {
 	}
 }
 
-// A tool confirmed before it is installed gets its hooks when it arrives.
 func TestHookConfirmedToolsInstalledLater(t *testing.T) {
 	a := &hooksTool{name: "a", currentState: "/h/c.json absent"}
 	c := hooksConnector(map[*hooksTool]string{a: "confirmed"})

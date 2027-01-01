@@ -37,7 +37,6 @@ var staticGoldenPaths = []string{
 	"/guest", "/guest/", "/guest/x", "/passerelle", "/passerelle/", "/gateway",
 }
 
-// probeStaticRoute describes what a request gets: matched pattern, status and headers.
 func probeStaticRoute(rt *Router, method, target string) string {
 	req := httptest.NewRequest(method, target, nil)
 	_, pattern := rt.mux.Handler(req)

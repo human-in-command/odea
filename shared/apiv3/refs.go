@@ -30,7 +30,6 @@ type TextRefDocument struct {
 	Title       string `json:"title"`
 }
 
-// NewTextRefs allocates an empty TextRefsResponse with initialized maps.
 func NewTextRefs() *TextRefsResponse {
 	return &TextRefsResponse{
 		Threads:   map[string]TextRefThread{},
@@ -40,7 +39,6 @@ func NewTextRefs() *TextRefsResponse {
 	}
 }
 
-// Empty reports whether refs holds no resolved targets of any kind.
 func (refs *TextRefsResponse) Empty() bool {
 	return len(refs.Threads) == 0 && len(refs.Messages) == 0 && len(refs.Documents) == 0 && len(refs.Decks) == 0
 }

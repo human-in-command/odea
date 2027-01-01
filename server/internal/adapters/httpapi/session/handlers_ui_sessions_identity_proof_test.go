@@ -8,9 +8,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestUISessionItemCarriesIdentityProofOnly proves the wire of a session row:
-// identity_proof is the closed value of its binding, and no secret hash key or
-// value is part of the row.
+// A session row must hold no secret hash, neither key nor value.
 func TestUISessionItemCarriesIdentityProofOnly(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {

@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// SessionToJSON serializes a SessionDetail into its apiv3.Session wire shape.
 func SessionToJSON(s domain.SessionDetail) apiv3.Session {
 	out := apiv3.Session{
 		ID:            s.ID,
@@ -39,7 +38,6 @@ func SessionToJSON(s domain.SessionDetail) apiv3.Session {
 	return out
 }
 
-// SessionsToJSON serializes a slice of SessionDetail into apiv3.Session wire shapes.
 func SessionsToJSON(list []domain.SessionDetail) []apiv3.Session {
 	out := make([]apiv3.Session, 0, len(list))
 	for _, s := range list {
@@ -48,7 +46,6 @@ func SessionsToJSON(list []domain.SessionDetail) []apiv3.Session {
 	return out
 }
 
-// NullableSessionEndReason returns nil for an empty end reason or a typed pointer otherwise.
 func NullableSessionEndReason(r apiv3.SessionEndReason) *apiv3.SessionEndReason {
 	if r == "" {
 		return nil

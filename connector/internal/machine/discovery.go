@@ -2,17 +2,7 @@
 
 package machine
 
-// Repository discovery and the bounds of the browser, ported as is from
-// `agora_machine.py`: functions on POSIX paths, nothing specific to an
-// installation — the folders of past sessions, and the git repositories
-// under ROOTS, to a bounded depth, outside exclusions.
-//
-// This whole file assumes POSIX paths (joindre, decouper, Base, Dir:
-// paths_unix.go). Windows has its own discovery
-// (discovery_windows_pure.go, discovery_windows.go); Pair and Row, used
-// outside `machine`, are declared apart (discovery_types.go), and what is
-// common to both (reading the configuration, Name) lives in
-// discovery_common.go.
+// Assumes POSIX paths; the Windows discovery is a separate implementation (discovery_windows.go).
 
 import (
 	"fmt"
@@ -26,8 +16,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// DiscoveryConf follows `conf_decouverte`: the `discovery` / `decouverte`
-// section of the configuration, completed with its defaults; nil if disabled.
 func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
 	var d *config.DiscoveryConfig
 	if conf != nil {
@@ -79,8 +67,6 @@ func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
 	}
 }
 
-// IsExcluded follows `exclu`: hidden (name with `.`, except caches), name
-// matching a pattern, or path under an absolute exclusion (`/…` or `~…`).
 func IsExcluded(path string, r *contract.Rules, hidden bool) bool {
 	name := Base(path)
 	if strings.HasPrefix(name, ".") && !hidden {
@@ -99,8 +85,6 @@ func IsExcluded(path string, r *contract.Rules, hidden bool) bool {
 	return false
 }
 
-// UnderRoot follows `sous_racine`: the root that contains `chemin` (already
-// canonical), by components; "" otherwise.
 func UnderRoot(path string, roots []string) (string, bool) {
 	for _, r := range roots {
 		if path == r || strings.HasPrefix(path, strings.TrimRight(r, "/")+"/") {
@@ -110,8 +94,6 @@ func UnderRoot(path string, roots []string) (string, bool) {
 	return "", false
 }
 
-// AllowedPath follows `chemin_permis`: the REAL path of a folder under an
-// allowed root, of which no component under the root is excluded.
 func AllowedPath(path string, r *contract.Rules) (string, bool) {
 	if !strings.HasPrefix(path, "/") || strings.ContainsRune(path, 0) {
 		return "", false
@@ -134,10 +116,7 @@ func AllowedPath(path string, r *contract.Rules) (string, bool) {
 	return real, true
 }
 
-// ExcludedUnder: is a component of `reel` under `base` (its ancestor) excluded —
-// hidden, pattern, absolute exclusion? Like the loop of AllowedPath, but
-// from `base`: a subfolder of a worktree (kept under `.claude/`) is worth
-// what a subfolder of a repository is worth.
+// From `base`, not from the root: a subfolder of a worktree (kept under `.claude/`) counts like a subfolder of a repository.
 func ExcludedUnder(base, real string, r *contract.Rules) bool {
 	if r == nil {
 		r = &contract.Rules{}
@@ -155,8 +134,6 @@ func ExcludedUnder(base, real string, r *contract.Rules) bool {
 	return false
 }
 
-// GitNature follows `nature_git`: `depot` (.git folder), `worktree` (.git
-// file), "" (no .git).
 func GitNature(path string) string {
 	g := joinPath(path, ".git")
 	if IsDir(g) {
@@ -168,7 +145,6 @@ func GitNature(path string) string {
 	return ""
 }
 
-// RepositoryOf follows `depot_de`: the repository where a session was working.
 func RepositoryOf(cwd string) (string, bool) {
 	if !filepath.IsAbs(cwd) {
 		return "", false
@@ -199,9 +175,6 @@ func RepositoryOf(cwd string) (string, bool) {
 	return real, true
 }
 
-// FindRepositories follows `chercher_depots`: the git repositories under the
-// roots, breadth first, to a bounded depth, without following links or going
-// down into a repository, bounded to MaxVisits folders read. Sorted.
 func FindRepositories(r *contract.Rules, journal func(string)) []string {
 	type step struct {
 		d    string
@@ -279,9 +252,7 @@ func sessionRepoDirs(r *contract.Rules, sessionFolders []string) []string {
 	return out
 }
 
-// Discover follows `decouvrir`: the configuration, then confirmed choices,
-// then past sessions (from the most recent), then the roots; a path only
-// appears once.
+// Order matters: configuration, then confirmed choices, then past sessions (most recent first), then the roots; a path appears once.
 func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, confirmedChoices []string, journal func(string)) []Row {
 	seenSet := map[string]bool{}
 	var lines []Row
@@ -323,10 +294,7 @@ func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, c
 	return lines
 }
 
-// ListDir follows `lister_dossier`: the subfolders of `chemin` (empty:
-// the roots), never outside the roots. Error: *contract.Refusal. Returns a
-// *contract.Tree (typed — neither pyjson nor `any`: the formatting for Odea
-// lives at the edge, at the caller).
+// Returns a typed *contract.Tree, not pyjson or `any`: the formatting for Odea lives at the caller.
 func ListDir(path string, r *contract.Rules, approved func(string) bool) (*contract.Tree, error) {
 	type entry struct {
 		name, path string

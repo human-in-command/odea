@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// The line that takes a process out of the connector's group.
 func TestOutOfServiceCommand(t *testing.T) {
 	c := OutOfServiceCommand("/usr/bin/systemd-run", []string{"/x/claude", "--bg", "-n", "a b"}, "odea-claude-0402dac4-17")
 	want := "/usr/bin/systemd-run|--user|--scope|--collect|--quiet|--slice=odea-sessions.slice|--unit=odea-claude-0402dac4-17|--description=odea-claude-0402dac4-17|--|/x/claude|--bg|-n|a b"

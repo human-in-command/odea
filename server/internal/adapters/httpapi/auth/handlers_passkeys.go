@@ -30,11 +30,9 @@ const (
 )
 
 func (h *handler) registerPasskeyRoutes(mux *http.ServeMux) {
-	// Public passkey sign-in routes
 	mux.HandleFunc("POST /api/v3/ui/login/passkey/options", h.handlePasskeyLoginOptions)
 	mux.HandleFunc("POST /api/v3/ui/login/passkey/verify", h.handlePasskeyLoginVerify)
 
-	// Authenticated passkey management routes
 	mux.HandleFunc("POST /api/v3/ui/passkeys/options", h.handlePasskeyRegisterOptions)
 	mux.HandleFunc("POST /api/v3/ui/passkeys/register", h.handlePasskeyRegister)
 	mux.HandleFunc("PATCH /api/v3/ui/passkeys/{factor_id}", h.handlePasskeyRename)
@@ -55,7 +53,6 @@ func (h *handler) ensureAuthService(w http.ResponseWriter, r *http.Request) bool
 	return true
 }
 
-// EffectivePasskeyRPID resolves the WebAuthn Relying Party ID from configuration or the request Host.
 func EffectivePasskeyRPID(r *http.Request, passkeyRPID string) string {
 	if rp := strings.TrimSpace(passkeyRPID); rp != "" {
 		return rp
@@ -71,7 +68,6 @@ func EffectivePasskeyRPID(r *http.Request, passkeyRPID string) string {
 	return host
 }
 
-// EffectivePasskeyOrigin resolves the expected WebAuthn origin from configuration or RPID.
 func EffectivePasskeyOrigin(r *http.Request, passkeyRPID, passkeyOrigin string) string {
 	if orig := strings.TrimSpace(passkeyOrigin); orig != "" {
 		return orig
@@ -79,7 +75,6 @@ func EffectivePasskeyOrigin(r *http.Request, passkeyRPID, passkeyOrigin string) 
 	return "https://" + EffectivePasskeyRPID(r, passkeyRPID)
 }
 
-// PasskeysAvailable reports whether WebAuthn passkeys are allowed on this request origin.
 func PasskeysAvailable(r *http.Request, passkeyRPID string) bool {
 	https := httpx.IsHTTPSRequest(r)
 	host := r.Host

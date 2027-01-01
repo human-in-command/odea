@@ -26,10 +26,8 @@ func (r recipientsStubAgents) ListOpenParticipantSessionIDs(_ context.Context, _
 	return r.open, nil
 }
 
-// The thread's default recipients are the connector-delivered sessions 11
-// and 12. Its open participant sessions are 11, 12 and 13 (13 has no connector
-// delivery yet). Session 20 is closed, session 30 belongs to another thread
-// and 999 does not exist: the store lists none of them for the thread.
+// Default recipients: connector-delivered sessions 11 and 12. Open participants: 11, 12 and 13
+// (13 not yet delivered). 20 is closed, 30 is in another thread, 999 does not exist.
 func newRecipientsService() *Service {
 	return &Service{stores: Stores{ThreadAgents: recipientsStubAgents{
 		active: []int64{11, 12},

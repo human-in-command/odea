@@ -26,8 +26,6 @@ func (v *flockLock) Release() error {
 	return err
 }
 
-// Lock: non-blocking exclusive flock; the PID is written inside. nil, nil
-// if it is already held.
 func (unixMachine) Lock(path string) (contract.Lock, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
@@ -48,8 +46,6 @@ func (unixMachine) Lock(path string) (contract.Lock, error) {
 	return &flockLock{f}, nil
 }
 
-// ListenLocal: an AF_UNIX socket (the folder and permissions are set by the
-// local server).
 func (unixMachine) ListenLocal(path string) (net.Listener, error) {
 	return net.Listen("unix", path)
 }

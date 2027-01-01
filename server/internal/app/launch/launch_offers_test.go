@@ -151,8 +151,6 @@ func TestLaunchOfferOfAClientProject(t *testing.T) {
 	assertRefusal(t, err, 409, domain.CodeClientZDRRequired)
 }
 
-// A session that launches on its own machine only is offered that one, and is
-// told so; a request the launch refuses on any machine is refused as such.
 func TestLaunchOffersStayInTheCallersScope(t *testing.T) {
 	ctx := context.Background()
 	svc, _, _ := offerEnv(offerCaps, "claude-code", approved("/home/dev/app"))

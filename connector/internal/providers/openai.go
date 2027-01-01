@@ -1,23 +1,8 @@
 package providers
 
-// The OpenAI (ChatGPT) account used by Codex (`codex`).
-//
-// An account is declared ONLY when Codex's `auth.json` (`$CODEX_HOME` or
-// `~/.codex`) holds a ChatGPT login (an access or refresh token) AND yields a
-// stable identifier. Secrets never leave this package: the identifier is the
-// ChatGPT account ID (`openai:account:…`) or, failing that, a short SHA-256
-// digest of the normalized email (`openai:user:…`). Never a token, a key, a
-// token prefix or a raw email address. A file holding only a pay-as-you-go API
-// key is not a ChatGPT plan and is not declared.
-//
-// The plan (`free`, `plus`, `pro`…) is read from the claims of the login's ID
-// token when present; it is not a secret and is only an indication.
-//
-// Quotas are read from the latest recent `account/rateLimits/updated`
-// notification reported by Codex in session, or else asked of its daemon
-// (`account/rateLimits/read`), both wired by the connector through
-// `SessionQuotas`. Without a recent measurement, the read reports that
-// nothing was measured, and why when known, rather than stale figures.
+// Declared only when Codex's auth.json holds a ChatGPT login with a stable id: a pay-as-you-go API key alone is not a plan.
+// Secrets never leave this package: the id is the ChatGPT account ID or a SHA-256 digest of the email, never a token, key or raw email.
+// Quotas come from Codex's own rate-limit reports: without a recent measurement, the read says so rather than showing stale figures.
 
 import (
 	"crypto/sha256"
@@ -34,7 +19,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// OpenAI: the machine's ChatGPT account (Codex).
 type OpenAI struct {
 	conf          *config.AccountConfig
 	home          string
@@ -62,8 +46,6 @@ func (*OpenAI) AllMeans() map[string]contract.Means {
 	}
 }
 
-// authPath: Codex's login file (the section's `credentials` / `identifiants`,
-// `$CODEX_HOME/auth.json` or `~/.codex/auth.json`).
 func (o *OpenAI) authPath() string {
 	if o.conf != nil && !o.conf.Disabled && o.conf.Credentials != "" {
 		return machine.Expand(o.conf.Credentials)
@@ -88,10 +70,6 @@ type openAIClaimsDoc struct {
 	Auth json.RawMessage `json:"https://api.openai.com/auth"`
 }
 
-// OpenAIAuthInfo (pure): the secret-free identifier and the plan read from the
-// contents of Codex's `auth.json` ("" and "" if there is no ChatGPT login or
-// no stable identifier). Neither tokens nor keys nor raw email addresses are
-// returned.
 func OpenAIAuthInfo(raw []byte) (ident, plan string) {
 	var doc openAIAuthDoc
 	if json.Unmarshal(raw, &doc) != nil || len(doc.Tokens) == 0 {
@@ -160,7 +138,6 @@ func (o *OpenAI) detect() (ident, plan string) {
 	return OpenAIAuthInfo(raw)
 }
 
-// openAILabel: the account's label, with the plan when it is known.
 func openAILabel(plan string) string {
 	if plan == "" {
 		return "OpenAI (ChatGPT)"
@@ -168,8 +145,6 @@ func openAILabel(plan string) string {
 	return "OpenAI (ChatGPT " + strings.ToUpper(plan[:1]) + plan[1:] + ")"
 }
 
-// MachineAccounts declares one OpenAI account only when Codex holds a ChatGPT
-// login yielding a stable identifier (never the secret itself).
 func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	ident, plan := o.detect()
 	if ident == "" {
@@ -203,14 +178,11 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	}}, nil
 }
 
-// Identifier returns the stable, secret-free identifier (`openai:account:…`
-// or `openai:user:<digest>`).
 func (*OpenAI) Identifier(c contract.LocalAccount) string {
 	s := c.Conf.IdentityKey
 	return s
 }
 
-// sessionReading: what the Codex adapter holds, and why it holds no window ("").
 func (o *OpenAI) sessionReading() (*contract.Quotas, string) {
 	if o.SessionQuotas == nil {
 		return nil, "no Codex session quota source"
@@ -226,14 +198,11 @@ func (o *OpenAI) sessionReading() (*contract.Quotas, string) {
 	return nil, why
 }
 
-// ReadQuotasCondition: contract.ReadsQuotas — ready only when the Codex
-// adapter holds a recent rate limit measurement.
 func (o *OpenAI) ReadQuotasCondition(contract.LocalAccount) string {
 	_, why := o.sessionReading()
 	return why
 }
 
-// ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
 func (o *OpenAI) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
 	if o.ReadQuotasCondition(c) != "" {
 		return apiv3.QuotaReadNoRecentRateLimit
@@ -241,9 +210,6 @@ func (o *OpenAI) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaRea
 	return ""
 }
 
-// ReadQuotas: contract.ReadsQuotas — returns the rolling windows from the
-// latest recent Codex rate limit reading, or a Failure when nothing recent was
-// measured.
 func (o *OpenAI) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	q, why := o.sessionReading()
 	if q == nil {

@@ -1,8 +1,5 @@
 package connector
 
-// What the connector sends and reads, on the routes the server lists: the
-// bodies it builds are held by the assertions of each test.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -93,7 +90,6 @@ func TestBuiltBodiesFollowServerContract(t *testing.T) {
 	}
 }
 
-// inMemory answers the calls of a connector without a server.
 type inMemory func(*http.Request) (*http.Response, error)
 
 func (f inMemory) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

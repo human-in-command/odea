@@ -1,8 +1,6 @@
 package delivery
 
-// A tool that corrects a hook shim signal (contract.SignalFix) does so
-// before the declaration — Claude Code replaces there the ODEA_ROLE
-// inherited from the daemon with the role of the spawn.
+// Claude Code replaces the ODEA_ROLE inherited from its daemon with the role of the spawn, before the declaration.
 
 import (
 	"testing"
@@ -36,15 +34,11 @@ func TestDeclarationFixedRole(t *testing.T) {
 	if r := declaredRole(t, j); r != "Lien — retrait" {
 		t.Errorf("rôle déclaré : %q", r)
 	}
-	// Corrected to empty: no declared role (the signal's one, "pilote", is
-	// dropped).
 	a, j = trialWelcome(t, &fakeFixingTool{fakeTool: &fakeTool{name: "claude-code"}})
 	a.Start(startSignal(), 999, true)
 	if r := declaredRole(t, j); r != "" {
 		t.Errorf("rôle déclaré : %q", r)
 	}
-	// Proof by the negative: a tool without correction declares the signal's
-	// role.
 	a, j = trialWelcome(t, &fakeTool{name: "claude-code"})
 	a.Start(startSignal(), 999, true)
 	if r := declaredRole(t, j); r != "pilote" {

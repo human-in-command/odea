@@ -10,7 +10,7 @@ import (
 func TestWindowsName(t *testing.T) {
 	cases := map[[3]uint32]string{
 		{10, 0, 19045}: "Windows 10 (build 19045)",
-		{10, 0, 17134}: "Windows 10 (build 17134)", // 1803: the first with AF_UNIX
+		{10, 0, 17134}: "Windows 10 (build 17134)",
 		{10, 0, 22000}: "Windows 11 (build 22000)",
 		{10, 0, 26100}: "Windows 11 (build 26100)",
 		{6, 3, 9600}:   "Windows 6.3 (build 9600)",
@@ -32,7 +32,7 @@ func TestPlausibleParent(t *testing.T) {
 	if !PlausibleParent(100, 200) || !PlausibleParent(200, 200) {
 		t.Fatal("un parent né avant (ou en même temps) est plausible")
 	}
-	if PlausibleParent(201, 200) { // proof by the negative: reused PID
+	if PlausibleParent(201, 200) {
 		t.Fatal("un parent né après l'enfant est un PID réutilisé")
 	}
 }
@@ -51,9 +51,6 @@ func TestTaskStatus(t *testing.T) {
 	}
 }
 
-// The scheduled task: well-formed XML, trigger and principal for the user,
-// without elevation, one instance, restart on failure, and the command
-// escaped.
 func TestTaskXML(t *testing.T) {
 	bin := `C:\Users\R&D <x>\.odea\bin\odea.exe`
 	sid := "S-1-5-21-1111-2222-3333-1001"
@@ -108,11 +105,9 @@ func TestTaskXML(t *testing.T) {
 		task.Exec.Folder != `C:\Users\R&D <x>\.odea` {
 		t.Errorf("action : %+v", task.Exec)
 	}
-	// Without conhost: the binary directly.
 	if !strings.Contains(TaskXML(`C:\a\odea.exe`, sid, "", ""), `<Command>C:\a\odea.exe</Command>`) {
 		t.Error("lancement direct attendu sans conhost")
 	}
-	// Without SID: no UserId (proof by the negative of the nominal case).
 	if strings.Contains(TaskXML(`C:\a\odea.exe`, "", "", ""), "UserId") {
 		t.Error("UserId sans SID")
 	}
@@ -135,27 +130,22 @@ func TestUTF16LE(t *testing.T) {
 func TestUserPath(t *testing.T) {
 	profile := `C:\Users\emma`
 	bin := `C:\Users\emma\.odea\bin`
-	// Added at the end, other entries and variables kept.
 	v, ch := AddToPath(`%USERPROFILE%\AppData\Local\Microsoft\WindowsApps;C:\outils;`, bin, profile)
 	if !ch || v != `%USERPROFILE%\AppData\Local\Microsoft\WindowsApps;C:\outils;`+bin {
 		t.Fatalf("ajout : %q", v)
 	}
-	// Idempotent, whatever the form already present.
 	for _, already := range []string{bin, strings.ToUpper(bin) + `\`, `%userprofile%\.odea\bin`, `"C:/Users/emma/.odea/bin"`} {
 		if v2, ch := AddToPath(`C:\outils;`+already, bin, profile); ch || v2 != `C:\outils;`+already {
 			t.Errorf("%s déjà présent : réécrit en %q", already, v2)
 		}
 	}
-	// Empty value.
 	if v, ch := AddToPath("", bin, profile); !ch || v != bin {
 		t.Errorf("Path vide : %q", v)
 	}
-	// Removal: all forms, the rest intact.
 	v, ch = RemoveFromPath(`C:\outils;`+bin+`;%USERPROFILE%\.odea\bin\;C:\autre`, bin, profile)
 	if !ch || v != `C:\outils;C:\autre` {
 		t.Errorf("retrait : %q", v)
 	}
-	// Proof by the negative: a neighbouring folder is never taken for ours.
 	for _, neighbor := range []string{`C:\Users\emma\.odea\bin2`, `C:\Users\emma\.odea`, `D:\Users\emma\.odea\bin`} {
 		if EntryPresent(neighbor, bin, profile) {
 			t.Errorf("%s pris pour %s", neighbor, bin)

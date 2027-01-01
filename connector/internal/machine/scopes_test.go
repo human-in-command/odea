@@ -32,7 +32,7 @@ func TestScopesEndSaysWhatHappened(t *testing.T) {
 		name          string
 		stopped, left []string
 		err           error
-		want          string // contained in what is said; "" says nothing
+		want          string
 	}{
 		{name: "already gone"},
 		{name: "stopped", stopped: []string{"a"}, want: "leftover processes stopped (a)"},
@@ -54,7 +54,6 @@ func TestRememberAndForgetScopes(t *testing.T) {
 	if !reflect.DeepEqual(got, []string{"a"}) {
 		t.Errorf("remember: %v", got)
 	}
-	// "c" was recorded while "a" and "b" were being looked at: it stays.
 	if got := ForgetScopes([]string{"a", "b", "c"}, []string{"a", "b"}, []string{"b"}); !reflect.DeepEqual(got, []string{"b", "c"}) {
 		t.Errorf("forget: %v", got)
 	}

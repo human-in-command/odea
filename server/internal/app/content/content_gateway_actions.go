@@ -12,10 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Guest gateway extend and rearm actions.
-
-// proposeGatewayAction records a pending rearm, extend, or revoke proposal on an
-// existing gateway for operator approval.
 func (s *Service) proposeGatewayAction(ctx context.Context, actor domain.Actor, threadID, gwID int64, action string, durationHours int, includeHistory *bool) (CreateGatewayResult, error) {
 	durH := int(gatewayDuration(durationHours) / time.Hour)
 	now := s.clock.Now().UTC()
@@ -93,9 +89,8 @@ func (s *Service) proposeGatewayAction(ctx context.Context, actor domain.Actor, 
 	return CreateGatewayResult{Proposal: &out, Action: action}, nil
 }
 
-// ExtendGateway extends the expiration of an active (non-revoked) guest gateway.
-// An operator applies the extension immediately; a participating agent session
-// files a pending proposal for operator approval.
+// An operator extends immediately; a participating agent session only files a proposal for
+// operator approval.
 func (s *Service) ExtendGateway(ctx context.Context, actor domain.Actor, threadID, gwID int64, durationHours int) (CreateGatewayResult, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
@@ -126,9 +121,8 @@ func (s *Service) applyExtendGateway(ctx context.Context, actor domain.Actor, th
 	return CreateGatewayResult{Gateway: gw, Action: "extend"}, nil
 }
 
-// RearmGateway issues a fresh one-time activation code for an existing guest gateway,
-// invalidating any previous code or guest bearer token while preserving agent_id and
-// read_up_to. A participating agent session files a pending proposal for operator approval.
+// A rearm invalidates any previous code or guest token but keeps agent_id and read_up_to. A
+// participating agent session only files a proposal for operator approval.
 func (s *Service) RearmGateway(ctx context.Context, actor domain.Actor, threadID, gwID int64, durationHours int, includeHistory *bool) (CreateGatewayResult, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		if actor.Kind == domain.ActorSession && actor.SessionID > 0 {

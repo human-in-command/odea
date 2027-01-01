@@ -40,7 +40,6 @@ func TestLocalOnlyMachineFallsBackToBasicAtStandard(t *testing.T) {
 	if choice == nil || choice.Model.ID != "ep0/qwen4-35b-a3b" || reason != "fallback" {
 		t.Fatalf("standard = %+v (%s), want the local model as a fallback", choice, reason)
 	}
-	// no model of the level is offered on the machine: one short sentence, no list.
 	if choice.Unavailable != "no model of this level on this machine" {
 		t.Fatalf("the fallback does not say why: %q", choice.Unavailable)
 	}
@@ -53,15 +52,12 @@ func TestLocalOnlyMachineFallsBackToBasicAtStandard(t *testing.T) {
 	}
 }
 
-// A level whose models are all saturated is still served by its best one, but
-// the pick states no "level unavailable" reason in Unavailable: launches that
-// read it (effort kept on a continuation, marks) are unchanged. The reason a
-// wake needs is carried apart, in SaturatedReason.
+// A saturated level is still served, with Unavailable empty so that launches reading it
+// (effort kept on a continuation, marks) are unchanged; a wake reads SaturatedReason.
 func TestPickSaturatedBestQuotaLeavesUnavailableEmpty(t *testing.T) {
 	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
 	b := levelsPanelBoard(now, map[string]float64{"anthropic": 100, "google": 100, "zai": 100})
 
-	// Only the saturated subscriptions are offered.
 	var offered []domain.AvailableModel
 	for _, m := range b.models {
 		if m.Account == "anthropic" {

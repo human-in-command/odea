@@ -201,7 +201,6 @@ func TestUsageCmdFiltersAndParity(t *testing.T) {
 		}
 	}
 
-	// Text mode: unknown (never 0) and exact median label.
 	if !strings.Contains(out.Text, "median of active intervals (calls): 42") {
 		t.Errorf("missing median label in text output:\n%s", out.Text)
 	}
@@ -212,7 +211,6 @@ func TestUsageCmdFiltersAndParity(t *testing.T) {
 		t.Errorf("sleep/wake must be listed separately from handoffs:\n%s", out.Text)
 	}
 
-	// --json mode: preserves null for unknown measures.
 	jsonOut := out.Output(true)
 	if !strings.Contains(jsonOut, `"cache_write": null`) {
 		t.Errorf("json output must preserve null for unknown cache_write:\n%s", jsonOut)

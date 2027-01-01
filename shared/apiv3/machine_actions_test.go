@@ -14,7 +14,6 @@ func TestMachineActionTypesAreTheClaimedOnes(t *testing.T) {
 	}
 }
 
-// A wrongly typed value loses that parameter only.
 func TestDecodeActionParametersIgnoresAWrongValueAlone(t *testing.T) {
 	for _, wrong := range []string{`"12"`, `12.5`, `null`, `{"a":1}`} {
 		raw := `{"machine_id":` + wrong + `,"tool":"claude-code","role":"Builder"}`
@@ -51,8 +50,7 @@ func TestDecodeActionParametersOfNoObject(t *testing.T) {
 	}
 }
 
-// Parameters as a server of 1.1.0 stores them: the connector reads the same
-// values from them.
+// Parameters as a server of 1.1.0 stores them: the connector reads the same values.
 func TestDecodeActionParametersOfAPreviousServer(t *testing.T) {
 	effort, _ := DecodeActionParameters[EffortParameters]([]byte(`{"machine_id":10,"reasoning":"low","session_id":601,"session_key":"k","tool":"claude-code"}`))
 	if effort != (EffortParameters{MachineID: 10, Reasoning: "low", SessionID: 601, SessionKey: "k", Tool: "claude-code"}) {
@@ -68,7 +66,6 @@ func TestDecodeActionParametersOfAPreviousServer(t *testing.T) {
 	}
 }
 
-// Every name a query reads is a JSON name of the struct that writes it.
 func TestParameterNamesAreJSONNames(t *testing.T) {
 	written := map[string]bool{}
 	for _, record := range []any{SpawnParameters{}, TerminateParameters{}} {

@@ -209,8 +209,6 @@ var (
 	_ ports.PublicAgentNameResolver                    = (*lot1aMsgRepo)(nil)
 )
 
-// --- *lot1aOrchRepo ---
-
 func (r *lot1aOrchRepo) ListQuotaHistorySince(context.Context, int64, time.Time) ([]domain.QuotaWindow, error) {
 	return nil, nil
 }
@@ -350,8 +348,6 @@ func (r *lot1aOrchRepo) GetUserAutoSwitchOnUnavailable(context.Context, int64) (
 func (r *lot1aOrchRepo) LoadOwnerToolAccountData(context.Context, int64) (toolaccountsports.OwnerToolAccountData, error) {
 	return toolaccountsports.OwnerToolAccountData{}, nil
 }
-
-// --- *lot1aMsgRepo ---
 
 func (r *lot1aMsgRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return nil, nil

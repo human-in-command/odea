@@ -112,7 +112,7 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := g.patchBlock(a, req, blockID, ver, uploadedAttachmentID)
+	r, raw, err := g.patchBlock(a, req, blockID, pos, ver, uploadedAttachmentID)
 	if err != nil {
 		return Output{}, err
 	}
@@ -123,6 +123,7 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 			newContent = *req.text
 		}
 		g.blockCache.RememberBlock(g.sid, blockID, newVer, newContent)
+		g.blockCache.RememberRead(g.sid, map[string]BlockVersionEntry{blockID: {Version: newVer, Content: newContent}})
 	}
 	out := "ok doc #" + deckID + "." + pos + " v" + strconv.Itoa(r.Version)
 	if r.Round > 0 {
@@ -135,7 +136,6 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 	return Output{Text: g.seenWith(out, thread, deckID, false, r.Warnings), Raw: raw}, nil
 }
 
-// docEditRequest: what `odea doc edit` asks for, read and checked.
 type docEditRequest struct {
 	thread, deckID, blockRef string
 	text                     *string
@@ -144,8 +144,8 @@ type docEditRequest struct {
 	hasCaption, hasFile      bool
 	choices                  []docChoice
 	hasChoices               bool
-	recommend                *int64  // the recommended choice of the panel; nil when not given
-	question                 *string // the document's question; nil when not given
+	recommend                *int64
+	question                 *string
 	beside, below            bool
 }
 
@@ -209,8 +209,6 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 	return req, nil
 }
 
-// uploadEditFile: deposits the file of `doc edit --file` and returns the id of the
-// attachment created.
 func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 	if g.depositFile == nil {
 		return nil, &OperationError{"DepotIndisponible"}
@@ -260,9 +258,7 @@ func (req *docEditRequest) body(v int64, attachmentID *int64) blockEditRequest {
 	return body
 }
 
-// patchBlock: sends the edit; on a stale version, retries once with the fresh one
-// under --force, otherwise refuses with the diff.
-func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID *int64) (apiv3.BlockEditedResponse, json.RawMessage, error) {
+func (g *Operations) patchBlock(a A, req *docEditRequest, blockID, pos string, ver int64, attachmentID *int64) (apiv3.BlockEditedResponse, json.RawMessage, error) {
 	path := "/api/v3/threads/" + req.thread + "/blocks/" + blockID
 	var r apiv3.BlockEditedResponse
 	raw, err := g.sendTyped("PATCH", path, req.body(ver, attachmentID), &r)
@@ -298,6 +294,6 @@ func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver in
 	return apiv3.BlockEditedResponse{}, nil, &local.LocalRefusal{
 		Code:     "stale_version",
 		Why:      why,
-		WhatToDo: "nothing was saved; re-read with odea doc " + req.thread + " " + req.deckID + ", or retry with --force",
+		WhatToDo: "nothing was saved; re-read the panel with odea doc " + req.thread + " " + req.deckID + "." + pos + ", or retry with --force",
 	}
 }

@@ -214,7 +214,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		MachineName: "workstation",
 	}
 
-	// 1. Open thread with a goal: CreateThread must set goal_reviewed_at immediately.
 	th := client.MustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 		"subject": "Unified goal freshness",
 		"goal":    "Keep one canonical goal staleness rule across every surface",
@@ -233,10 +232,8 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		t.Fatalf("CreateThread goal_date = %v, want 01/12", th["goal_date"])
 	}
 
-	// Helper to assert all 4 read surfaces agree on staleness, goal_date, and count.
 	assertReadSurfaces := func(label string, wantStale bool, wantDate string, minMsgs int) {
 		t.Helper()
-		// Surface A: GET /api/v3/threads/{id}
 		detail := client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), s1Headers, nil, http.StatusOK)
 		if detail["goal_stale"] != wantStale {
 			t.Fatalf("%s: GET /threads/{id} goal_stale = %v, want %v", label, detail["goal_stale"], wantStale)
@@ -252,7 +249,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 			t.Fatalf("%s: GET /threads/{id} goal_messages_since = %d, want >= %d", label, gotMsgs, minMsgs)
 		}
 
-		// Surface B: GET /api/v3/threads
 		listResp := client.MustJSON(http.MethodGet, "/api/v3/threads", s1Headers, nil, http.StatusOK)
 		items := listResp["items"].([]any)
 		var found map[string]any
@@ -271,7 +267,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 				label, found["goal_stale"], found["goal_date"], wantStale, wantDate)
 		}
 
-		// Surface C: Welcome sheet
 		sheet, err := sessSvc.GetWelcome(ctx, s1Actor, s1ID)
 		if err != nil {
 			t.Fatalf("%s: GetWelcome: %v", label, err)
@@ -293,7 +288,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 			t.Fatalf("%s: welcome sheet GoalDate = %v, want %q", label, wFound.GoalDate, wantDate)
 		}
 
-		// Surface D: Handoff inventory
 		inv, err := orchRepo.BuildSessionThreadInventory(ctx, s1ID, s1AgentID, clk.Now().UTC())
 		if err != nil {
 			t.Fatalf("%s: BuildSessionThreadInventory: %v", label, err)
@@ -341,7 +335,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s1Headers, nil, http.StatusOK)
 	}
 
-	// 2. Age >= 3 days with < 40 messages: ALL 5 surfaces must stay fresh.
+	// Stale needs both 3 days and 40 messages since review: age alone stays fresh.
 	clk.Advance(4 * 24 * time.Hour)
 	seedMessages(10)
 	assertReadSurfaces("4 days, 10 msgs", false, "01/12", 10)
@@ -352,7 +346,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		t.Fatalf("expected no goal_stale reminder under 40 messages, got %v", rems)
 	}
 
-	// 3. Push over 40 messages since review + >= 3 days: ALL 5 surfaces turn stale.
 	seedMessages(35)
 	clk.Advance(2 * time.Minute)
 	assertReadSurfaces("4 days, 46 msgs", true, "01/12", 40)
@@ -370,9 +363,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		t.Fatalf("unexpected goal_stale reminder line: %q", remLine)
 	}
 
-	// 4. Confirm via POST /api/v3/threads/{id}/goal/confirm:
-	//    resets all 5 surfaces, records author, emits silent system line, publishes SSE,
-	//    and does NOT bump last_activity_at.
 	bus.reset()
 	client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s2Headers, nil, http.StatusOK)
 	var activityBeforeConfirm time.Time
@@ -395,9 +385,8 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	if !bus.hasMessageCreated(threadID, confirmMsgID) {
 		t.Fatalf("expected SSE message.created for confirm msg %d", confirmMsgID)
 	}
-	// Reload safety + no spurious "new" badge: last_message_id includes confirmMsgID
-	// (so page reloads fetch the trace line), while last_visible_message_id stays
-	// strictly before confirmMsgID and last_message_silent is true.
+	// Reload safety without a spurious "new" badge: last_message_id includes the trace line (reloads
+	// fetch it), last_visible_message_id stays strictly before it, last_message_silent is true.
 	detailAfterConfirm := client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID), s1Headers, nil, http.StatusOK)
 	if gotLast := int64(detailAfterConfirm["last_message_id"].(float64)); gotLast != confirmMsgID {
 		t.Fatalf("after confirm GET /threads/{id} last_message_id = %d, want %d", gotLast, confirmMsgID)
@@ -443,11 +432,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		t.Fatalf("expected no reminder after confirm, got %v", rems)
 	}
 
-	// 5. Make it stale again (4 days + 40 msgs), then verify close/reopen report
-	//    goal_stale=true (not hardcoded false), and resubmit the EXACT SAME goal via PUT:
-	//    must behave identically to confirm (confirmed: true, silent line, SSE, no
-	//    last_activity_at bump, resets all 5 surfaces).
-	clk.Advance(4 * 24 * time.Hour) // 10/12
+	clk.Advance(4 * 24 * time.Hour)
 	seedMessages(40)
 	assertReadSurfaces("stale again before identical PUT", true, "06/12", 40)
 
@@ -498,8 +483,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	}
 	assertReadSurfaces("after identical PUT", false, "10/12", 0)
 
-	// 6. Make it stale a third time, then UPDATE goal text via PUT:
-	//    must reset all 5 surfaces (even though thread is now > 7 days old!), publish SSE, and deliver non-silent line.
 	clk.Advance(4 * 24 * time.Hour) // 14/12 (> 7 days after 01/12 creation!)
 	seedMessages(40)
 	assertReadSurfaces("stale after >7d before update", true, "10/12", 40)
@@ -516,8 +499,6 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	}
 	assertReadSurfaces("after update on >7d thread", false, "14/12", 0)
 
-	// 7. Operator UI confirm route: succeeds on thread with goal (without bumping
-	//    last_activity_at), returns 409 no_goal on thread without goal.
 	clk.Advance(20 * time.Hour) // 15/12 00:14 UTC (within 24h of step 6 update, new day in both UTC and Paris)
 	opConfirm := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/admin/threads/%d/goal/confirm", threadID), opHeaders, map[string]any{}, http.StatusOK)
 	if opConfirm["confirmed"] != true || opConfirm["goal_date"] != "15/12" {

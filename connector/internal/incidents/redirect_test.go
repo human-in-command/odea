@@ -16,9 +16,6 @@ const (
 	elsewhereHost = "elsewhere.example.test"
 )
 
-// fakeOdea answers in memory: no socket, no server. A request on the path
-// prefix redirect is answered with a redirect to location; a request that
-// reaches elsewhereHost is counted; any other request is accepted.
 type fakeOdea struct {
 	prefix   string
 	location string
@@ -53,9 +50,6 @@ func reply(req *http.Request, status int, location string) *http.Response {
 	}
 }
 
-// fakeReporter returns a reporter that talks to rt. With fallback set, the
-// reporter has no client of its own and uses the fallback client, whose
-// transport is swapped for the test only; its redirect guard is kept.
 func fakeReporter(t *testing.T, fallback bool, rt http.RoundTripper, url string) *Reporter {
 	t.Helper()
 	r := New(url, func() string { return "agora2-token" }, "box-1")
@@ -70,7 +64,6 @@ func fakeReporter(t *testing.T, fallback bool, rt http.RoundTripper, url string)
 	return r
 }
 
-// A redirect to another host is refused: the other host gets no request.
 func TestReporterRefusesRedirectToAnotherHost(t *testing.T) {
 	for _, fallback := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fallback=%t", fallback), func(t *testing.T) {
@@ -88,7 +81,6 @@ func TestReporterRefusesRedirectToAnotherHost(t *testing.T) {
 	}
 }
 
-// A redirect that stays on the same host is still followed.
 func TestReporterFollowsRedirectOnSameHost(t *testing.T) {
 	for _, fallback := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fallback=%t", fallback), func(t *testing.T) {

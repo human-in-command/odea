@@ -1,10 +1,5 @@
 package connector
 
-// agora#24: a spawn refused for "project not approved" rereads the
-// configuration at once and retries a single time when it changed — an
-// approval made just before the spawn no longer waits for the periodic read
-// (ConfigS).
-
 import (
 	"encoding/json"
 	"io"
@@ -23,8 +18,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// approvalTool: refuses a spawn while the connector does not approve its
-// folder, like the real adapters (checkedRepo).
 type approvalTool struct {
 	launcherTool
 	judge    func(string) bool
@@ -39,8 +32,6 @@ func (o *approvalTool) Launch(l contract.Launch) (*contract.LaunchedSession, err
 	return o.launcherTool.Launch(l)
 }
 
-// servingConfig: an in-memory Odea that serves `cfg` on GET
-// /api/v3/connector/config and counts the reads.
 func servingConfig(t *testing.T, cfg func() any) *int32 {
 	t.Helper()
 	var reads int32
@@ -85,8 +76,6 @@ func launchIn(c *Connector, o *approvalTool, folder string) *ActionResult {
 	return res
 }
 
-// The approval is recorded in Odea, not yet read by the connector: the spawn
-// passes on its single retry.
 func TestLaunchRightAfterApprovalRereadsConfig(t *testing.T) {
 	c, o, folder, reads := approvalBench(t, func(folder string) any {
 		return servedConfig(pyjson.O("version", "2", "tools", pyjson.O("cursor-agent", "confirmed"),
@@ -101,13 +90,12 @@ func TestLaunchRightAfterApprovalRereadsConfig(t *testing.T) {
 	}
 }
 
-// Nothing changed in Odea: one reread, no retry, the refusal stands.
 func TestLaunchNotApprovedWithoutChangeRefusesOnce(t *testing.T) {
 	served := func(string) any {
 		return pyjson.O("version", "1", "tools", pyjson.O("cursor-agent", "confirmed"))
 	}
 	c, o, folder, reads := approvalBench(t, served)
-	c.choices = ReadChoices(servedConfig(served(""))) // already read: the reread finds nothing new
+	c.choices = ReadChoices(servedConfig(served("")))
 	res := launchIn(c, o, folder)
 	if res.Status != "rejected" ||
 		!strings.Contains(anyStr(res.Detail), contract.RefusalRepositoryNotApproved) {

@@ -177,8 +177,8 @@ func TestGetUISessionsSnapshotNullSpawnActionFallback(t *testing.T) {
 	repo := &sessionUIListStubRepo{
 		sessions: []sessionports.UISessionListRow{
 			{ID: 1, AgentID: 1, MachineID: 10, Code: "g1", StartedAt: now, LastSeenAt: now, SpawnActionID: &actGold, SpawnActionType: "odea/host.session.spawn", SpawnParameters: []byte(`{"level":"expert"}`)},
-			{ID: 2, AgentID: 1, MachineID: 10, Code: "n1", StartedAt: now, LastSeenAt: now}, // SpawnActionID is nil (legacy row)
-			{ID: 3, AgentID: 1, MachineID: 10, Code: "e1", StartedAt: now, LastSeenAt: now}, // SpawnActionID is nil (external session)
+			{ID: 2, AgentID: 1, MachineID: 10, Code: "n1", StartedAt: now, LastSeenAt: now}, // legacy row
+			{ID: 3, AgentID: 1, MachineID: 10, Code: "e1", StartedAt: now, LastSeenAt: now}, // external session
 		},
 		openActions: []sessionports.SessionOpenActionRow{
 			{TargetSessionID: 2, ID: 400, Type: "odea/host.session.spawn", State: "done", Parameters: []byte(`{"level":"basic"}`), IsFinished: true, RequestedAt: now},

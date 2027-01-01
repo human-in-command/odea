@@ -1,11 +1,3 @@
-// A message held on the machine by a turn in progress, said in the thread. A
-// tool that acknowledges at entry (Claude Code) keeps "remis, pas lu" as
-// long as the message has not entered; when the session is busy with a turn
-// the connector started (contract.CurrentTurn) and a message has been waiting
-// for TurnWaitS, the connector writes a ⏳ line in its thread — one per
-// thread and per turn (POST …/pending) — then, when all the messages of the
-// line have entered, the session reacts ✅ on it (POST
-// …/pending/<line>/delivered).
 package delivery
 
 import (
@@ -29,14 +21,14 @@ type pendingLineRequest struct {
 type deposited struct {
 	thread  string
 	le      float64
-	message bool // a message of a thread (neither trail entry, nor system line)
+	message bool
 }
 
 type turnWait struct {
-	turn        string           // the turn of the threads already announced
-	turnThreads map[string]bool  // threads announced during this turn
-	announced   map[string]int64 // id → ⏳ line that quotes it
-	remaining   map[int64]int    // line → its messages not yet entered
+	turn        string
+	turnThreads map[string]bool
+	announced   map[string]int64
+	remaining   map[int64]int
 }
 
 func (s *Served) noteDeposited(id string, d deposited) {
@@ -46,9 +38,6 @@ func (s *Served) noteDeposited(id string, d deposited) {
 	s.depositedList[id] = d
 }
 
-// ToAnnounce: by thread, the messages (numeric ids, sorted) to quote in a ⏳
-// line — dropped at least `seuil` seconds ago, never quoted yet, of a thread
-// not yet announced during this turn. Pure.
 func ToAnnounce(depositedList map[string]deposited, announced map[string]int64, turnThreads map[string]bool,
 	now, threshold float64) map[string][]int64 {
 	out := map[string][]int64{}
@@ -148,7 +137,7 @@ func (l *Deliverer) announce(s *Served, thread string, ids []int64, since time.T
 	}
 	line, ok := decodePendingLineID(raw)
 	if !ok || line == 0 {
-		return // closed thread: nothing written
+		return
 	}
 	l.mu.Lock()
 	n := 0
@@ -166,12 +155,10 @@ func (l *Deliverer) announce(s *Served, thread string, ids []int64, since time.T
 	l.journal(fmt.Sprintf("⏳ line %d: session %d busy with a turn, %d message(s) in thread %s held",
 		line, s.SessionID, len(ids), thread))
 	if n == 0 {
-		l.redeliver(s, []int64{line}) // entered during the call
+		l.redeliver(s, []int64{line})
 	}
 }
 
-// enters: the id has just entered the session (l.mu held); returns the ⏳ line
-// of which it was the last awaited message (0: none).
 func (s *Served) enters(id string) int64 {
 	delete(s.depositedList, id)
 	if s.waiting == nil {

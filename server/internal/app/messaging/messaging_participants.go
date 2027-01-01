@@ -1,7 +1,5 @@
 package messaging
 
-// Thread participants: invitations and admission checks.
-
 import (
 	"context"
 	"errors"
@@ -31,7 +29,6 @@ func (s *Service) InviteParticipant(ctx context.Context, actor domain.Actor, in 
 	return s.inviteParticipantResult(ctx, actor, in, result, now)
 }
 
-// inviteTxResult holds the outcome of the invite transaction.
 type inviteTxResult struct {
 	thread               domain.Thread
 	participant          domain.ThreadParticipant
@@ -49,8 +46,6 @@ type inviteTxResult struct {
 	redirects            []domain.SessionRedirect
 }
 
-// inviteParticipantInTx resolves the target and adds, queues or defers the
-// participant, all in one transaction.
 func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor, in InviteParticipantInput, now time.Time) (inviteTxResult, error) {
 	var result inviteTxResult
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -103,8 +98,6 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 	return result, nil
 }
 
-// resolveInviteTarget resolves the invite target, falling back to a team
-// member's private agent in an open team thread.
 func (s *Service) resolveInviteTarget(txCtx context.Context, actor domain.Actor, in InviteParticipantInput, th domain.Thread) (resolvedTarget, error) {
 	target, err := s.resolveTargetInScope(txCtx, actor, in.AgentRef, th.ID, th.TeamID)
 	if err == nil {
@@ -140,8 +133,6 @@ func (s *Service) resolveInviteTarget(txCtx context.Context, actor domain.Actor,
 	return resolvedTarget{}, err
 }
 
-// resolveInviteAdmission verifies admission, granting team-operator access or
-// queueing a pending invite when needed.
 func (s *Service) resolveInviteAdmission(txCtx context.Context, th domain.Thread, actor domain.Actor, inviter resolvedActorIdentity, target resolvedTarget, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
 	admitErr := s.verifyParticipantAdmission(txCtx, th.ID, th.Scope, th.OwnerUserID, th.TeamID, target)
 	if admitErr == nil {
@@ -164,13 +155,9 @@ func (s *Service) resolveInviteAdmission(txCtx context.Context, th domain.Thread
 	return false, admitErr
 }
 
-// tryGrantTeamOperatorInviteAdmission grants thread-scoped admission when the
-// acting operator adds one of their own agents to a team thread.
 func (s *Service) tryGrantTeamOperatorInviteAdmission(txCtx context.Context, th domain.Thread, actor domain.Actor, target resolvedTarget, now time.Time) (bool, error) {
-	// In a team thread, when the acting operator adds one of their own
-	// agents/sessions directly, grant thread-scoped admission immediately
-	// instead of failing or queuing a self-approval invite (even if the
-	// session already holds an availability in another team).
+	// An operator adding their own agent to a team thread is admitted at once, instead of failing or
+	// queuing a self-approval invite, even if the session holds an availability in another team.
 	if th.Scope != domain.ThreadScopeTeam ||
 		th.TeamID == nil || *th.TeamID <= 0 ||
 		isHumanAgentType(target.agentType) ||
@@ -195,12 +182,7 @@ func (s *Service) tryGrantTeamOperatorInviteAdmission(txCtx context.Context, th 
 	return true, nil
 }
 
-// tryQueueTeamPendingInvite queues a pending owner-approval invite in an open
-// team thread when the target's owner is a team member.
 func (s *Service) tryQueueTeamPendingInvite(txCtx context.Context, th domain.Thread, inviter resolvedActorIdentity, target resolvedTarget, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
-	// In an open team thread, if the target is a non-human agent whose
-	// machine owner is a member of the thread's team, queue a pending
-	// owner-approval invite instead of failing with 403 out_of_scope.
 	if th.Scope != domain.ThreadScopeTeam ||
 		th.State != domain.ThreadStateOpen ||
 		th.TeamID == nil || *th.TeamID <= 0 ||
@@ -279,8 +261,6 @@ func (s *Service) tryQueueTeamPendingInvite(txCtx context.Context, th domain.Thr
 	return true, nil
 }
 
-// tryCreateOfflineInvite records a pending invitation for an agent without
-// any live session, reporting whether it handled the invite.
 func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Actor, th domain.Thread, target resolvedTarget, inviter resolvedActorIdentity, readsFrom int64, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
 	// An agent without any live session cannot join yet: record a pending
 	// invitation that its next declared session will accept.
@@ -384,8 +364,6 @@ func (s *Service) finalizeDirectInvite(txCtx context.Context, th domain.Thread, 
 	return nil
 }
 
-// addInviteParticipant adds the target directly and posts the arrival line,
-// which names the inviter and says why (#943).
 func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, target resolvedTarget, inviter resolvedActorIdentity, readsFrom int64, reason string, now time.Time) (domain.ThreadParticipant, bool, domain.Thread, error) {
 	alreadyParticipant := false
 	if target.sessionID != nil && *target.sessionID > 0 {

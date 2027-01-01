@@ -29,8 +29,6 @@ func newPulseThreadHandler(refusal error) (*Handler, *pulseTestSessionRepo) {
 
 var pulseThreadActor = domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
-// A refused thread read (unknown or unreadable) is answered as the thread itself
-// answers it, before any pulse read.
 func TestHandlePulseThreadRefusalReadsNothing(t *testing.T) {
 	t.Parallel()
 	refusal := domain.NotFound(apiv3.CodeNotFound, "Thread 42 was not found.", "Verify the thread ID and retry.")
@@ -69,8 +67,6 @@ func TestHandlePulseThreadFailsClosedWithoutAccessCheck(t *testing.T) {
 	}
 }
 
-// The filter reaches both reads, and a participant on a machine other than the
-// caller's reads the same with and without it.
 func TestHandlePulseThreadPassesTheFilterAndKeepsTheState(t *testing.T) {
 	t.Parallel()
 	rt, repo := newPulseThreadHandler(nil)

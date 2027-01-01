@@ -1,7 +1,5 @@
 package providers
 
-// OpenCode Zen Free: the free models of OpenCode's own `opencode` provider.
-
 import (
 	"errors"
 	"io"
@@ -26,7 +24,6 @@ func (zenGateway) spec() gatewaySpec {
 	}
 }
 
-// OpenCodeZen detects and optionally reads quotas for OpenCode Zen Free accounts.
 type OpenCodeZen = openCodeGateway[zenGateway]
 
 func newOpenCodeZen(conf *config.AccountConfig) *OpenCodeZen {

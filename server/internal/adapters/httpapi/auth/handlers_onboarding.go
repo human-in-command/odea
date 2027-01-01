@@ -34,8 +34,6 @@ var (
 	onboardingMachineRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 )
 
-// OnboardingManifest is the validated in-memory representation of a published
-// connector release manifest read from disk.
 type OnboardingManifest struct {
 	Format      int
 	Version     string
@@ -90,7 +88,6 @@ func (h *handler) onboardingBaseURL(r *http.Request) (string, error) {
 	return httpx.ResolveOnboardingBaseURL(h.deps.PublicURL, r)
 }
 
-// ReadOnboardingManifestFromDir loads and validates manifest.json or manifeste.json from dir.
 func ReadOnboardingManifestFromDir(dir string) (*OnboardingManifest, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, nil
@@ -325,10 +322,8 @@ func onboardingBinaryURL(base, version, target string) string {
 	return fmt.Sprintf("%s/api/v3/onboarding/odea/%s/%s", base, version, target)
 }
 
-// otherMachines stands for the machines a version is published for first, in the
-// manifest of a reader that is not one of them. It is no machine name a release
-// can be published for (onboardingMachineRe): a connector of any version reads
-// that this one is not for it yet, and waits.
+// otherMachines stands, for other readers, for the machines a version is published for first.
+// No machine can have this name (onboardingMachineRe): any connector reads "not for me yet".
 const otherMachines = "other machines"
 
 func extractCredentials(r *http.Request) authports.AuthCredentials {
@@ -337,10 +332,8 @@ func extractCredentials(r *http.Request) authports.AuthCredentials {
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }
 
-// manifestMachines returns the `machines` field of the manifest as this reader
-// sees it: nothing when the version is open to every machine, its own name when
-// it is one of the first machines, otherMachines for everyone else. A token that
-// is not accepted never refuses the manifest: it is a connector's way back.
+// manifestMachines: nil when open to every machine, else the reader's name or otherMachines.
+// A token that is not accepted never refuses the manifest: it is a connector's way back.
 func (h *handler) manifestMachines(r *http.Request, m *OnboardingManifest) []string {
 	if len(m.Machines) == 0 {
 		return nil

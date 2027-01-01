@@ -9,10 +9,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// RefreshCatalog fetches GET /api/v3/connector/catalog conditionally using the
-// stored ETag, updating the in-memory and 0600 disk cache on 200 OK. When the
-// server returns 404 (pre-catalog server) or is unreachable, the cached
-// snapshot (or minimal adapter fallback) remains active.
+// A server older than the catalog answers 404: the cached snapshot (or the minimal adapter
+// fallback) stays active, as when the server is unreachable.
 func (c *Connector) RefreshCatalog() (bool, error) {
 	if c == nil || c.Catalog == nil || c.URL == "" {
 		return false, nil
@@ -45,8 +43,6 @@ func (c *Connector) RefreshCatalog() (bool, error) {
 	return changed, nil
 }
 
-// MaybeRefreshCatalog refreshes the catalog when its cache interval or retry
-// backoff has elapsed, logging transient failures without interrupting loops.
 func (c *Connector) MaybeRefreshCatalog() bool {
 	if c == nil || c.Catalog == nil || c.URL == "" || !c.Catalog.NeedsRefresh() {
 		return false
@@ -58,8 +54,6 @@ func (c *Connector) MaybeRefreshCatalog() bool {
 	return changed
 }
 
-// wireCatalogToTools wires the connector's catalog reader into every tool
-// adapter implementing contract.CatalogConsumer.
 func wireCatalogToTools(tools []contract.Tool, reader contract.CatalogReader) {
 	for _, o := range tools {
 		if cc, ok := o.(contract.CatalogConsumer); ok {

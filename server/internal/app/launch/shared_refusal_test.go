@@ -71,7 +71,6 @@ func TestSharedRefusalIsWrittenAsUnattributed(t *testing.T) {
 	}
 }
 
-// A late report is judged account by account.
 func TestLateSharedReportSparesTheAccountReadSince(t *testing.T) {
 	svc, repo := refusalEnv(oneToolTwoAccounts, domain.BillingTierPaid)
 	received := svc.clock.Now()

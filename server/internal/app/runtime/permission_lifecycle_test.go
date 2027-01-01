@@ -7,10 +7,8 @@ import (
 	"time"
 )
 
-// A connector batch may report its sessions in any order. The rows of the
-// sessions that may create a card must be locked in ascending id order, so two
-// concurrent batches can never lock the same rows in opposite orders, while the
-// answers keep the order in which the sessions were reported (issue #2191).
+// A batch reports sessions in any order: rows are locked in ascending id order so two batches never
+// lock them in opposite orders, while answers keep the reported order (issue #2191).
 func TestFollowConnectorActivityLocksSessionsInAscendingIDOrder(t *testing.T) {
 	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 	since := now.Add(-2 * time.Minute)
@@ -41,8 +39,6 @@ func TestFollowConnectorActivityLocksSessionsInAscendingIDOrder(t *testing.T) {
 	}
 }
 
-// A report that cannot create a card (no permission blockage) must not lock
-// its session row.
 func TestFollowConnectorActivitySkipsLockWithoutWaitKey(t *testing.T) {
 	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 	repo := &stubWaitRepo{}

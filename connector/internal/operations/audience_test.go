@@ -10,10 +10,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// For whom a document or a review deck is. `--note` sends `destinataire:
-// agents`, `--pour-humain` `humain`; without either, the body says nothing
-// (the server deduces); the output says the choice and its reason.
-
 func repo(audience, reason, human string) any {
 	r := v3fake.JSON(v3fake.Document(498, 1, "Brief", apiv3.DocumentAudience(audience)))
 	r.Set("display", "inline")

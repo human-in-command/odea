@@ -24,8 +24,7 @@ type hibernateWakeTestRepo struct {
 	overrides    []domain.UserLevelOverride
 	levelChoices []domain.LevelModelChoice
 	stageLines   []recordedStageLine
-	// successors maps a session to the successor it relayed to.
-	successors map[int64]int64
+	successors   map[int64]int64
 }
 
 func (r *hibernateWakeTestRepo) ListUserLevelOverrides(context.Context, int64) ([]domain.UserLevelOverride, error) {
@@ -59,8 +58,6 @@ func (r *hibernateWakeTestRepo) ListHibernatedHandoffIDsForThread(_ context.Cont
 	return ids, nil
 }
 
-// ListHibernatedHandoffIDsForSessionLine follows successors from the session,
-// transitively, and returns the hibernated handoffs of that line (sorted).
 func (r *hibernateWakeTestRepo) ListHibernatedHandoffIDsForSessionLine(_ context.Context, _ int64, sessionID int64) ([]int64, error) {
 	line := map[int64]bool{sessionID: true}
 	for grew := true; grew; {
@@ -113,8 +110,6 @@ func (r *hibernateWakeTestRepo) PostHandoffStageLines(_ context.Context, _ int64
 	return []domain.HandoffTransferredThread{{ThreadID: 77, MessageID: int64(len(r.stageLines))}}, nil
 }
 
-// rollbackTxManager snapshots the repo's handoffs map and restores it when fn
-// returns an error, mirroring real transaction rollback on refused wake-ups.
 type rollbackTxManager struct {
 	repo *hibernateWakeTestRepo
 }
@@ -254,9 +249,6 @@ func (h *wakeTestHarness) lastSpawnParams(t *testing.T) map[string]any {
 
 func TestWarmHibernateWake_ModelRemovedFromAutomaticPicks(t *testing.T) {
 	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
-	// While asleep, the stored expert model (Opus, one line per tool now) is removed
-	// from automatic picks on Claude Code and on Gemini, while gemini-4-neon-xhigh
-	// still serves expert.
 	h.repo.overrides = []domain.UserLevelOverride{
 		{Tool: "claude-code", ModelID: "claude-opus-5-6", Rank: 0},
 		{Tool: "claude-code", ModelID: "claude-opus-5-5", Rank: 0},
@@ -285,7 +277,6 @@ func TestWarmHibernateWake_ModelRemovedFromAutomaticPicks(t *testing.T) {
 		t.Fatalf("spawned level = %v, want expert", spawn["level"])
 	}
 
-	// The launch_requested thread line announces the tool and model change.
 	if len(h.repo.stageLines) != 1 {
 		t.Fatalf("stage lines = %d, want 1", len(h.repo.stageLines))
 	}
@@ -298,7 +289,6 @@ func TestWarmHibernateWake_ModelRemovedFromAutomaticPicks(t *testing.T) {
 
 func TestWarmHibernateWake_AnotherSubscriptionAheadAtSameLevel(t *testing.T) {
 	h := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
-	// Google has much more room than Anthropic at the advanced level.
 	h.setQuotas(85.0, 10.0)
 	h.seedHibernated(t, map[string]any{
 		"tool":      "claude-code",
@@ -330,19 +320,16 @@ func TestWarmHibernateWake_AnotherSubscriptionAheadAtSameLevel(t *testing.T) {
 }
 
 func TestWarmHibernateWake_EmptyLevel(t *testing.T) {
-	// 1. Falling asleep without a launch level deduces the level from the running model.
 	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
 	if kept, _ := h.svc.keptSetupHandoff(h.ctx, h.sess); kept.Level != "expert" {
 		t.Fatalf("keptSetupHandoff deduced level = %q, want expert", kept.Level)
 	}
 
-	// 2. Falling asleep on an unknown model stores an empty level.
 	hUnknown := newWakeTestHarness(t, "unknown-model", "")
 	if kept, _ := hUnknown.svc.keptSetupHandoff(hUnknown.ctx, hUnknown.sess); kept.Level != "" {
 		t.Fatalf("keptSetupHandoff on unknown model = %q, want empty", kept.Level)
 	}
 
-	// 3. Waking up with empty level and unknown model defaults to standard.
 	hUnknown.setQuotas(85.0, 10.0)
 	hUnknown.seedHibernated(t, map[string]any{
 		"tool":  "claude-code",
@@ -361,7 +348,6 @@ func TestWarmHibernateWake_EmptyLevel(t *testing.T) {
 }
 
 func TestWarmHibernateWake_NothingAvailableStaysAsleep(t *testing.T) {
-	// Case A: all subscriptions out of credit (100%).
 	h := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
 	h.setQuotas(100.0, 100.0)
 	h.seedHibernated(t, map[string]any{
@@ -382,7 +368,6 @@ func TestWarmHibernateWake_NothingAvailableStaysAsleep(t *testing.T) {
 		t.Fatalf("handoff state = %q, want hibernated", got)
 	}
 
-	// Case B: all accounts manual-only (nothing eligible for automatic arbitration).
 	hManual := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
 	for i := range hManual.repo.toolAccounts {
 		hManual.repo.toolAccounts[i].ManualOnly = true
@@ -407,7 +392,6 @@ func TestWarmHibernateWake_NothingAvailableStaysAsleep(t *testing.T) {
 }
 
 func TestWarmHibernateWake_OldStoredHandoff(t *testing.T) {
-	// 1. Old stored handoff with known model and effort, no "level" field: deduces expert.
 	hKnown := newWakeTestHarness(t, "claude-opus-5-5", "high")
 	hKnown.setQuotas(80.0, 15.0)
 	hKnown.seedHibernated(t, map[string]any{
@@ -428,7 +412,6 @@ func TestWarmHibernateWake_OldStoredHandoff(t *testing.T) {
 			spawnKnown["tool"], spawnKnown["model"], spawnKnown["level"])
 	}
 
-	// 2. Old stored handoff with neither "model" nor "level": falls back to standard.
 	hBare := newWakeTestHarness(t, "", "")
 	hBare.setQuotas(80.0, 15.0)
 	hBare.seedHibernated(t, map[string]any{

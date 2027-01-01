@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// The reason said to the stream fits within the server's bound, in one line.
 func TestBoundBlockage(t *testing.T) {
 	if got := boundBlockage("  hors\n dépôt  "); got != "hors dépôt" {
 		t.Fatalf("%q", got)

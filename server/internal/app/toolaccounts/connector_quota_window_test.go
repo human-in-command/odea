@@ -25,13 +25,15 @@ func TestConnectorQuotaWindowsAreStoredUnderTheirEnglishName(t *testing.T) {
 	rec := &windowRecorder{lot1aOrchRepo: h.repo}
 	h.svc.stores.Quotas = rec
 	machine := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "devbox"}
+	rec.choices = []domain.InventoryChoice{{MachineID: 10, Kind: "tool_account", Key: "anthropic:default"}}
 
-	var items []QuotaItemInput
+	var quotas []ConnectorToolAccountQuotaInput
 	for _, window := range []string{"jour", " Semaine ", "mois", "custom"} {
-		items = append(items, QuotaItemInput{Provider: "anthropic", WindowName: window})
+		quotas = append(quotas, ConnectorToolAccountQuotaInput{Window: window})
 	}
-	if _, err := h.svc.UpsertConnectorQuotas(h.ctx, machine, items); err != nil {
-		t.Fatalf("UpsertConnectorQuotas: %v", err)
+	items := []ConnectorToolAccountInput{{Provider: "anthropic", Label: "anthropic", Type: "subscription", Identifier: "anthropic:default", Quotas: quotas}}
+	if _, err := h.svc.PutConnectorToolAccounts(h.ctx, machine, items); err != nil {
+		t.Fatalf("PutConnectorToolAccounts: %v", err)
 	}
 	if want := []string{"day", "week", "month", "custom"}; !slices.Equal(rec.written, want) {
 		t.Fatalf("stored windows = %v, want %v", rec.written, want)

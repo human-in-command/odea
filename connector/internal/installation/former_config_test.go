@@ -37,7 +37,6 @@ func TestConfigFileForms(t *testing.T) {
 		!reflect.DeepEqual(fromFormer.Accounts, fromEnglish.Accounts) {
 		t.Errorf("former and English configs decoded differently:\nformer:  %+v\nenglish: %+v", fromFormer, fromEnglish)
 	}
-	// Mutate URL to trigger canonical English encode, then verify English form.
 	fromFormer.URL = "https://b"
 	encoded, err := config.EncodeConfig(fromFormer)
 	if err != nil {

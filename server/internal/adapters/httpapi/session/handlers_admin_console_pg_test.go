@@ -21,11 +21,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// End-to-end sealing of the cloisonned /admin console overview against a real
-// PostgreSQL: a non-admin member receives 403 not_platform_admin, and the
-// platform administrator reads the platform shape without a single byte of
-// another account's private threads or messages.
-
 func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
@@ -127,7 +122,6 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		return resp, string(rawBody)
 	}
 
-	// 1. Bootstrap the platform administrator (first account).
 	resp, raw := postJSON("/api/v3/ui/setup", map[string]any{
 		"login":             "rootadmin",
 		"display_name":      "Root Admin",
@@ -154,7 +148,6 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		t.Fatalf("query org: %v", err)
 	}
 
-	// 2. Invite a second, non-admin member and accept the invitation.
 	invResp, invRaw := postJSON(fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID),
 		map[string]any{"role": "member"}, adminCookie)
 	if invResp.StatusCode != http.StatusCreated && invResp.StatusCode != http.StatusOK {
@@ -187,8 +180,6 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		t.Fatalf("expected member session cookie")
 	}
 
-	// 3. Seed the member's private life: a personal thread and a message whose
-	// contents must never appear in any admin overview response.
 	var memberID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE login = 'plainmember'`).Scan(&memberID); err != nil {
 		t.Fatalf("query member: %v", err)
@@ -235,7 +226,6 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		return resp, string(rawBody)
 	}
 
-	// 4. The non-admin member is sealed out with 403 not_platform_admin.
 	memberResp, memberRaw := getOverview(memberCookie)
 	if memberResp.StatusCode != http.StatusForbidden {
 		t.Fatalf("member overview status = %d, want 403 (body: %s)", memberResp.StatusCode, memberRaw)
@@ -247,8 +237,6 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		t.Fatalf("member refusal error = %q, want not_platform_admin (body: %s)", refusal.Error, memberRaw)
 	}
 
-	// 5. The platform administrator reads the full overview shape, and not a
-	// single byte of the member's private thread or message appears in it.
 	adminResp, adminRaw := getOverview(adminCookie)
 	if adminResp.StatusCode != http.StatusOK {
 		t.Fatalf("admin overview status = %d, want 200 (body: %s)", adminResp.StatusCode, adminRaw)

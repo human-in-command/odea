@@ -1,27 +1,8 @@
 package providers
 
-// Generic provider for any local OpenAI-compatible inference server configured
-// on the machine.
-//
-// Configuration (`comptes.local` in config.json — either a single object or an
-// array of endpoint objects, or `{endpoints: [...]}`):
-//   - base_url          (required): base URL of the local server
-//   - status_url        (optional): defaults to `<base_url>/status`
-//   - token_file        (optional): path to a file containing a bearer token
-//   - env_var           (optional): environment variable name holding a bearer token
-//   - label             (optional): display name for the account
-//   - provider_id       (optional): provider identifier (default "local")
-//   - tools             (optional): tools bound to this endpoint (default ["opencode"])
-//   - account_key       (optional): explicit stable account key override
-//   - cold_start_margin_s (optional): extra startup margin in seconds when warm == false
-//
-// Polling uses `GET <status_url>` exclusively (zero inference calls) and reads:
-//
-//	{available, status: "ready"|"busy"|"offline", warm, max_slots, used_slots,
-//	 available_slots, models: [{id, context_window, tools, streaming, modalities}]}
-//
-// Transient 502/503 responses honor `Retry-After` using a short backoff
-// (TransientBackoff), completely distinct from 429 daily quota pauses.
+// Local OpenAI-compatible servers, from `comptes.local` in config.json: base_url (required), status_url, token_file, env_var, label, provider_id, tools, account_key, cold_start_margin_s.
+// Polling uses only `GET <status_url>`, which makes zero inference calls.
+// Transient 502/503 responses use a short backoff honoring Retry-After, distinct from the 429 daily quota pauses.
 
 import (
 	"crypto/sha256"
@@ -45,9 +26,7 @@ import (
 )
 
 const (
-	// DefaultLocalProviderID is used when an endpoint does not specify provider_id.
 	DefaultLocalProviderID = "local"
-	// DefaultColdStartMargin is the extra startup margin applied when warm == false.
 	DefaultColdStartMargin = 60 * time.Second
 	localMaxTokenLen       = 512
 	localStatusTimeout     = 10 * time.Second
@@ -55,7 +34,6 @@ const (
 
 var reLocalProviderID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}$`)
 
-// LocalEndpointConfig describes one configured local OpenAI-compatible server.
 type LocalEndpointConfig struct {
 	BaseURL         string
 	StatusURL       string
@@ -68,7 +46,6 @@ type LocalEndpointConfig struct {
 	ColdStartMargin time.Duration
 }
 
-// LocalModel describes one model advertised by a local server's /status endpoint.
 type LocalModel struct {
 	ID            string   `json:"id"`
 	ContextWindow int      `json:"context_window"`
@@ -77,8 +54,6 @@ type LocalModel struct {
 	Modalities    []string `json:"modalities"`
 }
 
-// UnmarshalJSON accepts either a canonical model object
-// `{id, context_window, tools, streaming, modalities}` or a bare model ID string.
 func (m *LocalModel) UnmarshalJSON(data []byte) error {
 	var bare string
 	if err := json.Unmarshal(data, &bare); err == nil {
@@ -94,10 +69,9 @@ func (m *LocalModel) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// LocalEndpointStatus is the parsed payload of `GET <status_url>`.
 type LocalEndpointStatus struct {
 	Available      bool         `json:"available"`
-	Status         string       `json:"status"` // "ready", "busy", "offline"
+	Status         string       `json:"status"`
 	Warm           *bool        `json:"warm,omitempty"`
 	MaxSlots       *int         `json:"max_slots,omitempty"`
 	UsedSlots      *int         `json:"used_slots,omitempty"`
@@ -105,8 +79,6 @@ type LocalEndpointStatus struct {
 	Models         []LocalModel `json:"models,omitempty"`
 }
 
-// ColdStartMargin returns the extra startup margin to apply when warm == false.
-// Returns 0 when warm is nil or true.
 func ColdStartMargin(warm *bool, configured time.Duration) time.Duration {
 	if warm == nil || *warm {
 		return 0
@@ -117,14 +89,10 @@ func ColdStartMargin(warm *bool, configured time.Duration) time.Duration {
 	return DefaultColdStartMargin
 }
 
-// StartupDeadline returns baseTimeout extended by the cold-start margin when
-// warm == false.
 func StartupDeadline(baseTimeout time.Duration, warm *bool, margin time.Duration) time.Duration {
 	return baseTimeout + ColdStartMargin(warm, margin)
 }
 
-// ParseLocalStatus (pure) validates and normalizes the JSON response from
-// `GET <status_url>` without triggering any inference.
 func ParseLocalStatus(body []byte) (*LocalEndpointStatus, error) {
 	var raw struct {
 		Available      *bool        `json:"available"`
@@ -196,8 +164,6 @@ func ParseLocalStatus(body []byte) (*LocalEndpointStatus, error) {
 	return &st, nil
 }
 
-// LocalCatalogModels (pure) converts models advertised by `GET <status_url>`
-// into connector CatalogModel entries prefixed with `<provider_id>/`.
 func LocalCatalogModels(providerID string, models []LocalModel) []contract.CatalogModel {
 	prov := normalizeLocalProviderID(providerID)
 	out := make([]contract.CatalogModel, 0, len(models))
@@ -242,9 +208,6 @@ func normalizeLocalProviderID(id string) string {
 	return DefaultLocalProviderID
 }
 
-// ParseLocalEndpoints parses `accounts.local` / `comptes.local` configuration
-// (a single object, an array of objects, or `{endpoints: [...]}`) into
-// LocalEndpointConfig entries.
 func ParseLocalEndpoints(conf *config.AccountConfig) []LocalEndpointConfig {
 	rawEndpoints := conf.LocalEndpoints()
 	if len(rawEndpoints) == 0 {
@@ -292,7 +255,6 @@ func ParseLocalEndpoints(conf *config.AccountConfig) []LocalEndpointConfig {
 	return out
 }
 
-// LocalOpenAI is the generic provider for local OpenAI-compatible servers.
 type LocalOpenAI struct {
 	endpoints []LocalEndpointConfig
 	client    *http.Client
@@ -311,8 +273,6 @@ func newLocalOpenAI(conf *config.AccountConfig) *LocalOpenAI {
 	}
 }
 
-// NewLocalOpenAI constructs a LocalOpenAI provider from explicit endpoint
-// configurations (used by tests and programmatic wiring).
 func NewLocalOpenAI(endpoints []LocalEndpointConfig, client *http.Client) *LocalOpenAI {
 	if client == nil {
 		client = &http.Client{Timeout: localStatusTimeout, CheckRedirect: api.CheckRedirect}
@@ -350,8 +310,7 @@ func (l *LocalOpenAI) backoffFor(key string) *TransientBackoff {
 	return b
 }
 
-// endpointKey derives a stable, secret-free, IP-free account identifier for an
-// endpoint.
+// The key must be stable, and hold neither a secret nor an IP address.
 func endpointKey(ep LocalEndpointConfig) string {
 	if ep.AccountKey != "" {
 		if !strings.Contains(ep.AccountKey, ":") {
@@ -379,9 +338,7 @@ func readEndpointToken(ep LocalEndpointConfig) string {
 	return ""
 }
 
-// PollEndpoint queries `GET <status_url>` without triggering inference.
-// On HTTP 502/503, records a short transient backoff honoring Retry-After and
-// returns an error without treating it as a 429 daily pause.
+// On 502/503 it records a short transient backoff, honoring Retry-After: never a 429 daily pause.
 func (l *LocalOpenAI) PollEndpoint(ep LocalEndpointConfig) (*LocalEndpointStatus, error) {
 	key := endpointKey(ep)
 	bo := l.backoffFor(key)
@@ -435,10 +392,6 @@ func (l *LocalOpenAI) PollEndpoint(ep LocalEndpointConfig) (*LocalEndpointStatus
 	return st, nil
 }
 
-// MachineAccounts polls each configured local endpoint's status_url (zero
-// inference) and returns a LocalAccount of type "local" with live slot/warm
-// metadata and model catalog. Unreachable endpoints are still reported with
-// status "offline" and available=false.
 func (l *LocalOpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	if len(l.endpoints) == 0 {
 		return nil, nil
@@ -447,9 +400,8 @@ func (l *LocalOpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	for _, ep := range l.endpoints {
 		key := endpointKey(ep)
 		acc := contract.LocalAccount{
-			// The provider of a local account is always "local"; the
-			// endpoint's id stays in the account key (endpointKey) and in
-			// the models' prefix, never sent as the provider.
+			// The provider is always "local": the endpoint id stays in the account key and the model prefix,
+			// never in the provider field.
 			Provider:        DefaultLocalProviderID,
 			Label:           ep.Label,
 			Type:            "local",
@@ -482,7 +434,6 @@ func (l *LocalOpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	return out, nil
 }
 
-// Identifier returns the stable, secret-free, IP-free key of the local account.
 func (*LocalOpenAI) Identifier(c contract.LocalAccount) string {
 	s := c.Conf.IdentityKey
 	return s

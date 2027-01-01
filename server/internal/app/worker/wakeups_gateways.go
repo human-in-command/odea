@@ -11,8 +11,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-// RunWakeupsTick stops wakeups on closed/archived threads and atomically claims
-// and fires all active wakeups whose next_fire_at <= now.
 func (s *Service) RunWakeupsTick(ctx context.Context) (int, error) {
 	var (
 		total          int
@@ -266,8 +264,6 @@ func computeNextWakeupFire(w workerports.WakeupRow, now time.Time, loc *time.Loc
 	return domain.ComputeNextWakeupFire(w.FirstFireAt, w.IntervalSeconds, w.Days, w.EndsAt, now, loc)
 }
 
-// RunGatewaysTick posts pre-expiry warnings and expiry closing lines for
-// external guest gateways and publishes EventBus notifications.
 func (s *Service) RunGatewaysTick(ctx context.Context) (int, error) {
 	var (
 		count  int

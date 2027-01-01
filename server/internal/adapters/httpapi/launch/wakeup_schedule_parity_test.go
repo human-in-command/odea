@@ -32,7 +32,6 @@ func TestWakeupScheduleSpecToEveryTimesUnit(t *testing.T) {
 	// 2026-12-03 is a Thursday (10:00 UTC = 11:00 Europe/Paris).
 	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 
-	// 1. Time-of-day (`to`) + weekday recurrence (`every`) + count (`times`).
 	times4 := 4
 	res, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
 		To:    "09:00",
@@ -52,7 +51,6 @@ func TestWakeupScheduleSpecToEveryTimesUnit(t *testing.T) {
 		t.Fatalf("expected ends_at (%s) > first_fire_at (%s)", res.EndsAt, res.FirstFireAt)
 	}
 
-	// 2. Relative delay + every_interval + times.
 	times3 := 3
 	res2, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
 		In:            "30m",
@@ -69,7 +67,6 @@ func TestWakeupScheduleSpecToEveryTimesUnit(t *testing.T) {
 		t.Fatalf("ends_at = %s, want %s", res2.EndsAt, wantEnd)
 	}
 
-	// 3. Reject both `until` and `times`.
 	if _, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
 		In:            "30m",
 		EveryInterval: "15m",
@@ -204,7 +201,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		return resp, out
 	}
 
-	// Setup operator account.
 	setupResp, _ := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -218,7 +214,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	opCookies := setupResp.Cookies()
 	opHeaders := map[string]string{"X-Odea-Interface": "1"}
 
-	// --- 1. Installation code enrollment: create -> verify -> exchange -> connector/revoke ---
 	instCodeResp, instCodeBody := doJSON(http.MethodPost, "/api/v3/ui/installations", map[string]any{}, opHeaders, opCookies)
 	if instCodeResp.StatusCode != http.StatusCreated {
 		t.Fatalf("create installation code status=%d body=%v", instCodeResp.StatusCode, instCodeBody)
@@ -236,7 +231,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		}
 	}
 
-	// Verify unbound code with free name (public route, no auth).
 	verResp, verBody := doJSON(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{
 		"code":    instCode,
 		"machine": "workstation-f2",
@@ -245,7 +239,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("verify installation code status=%d body=%v", verResp.StatusCode, verBody)
 	}
 
-	// Exchange code for agora2- machine token (public route, no auth).
 	exchResp, exchBody := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 		"code":    instCode,
 		"machine": "workstation-f2",
@@ -261,7 +254,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("expected machine workstation-f2, got %v", exchBody["machine"])
 	}
 
-	// Reusing the same installation code must fail with 409.
 	reuseResp, _ := doJSON(http.MethodPost, "/api/v3/enroll/installation", map[string]any{
 		"code":    instCode,
 		"machine": "workstation-f2",
@@ -270,7 +262,7 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("reusing installation code status=%d, want 409", reuseResp.StatusCode)
 	}
 
-	// Declare a second installation code to test connector/revoke without losing our main token.
+	// A second code, to test connector/revoke without losing the main token.
 	instCodeResp2, instCodeBody2 := doJSON(http.MethodPost, "/api/v3/ui/installations", map[string]any{}, opHeaders, opCookies)
 	if instCodeResp2.StatusCode != http.StatusCreated {
 		t.Fatalf("create second installation code status=%d", instCodeResp2.StatusCode)
@@ -289,13 +281,11 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	if revResp.StatusCode != http.StatusOK || revBody["revoked"] != true {
 		t.Fatalf("connector/revoke status=%d body=%v", revResp.StatusCode, revBody)
 	}
-	// Revoked token must now be rejected on /api/v3/me.
 	afterRevResp, _ := doJSON(http.MethodGet, "/api/v3/me", nil, map[string]string{"X-Odea-Token": tempToken}, nil)
 	if afterRevResp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("revoked token on /api/v3/me status=%d, want 401", afterRevResp.StatusCode)
 	}
 
-	// Register an installation on workstation-f2 so browse and session work.
 	machHeaders := map[string]string{"X-Odea-Token": machToken}
 	instPutResp, _ := doJSON(http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
@@ -306,7 +296,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("put installations status=%d", instPutResp.StatusCode)
 	}
 
-	// Declare an agent session.
 	sessResp, sessBody := doJSON(http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "worker-f2",
 		"agent_type":  "claude-code",
@@ -325,7 +314,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		"X-Odea-Session": sessCode,
 	}
 
-	// Declare a second session to serve as co-participant in the thread.
 	peerResp, peerBody := doJSON(http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "reviewer-f2",
 		"agent_type":  "claude-code",
@@ -343,13 +331,11 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		"X-Odea-Session": peerCode,
 	}
 
-	// --- 2. GET /api/v3/me ---
 	meResp, meBody := doJSON(http.MethodGet, "/api/v3/me", nil, sessHeaders, nil)
 	if meResp.StatusCode != http.StatusOK || meBody["machine"] != "workstation-f2" {
 		t.Fatalf("GET /api/v3/me status=%d body=%v", meResp.StatusCode, meBody)
 	}
 
-	// --- 3. Create thread + P1 thread management (rename, access, goal, decisions) ---
 	thResp, thBody := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Initial thread subject",
 		"goal":         "Initial goal",
@@ -394,7 +380,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("POST thread decision status=%d body=%v", decResp.StatusCode, decBody)
 	}
 
-	// --- 4. Message hide / unhide / soft-delete ---
 	msgResp, msgBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 		"content": "Temporary note to hide",
 	}, sessHeaders, nil)
@@ -404,7 +389,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	msgObj, _ := msgBody["message"].(map[string]any)
 	msgID := int64(msgObj["id"].(float64))
 
-	// Foreign author cannot hide another agent's message (403).
 	forbidHideResp, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages/%d/hide", threadID, msgID), nil, peerHeaders, nil)
 	if forbidHideResp.StatusCode != http.StatusForbidden {
 		t.Fatalf("foreign author hide status=%d, want 403", forbidHideResp.StatusCode)
@@ -414,8 +398,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	if hideResp.StatusCode != http.StatusOK || hideBody["hidden"] != true || hideBody["already"] != false {
 		t.Fatalf("hide message status=%d body=%v", hideResp.StatusCode, hideBody)
 	}
-	// Hide response must return author as an identity object (not a bare string)
-	// and expose hidden_at / hidden_by matching GET /messages?hidden=true.
 	hideAuthor, ok := hideBody["author"].(map[string]any)
 	if !ok || hideAuthor["handle"] == "" {
 		t.Fatalf("hide response author must be an identity object, got %T (%v)", hideBody["author"], hideBody["author"])
@@ -451,12 +433,10 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("hide response (hidden_by=%v hidden_at=%v) does not match GET /messages (hidden_by=%v hidden_at=%v)",
 			hideBody["hidden_by"], hideBody["hidden_at"], listedMsg["hidden_by"], listedMsg["hidden_at"])
 	}
-	// Repeating hide is idempotent (`already: true`).
 	hideAgainResp, hideAgainBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages/%d/hide", threadID, msgID), nil, sessHeaders, nil)
 	if hideAgainResp.StatusCode != http.StatusOK || hideAgainBody["already"] != true {
 		t.Fatalf("repeat hide status=%d body=%v", hideAgainResp.StatusCode, hideAgainBody)
 	}
-	// Unhide restores it and clears hidden_at / hidden_by while keeping the author identity object.
 	unhideResp, unhideBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages/%d/unhide", threadID, msgID), nil, sessHeaders, nil)
 	if unhideResp.StatusCode != http.StatusOK || unhideBody["hidden"] != false || unhideBody["already"] != false {
 		t.Fatalf("unhide message status=%d body=%v", unhideResp.StatusCode, unhideBody)
@@ -467,7 +447,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	if unhideBody["hidden_at"] != nil || unhideBody["hidden_by"] != nil {
 		t.Fatalf("unhide response must clear hidden_at/hidden_by, got hidden_at=%v hidden_by=%v", unhideBody["hidden_at"], unhideBody["hidden_by"])
 	}
-	// DELETE soft-hides it as well (UI contract).
 	delResp, delBody := doJSON(http.MethodDelete, fmt.Sprintf("/api/v3/threads/%d/messages/%d?reason=cleanup", threadID, msgID), nil, opHeaders, opCookies)
 	if delResp.StatusCode != http.StatusOK || delBody["hidden"] != true {
 		t.Fatalf("DELETE message status=%d body=%v", delResp.StatusCode, delBody)
@@ -479,7 +458,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("DELETE response missing hidden_by: %v", delBody)
 	}
 
-	// --- 5. Request detail: GET /api/v3/requests/{message_id} ---
 	reqPostResp, reqPostBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), map[string]any{
 		"content": "Please review this design",
 		"to":      []string{"reviewer-f2@workstation-f2"},
@@ -498,7 +476,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("GET /api/v3/requests/%d missing thread info: %v", reqMsgID, getReqBody)
 	}
 
-	// --- 6. Breadcrumbs: POST then GET /api/v3/breadcrumbs ---
 	bcPostResp, _ := doJSON(http.MethodPost, "/api/v3/breadcrumbs", map[string]any{
 		"to":        "worker-f2@workstation-f2",
 		"thread_id": threadID,
@@ -516,7 +493,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("expected at least 1 breadcrumb item, got %v", bcGetBody)
 	}
 
-	// --- 7. Attachment upload + archive & restore ---
 	var mpBuf bytes.Buffer
 	mpWriter := multipart.NewWriter(&mpBuf)
 	partHeader := make(textproto.MIMEHeader)
@@ -555,7 +531,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("restore attachment status=%d body=%v", restAttResp.StatusCode, restAttBody)
 	}
 
-	// --- 8. Review deck: AddBlock with `after` & `confirm`, GET block, PATCH block ---
 	deckResp, deckBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), map[string]any{
 		"title": "Parity Review Deck",
 	}, sessHeaders, nil)
@@ -579,7 +554,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	}
 	b1ID := int64(b1Body["id"].(float64))
 
-	// Insert block 2 at top (`after: 0`) with `confirm: true`.
 	b2Resp, b2Body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID), map[string]any{
 		"type":    "text",
 		"content": "Inserted at top",
@@ -591,13 +565,11 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	}
 	b2ID := int64(b2Body["id"].(float64))
 
-	// GET block 1 should now be at position 2.
 	getB1Resp, getB1Body := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, b1ID), nil, sessHeaders, nil)
 	if getB1Resp.StatusCode != http.StatusOK || int(getB1Body["position"].(float64)) != 2 {
 		t.Fatalf("GET block 1 after top insert status=%d body=%v", getB1Resp.StatusCode, getB1Body)
 	}
 
-	// PATCH block 2 content with version 1 -> bumps to version 2.
 	patchB2Resp, patchB2Body := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, b2ID), map[string]any{
 		"version": 1,
 		"content": "Updated top block",
@@ -605,7 +577,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 	if patchB2Resp.StatusCode != http.StatusOK || int(patchB2Body["version"].(float64)) != 2 || patchB2Body["content"] != "Updated top block" {
 		t.Fatalf("PATCH block 2 status=%d body=%v", patchB2Resp.StatusCode, patchB2Body)
 	}
-	// Stale version 1 must be refused with 409.
 	staleResp, _ := doJSON(http.MethodPatch, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, b2ID), map[string]any{
 		"version": 1,
 		"content": "Should conflict",
@@ -614,7 +585,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("stale PATCH block status=%d, want 409", staleResp.StatusCode)
 	}
 
-	// --- 9. Wakeups with `to`, `every`, `times` (API + UI preview) ---
 	wkResp, wkBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/wakeups", threadID), map[string]any{
 		"body":  "Weekly standup check",
 		"to":    "09:00",
@@ -638,7 +608,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("POST ui wakeup preview status=%d body=%v", prevResp.StatusCode, prevBody)
 	}
 
-	// --- 10. Handoffs with `reasoning` and `confirm` ---
 	hoResp, hoBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/handoffs", sessID), map[string]any{
 		"reason":    "context full",
 		"model":     "opus",
@@ -659,7 +628,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("handoff parameters = %v, want reasoning=high and confirm=true", hoParams)
 	}
 
-	// --- 11. POST /api/v3/ui/machines/browse with simulated connector ---
 	var browseDone sync.WaitGroup
 	browseDone.Add(1)
 	go func() {
@@ -710,7 +678,6 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		t.Fatalf("expected 1 browse entry, got %v", browseBody["entries"])
 	}
 
-	// --- 12. UI Telemetry FR key mapping ---
 	telResp, telBody := doJSON(http.MethodPost, "/api/v3/ui/telemetry", map[string]any{
 		"events": []map[string]any{
 			{

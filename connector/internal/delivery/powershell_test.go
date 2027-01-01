@@ -7,8 +7,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Under PowerShell, the suggested reply goes through --fichier; a pipe turns
-// accents into "?" there.
+// Under PowerShell, the suggested reply goes through --fichier; a pipe turns accents into "?" there.
 func TestUnderPowerShell(t *testing.T) {
 	for _, x := range []struct {
 		goos, shell string
@@ -24,8 +23,7 @@ func TestUnderPowerShell(t *testing.T) {
 	}
 }
 
-// A shell without pid (cursor-agent on Windows): the shell leaves, not a
-// zero pid.
+// A shell without pid (cursor-agent on Windows): the shell leaves, not a zero pid.
 func TestDeclarationShellWithoutPID(t *testing.T) {
 	o := &fakeTool{name: "cursor-agent", fields: func(contract.Signal) contract.ToolFields {
 		return contract.ToolFields{Shell: "powershell"}
@@ -53,8 +51,6 @@ func TestReplyUnderPowerShell(t *testing.T) {
 	}
 }
 
-// The footer of a human's message reminds of the question card; not that of
-// an agent's message, nor of a message without a footer.
 func TestQuestionReminderHumanFooter(t *testing.T) {
 	h := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@odea", Content: "Bonjour"}
 	if !strings.HasSuffix(Format(h, false, true, "commande"), "\nA question or a choice for them: odea ask.") {
@@ -83,8 +79,6 @@ func TestQuestionReminderHumanFooter(t *testing.T) {
 	}
 }
 
-// The guest of a gateway carries `agent_type` = "guest":
-// no card reminder, the instruction to answer them in plain words.
 func TestGatewayGuestReminder(t *testing.T) {
 	for _, guestType := range []string{GuestType} {
 		i := Message{Kind: "message", ID: "12", Thread: "230", Author: "Jean (invité)@gateway",

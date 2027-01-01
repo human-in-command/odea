@@ -2,16 +2,9 @@
 
 package machine
 
-// Windows 10 (1803 and later) and 11, amd64 and arm64:
-//   - processes: OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION), GetProcessTimes for the start time (FILETIME in decimal: the form of the `procStartFt` Claude Code writes in its registry on Windows, read in its 2.1.286 binary), Toolhelp32 for the parent, and the command line through NtQueryInformationProcess (ProcessCommandLineInformation);
-//   - a parent born AFTER the child is a reused PID: ancestry stops there;
-//   - local socket: AF_UNIX (standard library), peer through SIO_AF_UNIX_GETPEERPID; no uid: the peer's user is compared by SID, and the folder's ACL protects;
-//   - lock: LockFileEx on a byte very far into the file (a Windows lock is mandatory: on byte 0, it would prevent reading the PID written inside);
-//   - service: the "Odea" scheduled task, run and read by schtasks — service_windows.go (extracted from here, by responsibility);
-//   - folder browser (`odea/host.fs.browse`): ListWindowsDir (browse_windows_pure.go), on the disk of repository discovery (discovery_windows.go).
-//
-// Not ported (capability "non", with its reason): the environment of another
-// process (its PEB would have to be read).
+// Windows quirks: process start is FILETIME in decimal, the form Claude Code writes in its registry.
+// The lock is taken on a byte far into the file: a mandatory Windows lock on byte 0 would block reading the PID.
+// Local peers have no uid: they are compared by SID, and the folder's ACL protects.
 
 import (
 	"errors"
@@ -36,9 +29,6 @@ func localePath() contract.Machine { return machineWindows{} }
 
 func (machineWindows) Name() string { return "windows" }
 
-// DetachedLaunchProven: true — holding the ZCode engine is ported there
-// (process without a window, tree stopped by taskkill:
-// sentinel_windows.go, in the tool).
 func (machineWindows) DetachedLaunchProven() bool { return true }
 
 func (machineWindows) AllMeans() map[string]contract.Means {
@@ -52,12 +42,9 @@ func (machineWindows) Browse(path string, r *contract.Rules, approved func(strin
 		WindowsDisk{Read: readWindowsDir, Stat: windowsStat}, approved)
 }
 
-// BrowseCondition follows `condition_parcourir`.
 func (machineWindows) BrowseCondition(r *contract.Rules) string { return browseCondition(r) }
 
-// System: version through RtlGetVersion (no manifest to lie), and native
-// architecture (IsWow64Process2: an amd64 binary emulated on arm64 says
-// arm64).
+// Version through RtlGetVersion (no manifest to lie). Native arch via IsWow64Process2: an amd64 binary emulated on arm64 reports arm64.
 func (machineWindows) System() contract.System {
 	v := windows.RtlGetVersion()
 	s := contract.System{OS: "windows", Arch: runtime.GOARCH}
@@ -76,12 +63,9 @@ func (machineWindows) System() contract.System {
 
 const readRights = windows.PROCESS_QUERY_LIMITED_INFORMATION | windows.SYNCHRONIZE
 
-// errMissing: the process does not exist (any more).
 var errMissing = errors.New("process missing")
 
-// start: the creation time (FILETIME, hundreds of ns since 1601) of a LIVING
-// process. errMissing if it does not exist or has finished (a process object
-// survives as long as a handle holds it: we wait for zero).
+// A process object outlives its exit while a handle holds it: wait for zero before calling the process finished.
 func start(pid int) (uint64, error) {
 	if pid <= 0 || pid > 0xFFFFFFFF {
 		return 0, errMissing
@@ -104,7 +88,6 @@ func start(pid int) (uint64, error) {
 	return uint64(c.HighDateTime)<<32 | uint64(c.LowDateTime), nil
 }
 
-// ProcessStart: the creation time in decimal; "" if it does not exist.
 func (machineWindows) ProcessStart(pid int) (string, error) {
 	d, err := start(pid)
 	if errors.Is(err, errMissing) {
@@ -116,7 +99,6 @@ func (machineWindows) ProcessStart(pid int) (string, error) {
 	return strconv.FormatUint(d, 10), nil
 }
 
-// ProcessAlive: alive, and the same one if `debut` is given.
 func (m machineWindows) ProcessAlive(pid int, expectedStart string) (bool, error) {
 	if pid <= 0 {
 		return false, nil
@@ -149,10 +131,8 @@ func toolhelpParent(pid int) (int, error) {
 	return 0, errMissing
 }
 
-// ErrPIDReused: the declared parent was born after the child.
 var ErrPIDReused = errors.New("parent started after child: PID reused")
 
-// Parent: Toolhelp32, then the start time guard.
 func (machineWindows) Parent(pid int) (int, error) {
 	p, err := toolhelpParent(pid)
 	if err != nil {
@@ -163,7 +143,7 @@ func (machineWindows) Parent(pid int) (int, error) {
 	}
 	dp, err := start(p)
 	if err != nil {
-		return 0, err // dead or unreadable parent: ancestry stops
+		return 0, err
 	}
 	if de, err := start(pid); err == nil && !PlausibleParent(dp, de) {
 		return 0, ErrPIDReused
@@ -171,8 +151,7 @@ func (machineWindows) Parent(pid int) (int, error) {
 	return p, nil
 }
 
-// CommandLine: ProcessCommandLineInformation (Windows 8.1 and later),
-// split like CommandLineToArgvW.
+// Needs Windows 8.1 or later (ProcessCommandLineInformation).
 func (machineWindows) CommandLine(pid int) ([]string, error) {
 	if pid <= 0 {
 		return nil, errMissing
@@ -204,7 +183,6 @@ func (machineWindows) CommandLine(pid int) ([]string, error) {
 	return windows.DecomposeCommandLine(line)
 }
 
-// The lock: a byte far into the file (see the header).
 const (
 	lockOffsetLow  = 0xFFFFFFFE
 	lockOffsetHigh = 0x7FFFFFFF
@@ -226,8 +204,6 @@ func (v *windowsLock) Release() error {
 	return err
 }
 
-// Lock: non-blocking exclusive LockFileEx; the PID is written inside. nil,
-// nil if it is already held.
 func (machineWindows) Lock(path string) (contract.Lock, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
@@ -250,8 +226,6 @@ func (machineWindows) Lock(path string) (contract.Lock, error) {
 	return &windowsLock{f}, nil
 }
 
-// FileLockHeld: is a lock (Lock) held on this open file? No-blocking
-// shared probe, released at once.
 func FileLockHeld(f *os.File) bool {
 	err := windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, lockRegion())
 	if err == nil {
@@ -261,23 +235,17 @@ func FileLockHeld(f *os.File) bool {
 	return errors.Is(err, windows.ERROR_LOCK_VIOLATION) || errors.Is(err, windows.ERROR_IO_PENDING)
 }
 
-// ListenLocal: an AF_UNIX socket (Windows 10 1803 and later). The folder
-// and its ACL are set by the local server (ProtectDir).
+// AF_UNIX needs Windows 10 1803 or later. The folder and its ACL are set by the local server (ProtectDir).
 func (machineWindows) ListenLocal(path string) (net.Listener, error) {
 	return net.Listen("unix", path)
 }
 
-// SIO_AF_UNIX_GETPEERPID: _WSAIOR(IOC_VENDOR, 256) (afunix.h).
 const sioAFUnixGetPeerPID = 0x58000100
 
-// OtherUID: the "uid" returned by Pair for a peer of ANOTHER user (Windows
-// has no uid: os.Getuid() is -1; any other number is refused by the local
-// server).
+// Windows has no uid (os.Getuid() is -1): the local server refuses any other number.
 const OtherUID = -2
 
-// Peer: the peer's PID (SIO_AF_UNIX_GETPEERPID), and the "uid": that of the
-// current process if the peer's token carries the same user SID, OtherUID
-// otherwise. Unreadable SID: the folder's ACL is authoritative.
+// The peer user is compared by SID; if the SID is unreadable, the folder's ACL is the only guard.
 func (machineWindows) Peer(c net.Conn) (int, int, error) {
 	uc, ok := c.(*net.UnixConn)
 	if !ok {
@@ -333,7 +301,6 @@ func (machineWindows) LogHint() string {
 	return "log: " + agoraLogPath()
 }
 
-// BrowserCommand: `rundll32 url.dll,FileProtocolHandler <address>`.
 func BrowserCommand(address string) *exec.Cmd {
 	return exec.Command("rundll32", "url.dll,FileProtocolHandler", address)
 }

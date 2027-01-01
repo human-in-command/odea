@@ -105,7 +105,6 @@ func TestDeclareSessionAccountBindingAtCreation(t *testing.T) {
 		Installations: instRepo,
 	}, nil, bindStubClock{now: now}, "test")
 
-	// Alias "claude" normalizes to "claude-code" and binds its single account.
 	resSingle, err := svc.DeclareSession(context.Background(), actor, DeclareSessionInput{
 		AgentType: "claude",
 		Adapter:   "claude",
@@ -121,7 +120,7 @@ func TestDeclareSessionAccountBindingAtCreation(t *testing.T) {
 		t.Fatalf("claude ToolAccountID = %v, want 100", resSingle.Session.ToolAccountID)
 	}
 
-	// Multi-account installation binds installation_id but leaves tool_account_id nil.
+	// Several accounts are ambiguous: no tool_account_id is bound.
 	resMulti, err := svc.DeclareSession(context.Background(), actor, DeclareSessionInput{
 		AgentType: "opencode",
 		Adapter:   "opencode",

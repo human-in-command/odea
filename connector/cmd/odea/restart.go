@@ -1,9 +1,5 @@
 package main
 
-// What the update and `odea state` say about the connector — "restarted"
-// only if the new version answers, "absent" when no connector serves the
-// machine. Pure texts (tested on any system); `goos` chooses the remedy.
-
 import (
 	"fmt"
 	"time"
@@ -13,8 +9,6 @@ import (
 	"odea/connector/internal/update"
 )
 
-// serviceRemedy: the command that restarts the service, and where to read
-// its log. `tenu`: a process still holds the lock (stop it first).
 func serviceRemedy(goos string, held bool) string {
 	switch goos {
 	case "windows":
@@ -28,9 +22,6 @@ func serviceRemedy(goos string, held bool) string {
 	return "systemctl --user restart odea.service; log: journalctl --user -u odea.service"
 }
 
-// restartLine: after an update, the version the socket says (`vue`, "":
-// does not say it) against the expected one; `repond`: the socket answers.
-// ok: the new one answers.
 func restartLine(expectedOne, view string, answers bool, goos string) (string, bool) {
 	switch {
 	case view == expectedOne && view != "":
@@ -45,8 +36,6 @@ func restartLine(expectedOne, view string, answers bool, goos string) (string, b
 		" (" + expectedOne + " expected) → " + serviceRemedy(goos, true), false
 }
 
-// connectorMissingLine: `odea state` when the socket does not answer.
-// `tenu`: a process holds the connector's lock, `pid` (0: unreadable).
 func connectorMissingLine(address string, err error, held bool, pid int, goos string) string {
 	if held {
 		who := "a process"
@@ -60,9 +49,6 @@ func connectorMissingLine(address string, err error, held bool, pid int, goos st
 		address, err, serviceRemedy(goos, false))
 }
 
-// refusedLockLine: the log of the instance that stops on the held lock.
-// `version`: the one the holder's socket says ("": does not say it);
-// `repond`: its socket answers.
 func refusedLockLine(path string, pid int, version string, answers bool, reason string) string {
 	switch {
 	case !answers:
@@ -75,9 +61,7 @@ func refusedLockLine(path string, pid int, version string, answers bool, reason 
 		path, pid, version, reason)
 }
 
-// socketState: does the connector's socket answer, the binary version it says
-// ("": does not say it, before 0.1.40 — update.PingVersion), and does it know
-// `signal`.
+// Versions before 0.1.40 do not report their binary version: the empty string means "not said".
 func socketState(m contract.Machine, d time.Duration, signal string) (v string, answers, known bool) {
 	rep := shim.Ping(m, d)
 	if rep == nil {
@@ -89,9 +73,6 @@ func socketState(m contract.Machine, d time.Duration, signal string) (v string, 
 	return update.PingVersion(rep), true, known
 }
 
-// awaitVersion: until `delai`, for the socket to answer with `attendue`;
-// returns the last version seen ("": does not say it) and whether it
-// answers.
 func awaitVersion(m contract.Machine, expectedOne string, timeout time.Duration) (string, bool) {
 	end := time.Now().Add(timeout)
 	for {
@@ -103,15 +84,11 @@ func awaitVersion(m contract.Machine, expectedOne string, timeout time.Duration)
 	}
 }
 
-// shutdownBeforeRestartDecision: `odea update` (Windows), before
-// restarting the task — send the stop signal to the connector in place? Its
-// version `view` ("": it does not say it); `shutdown`: it knows the signal.
-// Unknown version but known signal (0.1.39): sent, it is the one that judges
-// (update.AcceptShutdown). The line: what must be said ("": nothing).
+// A connector of unknown version but a known stop signal (0.1.39) gets the signal: it judges (update.AcceptShutdown).
 func shutdownBeforeRestartDecision(view string, answers, shutdown bool, fresh string) (bool, string) {
 	switch {
 	case !answers:
-		return false, "" // nothing is running: the task will start it
+		return false, ""
 	case view != "" && !update.Older(view, fresh):
 		return false, ""
 	case !shutdown:

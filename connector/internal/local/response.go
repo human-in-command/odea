@@ -9,9 +9,7 @@ import (
 	"strings"
 )
 
-// Response is the connector's response: `{v, code, output, notes, ...}`.
-// Raw JSON bytes are preserved alongside indexed fields so callers can read
-// typed fields or decode into a typed struct without losing wire fidelity.
+// Raw JSON bytes are kept next to the typed fields, so a caller can decode the whole response without losing wire fidelity.
 type Response struct {
 	raw    json.RawMessage
 	fields map[string]json.RawMessage
@@ -171,8 +169,7 @@ func (r *Response) Notes() []string {
 	return out
 }
 
-// Code follows the Python's `main()`: an integer from 0 to 127, otherwise
-// REFUSAL (1). A Python boolean is an integer (True → 1).
+// As Python's main(): an integer from 0 to 127, otherwise REFUSAL (1); a Python boolean is an integer (True is 1).
 func (r *Response) Code(refusal int) int {
 	raw, ok := r.Field("code")
 	if !ok {

@@ -53,11 +53,6 @@ type createFeedbackRequest struct {
 	ThreadID *int64   `json:"thread_id"`
 }
 
-type patchFeedbackRequest struct {
-	Status     *string `json:"status"`
-	TriageNote *string `json:"triage_note"`
-}
-
 func (h *handler) registerAdminTelemetryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/feedback", h.handleCreateFeedback)
 	mux.HandleFunc("GET /api/v3/admin/feedback", h.handleAdminListFeedback)
@@ -162,7 +157,7 @@ func (h *handler) handleAdminPatchFeedback(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Path parameter 'id' must be a positive integer.", "Pass a valid feedback ID."))
 		return
 	}
-	var req patchFeedbackRequest
+	var req feedbackPatchBody
 	if err := httpx.DecodeJSON(w, r, &req, 32<<10); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

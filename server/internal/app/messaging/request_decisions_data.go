@@ -22,7 +22,6 @@ func (s *Service) CountThreadDecisions(ctx context.Context, threadID int64) (int
 	return s.stores.ThreadDecisions.CountThreadDecisions(ctx, threadID)
 }
 
-// ListThreadDecisionRows returns up to limitPlusOne decision rows after afterID in threadID.
 func (s *Service) ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]messagingports.ThreadDecisionRaw, error) {
 	return s.stores.ThreadDecisions.ListThreadDecisionRows(ctx, threadID, afterID, limitPlusOne)
 }

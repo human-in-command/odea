@@ -1,10 +1,5 @@
 package machine
 
-// Atomic write and dated backup — a single common utility (there were 3
-// identical copies: here, `installation` and `hooks`, plus a variant without
-// mode in `delivery` and `update`); `installation` and `hooks` can both depend
-// on `machine` without a cycle, so it lives here.
-
 import (
 	"fmt"
 	"os"
@@ -15,11 +10,9 @@ import (
 	"odea/connector/internal/config"
 )
 
-// timestampFormat: the suffix of backups (the machine's local time).
 var timestampFormat = func() string { return time.Now().Format("20060102-150405") }
 
-// WriteAtomic: writes through a temporary file in the same folder, then
-// renames (never a half written file).
+// Written to a temporary file in the same folder, then renamed: a reader never sees a half-written file.
 func WriteAtomic(path string, body []byte, mode os.FileMode) error {
 	if strings.TrimSpace(path) == "" || filepath.Clean(path) == "." {
 		return fmt.Errorf("atomic write: invalid path %q", path)
@@ -27,9 +20,7 @@ func WriteAtomic(path string, body []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	// A unique name per write, not only per process: two concurrent writes
-	// of the same file within one connector stole each other's temporary
-	// file ("chmod …tmp: no such file", Gemini state lost once).
+	// Unique per write, not per process: two concurrent writes of one file stole each other's temporary file (Gemini state was lost once).
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return err
@@ -60,7 +51,6 @@ func WriteAtomic(path string, body []byte, mode os.FileMode) error {
 	return nil
 }
 
-// Copy: copies a file (mode kept), atomically.
 func Copy(src, dst string) error {
 	st, err := os.Stat(src)
 	if err != nil {
@@ -73,8 +63,7 @@ func Copy(src, dst string) error {
 	return WriteAtomic(dst, b, st.Mode().Perm())
 }
 
-// Backup: a dated copy of `chemin` in `dossier` (never overwritten);
-// returns its path.
+// The copy is dated and never overwrites an earlier backup.
 func Backup(path, folder string) (string, error) {
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return "", err
@@ -93,8 +82,6 @@ func Backup(path, folder string) (string, error) {
 	return dst, Copy(path, dst)
 }
 
-// writeIfChanged: writes `texte` if it differs (backup of the old one);
-// returns true if the file changed.
 func writeIfChanged(path, text, backups string, mode os.FileMode) (bool, error) {
 	if b, err := os.ReadFile(path); err == nil {
 		if string(b) == text {
@@ -107,9 +94,7 @@ func writeIfChanged(path, text, backups string, mode os.FileMode) (bool, error) 
 	return true, WriteAtomic(path, []byte(text), mode)
 }
 
-// Exists: the path exists (file, folder or link), in the sense of `os.Lstat`
-// (never followed) — distinct from IsRegularFile (os.Stat, regular only,
-// follows links).
+// Lstat: a link counts as existing and is never followed (IsRegularFile follows links).
 func Exists(p string) bool { _, err := os.Lstat(p); return err == nil }
 
 // WithoutActivation: ODEA_NO_SYSTEMCTL=1 (no service manager called:

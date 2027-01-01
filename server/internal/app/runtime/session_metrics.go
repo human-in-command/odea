@@ -30,7 +30,6 @@ type ConnectorSessionMetricInput struct {
 	MeasuredFor  *time.Time
 }
 
-// ConnectorSessionAck reports acceptance or refusal of one session metric or activity item.
 type ConnectorSessionAck struct {
 	SessionID            int64
 	Taken                bool
@@ -54,7 +53,7 @@ func (s *Service) PutConnectorSessionMetrics(
 	}
 	now := s.clock.Now().UTC()
 	autoCfg := s.handoffs.AutoSuccessorConfig(ctx, actor.UserID)
-	// Phase 1: one read for the whole batch, then per-item ownership checks.
+	// One read for the whole batch, then per-item ownership checks.
 	guards, err := s.loadConnectorGuards(ctx, sessionIDsOf(items, func(it ConnectorSessionMetricInput) int64 { return it.SessionID }))
 	if err != nil {
 		return nil, err
@@ -67,12 +66,11 @@ func (s *Service) PutConnectorSessionMetrics(
 		}
 	}
 	acks, work, recs := prepareConnectorSessionMetrics(items, actor.MachineID, guards, insts, now)
-	// Phase 2: one transaction (one commit) for every accepted session.
+	// One transaction (one commit) for every accepted session.
 	observed, err := s.persistConnectorSessionMetricsTx(ctx, recs, work, now)
 	if err != nil {
 		return nil, err
 	}
-	// Phase 3: presence and automatic handoff, per accepted session.
 	for i, w := range work {
 		if w == nil {
 			continue
@@ -288,8 +286,6 @@ func (s *Service) processConnectorMetricWorkItem(ctx context.Context, actor doma
 	s.launches.MaybeRecordLaunchConfigDrift(ctx, actor, it, w.prevModel, w.prevReasoning, now)
 	autoTriggered := s.handoffs.MaybeTriggerAutoHandoff(ctx, actor, it, w.nature, w.mState, autoCfg, now)
 	if it.InTurn != nil && !*it.InTurn {
-		// Turn end observed: a session that received its handoff signal in
-		// the same lot and deposited no note gets its single reminder.
 		_, _ = s.handoffs.MaybeSendHandoffNoteReminder(ctx, it.SessionID) // best effort: the sweeper retries on failure
 	}
 	return ConnectorSessionAck{

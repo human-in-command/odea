@@ -11,8 +11,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ChangeCodeInput holds what the owner of an account sends to change their
-// personal code. CookieToken is the browser session that stays open.
+// CookieToken is the browser session that stays open.
 type ChangeCodeInput struct {
 	UserID      int64
 	UserLogin   string

@@ -40,7 +40,6 @@ func decodeDeclareBody(t *testing.T, secret, previous string) declareSessionBody
 	return body
 }
 
-// assertNoFragment fails when text holds any run of four characters of secret.
 func assertNoFragment(t *testing.T, where, text string, secrets ...string) {
 	t.Helper()
 	for _, secret := range secrets {
@@ -52,9 +51,7 @@ func assertNoFragment(t *testing.T, where, text string, secrets ...string) {
 	}
 }
 
-// The whole decoded body goes through slog, in JSON and in text, at the top and
-// nested. Bodies that differ only by their secrets give the same bytes: not one
-// character depends on them.
+// Bodies that differ only by their secrets must log the same bytes: not one character depends on them.
 func TestDeclareBodyLogsNoSecret(t *testing.T) {
 	t.Parallel()
 	type inner struct{ Body declareSessionBody }
@@ -191,8 +188,6 @@ type declareTx struct{ ports.TxManager }
 
 func (declareTx) WithinTx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
 
-// Every answer of the route, granted or refused, is given without the body
-// reaching the log and without a secret in the response.
 func TestDeclareSessionRouteLogsNoBody(t *testing.T) {
 	t.Parallel()
 	const marker = "body-marker"

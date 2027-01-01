@@ -93,7 +93,7 @@ func TestBuildUIForYouJSONPendingRequestParity(t *testing.T) {
 		t.Fatalf("questions len = %d, want 2", len(qs))
 	}
 
-	// First question: summary fallback, session metadata, overdue (25 min >= 15 min).
+	// 25 min waited against 15 min: overdue.
 	if qs[0].Content != "Choose deployment window" {
 		t.Fatalf("q0 content = %v, want summary fallback", qs[0].Content)
 	}
@@ -110,24 +110,21 @@ func TestBuildUIForYouJSONPendingRequestParity(t *testing.T) {
 		t.Fatalf("q0 late = nil, want overdue message")
 	}
 
-	// Second question: started with 30 min ETA and waited 20 min -> not late.
+	// A 30 min ETA with 20 min waited: not late.
 	if qs[1].Late != nil {
 		t.Fatalf("q1 late = %v, want nil (within ETA)", *qs[1].Late)
 	}
 
-	// Enrollment carries requested_ip for the alert banner.
 	enrs := out.Enrollments
 	if len(enrs) != 1 || enrs[0].RequestedIP == nil || *enrs[0].RequestedIP != "192.168.1.40" {
 		t.Fatalf("enrollment requested_ip = %v, want 192.168.1.40", enrs[0].RequestedIP)
 	}
 
-	// Project alert carries display_name for the UI card header.
 	alerts := out.ProjectAlerts
 	if len(alerts) != 1 || alerts[0].DisplayName != "Core Service" {
 		t.Fatalf("project alert display_name = %v, want Core Service", alerts[0].DisplayName)
 	}
 
-	// Ensure payload marshals cleanly to JSON.
 	if _, err := json.Marshal(out); err != nil {
 		t.Fatalf("json.Marshal failed: %v", err)
 	}

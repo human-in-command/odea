@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// A case from the beta test — two hooks of the old client
-// (`~/.local/share/agora/agora-hook`), among other hooks and settings, and
-// the Go binary's hook shim already in place.
 const settingsP52 = `{
   "model": "opus",
   "hooks": {
@@ -43,8 +40,8 @@ func TestOldHook(t *testing.T) {
 		}
 	}
 	guards := []string{
-		"/home/alice/.agora/bin/agora cale claude demarrer", // the Go binary's hook shim
-		"agora cale claude pause",                           // the hook shim through the PATH link
+		"/home/alice/.agora/bin/agora cale claude demarrer",
+		"agora cale claude pause",
 		"'/home/l l/.agora/bin/agora' cale zcode demarrer",
 		"/home/alice/bin/mon-hook",
 		"",
@@ -126,7 +123,6 @@ func TestRemoveOldOnFile(t *testing.T) {
 	if err != nil || len(seenSet) != 3 || !strings.Contains(seenSet[0], "agora-hook SessionStart") {
 		t.Fatalf("Anciens : %v %v", seenSet, err)
 	}
-	// Nothing is written by reading.
 	if b, _ := os.ReadFile(path); string(b) != settingsP52 {
 		t.Fatal("Anciens a modifié le fichier")
 	}
@@ -145,7 +141,6 @@ func TestRemoveOldOnFile(t *testing.T) {
 	if s, _ := filepath.Glob(filepath.Join(d, "sauvegardes", "*")); len(s) != 1 {
 		t.Fatalf("une sauvegarde attendue : %v", s)
 	}
-	// A second pass: nothing to remove, nothing written.
 	if seenSet, _ := f.Old(IsOldAgora); len(seenSet) != 0 {
 		t.Fatalf("encore des anciens : %v", seenSet)
 	}
@@ -166,7 +161,6 @@ func TestRemoveOldUnreadable(t *testing.T) {
 	if b, _ := os.ReadFile(path); string(b) != "{pas du json" {
 		t.Fatal("fichier illisible modifié")
 	}
-	// Missing: nothing.
 	f = testFile(filepath.Join(d, "absent.json"))
 	if seenSet, err := f.Old(IsOldAgora); err != nil || len(seenSet) != 0 {
 		t.Fatalf("absent : %v %v", seenSet, err)

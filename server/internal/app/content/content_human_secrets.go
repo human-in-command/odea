@@ -11,10 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Human secrets: one-time AES-256-GCM secrets revealed by the thread human.
-
-// humanSecretTTL resolves the TTL of a human secret from its ttl_minutes or
-// ttl_s input, both bounded to the 1..60 minutes window.
 func humanSecretTTL(in EntrustSecretInput) (time.Duration, int, *domain.Refusal) {
 	switch {
 	case in.TTLMinutes != 0:
@@ -35,7 +31,7 @@ func humanSecretTTL(in EntrustSecretInput) (time.Duration, int, *domain.Refusal)
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("Secret TTL must be between %d and %d seconds.", minS, maxS),
 				"Use a TTL between 1 and 60 minutes.",
-				apiv3.FieldProblem{Name: "ttl_s", Problem: fmt.Sprintf("must be between %d and %d", minS, maxS)},
+				apiv3.FieldProblem{Name: "ttl_seconds", Problem: fmt.Sprintf("must be between %d and %d", minS, maxS)},
 			)
 		}
 		ttl := time.Duration(in.TTLSeconds) * time.Second
@@ -46,8 +42,6 @@ func humanSecretTTL(in EntrustSecretInput) (time.Duration, int, *domain.Refusal)
 	}
 }
 
-// humanSecretEntrustThread loads the thread and checks that the session actor
-// may entrust a secret for its human there.
 func (s *Service) humanSecretEntrustThread(ctx context.Context, actor domain.Actor, threadID int64) (domain.ThreadSummary, error) {
 	thread, err := s.stores.Threads.GetThreadSummary(ctx, threadID)
 	if err != nil {
@@ -76,7 +70,6 @@ func (s *Service) humanSecretEntrustThread(ctx context.Context, actor domain.Act
 	return thread, nil
 }
 
-// humanSecretLabel resolves the label of a human secret from label or note.
 func humanSecretLabel(in EntrustSecretInput) (string, *domain.Refusal) {
 	label := strings.TrimSpace(in.Label)
 	if label == "" {
@@ -93,7 +86,6 @@ func humanSecretLabel(in EntrustSecretInput) (string, *domain.Refusal) {
 	return label, nil
 }
 
-// checkHumanSecretValue checks the size of a human secret value.
 func checkHumanSecretValue(secret string) *domain.Refusal {
 	if len(secret) == 0 {
 		return domain.InvalidInput(
@@ -220,7 +212,7 @@ func (s *Service) entrustSecretForHuman(ctx context.Context, actor domain.Actor,
 	return res, nil
 }
 
-// ListHumanSecrets lists non-sensitive metadata for Agent-to-Human secrets in a thread.
+// Metadata only, never the secret value.
 func (s *Service) ListHumanSecrets(ctx context.Context, actor domain.Actor, threadID int64) ([]domain.HumanSecretMeta, error) {
 	if _, err := s.requireHumanSecretOperator(ctx, actor, threadID); err != nil {
 		return nil, err
@@ -228,8 +220,7 @@ func (s *Service) ListHumanSecrets(ctx context.Context, actor domain.Actor, thre
 	return s.stores.HumanSecrets.ListHumanSecrets(ctx, threadID, s.clock.Now().UTC(), 50)
 }
 
-// RevealHumanSecret atomically decrypts an Agent-to-Human secret and wipes its
-// ciphertext so it can only ever be revealed once.
+// Decrypts and wipes the ciphertext atomically, so a secret is revealed only once.
 func (s *Service) RevealHumanSecret(ctx context.Context, actor domain.Actor, threadID, secretID int64) (RevealHumanSecretResult, error) {
 	thread, err := s.requireHumanSecretOperator(ctx, actor, threadID)
 	if err != nil {
@@ -261,10 +252,7 @@ func (s *Service) RevealHumanSecret(ctx context.Context, actor domain.Actor, thr
 	return res, nil
 }
 
-// revealHumanSecretInTx runs the transactional part of a human secret reveal:
-// state checks, expiry erasure, decryption and consumption. It also reports an
-// expiry refusal through its second return (with a nil error so the erase
-// commits).
+// An expiry refusal comes back in the second result with a nil error, so the erase commits.
 func (s *Service) revealHumanSecretInTx(ctx context.Context, actor domain.Actor, threadID, secretID int64, aad []byte, ownerID int64, now time.Time) (RevealHumanSecretResult, error, error) {
 	rec, env, err := s.stores.HumanSecrets.GetHumanSecretForUpdate(ctx, threadID, secretID)
 	if err != nil {
@@ -323,8 +311,7 @@ func (s *Service) revealHumanSecretInTx(ctx context.Context, actor domain.Actor,
 	}, nil, nil
 }
 
-// DestroyHumanSecret atomically wipes the ciphertext and marks an Agent-to-Human
-// secret as destroyed (idempotent if already destroyed or consumed).
+// Idempotent when the secret is already destroyed or consumed.
 func (s *Service) DestroyHumanSecret(ctx context.Context, actor domain.Actor, threadID, secretID int64) (DestroyHumanSecretResult, error) {
 	thread, err := s.requireHumanSecretOperator(ctx, actor, threadID)
 	if err != nil {

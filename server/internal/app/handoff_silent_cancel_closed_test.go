@@ -16,21 +16,9 @@ import (
 	"odea/server/internal/testworker"
 )
 
-// TestSilentCancelHandoffOnSessionClosePG17 verifies on real PostgreSQL 17
-// (GH #507) that:
-//  1. Closing a session (SessionService.CloseSession) with a pending
-//     handoff_note handoff silently cancels it (state='abandoned', seen_at set)
-//     without surfacing a "remains in place" alert in For You or unseen
-//     handoff lists.
-//  2. Terminating a live session (OrchestrationService.TerminateSession) with
-//     a pending handoff_note handoff silently cancels it immediately so the
-//     sweeper cannot emit a "remains in place" alert before the host connector
-//     finishes.
-//  3. Sweeping an already-ended session whose handoff_note handoff is still
-//     pending (even past due_at) silently cancels it with seen_at set and
-//     emits neither a For You alert nor a breadcrumb.
-//  4. Warm-hibernated handoffs (state='hibernated') remain intact across both
-//     CloseSession and TerminateSession.
+// #507: closing or terminating a session, or sweeping an ended one, silently
+// cancels its pending handoff_note: no false "remains in place" alert.
+// Warm-hibernated handoffs stay intact.
 func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -185,7 +173,6 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		return row
 	}
 
-	// 1. CloseSession with a pending handoff_note handoff -> silently cancelled, 0 For You alert.
 	sessCloseID := seedSession("cl507", nil)
 	hCloseID := seedPendingNote(sessCloseID, baseNow.Add(10*time.Minute), "Automatic handoff: context reached 85%.")
 
@@ -203,7 +190,6 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		t.Fatalf("CloseSession handoff abandoned_at=%v seen_at=%v, want both non-nil", hClose.abandonedAt, hClose.seenAt)
 	}
 
-	// 2. TerminateSession on a live session with a pending handoff_note -> silently cancelled immediately.
 	sessTermID := seedSession("tm507", nil)
 	hTermID := seedPendingNote(sessTermID, baseNow.Add(5*time.Minute), "Automatic handoff: context reached 90%.")
 
@@ -221,12 +207,10 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		t.Fatalf("TerminateSession handoff abandoned_at=%v seen_at=%v, want both non-nil", hTerm.abandonedAt, hTerm.seenAt)
 	}
 
-	// 3. Sweeper on an already-ended session with an overdue pending handoff_note -> silently cancelled, 0 alert, 0 breadcrumb.
 	endedAt := baseNow.Add(-2 * time.Minute)
 	sessSweepID := seedSession("sw507", &endedAt)
 	hSweepID := seedPendingNote(sessSweepID, baseNow.Add(-1*time.Minute), "Automatic handoff: context reached 88%.")
 
-	// 4. Warm-hibernated handoffs must remain untouched on both CloseSession and TerminateSession.
 	sessHibCloseID := seedSession("hc507", nil)
 	hHibCloseID := seedHibernated(sessHibCloseID)
 	if _, err := sessSvc.CloseSession(ctx, machineActor, sessHibCloseID, "detached"); err != nil {

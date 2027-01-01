@@ -9,8 +9,7 @@ import (
 	"odea/connector/internal/grammar"
 )
 
-// The witnesses produced once by `agora-hook` (Python): the analysis of the
-// Bash line and the refusal of a sub-agent's writes.
+// The witnesses were produced once by the Python agora-hook, and the port must give the same results.
 func TestWitnessesBeforeTool(t *testing.T) {
 	b, err := os.ReadFile("testdata/temoins_python.json")
 	if err != nil {

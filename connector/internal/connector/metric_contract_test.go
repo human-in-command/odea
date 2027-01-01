@@ -1,9 +1,7 @@
 package connector
 
-// The measurement contract goes through `mesurer` — the nature leaves with
-// the value (fill, total), and the read failure becomes a sent measurement
-// (etat echec + bounded reason) instead of silence: a session without a
-// gauge finally gets an explanation.
+// A read failure is sent as a measurement (state failed + bounded reason), not as silence: a session
+// without a gauge then gets an explanation.
 
 import (
 	"strings"
@@ -13,8 +11,6 @@ import (
 	"odea/connector/internal/tools/zcode"
 )
 
-// metricTool: a real embedded adapter (the whole interface comes from it),
-// of which only the context reading is replaced.
 type metricTool struct {
 	*zcode.ZCode
 	cx *contract.Context
@@ -64,7 +60,6 @@ func TestMeasureReportsAdapterFailure(t *testing.T) {
 	if m.empty() {
 		t.Fatal("une mesure d'échec n'est pas vide : elle part à Odea")
 	}
-	// It is sent again when the reason changes, even without a value.
 	si := func(currentState, reason string) *Metrics {
 		e, r := currentState, reason
 		return &Metrics{State: &e, Reason: &r}
@@ -78,7 +73,7 @@ func TestMeasureReportsAdapterFailure(t *testing.T) {
 }
 
 func TestBoundReason(t *testing.T) {
-	long := strings.Repeat("é", 300) // 300 runes, 600 bytes: bound in runes
+	long := strings.Repeat("é", 300)
 	b := BoundReason(long)
 	if len([]rune(b)) != 201 || !strings.HasSuffix(b, "…") {
 		t.Errorf("borne : %d runes", len([]rune(b)))

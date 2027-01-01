@@ -140,7 +140,6 @@ func TestKiloCLIAutoDetection(t *testing.T) {
 	if got := p.Identifier(accs[0]); got != "kilo:free" {
 		t.Fatalf("Identifier = %q, want kilo:free", got)
 	}
-	// Cached within TTL: a second inventory does not re-run the CLI.
 	now = now.Add(2 * time.Minute)
 	if accs, err = p.MachineAccounts(); err != nil || len(accs) != 1 || calls != 1 {
 		t.Fatalf("expected cached detection (len=%d, err=%v, calls=%d)", len(accs), err, calls)
@@ -193,7 +192,6 @@ func TestKiloOptionalQuotaAndBackoffDistinction(t *testing.T) {
 		t.Fatalf("unexpected quotas: %+v", q)
 	}
 
-	// A transient 503 keeps the short backoff apart from the 429 pause.
 	now = now.Add(gatewayCacheTTL + time.Second)
 	statusCode = http.StatusServiceUnavailable
 	if _, err := p.ReadQuotas(acc); err == nil {
@@ -206,7 +204,6 @@ func TestKiloOptionalQuotaAndBackoffDistinction(t *testing.T) {
 		t.Fatalf("transient backoff = %v, want 10s", p.transient.Waiting(now))
 	}
 
-	// A 429 after the transient pause triggers the long backoff.
 	now = now.Add(11 * time.Second)
 	statusCode = http.StatusTooManyRequests
 	if _, err := p.ReadQuotas(acc); err == nil {

@@ -1,12 +1,7 @@
 package handoff
 
-// Dedicated handoff-note reminder (#858): when a session receives the initial
-// handoff signal inside a mixed lot, works through its turn, and finishes
-// without depositing its note, exactly one autonomous reminder breadcrumb is
-// sent. The decision is the pure domain rule; this service only gathers the
-// durable handoff state, the delivery state, and the ephemeral presence,
-// claims the reminder atomically in PostgreSQL, and wakes the machine's
-// delivery channel after the claim commits.
+// Handoff-note reminder (#858): exactly one, claimed atomically in PostgreSQL with its breadcrumb;
+// the machine's delivery channel is woken only after the commit.
 
 import (
 	"context"
@@ -20,18 +15,13 @@ import (
 	handoffports "odea/server/internal/ports/handoff"
 )
 
-// HandoffNoteReminderSweeper is the worker-facing sweep entry point executed
-// on every sweeper tick, before overdue handoffs are abandoned.
+// The sweeper calls it on every tick, before overdue handoffs are abandoned.
 type HandoffNoteReminderSweeper interface {
 	SweepHandoffNoteReminders(ctx context.Context) (int, error)
 }
 
-// MaybeSendHandoffNoteReminder evaluates the pure reminder rule for the
-// session's active handoff and, when it fires, atomically claims the single
-// reminder, inserts its breadcrumb in the same transaction, and wakes the
-// machine delivery channel after the commit. Concurrent callers (metrics,
-// activity, connector wait, sweeper) produce exactly one reminder: the
-// losers observe the claim stamp and stay silent.
+// Concurrent callers (metrics, activity, connector wait, sweeper) produce one reminder: the
+// losers see the claim stamp and stay silent.
 func (s *Service) MaybeSendHandoffNoteReminder(ctx context.Context, sessionID int64) (bool, error) {
 	if s == nil || s.stores.HandoffReminders == nil || sessionID <= 0 {
 		return false, nil
@@ -57,9 +47,7 @@ func (s *Service) MaybeSendHandoffNoteReminder(ctx context.Context, sessionID in
 	return s.claimAndSendHandoffNoteReminder(ctx, s.stores.HandoffReminders, h, st.MachineID, now)
 }
 
-// SweepHandoffNoteReminders evaluates every acknowledged handoff still
-// waiting for its note and sends the due reminders. It is the worker
-// sweeper's safety net for sessions whose turn end was never observed.
+// The worker sweeper's safety net for sessions whose turn end was never observed.
 func (s *Service) SweepHandoffNoteReminders(ctx context.Context) (int, error) {
 	if s == nil || s.stores.HandoffReminders == nil {
 		return 0, nil
@@ -81,8 +69,6 @@ func (s *Service) SweepHandoffNoteReminders(ctx context.Context) (int, error) {
 	return sent, nil
 }
 
-// handoffNoteReminderInput gathers the durable delivery state and the live
-// presence facts the pure rule reads.
 func (s *Service) handoffNoteReminderInput(ctx context.Context, h domain.Handoff, now time.Time) (domain.HandoffNoteReminderInput, domain.DeliverySessionState, error) {
 	st, err := s.stores.Delivery.GetDeliverySessionState(ctx, h.SessionID)
 	if errors.Is(err, domain.ErrNotFound) {
@@ -124,8 +110,6 @@ func (s *Service) handoffNoteReminderInput(ctx context.Context, h domain.Handoff
 	}, st, nil
 }
 
-// claimAndSendHandoffNoteReminder performs the atomic claim plus breadcrumb
-// insert in one transaction, then wakes the machine delivery channel.
 func (s *Service) claimAndSendHandoffNoteReminder(ctx context.Context, reminderRepo handoffports.HandoffReminderRepository, h domain.Handoff, machineID int64, now time.Time) (bool, error) {
 	if h.DueAt == nil || s.tx == nil {
 		return false, nil

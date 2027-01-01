@@ -6,8 +6,6 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// ListAnnouncementsForMessages returns announcements and their active takers for
-// the given message IDs.
 func (s *Service) ListAnnouncementsForMessages(ctx context.Context, msgIDs []int64) ([]messagingports.AnnouncementRow, error) {
 	return s.stores.ThreadView.ListAnnouncementsForMessages(ctx, msgIDs)
 }

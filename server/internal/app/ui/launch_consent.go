@@ -93,8 +93,6 @@ func (s *Service) LaunchConsentCards(ctx context.Context, ownerUserID int64) ([]
 	return out, nil
 }
 
-// excludedTools reads the owner's decisions and reports whether one keeps an
-// installation's tool out.
 func (s *Service) excludedTools(ctx context.Context, ownerUserID int64) (func(domain.Installation) bool, error) {
 	choices, err := s.stores.Launch.ListLaunchInventoryChoices(ctx, ownerUserID)
 	if err != nil {

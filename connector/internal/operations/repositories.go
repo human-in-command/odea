@@ -1,4 +1,3 @@
-// The directory of projects: projects (formerly repos, depots) and who-handles.
 package operations
 
 import (
@@ -98,7 +97,6 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 		}
 		return g.reposPropose(target, a)
 	default:
-		// Free-text shorthand: `odea projects <query>`
 		query := op
 		if target != "" {
 			query += " " + target
@@ -107,9 +105,7 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 	}
 }
 
-// projectsUsage names a use of `odea projects` in the usage totals: reading a
-// sheet and changing one are counted apart from the list, which keeps the
-// command's name. Never the word typed.
+// Usage totals count the operation under the command's name, never the word typed.
 func projectsUsage(operation string) string {
 	switch strings.ToLower(strings.TrimSpace(operation)) {
 	case "show", "voir":
@@ -466,7 +462,6 @@ func seedSheetBody(body *orderedSheetBody, text *string, existingSheetRaw *order
 			}
 		}
 	}
-	// Seed missing fields from existing sheet when editing with partial flags.
 	if existingSheetRaw != nil {
 		for _, k := range []string{"title", "mission", "purpose", "what_to_ask", "responsibilities",
 			"out_of_scope", "status", "references", "project_key"} {

@@ -1,9 +1,7 @@
 package providers
 
-// Requesty, served through OpenCode under the "requesty" provider: only the
-// models of the zero-cost whitelist are ever offered, and the account is a
-// free-tier subscription. At a zero balance the gateway refuses
-// excess concurrency: a wait the server turns into retry_at, not a failure.
+// At a zero balance the Requesty gateway refuses excess concurrency: the wait comes back as retry_at, not as a failure.
+// Only the zero-cost whitelist models are offered, because the account is a free tier.
 
 import (
 	"os"
@@ -16,11 +14,7 @@ import (
 
 const requestyProvider = "requesty"
 
-// requestyDefaultWhitelist is the zero-cost whitelist this connector
-// version recognizes, mirroring `provider.requesty.whitelist` in the
-// machine's OpenCode configuration. The machine's own list, when readable,
-// replaces it for CLI detection; the OpenCode tool's guard holds the same
-// shipped list at spawn and in the catalog.
+// Mirrors the shipped whitelist of the OpenCode tool's guard (at spawn and in the catalog): keep the two lists identical.
 var requestyDefaultWhitelist = []string{
 	"google/gemma-4-31b-it",
 	"nvidia/nemotron-3-ultra-550b-a55b",
@@ -42,15 +36,12 @@ func (requestyGateway) spec() gatewaySpec {
 	}
 }
 
-// Requesty detects and optionally reads quotas for Requesty free accounts.
 type Requesty = openCodeGateway[requestyGateway]
 
 func newRequesty(conf *config.AccountConfig) *Requesty {
 	return newOpenCodeGateway[requestyGateway](conf)
 }
 
-// requestyMachineWhitelist returns the machine's declared zero-cost whitelist
-// (OpenCode's config, else the connector's section), or the shipped default.
 func requestyMachineWhitelist(home string, conf *config.AccountConfig) []string {
 	if home != "" {
 		for _, name := range []string{"opencode.json", "opencode.jsonc"} {
@@ -71,17 +62,12 @@ func requestyMachineWhitelist(home string, conf *config.AccountConfig) []string 
 	return requestyDefaultWhitelist
 }
 
-// RequestyKeyFile (pure): the key file of `provider.requesty`.
 func RequestyKeyFile(config string) string { return openCodeConfigKeyFile(config, requestyProvider) }
 
-// OpenCodeConfigHasRequesty (pure): OpenCode's config mentions Requesty.
 func OpenCodeConfigHasRequesty(config string) bool {
 	return openCodeConfigNames(config, requestyProvider)
 }
 
-// NormalizeRequestyWhitelist (pure): trimmed, lowercased, without a
-// leading `requesty/`; blanks and entries with whitespace or braces
-// dropped, duplicates removed in first-seen order.
 func NormalizeRequestyWhitelist(entries []string) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -97,8 +83,6 @@ func NormalizeRequestyWhitelist(entries []string) []string {
 	return out
 }
 
-// RequestyWhitelist (pure) reads `provider.requesty.whitelist` from
-// OpenCode's config, normalized; empty when none is declared.
 func RequestyWhitelist(config string) []string {
 	doc := parseOpenCodeConfig(config)
 	if doc == nil {
@@ -111,9 +95,6 @@ func RequestyWhitelist(config string) []string {
 	return NormalizeRequestyWhitelist(p.Whitelist)
 }
 
-// RequestyCLIHasWhitelistedModels (pure) reports whether
-// `opencode models requesty` output lists at least one whitelisted model.
-// An empty whitelist falls back to the shipped default list.
 func RequestyCLIHasWhitelistedModels(output string, whitelist []string) bool {
 	wl := NormalizeRequestyWhitelist(whitelist)
 	if len(wl) == 0 {
@@ -135,10 +116,8 @@ func RequestyCLIHasWhitelistedModels(output string, whitelist []string) bool {
 	return false
 }
 
-// RequestyAuthHas (pure): auth.json holds a `requesty` entry.
 func RequestyAuthHas(raw []byte) bool { return openCodeAuthHas(raw, requestyProvider) }
 
-// ParseRequestyAuth (pure): the token of the `requesty` entry.
 func ParseRequestyAuth(raw []byte) string { return openCodeAuthKey(raw, requestyProvider) }
 
 var (

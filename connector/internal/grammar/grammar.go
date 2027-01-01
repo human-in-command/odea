@@ -1,10 +1,3 @@
-// Package grammar carries the grammar of the `odea` command: the table of
-// commands (an embedded JSON datum), the parsing of arguments, the
-// revalidation on the service side and the help.
-//
-// The table comes from the files of `connector/grammar/`, embedded by the
-// package `grammardata`: one file per family of commands and `shared.json`,
-// assembled in a fixed order.
 package grammar
 
 import (
@@ -17,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Exit codes of the command.
 const (
 	OK          = 0
 	REFUSAL     = 1
@@ -25,7 +17,6 @@ const (
 	UNREACHABLE = 3
 )
 
-// Argument and option types.
 const (
 	TypeString = "string"
 	TypeInt    = "int"
@@ -33,21 +24,14 @@ const (
 	TypeFlag   = "flag"
 )
 
-// Text of a command: the standard input is required or optional.
 const (
 	TextRequired = "required"
 	TextOptional = "optional"
 )
 
-// Every command, argument, option and choice has a canonical English name, the
-// one the binary dispatches on, puts on the local socket, and prints in the
-// help and the usage messages. The French name it had before stays accepted,
-// nothing more. In the JSON, `name`, `flags` and `choices` hold the English
-// form; `former`, `former_flags` and `former_choices` the French one, when it
-// differs. Load copies the current value into the French field when absent.
+// Canonical English names are what the binary dispatches on; the former French names stay accepted, and nothing more.
+// In the JSON, former, former_flags and former_choices hold the French names, only where they differ.
 
-// Arg is a positional. `Rest`: it takes all remaining words, joined by
-// spaces; `Multiple`: a list (the remaining positionals).
 type Arg struct {
 	French        string   `json:"former"`
 	FrenchChoices []string `json:"former_choices"`
@@ -58,11 +42,9 @@ type Arg struct {
 	Optional      bool     `json:"optional"`
 	Multiple      bool     `json:"multiple"`
 	Rest          bool     `json:"rest"`
-	// Max: maximum length, in characters; 0: none.
-	Max int `json:"max"`
+	Max           int      `json:"max"`
 }
 
-// Opt is an option. Type `flag`: without a value; `Multiple`: repeatable.
 type Opt struct {
 	French        string   `json:"former"`
 	FrenchFlags   []string `json:"former_flags"`
@@ -76,59 +58,37 @@ type Opt struct {
 	Required      bool     `json:"required"`
 	Multiple      bool     `json:"multiple"`
 	Hidden        bool     `json:"hidden"`
-	// Max, maximum length of each value (0: none); MaxCount, maximum number
-	// of values of a repeatable option; Truncates, the value that is too long
-	// is cut, with a warning, instead of being refused (the summary only,
-	// the owner's decision).
+	// Truncates: the value is cut with a warning instead of refused, for the summary only (the owner's decision).
 	Max       int  `json:"max"`
 	MaxCount  int  `json:"max_count"`
 	Truncates bool `json:"truncates"`
 }
 
 type Command struct {
-	French   string `json:"former"`
-	Name     string `json:"name"`
-	Family   string `json:"family"`
-	Summary  string `json:"summary"`
-	Args     []Arg  `json:"args"`
-	Opts     []Opt  `json:"opts"`
-	Text     string `json:"text"` // "" | "required" | "optional"
-	NameText string `json:"text_name"`
-	Writes   bool   `json:"writes"`
-	Example  string `json:"example"`
-	// FormerAliases: French words typed in place of a choice, and the French
-	// choice they stand for; Load keeps them in `Alias`.
-	FormerAliases []FormerAlias     `json:"former_aliases"`
-	Alias         map[string]string `json:"-"`
-	// Hidden: a command absent from the list of `odea help`; its detailed
-	// help remains.
-	Hidden bool `json:"hidden"`
-	// ReadOperations: for a writing command whose `operation` positional also
-	// selects reads (work, block), the operations that only read. Empty:
-	// the whole command decides.
-	ReadOperations []string `json:"read_operations"`
-	// MainCommand: nil, the command is not a main one; otherwise its rank at
-	// the head of `odea help` ("Getting started:") and in the welcome
-	// sheet, and the options kept in its short form.
-	MainCommand *MainCommand `json:"main"`
-	// Who: who can use the command and within which limits, a line drawn
-	// from the server's guard; `odea help <command>` shows it under the
-	// summary. Empty: nothing more to say.
-	Who string `json:"who"`
-	// See: a cross-reference line (`odea help rendering: …`), shown by `odea
-	// help <command>` after standard input. Empty: no reference.
-	See string `json:"see"`
+	French         string            `json:"former"`
+	Name           string            `json:"name"`
+	Family         string            `json:"family"`
+	Summary        string            `json:"summary"`
+	Args           []Arg             `json:"args"`
+	Opts           []Opt             `json:"opts"`
+	Text           string            `json:"text"`
+	NameText       string            `json:"text_name"`
+	Writes         bool              `json:"writes"`
+	Example        string            `json:"example"`
+	FormerAliases  []FormerAlias     `json:"former_aliases"`
+	Alias          map[string]string `json:"-"`
+	Hidden         bool              `json:"hidden"`
+	ReadOperations []string          `json:"read_operations"`
+	MainCommand    *MainCommand      `json:"main"`
+	Who            string            `json:"who"`
+	See            string            `json:"see"`
 }
 
-// FormerAlias: the French word `From` stands for the French choice `To`.
 type FormerAlias struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
 
-// Topic: a help topic that is not a command (`odea help rendering`); the
-// list of `odea help` announces it. `former` holds its French name, which stays
-// accepted.
 type Topic struct {
 	French  string   `json:"former"`
 	Name    string   `json:"name"`
@@ -136,14 +96,11 @@ type Topic struct {
 	Lines   []string `json:"lines"`
 }
 
-// MainCommand: the rank (1, 2, …) and the options the short form keeps
-// besides the required ones (`ShortSynopsis`).
 type MainCommand struct {
 	Rank int      `json:"rank"`
 	Keep []string `json:"keep"`
 }
 
-// Limits taken from the local protocol.
 type Limits struct {
 	MaxText    int     `json:"max_text"`
 	MaxRequest int     `json:"max_request"`
@@ -151,25 +108,22 @@ type Limits struct {
 	DelayS     float64 `json:"delay_s"`
 }
 
-// Texts of the general help (the three header lines).
 type Texts struct {
 	Heading       string `json:"heading"`
 	StandardInput string `json:"standard_input"`
 	Common        string `json:"common"`
 }
 
-// Grammar is the whole table.
 type Grammar struct {
-	Format   int            `json:"format"`
-	Protocol int            `json:"protocol"`
-	Limits   Limits         `json:"limits"`
-	Codes    map[string]int `json:"codes"`
-	Hints    []string       `json:"hints"`
-	Texts    Texts          `json:"texts"`
-	Topics   []Topic        `json:"topics"`
-	Global   []Opt          `json:"global"`
-	Commands []Command      `json:"commands"`
-	// Constants: `read_default`, `read_next`.
+	Format    int            `json:"format"`
+	Protocol  int            `json:"protocol"`
+	Limits    Limits         `json:"limits"`
+	Codes     map[string]int `json:"codes"`
+	Hints     []string       `json:"hints"`
+	Texts     Texts          `json:"texts"`
+	Topics    []Topic        `json:"topics"`
+	Global    []Opt          `json:"global"`
+	Commands  []Command      `json:"commands"`
 	Constants map[string]int `json:"constants"`
 
 	byName   map[string]*Command
@@ -177,10 +131,8 @@ type Grammar struct {
 	families []string
 }
 
-// KnownFormat is the version of the JSON format this binary can read.
 const KnownFormat = 1
 
-// family is the shape of a file of commands.
 type family struct {
 	Commands []Command `json:"commands"`
 }
@@ -327,8 +279,6 @@ func Embedded() (*Grammar, error) {
 	return fallback, errDeft
 }
 
-// Constant: a constant of the grammar, otherwise its default value
-// (`read_default` = 10, `read_next` = 50).
 func (g *Grammar) Constant(name string) int {
 	if v, ok := g.Constants[name]; ok {
 		return v
@@ -408,8 +358,6 @@ func (c *Command) Method() string {
 	return string(b)
 }
 
-// last is the flag printed by the help and the usage messages: the English
-// one.
 func (o *Opt) last() string { return o.Flags[len(o.Flags)-1] }
 
 func (o *Opt) valueOrName() string {
@@ -421,7 +369,7 @@ func (o *Opt) valueOrName() string {
 
 type UsageError struct {
 	Reason  string
-	Command string // "": general help
+	Command string
 	// Code and Name are what the usage totals keep of the refusal. Name is the
 	// option or argument as the grammar declares it, never a typed word. Code
 	// "": no reason of the closed list fits (a length, a count).

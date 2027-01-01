@@ -141,7 +141,6 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 		t.Fatalf("upsert installation: %v", err)
 	}
 
-	// 1. Outgoing RequestHandoff emits rich line_request + memory_aid_lines.
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
 	h, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{
 		DelayMinutes: 5,
@@ -177,7 +176,7 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 		t.Fatalf("fresh pinned document reported as stale: %q", bcs)
 	}
 
-	// 2. DepositHandoffNote without continuity headings succeeds (non-blocking) and builds enriched instruction.
+	// Missing continuity headings must not block the deposit.
 	noteWithoutHeadings := "## In progress\nFinishing parity tests."
 	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: userID, AgentID: agentAID, SessionID: sessAID, AgentName: "a", MachineName: "m"}
 	updatedH, launchAct, err := handoffSvc.DepositHandoffNote(ctx, sessActor, sessAID, noteWithoutHeadings)
@@ -322,13 +321,12 @@ func TestHandoffLevelArbitrationAndCrossToolPurgePostgres(t *testing.T) {
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
 
-	// Invalid --level must return 422.
 	if _, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{Level: "nonexistent"}); err == nil {
 		t.Fatal("expected 422 error for invalid --level")
 	}
 
-	// RequestHandoff with --level basic must arbitrate to google/gemini (lower pressure)
-	// and purge claude-code's incompatible worktree isolation and "max" reasoning!
+	// Level basic arbitrates to google/gemini (lower pressure), so claude-code's
+	// worktree isolation and "max" reasoning are incompatible and must be purged.
 	h, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{
 		Level:       "basic",
 		HandoffNote: "Emergency credit rescue fallback.",
@@ -446,7 +444,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("insert breadcrumb: %v", err)
 	}
 
-	// Announcement + take for sessAID.
 	var annMsgID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
@@ -470,7 +467,7 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("insert announcement_take: %v", err)
 	}
 
-	// 1. Test check_rattachement guard: mismatched agent without tool change abandons handoff!
+	// A successor under another agent with no tool change abandons the handoff.
 	due := now.Add(10 * time.Minute)
 	hBad, err := orchRepo.CreateHandoff(ctx, domain.Handoff{
 		SessionID:       sessAID,
@@ -511,7 +508,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("hBad state = %q, want abandoned", hBadAfter.State)
 	}
 
-	// 2. Test full transfer + mid-turn gentle end + FinishHandoffIfIdle + retour/muette + 30m AFTER_RETURN guard.
 	succSess, err := sessRepo.CreateSession(ctx, domain.Session{
 		AgentID:    agentAID,
 		Code:       "s" + suffix[:4],
@@ -586,7 +582,7 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("expected deferred gentle end, got end_mode=%q wait_ends_at=%v", hPending.EndMode, hPending.WaitEndsAt)
 	}
 
-	// FinishHandoffIfIdle while still in-turn within 5m returns false.
+	// Still in turn within 5m: the handoff is not finished.
 	finished, err := handoffSvc.FinishHandoffIfIdle(ctx, sessAID)
 	if err != nil || finished {
 		t.Fatalf("FinishHandoffIfIdle while in-turn = (%v, %v), want (false, nil)", finished, err)
@@ -613,7 +609,6 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("expected 1 silent handoff (%d), got %+v err=%v", hGood.ID, silentList, err)
 	}
 
-	// Successor posts its return message -> status becomes "returned" and 30m AFTER_RETURN guard blocks auto-handoff!
 	retTime := now.Add(13 * time.Minute)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
@@ -626,12 +621,11 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 	if err != nil || retSt == nil || retSt.State != domain.HandoffReturnReturned {
 		t.Fatalf("expected returned status after message, got %+v err=%v", retSt, err)
 	}
-	// Auto-handoff at +10m after return must be blocked by 30m AFTER_RETURN guard!
+	// The 30m after-return guard blocks an automatic handoff.
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
 	if _, err := handoffSvc.RequestHandoff(ctx, opActor, succSess.ID, handoffapp.RequestHandoffInput{TriggerKind: "auto"}); err == nil {
 		t.Fatal("expected auto-handoff to be blocked during 30m AFTER_RETURN cooldown")
 	}
-	// At +31m after return, cooldown has expired and auto-handoff is allowed!
 	clk.now = retTime.Add(31 * time.Minute)
 	if active, _ := handoffSvc.IsHandoffReturnCooldownActive(ctx, succSess.ID); active {
 		t.Fatal("expected AFTER_RETURN cooldown to expire after 30m")
@@ -819,20 +813,16 @@ func TestInterAgentHandoffTransfersThreadRightsPostgres(t *testing.T) {
 		}
 	}
 
-	// 1. Agent-level creator & mandate (NULL session pointers), predecessor leaves completely.
 	tNullSess := insertThread("null-sess", agentAID, nil, "fixed", &agentAID, nil)
 	addPart(tNullSess, agentAID, &sessAID, "member")
 
-	// 2. Stale session pointers on predecessor agent, predecessor leaves completely.
 	tStaleSess := insertThread("stale-sess", agentAID, &staleSess.ID, "floating", &agentAID, &staleSess.ID)
 	addPart(tStaleSess, agentAID, &sessAID, "member")
 
-	// 3. Another session of predecessor agent still participates and owns creator & mandate.
 	tSiblingStillIn := insertThread("sibling-still-in", agentAID, &siblingSess.ID, "fixed", &agentAID, &siblingSess.ID)
 	addPart(tSiblingStillIn, agentAID, &siblingSess.ID, "creator")
 	addPart(tSiblingStillIn, agentAID, &sessAID, "member")
 
-	// 4. Third-party owner & mandate holder.
 	tOtherOwner := insertThread("other-owner", humanAgentID, nil, "floating", &humanAgentID, nil)
 	addPart(tOtherOwner, humanAgentID, nil, "creator")
 	addPart(tOtherOwner, agentAID, &sessAID, "member")

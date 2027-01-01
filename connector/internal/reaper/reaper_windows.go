@@ -1,8 +1,6 @@
 package reaper
 
-// Windows: no zombies (a finished process only keeps its handle, closed by
-// Go's garbage collector), and the update restarts with a new process, not
-// with exec: nothing to reap.
+// Windows has no zombies: a finished process only keeps its handle, and the update starts a new process, not exec.
 func children() []int { return nil }
 
 func waitNonBlocking(int) bool { return true }

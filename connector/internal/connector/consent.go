@@ -1,6 +1,3 @@
-// The launch consent of a tool (contract.AsksLaunchConsent): declared with the
-// installation, checked again before each launch, recorded on the owner's
-// action.
 package connector
 
 import (
@@ -11,8 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// launchConsent: what a launch of tool `name` in `folder` would find; nil when
-// there is nothing to ask for or it cannot be told.
 func (c *Connector) launchConsent(name, folder string) *apiv3.LaunchConsent {
 	asks, ok := c.tool(name).(contract.AsksLaunchConsent)
 	if !ok {
@@ -21,8 +16,6 @@ func (c *Connector) launchConsent(name, folder string) *apiv3.LaunchConsent {
 	return asks.LaunchConsent(c.LaunchPermission(name), c.toolConf(name).Env, folder)
 }
 
-// installationConsent: the consent declared for an installation, only for a
-// tool that could otherwise be launched here.
 func (c *Connector) installationConsent(name string) *apiv3.LaunchConsent {
 	launches, ok := c.tool(name).(contract.Launches)
 	if !ok {

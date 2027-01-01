@@ -31,7 +31,6 @@ func optSynopsis(o *Opt) string {
 	return "[" + s + "]"
 }
 
-// Synopsis: `odea write <thread> [--reply <m>] [--summary <line>] + text`.
 func (c *Command) Synopsis() string {
 	parts := []string{"odea", c.Name}
 	for i := range c.Args {
@@ -52,9 +51,6 @@ func (c *Command) Synopsis() string {
 	return strings.Join(parts, " ")
 }
 
-// ShortSynopsis: the short form (welcome sheet, "Getting started:"), its
-// arguments, its required options and those of its `MainCommand`; for
-// example `odea ask <thread> [--to <address>…] + text`.
 func (c *Command) ShortSynopsis() string {
 	keep := map[string]bool{}
 	if c.MainCommand != nil {
@@ -88,8 +84,8 @@ const (
 	TopicsLabel    = "Topics:"
 )
 
-// Help: the list of commands (empty name), or the detail of a command. The
-// text ends with a line break, like `agora_commandes.aide()`.
+// The text ends with a line break, like `agora_commandes.aide()`: the output
+// stays byte-compatible with it.
 func (g *Grammar) Help(name string) (string, error) {
 	if su := g.topic(name); su != nil {
 		lines := []string{"odea help " + su.Name + " — " + su.Summary + "."}

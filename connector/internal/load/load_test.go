@@ -97,7 +97,7 @@ func TestSuspendedNVIDIA(t *testing.T) {
 	}
 	for _, other := range []fstest.MapFS{
 		card("0x10de", "0x030000", "active"),
-		card("0x10de", "0x040300", "suspended"), // the audio function of a card
+		card("0x10de", "0x040300", "suspended"),
 		card("0x8086", "0x030000", "suspended"),
 	} {
 		if suspendedNVIDIA(other) {
@@ -122,8 +122,6 @@ func (f *fakeReader) GPUs(context.Context) ([]contract.GPUCounter, error) {
 	return []contract.GPUCounter{{Index: 0, Name: "Card"}}, nil
 }
 
-// run ticks every 10 s from 12:00:00; busy gives the busy share of each
-// interval, on 100 ticks.
 func run(s *Sampler, f *fakeReader, from time.Time, busy ...uint64) []apiv3.MachineLoadMinute {
 	out := s.Tick(context.Background(), from)
 	for i, b := range busy {
@@ -149,7 +147,7 @@ func TestSamplerFoldsAMinute(t *testing.T) {
 	if *m.MemoryUsedBytes != 50 || *m.MemoryTotalBytes != 100 || len(m.GPUs) != 1 {
 		t.Errorf("memory and cards: %+v", m)
 	}
-	if f.gpus != 2 { // once in 12:00, once in 12:01
+	if f.gpus != 2 {
 		t.Errorf("cards read %d times", f.gpus)
 	}
 }
@@ -193,7 +191,7 @@ func TestSamplerLogsAFailingSourceOnce(t *testing.T) {
 
 type shrinkingReader struct {
 	fakeReader
-	memory []int64 // total of each read, used being the same
+	memory []int64
 }
 
 func (r *shrinkingReader) Memory() (contract.MemoryCounters, error) {

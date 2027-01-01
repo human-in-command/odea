@@ -139,8 +139,6 @@ func requireRefusal(t *testing.T, err error, status int, code apiv3.RefusalCode)
 	}
 }
 
-// A refused call leaves no trace in the refresh debounce either: the next
-// accepted call refreshes the session at once.
 func TestRefusedPresentationDoesNotDelayTheNextRefresh(t *testing.T) {
 	t.Parallel()
 	own := testSecret(t, 1)

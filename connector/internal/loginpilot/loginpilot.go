@@ -1,13 +1,6 @@
-// Package loginpilote: the login of a tool that shows an address and then
-// polls its server until the end (ZCode, Cursor; "nothing to copy back").
-// The connector runs the tool's login command on the machine, extracts the
-// link from it (https, on a host of the tool), returns it to Odea, then
-// waits for the command to exit; the adapter concludes by reading its state
-// again. Nothing else from the output leaves the machine (it can carry the
-// account's e-mail address, paths): neither log nor server.
-//
-// Only one login at a time per tool (Guard); the command is killed at the
-// deadline or on abort, and waited for: no orphan.
+// Package loginpilot runs a tool's login command and returns the https link it prints (on an allowed host), then waits for the command to exit.
+// Nothing else from the output leaves the machine: it may carry the account's e-mail address or paths, so neither log nor server gets it.
+// One login at a time per tool (Guard); the command is killed at the deadline or on abort, and waited for: no orphan.
 package loginpilot
 
 import (
@@ -28,8 +21,7 @@ var (
 	reANSI = regexp.MustCompile(`\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07]*\x07`)
 )
 
-// HostAllowed: `h` is one of the hosts, or a subdomain on a dot boundary
-// ("z.ai", "zcode.z.ai"; never "faux-z.ai").
+// Only a host or a subdomain on a dot boundary is allowed: never `faux-z.ai` for `z.ai`.
 func HostAllowed(h string, hosts []string) bool {
 	h = strings.ToLower(strings.TrimSuffix(h, "."))
 	for _, a := range hosts {
@@ -40,8 +32,6 @@ func HostAllowed(h string, hosts []string) bool {
 	return false
 }
 
-// Link: the first link of the output that is https, without credentials, on
-// an allowed host; "" if it is not there (yet).
 func Link(output string, hosts []string) string {
 	for _, u := range reURL.FindAllString(reANSI.ReplaceAllString(output, ""), -1) {
 		p, err := url.Parse(u)
@@ -53,7 +43,6 @@ func Link(output string, hosts []string) string {
 	return ""
 }
 
-// Guard: one login at a time.
 type Guard struct {
 	mu     sync.Mutex
 	active bool
@@ -75,17 +64,14 @@ func (g *Guard) release() {
 	g.mu.Unlock()
 }
 
-// Spec: the login command of a tool.
 type Spec struct {
-	Name        string   // "zcode login", for errors
-	Argv        []string // the command
-	Env         []string // nil: the connector's environment
-	Hosts       []string // the allowed hosts of the link
+	Name        string
+	Argv        []string
+	Env         []string
+	Hosts       []string
 	LinkTimeout time.Duration
-	Timeout     time.Duration // beyond this, the command is killed
-	// Conclude: the outcome, from the output kept on the machine and the
-	// success of the command (code 0). Called once, except on abort and
-	// timeout. The message is a sentence from the adapter, never the output.
+	Timeout     time.Duration
+	// The message is a sentence from the adapter, never the output: the output may carry the account's e-mail address.
 	Conclude func(output string, succeeded bool) contract.LoginOutcome
 }
 
@@ -116,19 +102,15 @@ type login struct {
 	link    string
 	end     chan contract.LoginOutcome
 	exited  chan struct{}
-	err     error // the result of cmd.Wait, read after sorti
+	err     error
 	mu      sync.Mutex
 	abandon bool
 }
 
-// pipeWait: after the command exits (or dies), the maximum wait for its
-// pipes to close (cmd.WaitDelay).
 var pipeWait = 5 * time.Second
 
-// ErrBusy: a login of this tool is already running on the machine.
 var ErrBusy = errors.New("a login is already in progress on this machine")
 
-// Start: starts the command and returns as soon as the link is known.
 func Start(g *Guard, s Spec) (contract.Login, error) {
 	if !g.take() {
 		return nil, ErrBusy
@@ -137,8 +119,7 @@ func Start(g *Guard, s Spec) (contract.Login, error) {
 	cmd.Env = s.Env
 	output := &boundedOutput{}
 	cmd.Stdout, cmd.Stderr = output, output
-	// A grandchild that keeps the output open (Windows launcher, browser
-	// opener) must not block Wait, and so neither tuer() nor the guard.
+	// A grandchild that keeps the output open (Windows launcher, browser opener) would block Wait, and with it the guard.
 	cmd.WaitDelay = pipeWait
 	if err := cmd.Start(); err != nil {
 		g.release()
@@ -172,10 +153,8 @@ func (l *login) UserCode() string                     { return "" }
 func (l *login) AwaitsCode() bool                     { return false }
 func (l *login) Finish() <-chan contract.LoginOutcome { return l.end }
 
-// Paste: nothing to copy back for these tools.
 func (l *login) Paste(string) error { return errors.New("this tool does not expect a code") }
 
-// Abandon: contrat.Login.
 func (l *login) Abandon() {
 	l.mu.Lock()
 	l.abandon = true
@@ -183,7 +162,6 @@ func (l *login) Abandon() {
 	l.kill()
 }
 
-// kill: stops the command and waits for it.
 func (l *login) kill() {
 	if l.cmd.Process != nil {
 		_ = l.cmd.Process.Kill()
@@ -209,9 +187,7 @@ func (l *login) follow() {
 	l.end <- l.spec.Conclude(l.output.String(), l.err == nil)
 }
 
-// OutputTail (pure): the last line the command printed, for the error that
-// reports its exit (": <line>"), "" when it printed nothing. Kept short, and
-// never a link: an exit without a link is what is being reported.
+// Kept short, and never a link: the tail is what reports an exit without one.
 func OutputTail(out string) string {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {

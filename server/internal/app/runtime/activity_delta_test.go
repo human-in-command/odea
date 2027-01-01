@@ -11,7 +11,6 @@ func intPtr(v int) *int       { return &v }
 func int64Ptr(v int64) *int64 { return &v }
 
 func TestComputeTokenDelta(t *testing.T) {
-	// First send credits full cumulative snapshot.
 	first := computeTokenDelta(nil, domain.SessionTokenBaseline{
 		Input:      1000,
 		Output:     200,
@@ -29,7 +28,6 @@ func TestComputeTokenDelta(t *testing.T) {
 		t.Fatalf("expected requests delta 4, got %+v", first.Requests)
 	}
 
-	// Incremental send computes exact difference.
 	prev := &domain.SessionTokenBaseline{
 		Input:      1000,
 		Output:     200,
@@ -54,7 +52,6 @@ func TestComputeTokenDelta(t *testing.T) {
 		t.Fatalf("expected requests delta 2, got %+v", inc.Requests)
 	}
 
-	// Unreported counters stay nil rather than turning into zero.
 	unrep := computeTokenDelta(nil, domain.SessionTokenBaseline{
 		Input:     500,
 		Output:    100,
@@ -64,7 +61,6 @@ func TestComputeTokenDelta(t *testing.T) {
 		t.Fatalf("expected nil CacheWrite and Requests for unreported send, got %+v", unrep)
 	}
 
-	// Counter going backwards resets baseline without crediting anything.
 	reset := computeTokenDelta(prev, domain.SessionTokenBaseline{
 		Input:      900,
 		Output:     200,
@@ -76,7 +72,6 @@ func TestComputeTokenDelta(t *testing.T) {
 		t.Fatalf("expected nil delta on counter decrease, got %+v", reset)
 	}
 
-	// CacheWrite going backwards resets baseline without crediting anything.
 	cwReset := computeTokenDelta(prev, domain.SessionTokenBaseline{
 		Input:      1000,
 		Output:     200,
@@ -88,7 +83,6 @@ func TestComputeTokenDelta(t *testing.T) {
 		t.Fatalf("expected nil delta on cache_write decrease, got %+v", cwReset)
 	}
 
-	// Requests going backwards also resets baseline.
 	reqReset := computeTokenDelta(prev, domain.SessionTokenBaseline{
 		Input:      1000,
 		Output:     200,
@@ -104,12 +98,10 @@ func TestComputeTokenDelta(t *testing.T) {
 func TestDistributeWorkingSeconds(t *testing.T) {
 	base := time.Date(2026, 12, 2, 15, 0, 40, 0, time.UTC)
 
-	// Non-working previous state credits nothing.
 	if got := distributeWorkingSeconds("idle", &base, base.Add(30*time.Second)); len(got) != 0 {
 		t.Fatalf("expected empty map for idle state, got %v", got)
 	}
 
-	// Working state splits across minute boundary (20s in 15:00, 30s in 15:01).
 	now := base.Add(50 * time.Second)
 	got := distributeWorkingSeconds("working", &base, now)
 	m0 := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
@@ -118,7 +110,6 @@ func TestDistributeWorkingSeconds(t *testing.T) {
 		t.Fatalf("expected {15:00: 20, 15:01: 30}, got %v", got)
 	}
 
-	// Elapsed longer than activityWorkMaxDuration (150s) is capped at 150s.
 	capped := distributeWorkingSeconds("working", &base, base.Add(10*time.Minute))
 	total := 0
 	for _, s := range capped {
@@ -133,7 +124,6 @@ func TestBuildActivityMinuteRecords(t *testing.T) {
 	m0 := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
 	m1 := time.Date(2026, 12, 2, 15, 1, 0, 0, time.UTC)
 
-	// All zero inputs produce no records.
 	if recs := buildActivityMinuteRecords(42, m1, nil, &domain.SessionTokenBaseline{}, "high"); len(recs) != 0 {
 		t.Fatalf("expected empty records for zero delta, got %+v", recs)
 	}
@@ -171,7 +161,6 @@ func TestBuildActivityMinuteRecords(t *testing.T) {
 		t.Fatalf("expected non-nil zero CacheWriteTokens and Requests, got %+v", measuredZeroRecs)
 	}
 
-	// CacheWrite5m, CacheWrite1h, and PromptTokensPerCall propagate into ActivityMinuteRecord.
 	recsSplit := buildActivityMinuteRecords(
 		42,
 		m1,
@@ -194,7 +183,6 @@ func TestBuildActivityMinuteRecords(t *testing.T) {
 }
 
 func TestComputeTokenDeltaSplitCacheAndPromptPerCall(t *testing.T) {
-	// First send: 2 calls averaging 40k prompt tokens, 5m=100, 1h=200.
 	first := computeTokenDelta(nil, domain.SessionTokenBaseline{
 		Input:               10_000,
 		CacheRead:           70_000,
@@ -211,7 +199,6 @@ func TestComputeTokenDeltaSplitCacheAndPromptPerCall(t *testing.T) {
 		t.Fatalf("unexpected first split delta: %+v", first)
 	}
 
-	// Second send: 2 more calls at 120k each -> cumulative 4 calls averaging 80k.
 	// Weighted delta must recover (80k*4 - 40k*2) / 2 = 120k for this minute.
 	prev := &domain.SessionTokenBaseline{
 		Input:               10_000,
@@ -238,7 +225,6 @@ func TestComputeTokenDeltaSplitCacheAndPromptPerCall(t *testing.T) {
 		t.Fatalf("unexpected incremental split delta: %+v", inc)
 	}
 
-	// No new requests -> PromptTokensPerCall stays nil for the zero-request tick.
 	noReq := computeTokenDelta(prev, domain.SessionTokenBaseline{
 		Input:               10_000,
 		CacheRead:           70_000,
@@ -252,7 +238,6 @@ func TestComputeTokenDeltaSplitCacheAndPromptPerCall(t *testing.T) {
 		t.Fatalf("expected nil PromptTokensPerCall when delta requests == 0, got %+v", noReq)
 	}
 
-	// Decreasing CacheWrite5m or CacheWrite1h resets baseline (returns nil).
 	if got := computeTokenDelta(prev, domain.SessionTokenBaseline{
 		Input: 10_000, CacheRead: 70_000, CacheWrite: int64Ptr(300),
 		CacheWrite5m: int64Ptr(50), CacheWrite1h: int64Ptr(200), Requests: intPtr(2),
@@ -268,8 +253,6 @@ func TestComputeTokenDeltaSplitCacheAndPromptPerCall(t *testing.T) {
 }
 
 func TestComputeTokenDeltaExactPromptTokens(t *testing.T) {
-	// Fresh session with exact cumulative PromptTokens: delta == curr.PromptTokens
-	// and PromptTokensPerCall derives from exact sum.
 	first := computeTokenDelta(nil, domain.SessionTokenBaseline{
 		Input:               10_000,
 		CacheRead:           70_000,
@@ -321,14 +304,12 @@ func TestComputeTokenDeltaExactPromptTokens(t *testing.T) {
 		t.Fatalf("mid-session transition = %+v, want nil PromptTokens and mean fallback 130000", transition)
 	}
 
-	// Decreasing PromptTokens resets baseline without crediting anything.
 	if dec := computeTokenDelta(prev, domain.SessionTokenBaseline{
 		Input: 100_000, CacheRead: 9_900_000, PromptTokens: int64Ptr(9_999_999), Requests: intPtr(100),
 	}); dec != nil {
 		t.Fatalf("expected nil delta on PromptTokens decrease, got %+v", dec)
 	}
 
-	// buildActivityMinuteRecords propagates exact PromptTokens.
 	recs := buildActivityMinuteRecords(42, time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC), nil, inc, "high")
 	if len(recs) != 1 || recs[0].PromptTokens == nil || *recs[0].PromptTokens != 200_001 {
 		t.Fatalf("buildActivityMinuteRecords PromptTokens = %+v, want 200001", recs)

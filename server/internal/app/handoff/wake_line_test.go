@@ -11,8 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ListHibernatedHandoffIDsForSessionLine fails like the thread list does when
-// the store is down, and lists nothing once the thread is closed.
 func (r *failingList) ListHibernatedHandoffIDsForSessionLine(ctx context.Context, threadID, sessionID int64) ([]int64, error) {
 	if r.down {
 		return nil, domain.ReadFailed(errStoreDown)

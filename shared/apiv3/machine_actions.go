@@ -6,17 +6,10 @@ import (
 	"strings"
 )
 
-// The actions a server queues for a machine, and their parameters. The server
-// stores the JSON of one of these structs and the connector decodes the same
-// struct, so a name is spelled once.
-//
-// Fields are in alphabetical order of their JSON names, the order the stored
-// parameters have always been written in. A pointer field is absent when nil and
-// written when it points to an empty value: queries test presence
-// (`parameters ? 'machine_id'`).
+// Server and connector share these structs: a name is spelled once.
+// Keep fields in alphabetical JSON order, as stored parameters always were.
+// A nil pointer is absent; a pointer to an empty value is written: queries test presence.
 
-// The actions a connector claims and executes; ActionLaunchConsentGive has its
-// own file.
 const (
 	ActionSessionSpawn     = "odea/host.session.spawn"
 	ActionSessionTerminate = "odea/session.terminate"
@@ -25,9 +18,7 @@ const (
 	ActionHostToolUpdate   = "odea/host.tool.update"
 )
 
-// MachineActionTypes is the closed list of the actions a server queues for a
-// machine. A connector that meets another type answers that it does not support
-// it.
+// A connector that meets another type answers that it does not support it.
 func MachineActionTypes() []string {
 	return []string{
 		ActionSessionSpawn,
@@ -41,8 +32,6 @@ func MachineActionTypes() []string {
 	}
 }
 
-// The parameter names a query reads in `actions.parameters`. Each is a JSON name
-// of one of the structs below.
 const (
 	ParamBrief            = "brief"
 	ParamBriefMessageID   = "brief_message_id"
@@ -188,10 +177,8 @@ type ConsentParameters struct {
 	Tool      string `json:"tool"`
 }
 
-// DecodeActionParameters reads stored parameters field by field: a field of
-// another type is left empty and the others are kept, so an action queued by
-// another version is still executed. It returns the values as received, for a
-// message that quotes one.
+// Reads field by field: a field of another type stays empty and the others are kept,
+// so an action queued by another version still runs.
 func DecodeActionParameters[T any](raw []byte) (T, map[string]json.RawMessage) {
 	var out T
 	var values map[string]json.RawMessage

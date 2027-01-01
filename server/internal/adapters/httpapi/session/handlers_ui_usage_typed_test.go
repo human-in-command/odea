@@ -66,7 +66,6 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		t.Fatalf("measured_since = %s, want null", got)
 	}
 
-	// Filled response: nullable semantics and the exact 42 session keys.
 	tier := domain.BillingTierPaid
 	share := 12.5
 	acc := int64(3)

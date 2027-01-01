@@ -1,7 +1,5 @@
 package messaging
 
-// Thread authorization: actor resolution and authorized thread loading.
-
 import (
 	"context"
 	"errors"
@@ -47,11 +45,8 @@ func isHumanAgentType(agentType string) bool {
 	return domain.IsHumanAgentType(agentType)
 }
 
-// CanReadThread reports whether actor may read threadID under the exact
-// authorization rule of Service (participant or free-access thread in
-// scope for sessions; visible personal/team membership for operators). Access
-// refusals return (false, nil); unexpected storage errors are propagated so
-// callers fail closed.
+// CanReadThread applies the thread read authorization. An access refusal is (false, nil); a
+// storage error is returned, so callers fail closed.
 func (s *Service) CanReadThread(ctx context.Context, actor domain.Actor, threadID int64) (bool, error) {
 	_, _, err := s.loadAuthorizedThreadWithJoin(ctx, actor, threadID, false, true)
 	if err == nil {
@@ -67,19 +62,15 @@ func (s *Service) CanReadThread(ctx context.Context, actor domain.Actor, threadI
 	return false, err
 }
 
-// AuthorizeThreadRead returns the refusal GetThread would give actor for
-// threadID, without loading the thread's detail. Nil means the thread is readable.
+// AuthorizeThreadRead returns the refusal GetThread would give actor, without loading the
+// thread's detail. Nil means readable.
 func (s *Service) AuthorizeThreadRead(ctx context.Context, actor domain.Actor, threadID int64) error {
 	_, _, err := s.loadAuthorizedThread(ctx, actor, threadID, false)
 	return err
 }
 
-// ThreadReadAccess reports how far actor may read threadID, under the same
-// rule as the thread reads: participant, from its reading point; free, for a
-// session not in the thread that may join it by itself; none otherwise. An
-// operator who sees the thread reads it whole. Machine and gateway actors get
-// none. A refusal is none with a nil error; an unexpected storage error is
-// returned, so callers fail closed.
+// ThreadReadAccess: a refusal is no access with a nil error; a storage error is returned, so
+// callers fail closed. Machine and gateway actors get none.
 func (s *Service) ThreadReadAccess(ctx context.Context, actor domain.Actor, threadID int64) (domain.ThreadReadAccess, error) {
 	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
 		return domain.NoThreadReadAccess(), nil
@@ -117,7 +108,6 @@ func (s *Service) loadAuthorizedThreadWithJoin(ctx context.Context, actor domain
 	if err != nil {
 		return domain.Thread{}, nil, err
 	}
-	// Gateway actors are strictly scoped to their bound thread.
 	if actor.Kind == domain.ActorGateway {
 		if actor.GatewayThreadID != th.ID {
 			return domain.Thread{}, nil, domain.Forbidden(
@@ -128,11 +118,8 @@ func (s *Service) loadAuthorizedThreadWithJoin(ctx context.Context, actor domain
 		}
 		return th, nil, nil
 	}
-	// Multi-org / multi-tenant scope enforcement.
-	// Personal threads are strictly private to their owner.
-	// Team threads with team_visibility='participants' are strictly hidden from
-	// non-participating team members and non-participating liaisons (404 no enumeration).
-	// Rule 12 grants owners visibility only for admitted participations.
+	// Personal threads are private to their owner; participants-only team threads are hidden from
+	// non-participants, liaisons included (404, no enumeration). Rule 12: owners see only admitted participations.
 	notFoundErr := func() error { return threadNotFound(threadID) }
 	if actor.Kind == domain.ActorSession {
 		part, err := s.authorizeSessionThread(ctx, actor, th, allowFreeJoin, notFoundErr)
@@ -161,7 +148,6 @@ func (s *Service) loadThreadForParticipantChange(ctx context.Context, actor doma
 	return thread, nil
 }
 
-// loadThreadForAuthorization loads a thread, mapping a missing thread to a refusal.
 func (s *Service) loadThreadForAuthorization(ctx context.Context, threadID int64) (domain.Thread, error) {
 	th, err := s.stores.ThreadQueries.GetThread(ctx, threadID)
 	if err != nil {
@@ -177,8 +163,6 @@ func (s *Service) loadThreadForAuthorization(ctx context.Context, threadID int64
 	return th, nil
 }
 
-// authorizeSessionThread admits a session actor to a thread and returns its
-// participation when present.
 func (s *Service) authorizeSessionThread(ctx context.Context, actor domain.Actor, th domain.Thread, allowFreeJoin bool, notFoundErr func() error) (*domain.ThreadParticipant, error) {
 	admitted, err := s.sessionThreadAdmitted(ctx, actor, th)
 	if err != nil {
@@ -190,7 +174,6 @@ func (s *Service) authorizeSessionThread(ctx context.Context, actor domain.Actor
 	return s.findSessionThreadParticipant(ctx, actor, th, allowFreeJoin)
 }
 
-// sessionThreadAdmitted reports whether a session actor is admitted to a thread.
 func (s *Service) sessionThreadAdmitted(ctx context.Context, actor domain.Actor, th domain.Thread) (bool, error) {
 	switch th.Scope {
 	case domain.ThreadScopePersonal:
@@ -215,8 +198,6 @@ func (s *Service) sessionThreadAdmitted(ctx context.Context, actor domain.Actor,
 	}
 }
 
-// findSessionThreadParticipant finds the session's participation, enforcing
-// participants-visibility and free-join access for non-participants.
 func (s *Service) findSessionThreadParticipant(ctx context.Context, actor domain.Actor, th domain.Thread, allowFreeJoin bool) (*domain.ThreadParticipant, error) {
 	var part *domain.ThreadParticipant
 	if actor.AgentID > 0 {
@@ -236,7 +217,6 @@ func (s *Service) findSessionThreadParticipant(ctx context.Context, actor domain
 	return part, nil
 }
 
-// authorizeOperatorThread admits a non-session actor to a thread.
 func (s *Service) authorizeOperatorThread(ctx context.Context, actor domain.Actor, th domain.Thread, requireWrite bool, notFoundErr func() error) error {
 	sees, err := s.operatorSeesThread(ctx, actor, th)
 	if err != nil {
@@ -315,7 +295,6 @@ func (s *Service) resolveActorIdentity(ctx context.Context, actor domain.Actor, 
 		sid := actor.SessionID
 		handle := actor.Handle()
 		if handle == "" {
-			// A nameless session actor writes under the agent's own handle.
 			read, err := s.stores.AgentIdentity.GetAgentHandle(ctx, actor.AgentID)
 			if err != nil && !errors.Is(err, domain.ErrNotFound) {
 				return resolvedActorIdentity{}, err

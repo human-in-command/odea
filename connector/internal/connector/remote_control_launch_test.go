@@ -1,8 +1,5 @@
 package connector
 
-// Remote Control is no longer the default of a spawn; the machine has to ask
-// for it (`remote_control` true in its configuration).
-
 import (
 	"os"
 	"path/filepath"

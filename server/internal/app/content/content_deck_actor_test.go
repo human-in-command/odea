@@ -30,7 +30,6 @@ func (f *deckActorFake) AppendThreadSystemMessage(_ context.Context, _ domain.Th
 	return 9, nil
 }
 
-// A new document event carries its author under the typed English key only.
 func TestOperatorDocumentEventHasNoFrenchKey(t *testing.T) {
 	fake := &deckActorFake{}
 	s := &Service{stores: Stores{Threads: fake, ThreadAgents: fake, ThreadMessages: fake}}

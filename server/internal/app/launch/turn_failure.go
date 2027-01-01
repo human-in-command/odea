@@ -15,8 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TurnFailureInput is a connector's report of a turn it could not run for one
-// of its sessions.
 type TurnFailureInput struct {
 	SessionKey string
 	Cause      string
@@ -33,10 +31,9 @@ type TurnFailureResult struct {
 	Wait bool // the session had worked: report again if its wake-ups fail too
 }
 
-// ReportTurnFailure says why a session does not answer. A failed first turn
-// fails the spawn, unless its session has already written in Odea: its threads
-// get the same line as a spawn that never started. A session that can no longer be woken is said once, in the open thread where
-// it was last needed, until it writes again.
+// A failed first turn fails the spawn (same thread line as one that never started) unless
+// its session already wrote. A session that can no longer be woken is said once, in the
+// open thread where it was last needed, until it writes again.
 type turnFailureTarget struct {
 	key       string
 	cause     string
@@ -134,8 +131,6 @@ func (s *Service) resolveTurnFailureTarget(ctx context.Context, actor domain.Act
 	return out, nil
 }
 
-// ReportTurnFailure persists the failure state and records any visible notification
-// or retry chain action.
 func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in TurnFailureInput) (TurnFailureResult, error) {
 	if err := s.accounts.RecordTurnCredential(ctx, actor, toolaccounts.TurnCredentialReport{
 		SessionKey: in.SessionKey, Fingerprint: in.CredentialFingerprint, Failure: cmp.Or(in.Kind, string(apiv3.TurnFailureOther)),
@@ -251,7 +246,6 @@ func (s *Service) applyTurnFailureInTx(
 	return event, retryAct, retryTermAct, err
 }
 
-// firstTurnFailureResult is the result of a spawn whose first turn failed.
 type firstTurnFailureResult struct {
 	Detail          string `json:"detail"`
 	FirstTurnFailed bool   `json:"first_turn_failed"`
@@ -444,8 +438,6 @@ func blockageCause(cause string, kind apiv3.TurnFailureKind) string {
 	return cause
 }
 
-// failureLine: the cause line plus, for a withdrawn model or a reached usage
-// limit, what to do.
 func failureLine(cause, tool, machine string, signIn bool, kind apiv3.TurnFailureKind) string {
 	line := domain.TurnFailureLine(cause, tool, machine, signIn)
 	if kind == apiv3.TurnFailureModelGone {

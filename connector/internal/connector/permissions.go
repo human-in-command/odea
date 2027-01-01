@@ -1,18 +1,8 @@
 package connector
 
-// The long "permission" command of the local socket. A tool's hook shim
-// (Claude Code: the PermissionRequest hook) passes there the permission the
-// tool is waiting for; the service declares it to Odea (`PUT
-// /api/v3/connector/permissions`), waits for the human's answer (`GET …/answer`, in
-// slices of 25 s) until the deadline, and returns it to the hook shim. It
-// never decides: without an answer from the human, it returns a response
-// without `decision`.
-//
-// Closings: the hook shim gone before the answer (killed by Claude Code
-// because the terminal answered) → `DELETE … reason=answered_elsewhere`; the
-// deadline → `reason=expired`. Turned off on the Odea side (403
-// `permission_answers_disabled`): the hook shim hands back control at once,
-// and the service does not ask again before a minute.
+// Long command of the local socket, for the hook shim's permission waits: declared to Odea, then the
+// answer is polled in slices of 25 s. It never decides: no answer means no `decision`. Odea turned off
+// (403 `permission_answers_disabled`): the shim gets control back at once, and no ask for a minute.
 
 import (
 	"encoding/json"
@@ -29,17 +19,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Settings of the wait.
 const (
-	PermissionDecided    = 25 * time.Second // Odea's long wait, at most
-	cutPermissionTTL     = time.Minute      // turned off: we do not ask again before
-	permissionRetry      = 2 * time.Second  // silent Odea: we retry until the deadline
+	PermissionDecided    = 25 * time.Second
+	cutPermissionTTL     = time.Minute
+	permissionRetry      = 2 * time.Second
 	permissionPUTTimeout = 15 * time.Second
-	// PermissionSignal: the name of the long command.
-	PermissionSignal = "permission"
+	PermissionSignal     = "permission"
 )
 
-// PermissionSignalPayload holds the signal fields passed by a hook shim for a permission wait.
 type PermissionSignalPayload struct {
 	RequestID      json.RawMessage `json:"request_id"`
 	Tool           json.RawMessage `json:"tool"`
@@ -52,7 +39,6 @@ type PermissionSignalPayload struct {
 	ExpiresOn      json.RawMessage `json:"expires_on"`
 }
 
-// PermissionRequest is the typed request payload received from local.Server.RawLongSlots.
 type PermissionRequest struct {
 	Signal *PermissionSignalPayload `json:"signal"`
 }
@@ -64,7 +50,6 @@ type PermissionAnswerFields struct {
 	State       any
 }
 
-// PermissionReply is the typed response returned to the local socket hook shim.
 type PermissionReply struct {
 	Protocol    int    `json:"v"`
 	Code        int    `json:"code"`
@@ -89,9 +74,7 @@ type permissionPutBody struct {
 	ExpiresOn      json.RawMessage `json:"expires_on"`
 }
 
-// Permissions: the state of the long "permission" command.
 type Permissions struct {
-	// Call: a call to Odea with the machine's token.
 	Call func(method, path string, body any, timeout time.Duration) (json.RawMessage, error)
 	// Identifier: the Odea session (number, agent type) of process `pid`
 	// (ancestry is authoritative, as for any `odea` command).
@@ -101,7 +84,7 @@ type Permissions struct {
 	Protocol   int
 
 	mu        sync.Mutex
-	truncated time.Time // until when Odea said the answer is turned off
+	truncated time.Time
 }
 
 func (p *Permissions) now() time.Time {
@@ -207,7 +190,6 @@ func rawOrNull(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// Long returns the long command handler for local.Server.RawLongSlots.
 func (p *Permissions) Long() local.RawLongCommand {
 	return func(raw []byte, pid int, aPID bool, c net.Conn) []byte {
 		var typed PermissionRequest
@@ -334,7 +316,7 @@ func (p *Permissions) waitForAnswer(did string, deadline time.Time, c net.Conn) 
 				if code, _ := refusalCode(r.err); code == 404 || code == 403 {
 					return nothing
 				}
-				select { // silent Odea: we retry, the hook shim is still waited for
+				select {
 				case <-partie:
 					remove("answered_elsewhere")
 					return nil

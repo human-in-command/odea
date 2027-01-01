@@ -1,9 +1,7 @@
 package config
 
-// config.json is written with English keys. Legacy French keys are accepted
-// on decode (with English winning when both are present). Unknown keys are
-// preserved in Extra, and an unmodified decoded config re-encodes to its
-// exact original bytes so rollbacks to older binaries never lose settings.
+// Legacy French keys are read (English wins); unknown keys are kept, and an unchanged config re-encodes to its exact bytes.
+// Rollbacks to older binaries then never lose a setting.
 
 import (
 	"bytes"
@@ -14,8 +12,6 @@ import (
 	"strings"
 )
 
-// DecodeConfig parses config.json bytes into a typed MachineConfig, translating
-// legacy French keys (with English winning) and preserving unknown fields.
 func DecodeConfig(data []byte) (*MachineConfig, error) {
 	raw, err := parseRawObject(data)
 	if err != nil {
@@ -32,10 +28,6 @@ func DecodeConfig(data []byte) (*MachineConfig, error) {
 	return cfg, nil
 }
 
-// EncodeConfig serializes cfg into config.json bytes. When cfg was produced by
-// DecodeConfig and nothing changed, the original bytes and formatting are
-// returned unchanged. Otherwise canonical English keys are emitted and all
-// preserved unknown fields are included.
 func EncodeConfig(cfg *MachineConfig) ([]byte, error) {
 	if cfg == nil {
 		return []byte("{}\n"), nil
