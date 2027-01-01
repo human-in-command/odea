@@ -464,3 +464,9 @@ export function formatPauseSeconds(sec: number | null | undefined): string {
   if (sec < 3600) return tp('usage_explore.step_m', { n: Math.round(sec / 60) });
   return tp('usage_explore.step_h', { n: Math.round(sec / 3600) });
 }
+
+export function countedSince(window: string, since: string | null | undefined, measuredSince: string | null | undefined): Date | null {
+  if ((window !== '30d' && window !== '90d') || !since || !measuredSince) return null;
+  const measured = new Date(measuredSince);
+  return measured.getTime() > new Date(since).getTime() ? measured : null;
+}
