@@ -25,6 +25,19 @@ function cell(label: string, value: string, wide = false): HTMLElement {
   return h('div', { class: wide ? 'st-wide' : '' }, h('small', { text: label }), h('span', { text: value }));
 }
 
+export function cells(seat: Seat, holders?: Record<string, number>): HTMLElement {
+  const facts = new Map(seatFacts(seat).map((fact) => [fact.id, fact]));
+  const value = (id: 'threads' | 'questions'): string => facts.get(id)?.short || '';
+  return h('div', { class: 'st-cells' },
+    cell(tp('structures.agents'), occupancy(seat, holders)),
+    cell(tp('structures.cell_boost'), seat.reinforce_at === undefined ? '—' : tp('structures.from_count', { count: seat.reinforce_at })),
+    cell(tp('structures.cell_answer'), duration(seat.answer_within)),
+    cell(tp('structures.cell_threads'), value('threads')),
+    cell(tp('structures.cell_under'), limitText(seat.sessions_under)),
+    cell(tp('structures.cell_questions'), value('questions')),
+    cell(tp('structures.cell_end'), tp(seat.sessions_end === 'when_delivered' ? 'structures.cell_delivered' : 'structures.ends_stopped'), true));
+}
+
 export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holders?: Record<string, number>): void {
   clear(box);
   if (level === 'far') {
@@ -35,16 +48,7 @@ export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holder
   const brief = h('div', { class: 'st-brief', text: seat.brief || '' });
   const boost = seat.reinforce_at === undefined ? null : seat.reinforce_at;
   if (level === 'near') {
-    const facts = new Map(seatFacts(seat).map((fact) => [fact.id, fact]));
-    const value = (id: 'threads' | 'answer' | 'questions' | 'end'): string => facts.get(id)?.short || '';
-    appendAll(box, [head, gauge(seat), brief, h('div', { class: 'st-cells' },
-      cell(tp('structures.agents'), occupancy(seat, holders)),
-      cell(tp('structures.cell_boost'), boost === null ? '—' : tp('structures.from_count', { count: boost })),
-      cell(tp('structures.cell_answer'), duration(seat.answer_within)),
-      cell(tp('structures.cell_threads'), value('threads')),
-      cell(tp('structures.cell_under'), limitText(seat.sessions_under)),
-      cell(tp('structures.cell_questions'), value('questions')),
-      cell(tp('structures.cell_end'), value('end'), true))]);
+    appendAll(box, [head, gauge(seat), brief, cells(seat, holders)]);
     return;
   }
   appendAll(box, [head, gauge(seat),
@@ -52,7 +56,7 @@ export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holder
       h('small', { text: tp(holders ? 'structures.agents' : 'structures.agents_most') }),
       boost === null ? null : h('em', { title: tp('structures.boost_full', { count: boost }), text: tp('structures.boost', { count: boost }) })),
     brief,
-    h('div', { class: 'st-facts' }, seatFacts(seat).map((fact) => h('span', { class: `st-f-${fact.id}`, title: fact.full, 'aria-label': fact.full, text: fact.short })))]);
+    h('div', { class: 'st-facts' }, seatFacts(seat).map((fact) => h('span', { class: `st-f-${fact.icon}`, title: fact.full, 'aria-label': fact.full, text: fact.short })))]);
 }
 
 export function paintThread(pill: HTMLElement, thread: PlanThread, temporary: boolean, level: ZoomLevel, plan: Plan): void {

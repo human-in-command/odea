@@ -17,7 +17,7 @@ export interface SheetLine {
 const HEAD_TIP = 5;
 const HEAD_BASE = 17;
 const HEAD_HALF = 7;
-const BEND_SHARE = 0.42;
+const BEND_SHARE = 0.5;
 const BEND_MIN = 24;
 const BEND_MAX = 150;
 
@@ -44,9 +44,12 @@ function outOf(point: Point, side: Side, distance: number): Point {
 }
 
 function curve(from: Point, fromSide: Side, to: Point, toSide: Side): string {
-  const bend = Math.max(BEND_MIN, Math.min(BEND_MAX, Math.hypot(to.x - from.x, to.y - from.y) * BEND_SHARE));
-  const first = outOf(from, fromSide, bend);
-  const second = outOf(to, toSide, bend);
+  const bend = (side: Side): number => {
+    const reach = OUTWARD[side].x ? to.x - from.x : to.y - from.y;
+    return Math.max(BEND_MIN, Math.min(BEND_MAX, Math.abs(reach) * BEND_SHARE));
+  };
+  const first = outOf(from, fromSide, bend(fromSide));
+  const second = outOf(to, toSide, bend(toSide));
   const text = (point: Point): string => `${Math.round(point.x * 10) / 10} ${Math.round(point.y * 10) / 10}`;
   return `M${text(from)} C${text(first)} ${text(second)} ${text(to)}`;
 }

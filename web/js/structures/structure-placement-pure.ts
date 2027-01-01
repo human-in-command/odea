@@ -16,12 +16,12 @@ const CARD: Size = { width: 270, height: 166 };
 const PARTY: Size = { width: 130, height: 34 };
 const THREAD: Record<ZoomLevel, { plain: Size; closing: Size }> = {
   far: { plain: { width: 184, height: 38 }, closing: { width: 184, height: 38 } },
-  mid: { plain: { width: 224, height: 48 }, closing: { width: 250, height: 60 } },
-  near: { plain: { width: 250, height: 56 }, closing: { width: 250, height: 66 } },
+  mid: { plain: { width: 224, height: 48 }, closing: { width: 270, height: 60 } },
+  near: { plain: { width: 250, height: 56 }, closing: { width: 270, height: 66 } },
 };
 const THREAD_ROOM: Size = THREAD.near.closing;
 const GAP_X = 70;
-const GAP_Y = 140;
+const GAP_Y = 100;
 const CLEARANCE = 16;
 const SEARCH_STEP = 20;
 const SAVED_MAX = 100_000;
@@ -166,10 +166,10 @@ function threadIdeal(thread: SheetThread, plan: SheetPlan, ends: ReadonlyMap<str
       return { x: second.x, y: first.y + first.height / 2 + between / 2 };
     }
   }
-  return {
-    x: joined.reduce((total, node) => total + node.x, 0) / joined.length,
-    y: joined.reduce((total, node) => total + node.y, 0) / joined.length,
-  };
+  const blocks = joined.filter((node) => node.kind === 'seat');
+  const x = joined.reduce((total, node) => total + node.x, 0) / joined.length;
+  if (blocks.length < 2) return { x, y: joined.reduce((total, node) => total + node.y, 0) / joined.length };
+  return { x, y: Math.min(...blocks.map((node) => node.y)) + CARD.height / 2 + GAP_Y / 2 };
 }
 
 export function placeSheet(plan: SheetPlan, layout?: SheetLayout, level: ZoomLevel = 'mid'): SheetNode[] {
@@ -188,14 +188,19 @@ export function placeSheet(plan: SheetPlan, layout?: SheetLayout, level: ZoomLev
   const taken: Box[] = [...seats, ...pinned];
   const parties = partyNodes(plan, points, taken);
   const ends = new Map<string, SheetNode>([...seats, ...parties].map((node) => [node.id, node]));
-  const pills: SheetNode[] = threads.map(({ thread }) => {
-    let point = held.get(thread.key);
-    if (!point) {
-      point = freeSpot(threadIdeal(thread, plan, ends), THREAD_ROOM, taken);
-      taken.push({ ...point, ...THREAD_ROOM });
-    }
-    return { id: nodeId('thread', thread.key), kind: 'thread', key: thread.key, ...point, ...threadSize(thread, level) };
-  });
+  const span = (thread: SheetThread): number => {
+    const across = thread.participants.flatMap((participant) => ends.get(participantNodeId(participant)) || []);
+    const level = new Set(across.map((node) => node.y)).size === 1 && across.length > 1;
+    return level ? Math.max(...across.map((node) => node.x)) - Math.min(...across.map((node) => node.x)) : 0;
+  };
+  const free = threads.filter(({ thread }) => !held.has(thread.key)).sort((left, right) => span(left.thread) - span(right.thread));
+  for (const { thread } of free) {
+    const point = freeSpot(threadIdeal(thread, plan, ends), THREAD_ROOM, taken);
+    held.set(thread.key, point);
+    taken.push({ ...point, ...THREAD_ROOM });
+  }
+  const pills: SheetNode[] = threads.map(({ thread }) => (
+    { id: nodeId('thread', thread.key), kind: 'thread', key: thread.key, ...held.get(thread.key) as Point, ...threadSize(thread, level) }));
   return [...parties, ...seats, ...pills];
 }
 

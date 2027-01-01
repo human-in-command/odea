@@ -1,7 +1,7 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { gauge } from './structure-card.ts';
-import { levelRange, occupancy, openers, partyName, seatFacts, wakeupLabel } from './structure-model-pure.ts';
+import { cells, gauge } from './structure-card.ts';
+import { openers, partyName, wakeupLabel } from './structure-model-pure.ts';
 import type { Plan, PlanThread, Seat } from './structure-model-pure.ts';
 
 export function field(label: string, ...content: unknown[]): HTMLElement {
@@ -54,18 +54,11 @@ export function paintThreadPanel(panel: HTMLElement, thread: PlanThread, tempora
 export function paintPanel(panel: HTMLElement, seat: Seat, holders: Record<string, number> | undefined, onClose: () => void): void {
   clear(panel);
   const requesters = (seat.opens_threads?.on_request_of || []).map((party) => tp(`structures.party_${party}`));
-  const range = levelRange(seat.levels);
   appendAll(panel, [
     head(seat.name, onClose),
     field(tp('structures.brief'), h('p', { class: 'st-brief-full', text: seat.brief || '—' }), h('p', { class: 'st-note', text: tp('structures.brief_note') })),
-    field(tp('structures.level'), gauge(seat), h('span', { class: 'st-note', text: range.text })),
-    field(tp('structures.held_by'), h('span', { text: occupancy(seat, holders) })),
-    field(tp('structures.cell_boost'), h('span', {
-      text: seat.reinforce_at === undefined ? tp('structures.boost_none') : tp('structures.boost_full', { count: seat.reinforce_at }),
-    })),
-    h('hr'),
-    h('ul', { class: 'st-rules' },
-      seatFacts(seat).map((fact) => h('li', { text: fact.full })),
-      requesters.length ? h('li', { text: tp('structures.opens_for', { names: requesters.join(', ') }) }) : null),
+    field(tp('structures.level'), gauge(seat)),
+    cells(seat, holders),
+    requesters.length ? h('p', { class: 'st-note', text: tp('structures.opens_for', { names: requesters.join(', ') }) }) : null,
   ]);
 }

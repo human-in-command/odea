@@ -265,6 +265,10 @@
 #view-structures textarea.st-entry { width: 100%; resize: vertical; line-height: 1.4; }
 
 #view-structures .st-grow { flex: 1; min-width: 0; }
+#view-structures .st-tight { flex-wrap: nowrap; gap: 6px; }
+#view-structures .st-tight .seg button { padding: 5px 8px; white-space: nowrap; }
+#view-structures .st-tight input.st-entry { width: 48px; }
+#view-structures .st-panel .st-cells { flex: none; margin: 0; border: 1px solid var(--line); }
 #view-structures input.st-entry.st-grow { width: 100%; text-align: left; }
 #view-structures .st-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); font: 700 11.5px var(--mono); }
 #view-structures .st-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; }
@@ -334,6 +338,8 @@
 #view-structures .st-f-under { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8%206v2M4%2010V8h8v2M8%202v4M4%2010v4M12%2010v4'/%3E%3C/svg%3E"); }
 #view-structures .st-f-questions { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5%205.5a2.5%202.5%200%201%201%203.5%202.3c-.7.3-1%20.8-1%201.7M8%2012.6v.1'/%3E%3C/svg%3E"); }
 #view-structures .st-f-answer { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8%202a6%206%200%201%200%200%2012%206%206%200%200%200%200-12zM8%204.5V8l2.5%201.5'/%3E%3C/svg%3E"); }
+#view-structures .st-f-unasked { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5%205.5a2.5%202.5%200%201%201%203.5%202.3c-.7.3-1%20.8-1%201.7M8%2012.6v.1M2.5%2013.5l11-11'/%3E%3C/svg%3E"); }
+#view-structures .st-f-delivered { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3%208.5l3.5%203.5L13%204.5'/%3E%3C/svg%3E"); }
 #view-structures .st-f-end { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4%204h8v8H4z'/%3E%3C/svg%3E"); }
 #view-structures .st-f-standing { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5%2010.5C1%2010.5%201%205.5%204.5%205.5c3%200%204%205%207%205%203.5%200%203.5-5%200-5-3%200-4%205-7%205z'/%3E%3C/svg%3E"); }
 #view-structures .st-f-temporary { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4%202h8M4%2014h8M5%202c0%204%206%205%206%206s-6%202-6%206M11%202c0%204-6%205-6%206s6%202%206%206'/%3E%3C/svg%3E"); }
@@ -342,10 +348,9 @@
 #view-structures .st-f-wake { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9%202L4%209h4l-1%205%205-7H8z'/%3E%3C/svg%3E"); }
 
 @media (max-width: 760px) {
-  #view-structures .st-mini { display: none; }
-  #view-structures .st-acts { position: static; order: 1; margin-top: 14px; }
-  #view-structures .st-steps { flex-direction: column; gap: 8px; }
-  #view-structures .st-steps li { width: auto; max-width: 380px; }
+  #view-structures .st-title { left: 0; right: 0; top: 0; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #view-structures .st-zoom { top: auto; right: 16px; bottom: 16px; left: auto; }
+  #view-structures .st-mini { top: auto; bottom: 16px; width: 104px; height: 64px; }
   #view-structures .st-panel {
     top: auto;
     left: 0;

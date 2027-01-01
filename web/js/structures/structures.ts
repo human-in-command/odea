@@ -4,6 +4,7 @@ import { editSeat } from './structure-edit-pure.ts';
 import { emptySheet } from './structure-empty.ts';
 import { wireGestures } from './structure-gestures.ts';
 import type { Plan, StructureView } from './structure-model-pure.ts';
+import { nodeAt } from './structure-lines-pure.ts';
 import { paintPanel, paintThreadPanel } from './structure-panel.ts';
 import { sheetLayout } from './structure-placement-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
@@ -17,7 +18,7 @@ import { editThread } from './structure-thread-edit-pure.ts';
 import { paintThreadForm } from './structure-thread-form.ts';
 import { toolbar } from './structure-toolbar.ts';
 import type { Toolbar } from './structure-toolbar.ts';
-import { nodeAt, openingCamera, overview, reveal } from './structure-view-pure.ts';
+import { openingCamera, overview, reveal } from './structure-view-pure.ts';
 import { fitCamera, zoomLevel, zoomPercent, zoomStep } from './structure-zoom-pure.ts';
 import type { Box, Camera, Point, Size } from './structure-zoom-pure.ts';
 
@@ -149,11 +150,12 @@ function remove(shown: Screen, plan: Plan): void {
 }
 
 function newSeat(shown: Screen, at: Point | null): void {
-  const under = at ? nodeAt(shown.sheet.nodes, shown.camera, at)?.id : shown.selected;
+  const spot = at && { x: (at.x - shown.camera.x) / shown.camera.scale, y: (at.y - shown.camera.y) / shown.camera.scale };
+  const under = spot ? nodeAt(shown.sheet.nodes, spot)?.id : shown.selected;
   const added = addSeat(shown.view.structure.plan, { seat: tp('structures.new_seat'), thread: tp('structures.new_thread') },
     under?.startsWith('seat:') ? under.slice(5) : undefined);
   const layout = sheetLayout(shown.sheet.nodes);
-  if (at) layout.seats[added.key] = { x: (at.x - shown.camera.x) / shown.camera.scale, y: (at.y - shown.camera.y) / shown.camera.scale };
+  if (spot) layout.seats[added.key] = spot;
   redrawSheet(shown, added.plan, layout);
   void source.saveLayout(sheetLayout(shown.sheet.nodes));
   choose(shown, `seat:${added.key}`);

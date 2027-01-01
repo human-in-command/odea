@@ -34,7 +34,7 @@ export interface Plan extends SheetPlan { seats: readonly Seat[]; threads?: read
 export interface Structure { name: string; purpose: string; plan: Plan; layout?: SheetLayout }
 export interface StructureView { structure: Structure; status: 'draft' | 'validated'; holders?: Record<string, number> }
 
-export interface Fact { id: 'threads' | 'under' | 'questions' | 'answer' | 'end'; short: string; label: string; full: string }
+export interface Fact { id: 'threads' | 'under' | 'questions' | 'answer' | 'end'; icon: string; short: string; label: string; full: string }
 
 export function levelRange(levels: Seat['levels']): { from: number; to: number; text: string } {
   const to = LEVELS.indexOf(levels.highest);
@@ -60,7 +60,7 @@ export function limitText(value: number | 'unlimited' | undefined): string {
 
 export function seatFacts(seat: Seat): Fact[] {
   const opens = seat.opens_threads?.total ?? 0;
-  const fact = (id: Fact['id'], short: string, label: string, full: string): Fact => ({ id, short, label, full });
+  const fact = (id: Fact['id'], short: string, label: string, full: string, icon: string = id): Fact => ({ id, icon, short, label, full });
   const threads = fact('threads', opens === 0 ? tp('structures.none') : limitText(opens), tp('structures.cell_threads'),
     opens === 0 ? tp('structures.opens_none') : tp('structures.opens_most', { count: limitText(opens) }));
   const under = seat.sessions_under === undefined ? [] : [fact('under', String(seat.sessions_under), tp('structures.cell_under'),
@@ -70,10 +70,10 @@ export function seatFacts(seat: Seat): Fact[] {
     threads,
     ...under,
     fact('questions', tp(seat.questions_owner ? 'structures.yes' : 'structures.no'), tp('structures.cell_questions'),
-      tp(seat.questions_owner ? 'structures.asks' : 'structures.asks_not')),
+      tp(seat.questions_owner ? 'structures.asks' : 'structures.asks_not'), seat.questions_owner ? 'questions' : 'unasked'),
     fact('answer', duration(seat.answer_within), tp('structures.cell_answer'), tp('structures.answers_within', { time: duration(seat.answer_within) })),
     fact('end', tp(ends ? 'structures.end_delivered_short' : 'structures.end_stopped_short'), tp('structures.cell_end'),
-      tp(ends ? 'structures.end_delivered' : 'structures.end_stopped')),
+      tp(ends ? 'structures.end_delivered' : 'structures.end_stopped'), ends ? 'delivered' : 'end'),
   ];
 }
 

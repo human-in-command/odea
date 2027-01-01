@@ -136,4 +136,6 @@ export const TEXTS: Record<string, string> = {
   'structures.link_second': 'Touche le second',
   'structures.new_seat': 'Nouveau poste',
   'structures.new_thread': 'Nouveau fil',
+  'structures.cell_delivered': 'travail rendu',
+  'structures.desktop_only': 'Une structure se dessine sur ordinateur.',
 };

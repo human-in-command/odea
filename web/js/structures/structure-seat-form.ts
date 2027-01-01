@@ -29,7 +29,7 @@ function heldBy(seat: Seat, send: Send): HTMLElement {
   const mode = seat.held_by === 'unlimited' ? 'unlimited' : seat.held_by === 1 ? 'one' : 'most';
   const most = typeof seat.held_by === 'number' && seat.held_by > 1 ? seat.held_by : 2;
   const values = { one: 1, most, unlimited: 'unlimited' } as const;
-  return h('div', { class: 'st-line-of' },
+  return h('div', { class: 'st-line-of st-tight' },
     choice('held_by', [[tp('structures.held_one'), 'one'], [tp('structures.held_most'), 'most'], [tp('structures.unlimited'), 'unlimited']] as const,
       mode, (next) => send({ field: 'held_by', value: values[next] })),
     mode === 'most' ? entry('held_by', String(most), tp('structures.held_by'), (text) => {
@@ -44,7 +44,7 @@ function opens(seat: Seat, send: Send): HTMLElement {
   const mode = total === 'unlimited' ? 'unlimited' : total === 0 ? 'never' : 'most';
   const most = typeof total === 'number' && total > 0 ? total : 1;
   const values = { never: 0, most, unlimited: 'unlimited' } as const;
-  return h('div', { class: 'st-line-of' }, tp('structures.opens_threads'),
+  return h('div', { class: 'st-line-of st-tight' },
     choice('opens', [[tp('structures.opens_never'), 'never'], [tp('structures.opens_at_most'), 'most'], [tp('structures.unlimited'), 'unlimited']] as const,
       mode, (next) => send({ field: 'opens', value: values[next] })),
     mode === 'most' ? entry('opens', String(most), tp('structures.opens_threads'), (text) => {
@@ -75,7 +75,7 @@ export function paintSeatForm(panel: HTMLElement, seat: Seat, send: Send, onRemo
     seat.held_by === 1 ? null : field(tp('structures.boost_optional'), h('div', { class: 'st-line-of' },
       tp('structures.boost_before'), counter('reinforce_at', seat, 1, tp('structures.boost_optional'), send), tp('structures.boost_after'))),
     h('hr'),
-    opens(seat, send),
+    field(tp('structures.opens_threads'), opens(seat, send)),
     h('div', { class: 'st-line-of' }, tp('structures.under_before'),
       counter('sessions_under', seat, 0, tp('structures.cell_under'), send), tp('structures.under_after')),
     h('div', { class: 'st-line-of' }, tp('structures.asks_you'),
