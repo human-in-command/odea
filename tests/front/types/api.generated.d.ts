@@ -12916,6 +12916,9 @@ export interface Routes {
   'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
   'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;
   'POST /api/v3/connector/wait': RuntimeConnectorWaitResponseJSON;
+  'POST /api/v3/crews/{crew_id}/mode': StructuresAgentStructureJSON;
+  'POST /api/v3/crews/{crew_id}/remove': StructuresAgentStructureJSON;
+  'POST /api/v3/crews/{crew_id}/replace': StructuresAgentStructureJSON;
   'POST /api/v3/enroll': Apiv3EnrollResponse;
   'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
   'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;

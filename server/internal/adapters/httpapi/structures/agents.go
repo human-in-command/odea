@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	structuresapp "odea/server/internal/app/structures"
 	"odea/server/internal/domain"
 )
 

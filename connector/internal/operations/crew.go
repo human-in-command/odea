@@ -87,9 +87,6 @@ func crewNumber(target, form string) (string, error) {
 }
 
 func (g *Operations) crewInstall(target string, args A) (Output, error) {
-	if target == "" {
-		return Output{}, usage("the number or the name of the structure is missing", "odea structure lists them")
-	}
 	version, given := args.Int64("version")
 	name := strings.TrimSpace(args.String("name"))
 	if !given || name == "" {

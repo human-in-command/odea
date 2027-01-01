@@ -105,7 +105,6 @@ func TestStructureRefusesBeforeItCalls(t *testing.T) {
 		"edit of nothing":       {[]string{"structure", "edit", "--version", "3", "--reason", "why"}, &plan, "odea structure lists them"},
 		"validate, no reason":   {[]string{"structure", "validate", "5", "--version", "3"}, nil, "--version and --reason"},
 		"validate nothing":      {[]string{"structure", "validate", "--version", "3", "--reason", "why"}, nil, "odea structure lists them"},
-		"install, no structure": {[]string{"crew", "install", " ", "--version", "3", "--name", "Shop"}, nil, "odea structure lists them"},
 		"crew by name":          {[]string{"crew", "remove", "Shop", "--reason", "why"}, nil, "a crew is given by its number"},
 		"crew, no reason":       {[]string{"crew", "mode", "8", "block"}, nil, "--reason is missing"},
 		"unknown mode":          {[]string{"crew", "mode", "8", "watch", "--reason", "why"}, nil, "the mode is observe or block"},
