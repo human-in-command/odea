@@ -25,6 +25,7 @@ export interface StructureSource {
   save(view: Loaded, confirm?: boolean): Promise<Loaded>;
   validate(view: Loaded, confirm?: boolean): Promise<Loaded>;
   saveLayout(view: Loaded, layout: Required<SheetLayout>): Promise<void>;
+  version(id: number, number: number): Promise<Loaded>;
   versions(view: Loaded): Promise<VersionEntry[]>;
   repositories(): Promise<Record<number, string>>;
   archive(id: number, reason: string): Promise<void>;
@@ -80,6 +81,7 @@ export const source: StructureSource = {
   saveLayout: async (view, layout) => {
     await api('PUT', `${ROOT}/${view.id}/layout`, layout);
   },
+  version: async (id, number) => read(await api('GET', `${ROOT}/${id}/versions/${number}`)),
   versions: async (view) => {
     const answer: StructuresStructureHistoryJSON = await api('GET', `${ROOT}/${view.id}/versions`);
     return answer.versions || [];

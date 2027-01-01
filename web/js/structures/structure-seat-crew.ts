@@ -15,21 +15,29 @@ const button = (act: string, text: string, onclick: () => void, extra = ''): HTM
   type: 'button', class: `btn small ${extra}`.trim(), dataset: { act }, text: tp(text), onclick,
 }) as HTMLButtonElement;
 
-const stateText = (state: string): string => tp(state === 'busy' ? 'structures.state_busy' : 'structures.state_idle');
+const STATES: Record<string, string> = { busy: 'structures.state_busy', listening: 'structures.state_listening', unreachable: 'structures.state_unreachable' };
+
+const stateText = (state: string): string => (STATES[state] ? tp(STATES[state]) : '');
+
+export function crewField(crew: Crew, ...content: (Node | null)[]): HTMLElement {
+  return h('div', {}, field(tp('structures.in_crew', { name: crew.name }), ...content), h('hr')) as HTMLElement;
+}
 
 export function crewSeat(crew: Crew, seat: Seat, actions: SeatActions): HTMLElement {
   const inPlace = crew.holders?.[seat.key] || 0;
   const full = typeof seat.held_by === 'number' && inPlace >= seat.held_by;
+  const closedSeat = full && crew.mode === 'block';
+  const warning = closedSeat ? 'structures.seat_full' : 'structures.seat_full_over';
   const line = tn('structures.in_place', inPlace);
   const count = typeof seat.held_by === 'number' ? tp('structures.held_of', { held: line, most: seat.held_by }) : tp('structures.held_unlimited', { held: line });
   const body = h('div', { class: 'st-field' }) as HTMLElement;
   const closed = (): void => {
-    const launch = button('seat-launch', 'structures.launch_agent', actions.launch, full ? '' : 'primary');
+    const launch = button('seat-launch', 'structures.launch_agent', actions.launch, closedSeat ? '' : 'primary');
     const place = button('seat-place', 'structures.place_running', () => void choosing());
-    launch.disabled = full;
-    place.disabled = full;
+    launch.disabled = closedSeat;
+    place.disabled = closedSeat;
     clear(body);
-    appendAll(body, [h('div', { class: 'st-card-acts' }, launch, place), full ? h('p', { class: 'st-note', text: tp('structures.seat_full') }) : null]);
+    appendAll(body, [h('div', { class: 'st-card-acts' }, launch, place), full ? h('p', { class: 'st-note', text: tp(warning) }) : null]);
   };
   const choosing = async (): Promise<void> => {
     const note = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
@@ -62,5 +70,5 @@ export function crewSeat(crew: Crew, seat: Seat, actions: SeatActions): HTMLElem
     ]);
   };
   closed();
-  return h('div', {}, field(tp('structures.in_crew', { name: crew.name }), h('p', { text: count }), body), h('hr')) as HTMLElement;
+  return crewField(crew, h('p', { text: count }), body);
 }

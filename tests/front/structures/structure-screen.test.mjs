@@ -461,3 +461,24 @@ test('the purpose field says who reads it', async () => {
   view.querySelectorAll('button').find((button) => button.dataset.list === 'about').click();
   assert.match(view.querySelector('.st-panel').textContent, /Les agents lisent cette phrase pour savoir à qui s’adresser\./);
 });
+
+test('a crew that follows an earlier version is counted and limited by it', async () => {
+  const { load } = source;
+  source.load = async () => ({ ...server.view, version: 9, holders: undefined, crews: [{ ...seated(1)[0], version: 7 }] });
+  const { plan } = server.view.structure;
+  server.followed = { structure: { plan: { ...plan, seats: plan.seats.map((seat) => (seat.key === 'billing' ? { ...seat, held_by: 1 } : seat)) } } };
+  await freshSheet();
+  press(node('seat:billing'));
+  await tick();
+  assert.ok(server.calls.includes(`version ${server.view.id} 7`));
+  assert.equal(inPanel('seat-launch').disabled, true);
+  server.followed = { structure: { plan: { ...plan, seats: plan.seats.filter((seat) => seat.key !== 'billing') } } };
+  source.load = async () => ({ ...server.view, version: 9, holders: undefined, crews: [{ ...seated(0)[0], version: 8 }] });
+  await freshSheet();
+  press(node('seat:billing'));
+  await tick();
+  assert.equal(Boolean(inPanel('seat-launch')), false);
+  assert.match(view.querySelector('.st-panel').textContent, /L’équipe suit la version 8, qui n’a pas ce poste\./);
+  delete server.followed;
+  source.load = load;
+});

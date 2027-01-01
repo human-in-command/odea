@@ -243,6 +243,11 @@ export function participantsWindow(opts: PickerOptions): PickerWindow {
   const place = buildPlaceDom(created && !opts.seat);
   const shell = buildModalShell(created, header.headEl);
   const ctx = createPickerContext(opts, { created, inTeam, lines, draft, teamNames, inThread }, header, place, shell);
+  const { seat } = opts;
+  if (seat) {
+    opts.launch = (body) => api('POST', `/api/v3/ui/crews/${seat.crew}/seats/${encodeURIComponent(seat.seat)}/launch`,
+      { ...body, new_thread: { subject: header.subject?.value.trim() || '' } });
+  }
 
   const launchPanel = buildLaunchPanel(ctx, created, inTeam);
   if (opts.seat) {
@@ -271,7 +276,7 @@ export function participantsWindow(opts: PickerOptions): PickerWindow {
     try { ctx.latest = (await opts.candidats()) || ctx.latest; } catch (e) {}
     if (ctx.lastOffersData) applyOffersUpdate(ctx, ctx.lastOffersData);
     else paintAll();
-    if (created) loadPickerTeams(ctx);
+    if (created && !opts.seat) loadPickerTeams(ctx);
   };
   let dlg: ReturnType<typeof openDialog> | null = null;
   const cleanup = () => {
@@ -300,7 +305,7 @@ export function participantsWindow(opts: PickerOptions): PickerWindow {
       if (opts.message) { shell.status.textContent = opts.message; opts.message = null; }
       paintAll();
       loadPickerData(ctx);
-      loadPickerTeams(ctx);
+      if (!opts.seat) loadPickerTeams(ctx);
       dlg = openDialog({
         role: 'dialog',
         modal: true,

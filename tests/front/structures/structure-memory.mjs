@@ -11,6 +11,10 @@ const answer = (view) => {
 Object.assign(source, {
   load: async () => server.view,
   create: async (structure) => answer({ id: 1, version: 1, state: 'draft', documents: {}, crews: [], structure }),
+  version: async (id, number) => {
+    server.calls.push(`version ${id} ${number}`);
+    return server.followed || server.view;
+  },
   versions: async () => [],
   repositories: async () => ({}),
   archive: async (id, reason) => { server.calls.push(`archive ${id} ${reason}`); },

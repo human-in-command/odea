@@ -26,6 +26,7 @@ import { launchRefusalText } from './spawn-refusal-pure.ts';
 function materializeDraftIfNeed(ctx: PickerContext) {
   const { draft, roleIn, brief } = ctx;
   if (!ctx.embeddedDraft()) return;
+  if (ctx.opts.seat) ctx.lines.splice(0);
   ctx.setLine({
     state: 'nouvelle',
     machine: draft.machine,
@@ -40,6 +41,7 @@ function materializeDraftIfNeed(ctx: PickerContext) {
     effort: draft.effort,
     effortKey: draft.effortKey,
   });
+  if (ctx.opts.seat) return;
   draft.role = '';
   draft.brief = '';
   draft.touched = false;
@@ -112,16 +114,15 @@ function checkedCreation(ctx: PickerContext): { team: number | null, subject: st
   return { team, subject: s };
 }
 
-async function fillSeat(ctx: PickerContext, subject: string) {
+async function fillSeat(ctx: PickerContext) {
   const { opts, status, go, lines } = ctx;
-  const { crew, seat } = opts.seat as NonNullable<typeof opts.seat>;
   const line = lines.find((held) => held.state === 'nouvelle');
-  if (!line) return;
+  if (!line || !opts.launch) return;
   go.disabled = true;
   status.textContent = '';
   const body = ctx.launchBody(line);
   try {
-    await api('POST', `/api/v3/ui/crews/${crew}/seats/${encodeURIComponent(seat)}/launch`, { ...body, new_thread: { subject } });
+    await opts.launch(body);
   } catch (e) {
     const err = (e as ApiFailure);
     if (err.status === 401) return;
@@ -140,7 +141,7 @@ async function create(ctx: PickerContext) {
   const { opts, status, go, msgInitial, initialMsgBlock } = ctx;
   const checked = checkedCreation(ctx);
   if (!checked) return;
-  if (opts.seat) return fillSeat(ctx, checked.subject);
+  if (opts.seat) return fillSeat(ctx);
   go.disabled = true;
   status.textContent = '';
   const { reqBody, launches } = threadRequest(ctx, checked.subject, checked.team);

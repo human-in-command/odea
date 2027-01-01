@@ -25,8 +25,7 @@ import type { Party } from './structure-plan-pure.ts';
 import { createSheet } from './structure-sheet.ts';
 import type { Sheet } from './structure-sheet.ts';
 import { paintSeatForm } from './structure-seat-form.ts';
-import { crewSeat } from './structure-seat-crew.ts';
-import { seatActions } from './structure-seat-actions.ts';
+import { seatOfCrew } from './structure-seat-actions.ts';
 import { source } from './structure-source.ts';
 import type { Flaw, Loaded, Pinnable } from './structure-source.ts';
 import { editThread } from './structure-thread-edit-pure.ts';
@@ -294,7 +293,7 @@ function paintSeatPanel(shown: Screen, key: string): void {
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
   const crew = chosenCrew(shown.view.crews, crewShown);
-  const inCrew = crew ? crewSeat(crew, seat, seatActions(crew, seat, () => seatFilled(key))) : null;
+  const inCrew = crew ? seatOfCrew(shown.view, shown.dirty, crew, seat, () => seatFilled(key)) : null;
   if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, plan, close, inCrew);
   paintSeatForm(shown.panel, seat, (change) => {
     const typed = change.field === 'brief' || change.field === 'name' || change.field === 'answer_within'

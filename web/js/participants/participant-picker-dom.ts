@@ -101,11 +101,11 @@ export function buildThreadHeader(created: boolean, opts: PickerOptions): Header
     created ? h('div', { class: 'fp-subject-block' },
       h('div', { class: 'fp-subject-head' },
         h('span', { class: 'nf-l', text: tp('cp.subject') }),
-        threadOptionsBtn),
+        seat ? null : threadOptionsBtn),
       subject,
-      scopeBlock,
+      seat ? null : scopeBlock,
       teamVisibilityBadge,
-      threadOptionsZone) : null,
+      seat ? null : threadOptionsZone) : null,
     seat ? h('div', { class: 'fp-seat-target' },
       h('b', { text: tp('structures.for_seat', { seat: seat.seatName, crew: seat.crewName }) })) : null);
 
