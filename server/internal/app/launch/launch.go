@@ -75,6 +75,13 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
+	replacedID, takeoverRef, takeoverErr := s.checkPausedRole(ctx, actor, in)
+	if takeoverErr != nil {
+		return LaunchSessionResult{}, domain.ReadFailed(takeoverErr)
+	}
+	if takeoverRef != nil {
+		return LaunchSessionResult{}, takeoverRef
+	}
 	rc := launchRefusalContext{
 		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
 		originThreadID: prepared.originThreadID,
@@ -102,6 +109,7 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	}
 	now := s.clock.Now().UTC()
 	input := launchCreationInputFor(actor.UserID, actor, in, mach, creation.threadID, inTeamThread, creation.docsAttached, creation.attachedDocs, sel, rank, finalized.levelFallback, finalized.warning, finalized.resolvedRepo, finalized.resolvedCWD, prepared.originThreadID, finalized.approvedBy, prepared.taskContract, creation.subject, snap.ownerAccounts, now)
+	input.replacesSessionID = replacedID
 	input.level = finalized.level
 	input.confirmMajor = finalized.confirmMajor
 	result, err := s.persistLaunchAction(ctx, input)

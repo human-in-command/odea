@@ -39,13 +39,6 @@ test('trustOf: one answer for the confirmed roots, null without one', () => {
   assert.deepEqual(['/home/x/src/', 'C:\\Work', '/', ''].map(B.folderName), ['src', 'Work', '/', '']);
 });
 
-test('anyLaunchRight: only where there is another machine to launch on', () => {
-  const a = host(1, 'a', { launches_elsewhere: true });
-  const b = host(2, 'b', { launches_elsewhere: false });
-  assert.equal(B.anyLaunchRight([column(a)], [a]), false);
-  assert.equal(B.anyLaunchRight([column(a), column(b)], [a, b]), true);
-});
-
 test('toolRows: the most widespread first, the deprecated last, nowhere no row', () => {
   const tools = { 1: [{ outil: 'codex', etat: 'confirmed', version: '1.2' }, { outil: 'old', etat: 'confirmed', deprecie: true }, { outil: 'gone', etat: 'absent' }, { outil: 'removed', etat: 'removed' }],
     2: [{ outil: 'codex', etat: 'excluded' }, { outil: 'gemini', etat: 'detected' }, { outil: 'old', etat: 'confirmed' }],

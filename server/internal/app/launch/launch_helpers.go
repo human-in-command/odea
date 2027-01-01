@@ -288,6 +288,7 @@ type launchCreationInput struct {
 	resolvedRepo             string
 	resolvedCWD              string
 	originThreadID           int64
+	replacesSessionID        int64
 	approvedBy               int64
 	taskContract             *domain.TaskContract
 	confirmMajor             *domain.Installation
@@ -391,6 +392,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 		Depth:                1,
 		State:                domain.ActionStateRequested,
 		Parameters:           paramsJSON,
+		ReplacesSessionID:    positiveID(input.replacesSessionID),
 		RequestedAt:          input.now,
 	})
 	if err != nil {
