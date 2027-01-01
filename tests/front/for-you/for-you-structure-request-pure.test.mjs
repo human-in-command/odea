@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
 import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer, heldSignature } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
-import { entryText, entryTitle } from '../../../web/js/for-you/for-you-frieze-pure.ts';
+import { entryText, entryTitle, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
 setAppLanguage('en');
@@ -112,6 +112,18 @@ test('a default document and the structure itself show what they become', () => 
   assert.deepEqual(requestRows(comparing(changes, before, after)).slice(0, 5).map((row) => [row.label, row.before, row.after]), [
     ['Document rules', 'Rules 2026', 'Rules 2027'], ['Document added', '—', 'Guide'], ['Document gone', '#2', '—'],
     ['The structure · Name', 'Support', 'Support France'], ['The structure · What it is for', 'Answers', 'Helps']]);
+});
+
+test('two documents of one title are told apart by their numbers', () => {
+  const named = (id) => version(seats().plan, { documents: { rules: { id, title: 'Rules' } } });
+  const [row] = requestRows(comparing([change('default', 'document', 'rules')], named(12), named(31)));
+  assert.deepEqual([row.before, row.after], ['Rules (#12)', 'Rules (#31)']);
+});
+
+test('the filter of the cards names the structure, not the author', () => {
+  const author = { role: 'Support lead', agent: 'claude', session_code: 'ab' };
+  const [row] = systemCardRows(systemViews({ structure_requests: [card({ author })] }, { session: (p) => p.role, agent: (a) => a }));
+  assert.equal(row.project, 'Support');
 });
 
 test('installing and removing say nothing of the structure, which does not change', () => {

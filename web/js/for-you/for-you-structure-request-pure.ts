@@ -116,16 +116,21 @@ function labelOf(card: StructureRequestCard, change: StructureDifferenceJSON, fi
   return [subject, setting].filter(Boolean).join(' · ');
 }
 
-function documentTitle(version: Version | undefined, key: string): string {
-  const pinned = version?.documents[key];
-  return pinned ? pinned.title || `#${pinned.id}` : '—';
+function documentTitles(before: Version | undefined, after: Version | undefined, key: string): { before: string; after: string } {
+  const [former, next] = [before?.documents[key], after?.documents[key]];
+  const namesakes = !!former?.title && former.title === next?.title && former.id !== next.id;
+  const titled = (pinned: typeof former): string => {
+    if (!pinned) return '—';
+    return namesakes ? `${pinned.title} (#${pinned.id})` : pinned.title || `#${pinned.id}`;
+  };
+  return { before: titled(former), after: titled(next) };
 }
 
 function aboutRows(card: StructureRequestCard, change: StructureDifferenceJSON): ChangeRow[] | null {
   const { object, key = '', field } = change;
   const { before, after } = card.plans || {};
   if (object === 'document') {
-    return [{ label: labelOf(card, change, undefined), before: documentTitle(before, key), after: documentTitle(after, key) }];
+    return [{ label: labelOf(card, change, undefined), ...documentTitles(before, after, key) }];
   }
   if (object !== 'structure') return null;
   if (card.gesture === 'install' || card.gesture === 'remove') return [];

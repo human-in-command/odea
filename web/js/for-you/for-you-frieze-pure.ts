@@ -315,7 +315,7 @@ function previews(v: import('./for-you-system-pure.ts').SystemView) {
 export function systemCardRows(views: import('./for-you-system-pure.ts').SystemView[]): Row[] {
   return views.map((v) => ({ key: v.key, kind: v.kind === 'permission' ? 'permission' : 'system', card: true,
     rid: null, title: v.title, author: v.project, subject: v.who, at: v.at, urgent: v.urgent, yields: v.yields, asks: v.asks,
-    optionsPreview: previews(v), project: v.project, color: projectColor(v.colorSlot, v.colorHex) }));
+    optionsPreview: previews(v), project: v.kind === 'structure' ? v.who : v.project, color: projectColor(v.colorSlot, v.colorHex) }));
 }
 
 export type Live = {
