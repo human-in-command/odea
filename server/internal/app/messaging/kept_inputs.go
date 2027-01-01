@@ -20,7 +20,7 @@ type threadGoalInput struct {
 }
 
 type threadRenameInput struct {
-	Thread   domain.ThreadSummary
+	Thread   domain.ThreadSummary `json:"-"`
 	ThreadID int64
 	Subject  string
 }

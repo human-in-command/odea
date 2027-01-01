@@ -370,6 +370,9 @@ func TestTheSameGestureWaitsOnceWhenItsTargetIsNamedAnotherWay(t *testing.T) {
 	if len(store.agreements) != 1 || strings.Count(store.told[50], "Agreement 1") != 1 {
 		t.Errorf("%d agreements wait, the lead reads %q", len(store.agreements), store.told[50])
 	}
+	if shown, err := domain.ReadKeptGesture(store.agreements[0].Request); err != nil || !slices.Equal(shown.Targets, []string{"reviewer@host#cd34"}) {
+		t.Errorf("the agreement names %q, %v", shown.Targets, err)
+	}
 	other := closer
 	other.Input = []byte(`{"ThreadID":8}`)
 	_ = desk.AskAgreement(t.Context(), removal, other)

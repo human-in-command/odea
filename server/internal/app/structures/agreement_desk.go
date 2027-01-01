@@ -71,8 +71,9 @@ func (desk *AgreementDesk) AskAgreement(ctx context.Context, needed domain.Neede
 		}
 		for _, other := range waiting {
 			if other.IsSameAs(agreement) {
+				asked := agreement
 				agreement = other
-				return desk.askAgain(txCtx, &agreement, needed, kept)
+				return desk.askAgain(txCtx, &agreement, asked, kept)
 			}
 		}
 		if agreement.ID, err = desk.agreements.KeepAgreement(txCtx, agreement); err != nil {
@@ -113,13 +114,17 @@ func (desk *AgreementDesk) nameTargets(ctx context.Context, targets []domain.Agr
 	return shown
 }
 
-func (desk *AgreementDesk) askAgain(ctx context.Context, waiting *domain.CrewAgreement, needed domain.NeededAgreement, kept domain.KeptGesture) error {
-	if waiting.State != domain.CrewAgreementPending || waiting.Approver == needed.Approver {
+func (desk *AgreementDesk) askAgain(ctx context.Context, waiting *domain.CrewAgreement, asked domain.CrewAgreement, kept domain.KeptGesture) error {
+	hasNewApprover := waiting.Approver != asked.Approver
+	if waiting.State != domain.CrewAgreementPending || (!hasNewApprover && waiting.Request == asked.Request) {
 		return nil
 	}
-	waiting.Approver, waiting.Approvers = needed.Approver, needed.Approvers
+	waiting.Approver, waiting.Approvers, waiting.Request = asked.Approver, asked.Approvers, asked.Request
 	if err := desk.agreements.SettleAgreement(ctx, *waiting); err != nil {
 		return err
+	}
+	if !hasNewApprover {
+		return nil
 	}
 	return desk.signal(ctx, *waiting, kept)
 }
