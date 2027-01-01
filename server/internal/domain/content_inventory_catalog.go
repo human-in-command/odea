@@ -524,6 +524,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("ui_sessions", "browser", "client browser name of an open browser session"),
 	clearText("ui_sessions", "ip", "sign-in address of an open browser session"),
 	clearText("ui_sessions", "token_hash", "SHA-256 hash of browser session cookie"),
+	clearText("usage_hours", "reasoning", "reasoning effort code for usage aggregation"),
 	clearText("user_hidden_newer_models", "model_id", "model identifier hidden by user preference"),
 	clearText("user_hidden_newer_models", "provider", "provider identifier for hidden model preference"),
 	clearText("user_hidden_newer_models", "tool", "coding tool identifier for hidden model preference"),

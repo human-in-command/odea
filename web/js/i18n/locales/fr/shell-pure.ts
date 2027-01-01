@@ -24,7 +24,6 @@ export const TEXTS: Record<string, string> = {
   'setup.page_title': 'Odea — Premier démarrage',
   'setup.title': 'Premier démarrage — Créer le compte administrateur',
   'setup.name': 'Nom affiché (ex. Emma Moreau)',
-  'setup.org': 'Organisation (ex. Helios Studio)',
   'setup.email': 'Adresse e-mail',
   'setup.login': 'Identifiant court (ex. emma)',
   'setup.code': 'Code d\'accès (8 caractères min.)',

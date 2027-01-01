@@ -52,3 +52,15 @@ func TestTheNoteOfASendNamesADraftAndTheRealCommand(t *testing.T) {
 		t.Errorf("note = %q", got)
 	}
 }
+
+func TestRefuseOlderVersion(t *testing.T) {
+	older, current := 1, 2
+	if RefuseOlderVersion("ready", 2, &older) == nil {
+		t.Error("an older version is accepted")
+	}
+	for _, err := range []error{RefuseOlderVersion("ready", 2, &current), RefuseOlderVersion("draft", 2, &older), RefuseOlderVersion("ready", 2, nil)} {
+		if err != nil {
+			t.Errorf("refused: %v", err)
+		}
+	}
+}

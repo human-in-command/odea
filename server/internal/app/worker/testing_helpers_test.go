@@ -366,7 +366,7 @@ func (r *stubWorkerRepo) ListExpiredAvailabilities(context.Context, time.Time) (
 	return nil, nil
 }
 
-func (r *stubWorkerRepo) PurgeOldRecords(context.Context, time.Time, time.Time, time.Time, int, domain.KeyUsageRetention) (workerports.PurgeCounts, error) {
+func (r *stubWorkerRepo) PurgeOldRecords(context.Context, time.Time, time.Time, time.Time, int, []int64) (workerports.PurgeCounts, error) {
 	return workerports.PurgeCounts{}, nil
 }
 
