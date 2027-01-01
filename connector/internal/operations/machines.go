@@ -210,7 +210,7 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 		} else {
 			path = "/api/v3/sessions/launch"
 		}
-	} else if hasOutputSchema {
+	} else if hasOutputSchema || body.Seat != "" {
 		body.ThreadID, _ = a.Int64("thread")
 		path = "/api/v3/sessions/spawn"
 	}

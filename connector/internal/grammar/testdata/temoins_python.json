@@ -873,6 +873,7 @@
           "account": null,
           "approved_by": null,
           "because": null,
+          "seat": null,
           "output_schema": null
         },
         "commande": "spawn",
@@ -921,6 +922,7 @@
           "account": null,
           "approved_by": null,
           "because": null,
+          "seat": null,
           "output_schema": null
         },
         "commande": "spawn",
@@ -965,6 +967,7 @@
           "account": null,
           "approved_by": null,
           "because": null,
+          "seat": null,
           "output_schema": null
         },
         "commande": "spawn",

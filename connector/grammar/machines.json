@@ -157,7 +157,7 @@
           ],
           "type": "string",
           "value": "key",
-          "help": "the seat of your structure the session will hold: one under yours, or your own for a colleague",
+          "help": "the seat of your structure the session will hold: one under yours, or your own for a colleague; 40 characters at most",
           "max": 40,
           "hidden": true
         },

@@ -25042,12 +25042,6 @@ components:
               maxLength: 20
             - type: 'null'
           title: Mode
-        seat:
-          anyOf:
-            - type: string
-              maxLength: 40
-            - type: 'null'
-          title: Seat
       additionalProperties: false
       type: object
       required:

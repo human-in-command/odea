@@ -61,7 +61,7 @@ func TestLaunchedLevel(t *testing.T) {
 	if got := domain.LaunchedLevel("claude-code", "a-model-nobody-ranks", "", 0, nil, nil); got != "" {
 		t.Errorf("an unranked model without a level asked = %q, want unknown", got)
 	}
-	if got := domain.LaunchedLevel("claude-code", "a-model-nobody-ranks", "", 2, nil, nil); got != domain.CognitiveLevel(domain.LevelRoles[2]) || got == "" {
+	if got := domain.LaunchedLevel("claude-code", "a-model-nobody-ranks", "", domain.StandardRank, nil, nil); got != domain.CognitiveLevelStandard {
 		t.Errorf("an unranked model with a level asked = %q", got)
 	}
 }

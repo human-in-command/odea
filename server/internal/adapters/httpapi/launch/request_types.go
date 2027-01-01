@@ -70,7 +70,6 @@ type threadLaunchBody struct {
 	ApprovedBy       int64           `json:"approved_by"`
 	Because          string          `json:"because"`
 	OutputSchema     json.RawMessage `json:"output_schema" api:"hidden"`
-	Seat             string          `json:"seat" api:"null,max=40"`
 	_                string          `api:"unread,name=mode,null,max=20"`
 }
 

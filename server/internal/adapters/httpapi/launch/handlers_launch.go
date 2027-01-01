@@ -148,7 +148,6 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		DocReadOnly:      body.DocReadOnly || body.ReadOnly,
 		ApprovedBy:       body.ApprovedBy,
 		Because:          body.Because,
-		Seat:             body.Seat,
 		OutputSchema:     body.OutputSchema,
 	})
 }

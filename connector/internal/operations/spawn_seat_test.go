@@ -33,6 +33,13 @@ func TestSpawnNamesTheSeat(t *testing.T) {
 			if len(*seen) != 1 || strings.Contains(string((*seen)[0].RawBody), `"seat":"desk"`) != tc.sent {
 				t.Fatalf("calls: %+v", *seen)
 			}
+			wantPath := "/api/v3/threads/42/sessions"
+			if tc.sent {
+				wantPath = "/api/v3/sessions/spawn"
+			}
+			if call := (*seen)[0]; call.Path != wantPath || strings.Contains(string(call.RawBody), `"thread_id":42`) != tc.sent {
+				t.Errorf("launched through %s with %s", call.Path, call.RawBody)
+			}
 			if !strings.Contains(out, tc.want) || (tc.want == "" && strings.Contains(out, "seat")) {
 				t.Errorf("want %q in:\n%s", tc.want, out)
 			}
