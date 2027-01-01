@@ -218,6 +218,20 @@ func (r *OrchestrationRepo) ReadSleepingParticipation(ctx context.Context, threa
 	return domain.SleepingParticipationQuiet, nil
 }
 
+func noteLeftQuietSQL(receivedAt string) string {
+	return `
+		INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode, left_quiet)
+		SELECT gone.session_id, gone.thread_id, gone.reads_from, ` + receivedAt + `, 'push', NOT gone.woken_by_all
+		FROM gone
+		WHERE NOT gone.woken_by_all OR EXISTS (
+			SELECT 1 FROM thread_receipts former
+			WHERE former.session_id = gone.session_id AND former.thread_id = gone.thread_id AND former.left_quiet
+		)
+		ON CONFLICT (session_id, thread_id) DO UPDATE
+		SET left_quiet = EXCLUDED.left_quiet,
+		    received_upto = GREATEST(thread_receipts.received_upto, EXCLUDED.received_upto)`
+}
+
 func keepQuietParticipation(ctx context.Context, querier Querier, threadID, predecessorSessionID, successorSessionID int64) error {
 	if _, err := querier.Exec(ctx, `
 		UPDATE thread_participants successor

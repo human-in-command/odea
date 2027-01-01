@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	runtimeports "odea/server/internal/ports/runtime"
+	workerports "odea/server/internal/ports/worker"
 )
 
 type quietBench struct {
@@ -262,21 +263,51 @@ func TestAHandoffKeepsTheHeldMessagesPG17(t *testing.T) {
 	}
 }
 
-func TestQuietParticipantsMigration000171(t *testing.T) {
+func TestEveryEndOfASessionNotesThatItWasQuietPG17(t *testing.T) {
+	for name, remove := range map[string]func(*quietBench) error{
+		"no sign of life": func(bench *quietBench) error {
+			_, err := postgres.NewWorkerRepo(bench.pool).RemoveExpiredSessionFromThreads(bench.ctx, workerports.ExpiredSession{
+				SessionID: bench.reader, AgentID: bench.claude, AgentName: "claude", MachineName: "box",
+			}, bench.now)
+			return err
+		},
+		"stopped": func(bench *quietBench) error { return bench.repo.RemoveSessionFromOpenThreads(bench.ctx, bench.reader) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			bench := newQuietBench(t)
+			ordinary := bench.newThread()
+			bench.join(ordinary, bench.claude, bench.reader, true)
+			if err := remove(bench); err != nil {
+				t.Fatalf("remove: %v", err)
+			}
+			if left := bench.id(`SELECT count(*) FROM thread_participants WHERE session_id = $1`, bench.reader); left != 0 {
+				t.Errorf("the session still takes part in %d threads", left)
+			}
+			if noted := bench.id(`SELECT count(*) FROM thread_receipts WHERE session_id = $1 AND thread_id = $2 AND left_quiet`, bench.reader, bench.thread); noted != 1 {
+				t.Error("the setting of the quiet thread is lost")
+			}
+			if noted := bench.id(`SELECT count(*) FROM thread_receipts WHERE session_id = $1 AND thread_id = $2 AND left_quiet`, bench.reader, ordinary); noted != 0 {
+				t.Error("the ordinary thread is noted as quiet")
+			}
+		})
+	}
+}
+
+func TestQuietParticipantsMigration000172(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000171_")); err != nil {
-		t.Fatalf("migrate pre-000171: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000172_")); err != nil {
+		t.Fatalf("migrate pre-000172: %v", err)
 	}
 	bench := &quietBench{lineageSeed: newLineageSeed(t, ctx, pool)}
 	thread := bench.newThread()
 	kept := bench.id(`INSERT INTO thread_participants (thread_id, agent_id, role) VALUES ($1, $2, 'member') RETURNING id`, thread, bench.claude)
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000171: %v", err)
+		t.Fatalf("migrate 000172: %v", err)
 	}
-	body, err := migrations.FS.ReadFile("000171_quiet_participants.sql")
+	body, err := migrations.FS.ReadFile("000172_quiet_participants.sql")
 	if err != nil {
-		t.Fatalf("read 000171: %v", err)
+		t.Fatalf("read 000172: %v", err)
 	}
 	pgExec(t, ctx, pool, string(body))
 	var isWokenByAll bool
