@@ -80,13 +80,13 @@ func (d *day) play() {
 	seed := strconv.FormatInt(seeds, 10)
 	d.run(morning, "welcome", "", "invite", seed, d.address["coordination"], "--because", "the total must be checked")
 	d.run(morning, "welcome", "", "rename", seed, "Seed orders of the fair")
-	d.run(morning, "orders", "", "leave", seed, "my crates are packed")
+	d.run(morning, "orders", "", "leave", seed, "my crates are packed", "--confirm")
 	d.run(morning, "welcome", "", "invite", seed, d.address["orders"], "--because", "one crate is missing")
-	d.run(morning, "welcome", "", "close", seed)
+	d.run(morning, "welcome", "", "close", seed, "the crates are checked", "--confirm")
 	d.run(morning, "welcome", "", "reopen", seed, "a late order arrived")
-	d.run(morning, "orders", "Check the late order.", "wake", seed, "--in", "1m")
+	d.run(morning, "orders", "", "wake", seed, "Check the late order.", "--in", "1m")
 	d.waitFor("the wake-up to be delivered", func() bool {
-		return strings.Count(d.agentLogs(), "Check the late order.") >= 2
+		return strings.Count(d.agentLogs(), "Check the late order.") >= 3
 	})
 	d.settle()
 

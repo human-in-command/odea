@@ -54,6 +54,7 @@ def main() -> None:
 
     if "--resume" not in options:
         odea(f"whoami-{mine}", ["whoami"], "")
+        (state / "done" / f"whoami-{mine}").touch()
 
     for target, step, payload in re.findall(r"E2E-RUN:(\d+):([a-z0-9-]+):([A-Za-z0-9+/=]+)", prompt):
         marker = state / "done" / step

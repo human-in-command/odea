@@ -14,7 +14,7 @@ tree() {
 play() {
     echo "== day: $1"
     ODEA_E2E_TREE="${OUT}/$2" ODEA_E2E_RUN='^TestStructureDay$' ODEA_DAY_JOURNAL="${OUT}/$1.journal" \
-        "${SCRIPT_DIR}/run-e2e-recette.sh"
+        "${SCRIPT_DIR}/run-e2e-recette.sh" || FAILED=1
 }
 
 tree base "$1"
@@ -27,4 +27,4 @@ echo "== noise: base against base"
 python3 -I "${SCRIPT_DIR}/compare_days.py" "${OUT}/base-first.journal" "${OUT}/base-second.journal" || NOISY=1
 echo "== verdict: base against candidate"
 python3 -I "${SCRIPT_DIR}/compare_days.py" "${OUT}/base-first.journal" "${OUT}/candidate.journal"
-[[ -z "${NOISY:-}" ]]
+[[ -z "${NOISY:-}" && -z "${FAILED:-}" ]]
