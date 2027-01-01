@@ -16,6 +16,7 @@ import { wireGestures } from './structure-gestures.ts';
 import type { Plan } from './structure-model-pure.ts';
 import { nodeAt } from './structure-lines-pure.ts';
 import { paintPanel, paintThreadPanel } from './structure-panel.ts';
+import { paintLinkable } from './structure-link.ts';
 import { paintCrews, paintVersions } from './structure-lists.ts';
 import { paintAttention, paintAttentionButton } from './structure-attention.ts';
 import { type AttentionLine, markedBlocks } from './structure-attention-pure.ts';
@@ -324,10 +325,13 @@ function paintThread(shown: Screen, key: string): void {
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
   if (!editable()) return paintThreadPanel(shown.panel, held.thread, !!held.temporary, plan, close, shown.view.documents);
-  paintThreadForm(shown.panel, held.thread, !!held.temporary, plan, (change) => {
+  const crew = chosenCrew(shown.view.crews, crewShown);
+  paintLinkable(held.temporary || shown.dirty || crew?.version !== shown.view.version ? null
+    : { panel: shown.panel, crew, key, name: held.thread.name, close, repaint: () => { if (screen === shown) paintChosen(shown); }, linked: () => loadStructures() },
+  () => paintThreadForm(shown.panel, held.thread, !!held.temporary, plan, (change) => {
     apply(shown, editThread(shown.view.structure.plan, key, change), change.field !== 'name' && change.field !== 'goal');
   }, () => remove(shown, removeThread(shown.view.structure.plan, key)), close, shown.view.documents, library || [],
-  (found) => pin(shown, key, found));
+  (found) => pin(shown, key, found)));
   if (!library) void readLibrary(shown);
 }
 
