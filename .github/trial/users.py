@@ -10,7 +10,13 @@ name = {}
 
 
 def as_user(user, command, timeout=120, given=None, quiet=False):
-    return sh(f"sudo -H -u {user} bash -lc {quoted("unset XDG_CONFIG_HOME; cd; " + command)}", timeout, given, quiet)
+    return sh(f"{login(user)} {quoted("cd; " + command)}", timeout, given, quiet)
+
+
+def login(user):
+    """A clean login shell, as sudo -iu gives by default: the runner keeps its own variables through sudo."""
+    return (f"sudo -H -u {user} env -i HOME=/home/{user} USER={user} LOGNAME={user} SHELL=/bin/bash TERM=xterm LANG=C.UTF-8"
+            " PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin bash -lc")
 
 
 def quoted(text):
@@ -39,7 +45,7 @@ for user in ("alice", "bob"):
     wait(f"systemd of {user}", lambda: as_user(user, "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user is-system-running", quiet=True)[1] in ("running", "degraded"), 30)
 
 line = f"curl -fsS {URL}/api/v3/installer | sh -s -- "
-command = f"sudo -H -u alice bash -lc \"unset XDG_CONFIG_HOME; cd; {line}{odea.code()}\""
+command = f"{login('alice')} \"cd; {line}{odea.code()}\""
 status, output = sh(f"(sleep 12; printf '\\n'; sleep 30) | timeout 80 script -qec '{command}' /dev/null", 150)
 say(f"alice, the line of the Machines screen in a terminal, Enter pressed: exit {status}, says: {last(output, 3)}; machines: {odea.names()}")
 if not odea.names():
@@ -58,6 +64,9 @@ say(f"bob, the same code with --machine second-account: exit {status}, says: {la
 if not odea.machine("second-account"):
     status, output = as_user("bob", f"~/.odea/bin/odea install --yes --url {URL} --code {odea.code()} --machine second-account")
     say(f"bob, a new code with --machine: exit {status}, says: {last(output, 2)}; machines: {odea.names()}")
+for user in ("alice", "bob"):
+    say(f"service of {user}: " + as_user(user, "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user is-active odea")[1]
+        + ", variables: " + as_user(user, "env | cut -d= -f1 | sort | tr '\\n' ' '", quiet=True)[1])
 say("services: " + sh("ps -eo user,args | grep '[o]dea connector'")[1].replace("\n", " | "))
 
 thread, session = {}, {}
