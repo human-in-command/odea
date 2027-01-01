@@ -67,7 +67,7 @@ Before a task, pick the guides that apply and read them first.
 | Document | Contents |
 |---|---|
 | [docs/README.md](docs/README.md) | Where each kind of document goes, and what is kept up to date |
-| [docs/reference/architecture.md](docs/reference/architecture.md) | Components, package layers, engineering principles, per-screen behavior |
+| [docs/reference/architecture.md](docs/reference/architecture.md) | Components, package layers, rules between them and why |
 | [docs/guides/odea-engineering.md](docs/guides/odea-engineering.md) | Field-validated orchestration patterns (French: [`.fr.md`](docs/guides/odea-engineering.fr.md)) |
 | [docs/reference/themes.md](docs/reference/themes.md) | CSS design tokens and theme validation (French: [`.fr.md`](docs/reference/themes.fr.md)) |
 | [docs/reference/public-contract.md](docs/reference/public-contract.md) | What is frozen between major versions, and what stays free to change |

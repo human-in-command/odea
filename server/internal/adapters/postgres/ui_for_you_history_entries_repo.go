@@ -109,6 +109,11 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 			return uiports.UIForYouHistoryEntryRow{}, nil, err
 		}
 	}
+	if row.Kind == apiv3.ForYouHistoryKindStructureRequest {
+		if err := r.applyStructureRequestFacts(&row, actorOwnerID, resultJSON); err != nil {
+			return uiports.UIForYouHistoryEntryRow{}, nil, err
+		}
+	}
 	row.ActorAgentType = actorType
 	row.ColorHex = derefText(colorHex)
 	if row.Kind == apiv3.ForYouHistoryKindDeck {
@@ -337,6 +342,8 @@ func mapHistoryEntryOutcome(kind apiv3.ForYouHistoryKind, raw string) apiv3.ForY
 		return domain.SecretApprovalHistoryOutcome(raw)
 	case apiv3.ForYouHistoryKindSessionEnd:
 		return domain.SessionEndHistoryOutcome(raw)
+	case apiv3.ForYouHistoryKindStructureRequest:
+		return domain.StructureRequestHistoryOutcome(raw)
 	default:
 		return apiv3.ForYouHistoryOutcomeSeen
 	}

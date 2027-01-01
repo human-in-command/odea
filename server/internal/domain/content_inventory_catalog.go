@@ -1,44 +1,5 @@
 package domain
 
-func contentText(table, column string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:   table,
-		Column:  column,
-		SQLType: StoredColumnText,
-		Class:   ColumnClassContent,
-	}
-}
-
-func contentJSONB(table, column string, clearKeys ...string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:     table,
-		Column:    column,
-		SQLType:   StoredColumnJSONB,
-		Class:     ColumnClassContent,
-		ClearKeys: clearKeys,
-	}
-}
-
-func clearText(table, column, reason string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:       table,
-		Column:      column,
-		SQLType:     StoredColumnText,
-		Class:       ColumnClassClear,
-		ClearReason: reason,
-	}
-}
-
-func clearJSONB(table, column, reason string) StoredTextColumn {
-	return StoredTextColumn{
-		Table:       table,
-		Column:      column,
-		SQLType:     StoredColumnJSONB,
-		Class:       ColumnClassClear,
-		ClearReason: reason,
-	}
-}
-
 var storedTextInventory = []StoredTextColumn{
 	clearText("access_links", "token_hash", "SHA-256 hash of a one-time access link code"),
 	clearText("actions", "content_key_id", "active encryption key identifier for encrypted action content"),
@@ -470,11 +431,16 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("sessions", "wake_mode", "closed session wake mode enum"),
 	clearText("spaces", "key", "workspace routing key"),
 	clearText("spaces", "label", "workspace display label"),
+	clearText("structure_change_answers", "content_key_id", "active encryption key identifier for an encrypted reason"),
+	contentText("structure_change_answers", "reason"),
 	clearText("structure_change_crews", "former_mode", "closed crew mode enum"),
 	clearText("structure_change_crews", "mode", "closed crew mode enum"),
-	clearText("structure_changes", "content_key_id", "active encryption key identifier for an encrypted reason"),
+	clearText("structure_changes", "content_key_id", "active encryption key identifier for an encrypted reason and crew name"),
+	clearText("structure_changes", "crew_mode", "closed crew mode enum"),
+	contentText("structure_changes", "crew_name"),
 	clearText("structure_changes", "gesture", "closed crew change gesture enum"),
 	contentText("structure_changes", "reason"),
+	clearText("structure_changes", "state", "closed structure change state enum"),
 	clearText("structure_observations", "author_party", "closed plan party enum"),
 	clearText("structure_observations", "author_seat_key", "key naming a seat of the plan"),
 	clearText("structure_observations", "gesture", "closed structure gesture enum"),

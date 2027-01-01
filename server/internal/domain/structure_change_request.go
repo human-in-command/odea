@@ -12,6 +12,7 @@ type StructureChangeRequest struct {
 	Mode              CrewMode
 	Effect            StructureEffect
 	IsRepositoryTaken bool
+	IsHeldBack        bool
 }
 
 func (caller StructureCaller) AskChange(request StructureChangeRequest) StructureAnswer {
@@ -42,6 +43,8 @@ func (caller StructureCaller) askInstall(request StructureChangeRequest) Structu
 		return askOwner("You work in a crew: an agent sets one up alone only when it holds no seat.")
 	case request.IsRepositoryTaken:
 		return askOwner("This repository already has a crew: an agent sets up only the first one alone.")
+	case isDraft && request.IsHeldBack:
+		return askOwner("The owner was asked to validate this version, and has not accepted it.")
 	case isDraft && !caller.isOneOf(request.Version.AuthorSessionID):
 		return askOwner("This version is a draft written by someone else, and nobody validated it.")
 	case request.Mode != CrewObserves:

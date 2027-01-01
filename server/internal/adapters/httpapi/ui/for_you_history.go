@@ -88,6 +88,8 @@ type ForYouHistoryEntryJSON struct {
 	RequestedIP           string                     `json:"requested_ip,omitempty"`
 	SessionID             *int64                     `json:"session_id,omitempty"`
 	Setting               apiv3.SubscriptionSetting  `json:"setting,omitempty"`
+	StructureID           *int64                     `json:"structure_id,omitempty"`
+	Gesture               domain.CrewChangeGesture   `json:"gesture,omitempty"`
 	SubState              string                     `json:"sub_state,omitempty"`
 	Summary               string                     `json:"summary,omitempty"`
 	ThreadID              *int64                     `json:"thread_id,omitempty"`
@@ -194,6 +196,8 @@ func ForYouHistoryEntryOf(row uiports.UIForYouHistoryEntryRow) ForYouHistoryEntr
 		RequestedIP:       row.RequestedIP,
 		SessionID:         row.SessionID,
 		Setting:           row.Setting,
+		StructureID:       row.StructureID,
+		Gesture:           row.Gesture,
 		SubState:          row.SubState,
 		Summary:           row.Summary,
 		ThreadID:          row.ThreadID,

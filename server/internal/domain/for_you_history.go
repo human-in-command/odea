@@ -135,6 +135,19 @@ func SessionEndHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
 	}
 }
 
+func StructureRequestHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch StructureChangeState(state) {
+	case StructureChangeApplied:
+		return apiv3.ForYouHistoryOutcomeApproved
+	case StructureChangeRefused:
+		return apiv3.ForYouHistoryOutcomeDenied
+	case StructureChangeClosed:
+		return apiv3.ForYouHistoryOutcomeClosed
+	default:
+		return apiv3.ForYouHistoryOutcomeSuperseded
+	}
+}
+
 const PermissionReasonSessionEnded = "session_ended"
 
 func PermissionHistorySummary(reason string) string {
