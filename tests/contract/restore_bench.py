@@ -345,6 +345,21 @@ def open_request(witness, requester, target, word):
 
 
 def main():
+    sh("docker", "pull", image(VERSION))
+    ctx["phase"] = "A. before the backup"
+    name_image(VERSION)
+    sh("docker", "compose", "up", "-d", "--no-build")
+    ready()
+    assert running_version() == VERSION, running_version()
+    call("POST", "/api/v3/ui/setup", {**ADMIN, "email": "admin@example.com", "display_name": "Bench Admin",
+                                      "organization_name": "Bench Org"}, anonymous=True)
+    setup_machine()
+    install_binary(VERSION)
+    start_daemon(updates=False)
+    choose()
+    kept = launch("e2e-kept")
+    source = launch("e2e-relayed")
+    assert check("control: a session answers", answers(kept, "a-kept"))
     witness = declare()
     first = open_request(witness, kept, source, "open-one")
     backups = WORK / "backups"
