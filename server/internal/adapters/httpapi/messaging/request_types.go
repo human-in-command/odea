@@ -51,6 +51,7 @@ type createThreadBody struct {
 	DocReadOnly  bool              `json:"doc_readonly" api:"default=false"`
 	ReadOnly     bool              `json:"readonly" api:"hidden"`
 	WithoutMe    bool              `json:"without_me" api:"default=false"`
+	Template     string            `json:"template" api:"null,max=40"`
 	_            string            `api:"unread,name=type,default=closed,max=40"`
 	_            *mandateIn        `api:"unread,name=mandate,title=-"`
 }

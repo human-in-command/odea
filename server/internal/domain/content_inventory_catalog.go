@@ -435,6 +435,8 @@ var storedTextInventory = []StoredTextColumn{
 	contentText("structure_change_answers", "reason"),
 	clearText("structure_change_crews", "former_mode", "closed crew mode enum"),
 	clearText("structure_change_crews", "mode", "closed crew mode enum"),
+	clearText("structure_change_crews", "state", "closed crew change state enum"),
+	clearText("structure_change_seats", "seat_key", "key naming a seat of the plan"),
 	clearText("structure_changes", "content_key_id", "active encryption key identifier for an encrypted reason and crew name"),
 	clearText("structure_changes", "crew_mode", "closed crew mode enum"),
 	contentText("structure_changes", "crew_name"),

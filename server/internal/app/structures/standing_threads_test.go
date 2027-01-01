@@ -40,11 +40,14 @@ func TestACrewOpensItsStandingThreadsOnceAndFollowsItsPlan(t *testing.T) {
 		t.Errorf("after a new thread = %+v, %+v", daily, store.opened[1])
 	}
 
-	if _, err := service.Remove(ctx, alice, 1, Decision{IsConfirmed: true}); err != nil {
+	if _, err := service.Remove(ctx, alice, 1, Decision{IsAppliedNow: true}); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	if daily.origin.IsKept || store.opened[1].origin.IsKept || daily.reserved {
 		t.Error("a removed crew keeps its threads")
+	}
+	if !slices.Equal(store.settled, []int64{1, 1, 1}) {
+		t.Errorf("who is woken was settled for crews %v, want once for each change", store.settled)
 	}
 }
 

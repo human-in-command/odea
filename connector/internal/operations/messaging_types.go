@@ -217,6 +217,7 @@ type threadOpenRequest struct {
 	WithoutMe    bool     `json:"without_me,omitempty"`
 	DocIDs       []int64  `json:"doc_ids,omitempty"`
 	DocReadonly  bool     `json:"doc_readonly,omitempty"`
+	Template     string   `json:"template,omitempty"`
 }
 
 type threadMessagePairRaw struct {

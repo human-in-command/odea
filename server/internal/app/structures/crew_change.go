@@ -7,12 +7,13 @@ type crewChange struct {
 	target    domain.StructureVersion
 	moves     []domain.CrewMove
 	documents map[domain.PlanDocumentKey]int64
+	onInstall func(domain.Crew)
 }
 
 func (change crewChange) touched() []domain.StructureChangeCrew {
 	touched := make([]domain.StructureChangeCrew, 0, len(change.moves))
 	for _, move := range change.moves {
-		touched = append(touched, formerCrew(move.Crew, move.Crew.Mode))
+		touched = append(touched, formerCrew(move.Crew, move.NextMode()))
 	}
 	return touched
 }

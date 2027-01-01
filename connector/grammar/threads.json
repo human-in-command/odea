@@ -118,6 +118,16 @@
           ],
           "type": "flag",
           "help": "attach documents passed with --doc in read-only mode"
+        },
+        {
+          "name": "template",
+          "flags": [
+            "--template"
+          ],
+          "type": "string",
+          "value": "key",
+          "help": "open the thread from this template of your structure: its goal, participants, documents, wake-ups and end are already set (40 characters at most; you must hold a seat)",
+          "max": 40
         }
       ],
       "text": "optional",

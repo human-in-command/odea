@@ -35,6 +35,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	machinesports "odea/server/internal/ports/machines"
+	structuresports "odea/server/internal/ports/structures"
 )
 
 type buildInfo struct {
@@ -358,6 +359,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		WarmHibernate:      repos.worker,
 		ThreadFreshness:    repos.worker,
 		AgentlessThreads:   repos.worker,
+		ThreadEndings:      repos.worker,
 		SessionExpiry:      repos.worker,
 		HandoffSweep:       repos.worker,
 		HandoffActionSweep: repos.worker,
@@ -483,6 +485,10 @@ func newHTTPDependencies(
 	build buildInfo,
 ) httpapi.Dependencies {
 	var autoAnswerNotBefore time.Time
+	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
+	structures.SetLocation(cfg.Location)
+	structures.SetSessionStopper(svcs.launches)
+	worker.svc.SetCrewChangeRunner(structures)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}
@@ -512,7 +518,7 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
-		Structures:        newStructuresService(clk, cfg.Location, repos),
+		Structures:        structures,
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -532,13 +538,12 @@ func newHTTPDependencies(
 	}
 }
 
-func newStructuresService(clk ports.Clock, loc *time.Location, repos repositories) *structuresapp.Service {
-	svc := structuresapp.NewService(repos.txMgr, structuresapp.Stores{
-		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures,
-		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Changes: repos.crews, Callers: repos.crews,
+func newStructuresService(clk ports.Clock, repos repositories, threads structuresports.ThreadReader, bus ports.EventBus) *structuresapp.Service {
+	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
+		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, CrewDocuments: repos.crews,
 		PlanWakeups: repos.crews,
-	}, clk)
-	svc.SetLocation(loc)
-	return svc
+		Waiting:     repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews,
+	}, bus, clk)
 }

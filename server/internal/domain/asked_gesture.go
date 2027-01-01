@@ -10,6 +10,7 @@ type AskedGesture struct {
 	Self        bool
 	Named       []RecordedActor
 	Seat        SeatKey
+	Template    PlanThreadKey
 	Run         AskedRun
 	Repeats     int64
 }

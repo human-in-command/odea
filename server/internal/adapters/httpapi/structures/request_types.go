@@ -25,7 +25,7 @@ type createStructureBody struct {
 type saveStructureBody struct {
 	draftBody
 	BaseVersion int  `json:"base_version" api:"required"`
-	Confirm     bool `json:"confirm"`
+	ApplyNow    bool `json:"apply_now"`
 }
 
 type duplicateStructureBody struct {
@@ -37,9 +37,17 @@ type validateStructureBody struct {
 	ValidatedVersion int `json:"validated_version" api:"required"`
 }
 
+type archiveStructureBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
+type restoreStructureBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
 type decisionBody struct {
-	Reason  string `json:"reason" api:"max=500"`
-	Confirm bool   `json:"confirm"`
+	Reason   string `json:"reason" api:"max=500"`
+	ApplyNow bool   `json:"apply_now"`
 }
 
 type installCrewBody struct {
@@ -87,5 +95,5 @@ func (body draftBody) draft() (structuresapp.Draft, *domain.Refusal) {
 }
 
 func (body decisionBody) decision() structuresapp.Decision {
-	return structuresapp.Decision{Reason: body.Reason, IsConfirmed: body.Confirm}
+	return structuresapp.Decision{Reason: body.Reason, IsAppliedNow: body.ApplyNow}
 }

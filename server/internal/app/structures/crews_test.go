@@ -48,20 +48,32 @@ func TestAValidatedVersionReachesEveryCrew(t *testing.T) {
 	if saved, err := service.Save(ctx, alice, structure, 1, next, false); err != nil || saved.Crews[0].Version != 1 {
 		t.Fatalf("a draft beside a validated version = %+v, %v", saved.Crews, err)
 	}
-	store.crews[0].Held = map[domain.SeatKey]int{"billing": 1}
-	store.seated = map[domain.SeatKey][]int64{"desk": {51}, "billing": {52}}
-	_, err := service.Validate(ctx, alice, structure, 2, 1, Decision{})
-	wantRefusal(t, "a held seat goes", err, apiv3.CodeConfirmationRequired)
-
-	shown, err := service.Validate(ctx, alice, structure, 2, 1, Decision{Reason: "Billing moved", IsConfirmed: true})
-	if err != nil || len(shown.Crews) != 2 || shown.Crews[0].Version != 2 || shown.Crews[1].Version != 2 {
-		t.Fatalf("validated = %+v, %v", shown.Crews, err)
+	store.seat(1, "desk", 51)
+	store.seat(1, "billing", 52)
+	waiting, err := service.Validate(ctx, alice, structure, 2, 1, Decision{Reason: "Billing moved"})
+	if err != nil || waiting.Crews[0].Version != 1 || waiting.Crews[1].Version != 2 || waiting.Crews[1].Waiting != nil {
+		t.Fatalf("each crew at its pace = %+v, %v", waiting.Crews, err)
 	}
-	if !slices.Equal(store.kept, []domain.SeatKey{"desk"}) || !strings.Contains(store.told[51], "Greet for Bakery.") || !strings.Contains(store.told[52], `no longer hold the seat "Billing"`) {
+	held := waiting.Crews[0].Waiting
+	if held == nil || held.Version != 2 || len(held.Seats) != 2 || held.Seats[0].Seat != "desk" || held.Seats[0].Expected != 1 || held.Seats[1].Ready != 0 {
+		t.Fatalf("waiting = %+v", held)
+	}
+	if !strings.Contains(store.told[51], `the seat "Billing" leaves the thread "Day to day"`) || !strings.Contains(store.told[52], `Your seat "Billing" is removed`) ||
+		!strings.Contains(store.told[52], "odea crew ready 1.") {
+		t.Errorf("asked = %v", store.told)
+	}
+	store.told = map[int64]string{}
+	shown, err := service.ApplyWaiting(ctx, alice, 1)
+	if err != nil || shown.Crews[0].Version != 2 || shown.Crews[0].Waiting != nil {
+		t.Fatalf("applied now = %+v, %v", shown.Crews, err)
+	}
+	if !slices.Equal(store.kept, []domain.SeatKey{"desk"}) || !strings.Contains(store.told[51], "Greet for Shop.") || !strings.Contains(store.told[52], "your session is being stopped") {
 		t.Errorf("kept %v, told %v", store.kept, store.told)
 	}
+	_, err = service.ApplyWaiting(ctx, alice, 1)
+	wantRefusal(t, "nothing waits any more", err, apiv3.CodeAlreadyDone)
 	last := store.changes[len(store.changes)-1]
-	if last.Gesture != domain.CrewChangeValidate || last.Version != 2 || last.Reason != "Billing moved" || len(last.Crews) != 2 || last.Crews[0].FormerVersion != 1 {
+	if last.Gesture != domain.CrewChangeValidate || last.Version != 2 || last.Reason != "Billing moved" || len(last.Crews) != 2 || last.Crews[0].FormerVersion != 1 || last.Crews[0].State != domain.CrewChangeApplied {
 		t.Errorf("recorded = %+v", last)
 	}
 }
@@ -81,7 +93,7 @@ func TestAnAgentSetsUpAndTightensItsOwnDraft(t *testing.T) {
 
 	wider := supportDraft()
 	wider.Plan.Seats[0].HeldBy.AtMost, wider.Reason = 3, ""
-	_, err = service.Save(ctx, helper, structure, 1, wider, true)
+	_, err = service.Save(ctx, helper, structure, 1, wider, false)
 	wantRefusal(t, "an agent widens without a reason", err, apiv3.CodeInvalidField)
 	unfinished := supportDraft()
 	unfinished.Purpose = ""
@@ -105,7 +117,7 @@ func TestAnAgentSetsUpAndTightensItsOwnDraft(t *testing.T) {
 	}
 }
 
-func TestAnAgentNeverTakesSomethingFromAHeldSeat(t *testing.T) {
+func TestAnAgentThatTightensAHeldSeatWaitsForItWithoutTheOwner(t *testing.T) {
 	service, store := newBench()
 	ctx := context.Background()
 	open := twoSeatDraft("")
@@ -116,19 +128,16 @@ func TestAnAgentNeverTakesSomethingFromAHeldSeat(t *testing.T) {
 		t.Fatalf("install: %v", err)
 	}
 	store.crews[0].InstalledBy = &store.caller.Sessions[0]
-	store.crews[0].Held = map[domain.SeatKey]int{"billing": 1}
-	asked, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), true)
-	if err != nil || asked.Request == nil || asked.Request.State != domain.StructureChangePending || asked.Crews[0].Version != 1 {
-		t.Fatalf("an agent takes a participant from a held seat = %+v, %v", asked, err)
+	store.seat(1, "billing", 52)
+	_, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), true)
+	wantRefusal(t, "an agent applies it now", err, apiv3.CodeNotOwner)
+	store.records[0].LastVersion, store.versions[structure] = 1, store.versions[structure][:1]
+	saved, err := service.Save(ctx, helper, structure, 1, twoSeatDraft(""), false)
+	if err != nil || saved.Request != nil || saved.Crews[0].Version != 1 || saved.Crews[0].Waiting == nil {
+		t.Fatalf("an agent takes a participant from a held seat = %+v, %v", saved, err)
 	}
-	store.crews[0].Held = nil
-	tighter := twoSeatDraft("")
-	tighter.Plan.Seats[1].Levels.Highest = domain.CognitiveLevelStandard
-	if saved, err := service.Save(ctx, helper, structure, 2, tighter, false); err != nil || saved.Request != nil || saved.Crews[0].Version != 3 {
-		t.Errorf("with empty seats = %+v, %v", saved.Crews, err)
-	}
-	if store.changes[1].State != domain.StructureChangeOutdated {
-		t.Errorf("the request that was overtaken = %+v", store.changes[1])
+	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "billing", 52), 1, "", false); err != nil || store.crews[0].Version != 2 {
+		t.Errorf("ready = %v, crew %+v", err, store.crews[0])
 	}
 }
 
@@ -138,10 +147,10 @@ func TestACrewIsReplacedSwitchedAndRemoved(t *testing.T) {
 	night := twoSeatDraft("")
 	night.Name, night.Plan.Seats[0].Name = "Night", "Night desk"
 	first, second := created(t, service, alice, supportDraft()), created(t, service, alice, night)
-	store.seated = map[domain.SeatKey][]int64{"desk": {51}}
 	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: first, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
 		t.Fatalf("install: %v", err)
 	}
+	store.seat(1, "desk", 51)
 	_, err := service.Replace(ctx, alice, 1, first, 1, Decision{})
 	wantRefusal(t, "the same structure", err, apiv3.CodeAlreadyDone)
 	_, err = service.Replace(ctx, alice, 1, second, 2, Decision{})
@@ -165,10 +174,11 @@ func TestACrewIsReplacedSwitchedAndRemoved(t *testing.T) {
 	_, err = service.SwitchMode(ctx, alice, 1, domain.CrewBlocks, "")
 	wantRefusal(t, "the same mode", err, apiv3.CodeAlreadyDone)
 
-	store.crews[0].Held = map[domain.SeatKey]int{"desk": 1}
-	_, err = service.Remove(ctx, alice, 1, Decision{})
-	wantRefusal(t, "a crew at work", err, apiv3.CodeConfirmationRequired)
-	shown, err = service.Remove(ctx, alice, 1, Decision{IsConfirmed: true})
+	shown, err = service.Remove(ctx, alice, 1, Decision{})
+	if err != nil || len(shown.Crews) != 1 || shown.Crews[0].Waiting == nil || shown.Crews[0].Waiting.Gesture != domain.CrewChangeRemove {
+		t.Errorf("a crew at work = %+v, %v", shown.Crews, err)
+	}
+	shown, err = service.Remove(ctx, alice, 1, Decision{IsAppliedNow: true})
 	if err != nil || shown.Record.ID != second || len(shown.Crews) != 0 || len(store.kept) != 0 || store.crews[0].RemovedAt == nil {
 		t.Errorf("removed = %+v, %v", shown, err)
 	}
@@ -179,7 +189,7 @@ func TestACrewIsReplacedSwitchedAndRemoved(t *testing.T) {
 	for _, change := range store.changes {
 		gestures = append(gestures, change.Gesture)
 	}
-	if !slices.Equal(gestures, []domain.CrewChangeGesture{domain.CrewChangeInstall, domain.CrewChangeReplace, domain.CrewChangeSwitchMode, domain.CrewChangeRemove}) {
+	if !slices.Equal(gestures, []domain.CrewChangeGesture{domain.CrewChangeInstall, domain.CrewChangeReplace, domain.CrewChangeSwitchMode, domain.CrewChangeRemove, domain.CrewChangeRemove}) {
 		t.Errorf("history = %v", gestures)
 	}
 }
@@ -205,7 +215,7 @@ func TestACrewThatAnAgentMayNotSeeIsOnlyCounted(t *testing.T) {
 	if _, err := service.Remove(ctx, helper, 1, Decision{}); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("a hidden crew: %v", err)
 	}
-	_, err = service.Remove(ctx, helper, 2, Decision{IsConfirmed: true})
+	_, err = service.Remove(ctx, helper, 2, Decision{})
 	wantRefusal(t, "an agent removes its crew without a reason", err, apiv3.CodeInvalidField)
 	for name, call := range map[string]func() error{
 		"install": func() error {

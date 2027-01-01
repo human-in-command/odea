@@ -189,7 +189,7 @@ func TestEmbeddedFilesAssembleInFixedOrder(t *testing.T) {
 	for _, f := range files {
 		names = append(names, f.Name)
 	}
-	want := "shared.json read.json write.json requests.json threads.json documents.json my-session.json others.json machines.json help.json"
+	want := "shared.json read.json write.json requests.json threads.json documents.json my-session.json others.json structures.json machines.json help.json"
 	if strings.Join(names, " ") != want {
 		t.Fatalf("order %v", names)
 	}
@@ -581,19 +581,20 @@ func TestHelpWho(t *testing.T) {
 
 func TestHelpRendering(t *testing.T) {
 	g := testGrammar(t)
-	if len(g.Topics) != 1 {
+	if len(g.Topics) != 2 {
 		t.Fatalf("%d help topics", len(g.Topics))
 	}
-	topic := g.Topics[0]
-	for _, name := range []string{topic.Name, topic.French} {
-		a, err := g.Help(name)
-		if err != nil || len(a) < 200 {
-			t.Fatalf("help %q: %v\n%s", name, err, a)
-		}
-	}
 	list, _ := g.Help("")
-	if !strings.Contains(list, TopicsLabel+"\n  odea help "+topic.Name+" — ") {
-		t.Errorf("the topic is missing from the general help:\n%s", list)
+	for _, topic := range g.Topics {
+		for _, name := range []string{topic.Name, topic.French} {
+			a, err := g.Help(name)
+			if err != nil || len(a) < 200 {
+				t.Fatalf("help %q: %v\n%s", name, err, a)
+			}
+		}
+		if !strings.Contains(list, "\n  odea help "+topic.Name+" — ") || !strings.Contains(list, TopicsLabel+"\n") {
+			t.Errorf("the topic %s is missing from the general help:\n%s", topic.Name, list)
+		}
 	}
 	for _, name := range []string{"write", "deposit", "block"} {
 		if a, _ := g.Help(name); !strings.Contains(a, "  See: ") {

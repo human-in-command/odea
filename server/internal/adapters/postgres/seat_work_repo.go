@@ -1,0 +1,189 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+	structuresports "odea/server/internal/ports/structures"
+)
+
+var _ structuresports.SeatWorkRepository = (*CrewRepo)(nil)
+
+func (r *CrewRepo) ListOpenRequests(ctx context.Context, sessionIDs, threadIDs []int64) ([]domain.SeatWorkRequest, error) {
+	var requests []domain.SeatWorkRequest
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var request domain.SeatWorkRequest
+		var subject string
+		var keyID *string
+		if err := rows.Scan(&request.MessageID, &request.ThreadID, &subject, &keyID); err != nil {
+			return err
+		}
+		var err error
+		request.Subject, err = r.crypto.readOptionalThreadText(request.ThreadID, "subject", keyID, &subject)
+		requests = append(requests, request)
+		return err
+	}, `
+		SELECT DISTINCT m.id, t.id, t.subject, t.content_key_id
+		FROM request_statuses rs
+		JOIN messages m ON m.id = rs.message_id
+		JOIN threads t ON t.id = m.thread_id
+		WHERE rs.session_id = ANY($1::bigint[]) AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
+		  AND t.state = 'open' AND t.archived_at IS NULL AND ($2::bigint[] IS NULL OR t.id = ANY($2::bigint[]))
+		  AND `+openRequestRowSQL("m", "rs")+`
+		ORDER BY m.id
+	`, sessionIDs, threadIDs); err != nil {
+		return nil, fmt.Errorf("list the open requests of sessions %v: %w", sessionIDs, err)
+	}
+	return requests, nil
+}
+
+func (r *CrewRepo) ListOpenedThreads(ctx context.Context, crewID int64, seat domain.SeatKey) ([]domain.SeatWorkThread, error) {
+	var threads []domain.SeatWorkThread
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var thread domain.SeatWorkThread
+		var subject string
+		var keyID *string
+		if err := rows.Scan(&thread.ThreadID, &subject, &keyID); err != nil {
+			return err
+		}
+		var err error
+		thread.Subject, err = r.crypto.readOptionalThreadText(thread.ThreadID, "subject", keyID, &subject)
+		threads = append(threads, thread)
+		return err
+	}, `
+		SELECT t.id, t.subject, t.content_key_id
+		FROM crew_threads ct JOIN threads t ON t.id = ct.thread_id
+		WHERE ct.crew_id = $1 AND ct.plan_object = 'template' AND ct.opened_by_seat = $2
+		  AND t.state = 'open' AND t.archived_at IS NULL
+		ORDER BY t.id
+	`, crewID, string(seat)); err != nil {
+		return nil, fmt.Errorf("list the threads opened by seat %s of crew %d: %w", seat, crewID, err)
+	}
+	return threads, nil
+}
+
+func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass, now time.Time) ([]int64, error) {
+	var passed []int64
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		querier := QuerierFromContext(txCtx, r.pool)
+		var err error
+		if passed, err = listRequestsToPass(txCtx, querier, pass); err != nil || len(passed) == 0 {
+			return err
+		}
+		if _, err := querier.Exec(txCtx, `
+			DELETE FROM request_statuses former
+			USING messages m
+			WHERE m.id = former.message_id AND former.message_id = ANY($1::bigint[]) AND former.session_id = ANY($2::bigint[])
+			  AND `+openRequestRowSQL("m", "former")+`
+			  AND (EXISTS (SELECT 1 FROM request_statuses kept WHERE kept.message_id = former.message_id AND kept.session_id = $3)
+			       OR EXISTS (SELECT 1 FROM request_statuses kept WHERE kept.message_id = former.message_id
+			                  AND kept.session_id = ANY($2::bigint[]) AND kept.id < former.id AND `+openRequestRowSQL("m", "kept")+`))
+		`, passed, pass.FromSessions, pass.ToSession); err != nil {
+			return fmt.Errorf("drop the requests that session %d already has: %w", pass.ToSession, err)
+		}
+		if _, err := querier.Exec(txCtx, `
+			UPDATE request_statuses rs
+			SET agent_id = holder.agent_id, session_id = holder.id, started_at = NULL, eta_minutes = NULL,
+			    received_at = NULL, received_mode = NULL, received_session = NULL
+			FROM sessions holder, messages m
+			WHERE holder.id = $3 AND m.id = rs.message_id AND rs.message_id = ANY($1::bigint[]) AND rs.session_id = ANY($2::bigint[])
+			  AND `+openRequestRowSQL("m", "rs")+`
+		`, passed, pass.FromSessions, pass.ToSession); err != nil {
+			return fmt.Errorf("pass requests to session %d: %w", pass.ToSession, err)
+		}
+		if _, err := querier.Exec(txCtx, `
+			UPDATE messages m SET for_agent = holder.agent_id, for_session = holder.id
+			FROM sessions holder
+			WHERE holder.id = $3 AND m.id = ANY($1::bigint[]) AND m.for_session = ANY($2::bigint[])
+		`, passed, pass.FromSessions, pass.ToSession); err != nil {
+			return fmt.Errorf("address requests to session %d: %w", pass.ToSession, err)
+		}
+		return r.enterForRequests(txCtx, querier, passed, pass.ToSession, now)
+	})
+	return passed, err
+}
+
+func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRequestPass) ([]int64, error) {
+	var requests []int64
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var messageID int64
+		err := rows.Scan(&messageID)
+		requests = append(requests, messageID)
+		return err
+	}, `
+		SELECT m.id
+		FROM messages m
+		JOIN threads t ON t.id = m.thread_id
+		JOIN sessions holder ON holder.id = $3
+		LEFT JOIN sessions author ON author.id = m.author_session
+		WHERE m.id = ANY($1::bigint[]) AND author.lineage_id IS DISTINCT FROM holder.lineage_id
+		  AND EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`)
+		  AND NOT EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = holder.id AND NOT `+openRequestRowSQL("m", "rs")+`)
+		  AND ((t.scope = 'personal' AND t.owner_user_id = $4)
+		       OR EXISTS (SELECT 1 FROM thread_participants already
+		                  WHERE already.thread_id = t.id AND already.agent_id = holder.agent_id
+		                    AND (already.session_id IS NULL OR already.session_id = holder.id)))
+		ORDER BY m.id
+	`, pass.MessageIDs, pass.FromSessions, pass.ToSession, pass.OwnerUserID); err != nil {
+		return nil, fmt.Errorf("list the requests that session %d may take over: %w", pass.ToSession, err)
+	}
+	return requests, nil
+}
+
+func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messageIDs []int64, sessionID int64, now time.Time) error {
+	type entry struct {
+		threadID, before int64
+		ownerUserID      *int64
+		session          string
+	}
+	var entries []entry
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var entered entry
+		err := rows.Scan(&entered.threadID, &entered.before, &entered.ownerUserID, &entered.session)
+		entries = append(entries, entered)
+		return err
+	}, `
+		WITH entrant AS (
+			SELECT s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code AS address
+			FROM sessions s JOIN agents a ON a.id = s.agent_id JOIN machines m ON m.id = a.machine_id
+			WHERE s.id = $1
+		), asked AS (
+			SELECT thread_id, min(id) - 1 AS before FROM messages WHERE id = ANY($2::bigint[]) GROUP BY thread_id
+		), entered AS (
+			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
+			SELECT asked.thread_id, entrant.agent_id, entrant.id, 'member', $3::timestamptz, NULL, asked.before
+			FROM asked CROSS JOIN entrant
+			WHERE NOT EXISTS (SELECT 1 FROM thread_participants already
+			                  WHERE already.thread_id = asked.thread_id AND already.agent_id = entrant.agent_id
+			                    AND (already.session_id IS NULL OR already.session_id = entrant.id))
+			ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
+			RETURNING thread_id, reads_from
+		)
+		SELECT entered.thread_id, entered.reads_from, t.owner_user_id, entrant.address
+		FROM entered JOIN threads t ON t.id = entered.thread_id CROSS JOIN entrant
+		ORDER BY entered.thread_id
+	`, sessionID, messageIDs, now); err != nil {
+		return fmt.Errorf("enter session %d in the threads of its requests: %w", sessionID, err)
+	}
+	for _, entered := range entries {
+		if _, err := querier.Exec(ctx, `
+			INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode) VALUES ($1, $2, $3, $4, 'push')
+		`+upsertThreadReceiptConflictSQL, sessionID, entered.threadID, entered.before, now); err != nil {
+			return fmt.Errorf("seed the receipt of session %d in thread %d: %w", sessionID, entered.threadID, err)
+		}
+		event, eventData, err := domain.EncodeEventFields(domain.JoinedEvent{
+			Actor: domain.SystemEventActor(), Cause: domain.JoinCauseLaunch, Participant: entered.session, SessionID: sessionID,
+		})
+		if err != nil {
+			return fmt.Errorf("encode the entry of session %d in thread %d: %w", sessionID, entered.threadID, err)
+		}
+		if _, err := insertLaunchSystemMessage(ctx, querier, r.crypto, entered.threadID, entered.ownerUserID, nil, "joined: "+entered.session, &event, event, eventData, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}

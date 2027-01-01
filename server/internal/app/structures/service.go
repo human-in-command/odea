@@ -15,26 +15,37 @@ type Service struct {
 	crews         structuresports.CrewRepository
 	locks         structuresports.CrewLockRepository
 	seats         structuresports.CrewSeatRepository
+	loads         structuresports.SeatLoadRepository
 	changes       structuresports.ChangeRepository
 	callers       structuresports.CallerRepository
 	owners        structuresports.OwnerRepository
+	threadAccess  structuresports.ThreadReader
 	threads       structuresports.StandingThreadRepository
 	threadEntries structuresports.StandingThreadEntryRepository
 	crewDocuments structuresports.CrewDocumentRepository
 	planWakeups   structuresports.PlanWakeupRepository
+	waiting       structuresports.WaitingChangeRepository
+	places        structuresports.SeatPlaceRepository
+	work          structuresports.SeatWorkRepository
+	threadChanges structuresports.StandingThreadChangeRepository
+	stopper       structuresports.SessionStopper
+	bus           ports.EventBus
 	clock         ports.Clock
 	location      *time.Location
 }
 
-func NewService(txMgr ports.TxManager, stores Stores, clock ports.Clock) *Service {
+func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock ports.Clock) *Service {
 	return &Service{
 		txMgr: txMgr, structures: stores.Structures, versions: stores.Versions, documents: stores.Documents,
-		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, changes: stores.Changes, callers: stores.Callers,
-		owners: stores.Owners, threads: stores.Threads, threadEntries: stores.ThreadEntries,
-		crewDocuments: stores.CrewDocuments, planWakeups: stores.PlanWakeups, clock: clock,
+		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, loads: stores.Loads, changes: stores.Changes, callers: stores.Callers,
+		owners: stores.Owners, threadAccess: stores.ThreadAccess, threads: stores.Threads, threadEntries: stores.ThreadEntries,
+		crewDocuments: stores.CrewDocuments, planWakeups: stores.PlanWakeups, waiting: stores.Waiting, places: stores.Places, work: stores.Work,
+		threadChanges: stores.ThreadChanges, bus: bus, clock: clock,
 	}
 }
 
 func (s *Service) SetLocation(loc *time.Location) {
 	s.location = loc
 }
+
+func (s *Service) SetSessionStopper(stopper structuresports.SessionStopper) { s.stopper = stopper }

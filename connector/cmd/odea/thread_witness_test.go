@@ -69,6 +69,12 @@ func TestThreadCommandsOutputWitness(t *testing.T) {
 			[]string{
 				"POST /api/v3/threads {\"type\":\"closed\",\"subject\":\"New <one>\",\"participants\":[\"b@host\"],\"goal\":\"g <\",\"access\":\"free\",\"doc_ids\":[41],\"doc_readonly\":true}",
 			}},
+		{"open from a template", "open", `{"subject":"S","template":"review"}`, "", false,
+			map[string][]plannedReply{"POST /api/v3/threads": {{200, thrThread}}},
+			"ok thread \"A < subject\" (#88)",
+			[]string{
+				"POST /api/v3/threads {\"type\":\"closed\",\"subject\":\"S\",\"participants\":[],\"template\":\"review\"}",
+			}},
 		{"open with message", "open", `{"subject":"S"}`, "hi <&> 0.00001", false,
 			map[string][]plannedReply{"POST /api/v3/threads": {{200, thrOpened}}, "POST /api/v3/threads/88/messages": {{200, thrPosted}}},
 			"ok thread \"New < one\" (#88) (#aa1 -> #bb2)\n  hint: mind & this\nreminder sans_but: this thread has no goal — odea goal 88 <a measurable sentence>\nreminder other: do < it\n  message #503: the text received on the input\nreminder goal: add < goal",

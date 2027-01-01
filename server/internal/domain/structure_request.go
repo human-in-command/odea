@@ -24,6 +24,13 @@ func CheckStructureAnswerer(editor StructureEditor) *Refusal {
 	return Forbidden(apiv3.CodeNotOwner, "Only the owner answers a request about a structure.", "Wait for the answer: it reaches you in this session.")
 }
 
+func (caller StructureCaller) CheckApplyNow(isNow bool) *Refusal {
+	if !isNow || caller.IsOwner {
+		return nil
+	}
+	return Forbidden(apiv3.CodeNotOwner, "Only the owner applies a change without waiting for the seats.", "Leave it out: the change waits until the seats concerned are ready.")
+}
+
 func CheckStructureRequestAnswer(state StructureChangeState) *Refusal {
 	if state == StructureChangePending {
 		return nil
@@ -36,6 +43,9 @@ func OutdatedStructureRequest() *Refusal {
 }
 
 func (change StructureChangeRecord) StillStands(target StructureRecord, crews map[int64]Crew) bool {
+	if target.ArchivedAt != nil {
+		return false
+	}
 	switch change.Gesture {
 	case CrewChangeEditDraft:
 		return target.LastValidated == 0 && target.LastVersion == change.Version && target.FollowedVersion() == change.BaseVersion
@@ -47,8 +57,16 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 		return target.FollowedVersion() == change.Version && change.findsItsCrews(crews)
 	case CrewChangeRemove:
 		return change.findsItsCrews(crews)
+	case CrewChangeSwitchMode:
+		return change.findsItsCrews(crews) && change.findsItsModes(crews)
 	}
 	return false
+}
+
+func (change StructureChangeRecord) findsItsModes(crews map[int64]Crew) bool {
+	return !slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool {
+		return crews[touched.CrewID].Mode != touched.FormerMode
+	})
 }
 
 func (change StructureChangeRecord) findsItsCrews(crews map[int64]Crew) bool {
@@ -65,8 +83,8 @@ func (change StructureChangeRecord) competesWith(other StructureChangeRecord) bo
 	case CrewChangeInstall:
 		return other.StructureID == change.StructureID && other.Setup != nil && change.Setup != nil &&
 			sameOptionalID(other.Setup.RepositoryID, change.Setup.RepositoryID)
-	case CrewChangeReplace, CrewChangeRemove:
-		if other.Gesture != CrewChangeReplace && other.Gesture != CrewChangeRemove {
+	case CrewChangeReplace, CrewChangeRemove, CrewChangeSwitchMode:
+		if other.Gesture != CrewChangeReplace && other.Gesture != CrewChangeRemove && other.Gesture != CrewChangeSwitchMode {
 			return false
 		}
 		return slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool {
@@ -118,6 +136,9 @@ func (change StructureChangeRecord) LineToAuthor(structureName string) string {
 	switch change.State {
 	case StructureChangeApplied:
 		line = fmt.Sprintf("The owner accepted %s: %s.", about, change.whatWasApplied())
+		if change.waitsSomewhere() {
+			line = fmt.Sprintf("The owner accepted %s. In crews where it takes something from a held seat, it applies once the seats concerned are ready.", about)
+		}
 	case StructureChangeRefused:
 		line = fmt.Sprintf("The owner refused %s: nothing was applied.", about)
 	case StructureChangeClosed:
@@ -131,18 +152,30 @@ func (change StructureChangeRecord) LineToAuthor(structureName string) string {
 	return line
 }
 
+func (change StructureChangeRecord) waitsSomewhere() bool {
+	return slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool { return touched.State == CrewChangeWaiting })
+}
+
 func (change StructureChangeRecord) whatWasApplied() string {
 	switch change.Gesture {
 	case CrewChangeInstall:
 		return "the crew is installed"
 	case CrewChangeEditDraft:
 		return fmt.Sprintf("its crews now follow version %d, which stays a draft", change.Version)
+	case CrewChangeArchive:
+		return "the structure is archived"
+	case CrewChangeRestore:
+		return "the structure is restored"
 	case CrewChangeValidate:
 		return fmt.Sprintf("version %d is validated, and its crews follow it", change.Version)
 	case CrewChangeReplace:
 		return "the crew now follows this structure"
 	case CrewChangeRemove:
 		return "the crew is removed"
+	case CrewChangeSwitchMode:
+		if len(change.Crews) > 0 {
+			return fmt.Sprintf("the crew %q is now in %s mode", change.Crews[0].CrewName, change.Crews[0].Mode)
+		}
 	}
 	return "it applies now"
 }

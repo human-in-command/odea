@@ -19,7 +19,7 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
 			return err
 		}
-		record, err := s.structures.GetStructure(txCtx, editor.OwnerUserID, structureID)
+		record, err := s.activeStructure(txCtx, editor.OwnerUserID, structureID)
 		if err != nil {
 			return err
 		}
@@ -48,10 +48,10 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 				return err
 			}
 		}
-		request, err = s.submit(txCtx, editor, caller, answer, change, decision.IsConfirmed)
+		request, err = s.submit(txCtx, editor, caller, answer, change, decision.IsAppliedNow)
 		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.viewAfter(ctx, editor, structureID, number, request)
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID, Number: number}, request)
 }

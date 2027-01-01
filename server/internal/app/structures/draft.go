@@ -70,11 +70,13 @@ func (s *Service) create(ctx context.Context, editor domain.StructureEditor, dra
 		return StructureView{}, err
 	}
 	record := domain.StructureRecord{OwnerUserID: editor.OwnerUserID, Layout: layout, CreatedAt: s.clock.Now()}
-	structureID, err := s.structures.CreateStructure(ctx, record, s.newVersion(editor, 0, draft))
+	first := s.newVersion(editor, 0, draft)
+	structureID, err := s.structures.CreateStructure(ctx, record, first)
 	if err != nil {
 		return StructureView{}, err
 	}
-	return s.view(ctx, editor, structureID, 1)
+	first.StructureID, first.Number = structureID, 1
+	return s.tellAndView(ctx, editor, first, nil)
 }
 
 func (s *Service) Duplicate(ctx context.Context, actor domain.Actor, structureID int64, name string) (StructureView, error) {
@@ -90,7 +92,7 @@ func (s *Service) Duplicate(ctx context.Context, actor domain.Actor, structureID
 	return s.create(ctx, editor, copied, model.Record.Layout.Within(model.Version.Plan))
 }
 
-func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, draft Draft, isConfirmed bool) (StructureView, error) {
+func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int64, baseVersion int, draft Draft, isNow bool) (StructureView, error) {
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {
 		return StructureView{}, refusal
@@ -98,13 +100,13 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 	if refusal := draft.check(); refusal != nil {
 		return StructureView{}, refusal
 	}
-	var number int
+	next := s.newVersion(editor, structureID, draft)
 	var request *domain.StructureChangeRecord
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
 			return err
 		}
-		record, err := s.structures.GetStructure(txCtx, editor.OwnerUserID, structureID)
+		record, err := s.activeStructure(txCtx, editor.OwnerUserID, structureID)
 		if err != nil {
 			return err
 		}
@@ -122,24 +124,22 @@ func (s *Service) Save(ctx context.Context, actor domain.Actor, structureID int6
 		if err != nil {
 			return err
 		}
-		next := s.newVersion(editor, structureID, draft)
-		if number, err = s.versions.AddStructureVersion(txCtx, editor.OwnerUserID, next); err != nil {
+		if next.Number, err = s.versions.AddStructureVersion(txCtx, editor.OwnerUserID, next); err != nil {
 			return err
 		}
-		next.Number = number
 		change := crewChange{record: s.newChange(editor, domain.CrewChangeEditDraft, next, record.FollowedVersion(), draft.Reason), target: next}
 		if len(crews) == 0 {
 			return s.closeOutdated(txCtx, editor.OwnerUserID, change)
 		}
-		request, err = s.editDraft(txCtx, editor, crews, change, isConfirmed)
+		request, err = s.editDraft(txCtx, editor, crews, change, isNow)
 		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.viewAfter(ctx, editor, structureID, number, request)
+	return s.tellAndView(ctx, editor, next, request)
 }
 
-func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, crews []domain.CrewAtWork, change crewChange, isConfirmed bool) (*domain.StructureChangeRecord, error) {
+func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, crews []domain.CrewAtWork, change crewChange, isNow bool) (*domain.StructureChangeRecord, error) {
 	caller, err := s.callerOf(ctx, editor)
 	if err != nil {
 		return nil, err
@@ -149,13 +149,9 @@ func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, 
 	}
 	var answer domain.StructureAnswer
 	for _, move := range change.moves {
-		former, err := s.versions.GetStructureVersion(ctx, editor.OwnerUserID, move.Crew.StructureID, move.Crew.Version)
-		if err != nil {
+		if answer, err = s.askEdit(ctx, editor.OwnerUserID, caller, move); err != nil {
 			return nil, err
 		}
-		answer = caller.AskChange(domain.StructureChangeRequest{
-			Gesture: domain.CrewChangeEditDraft, Version: former, Effect: domain.CompareStructures(move.Before, move.After).Effect,
-		})
 		if answer.Verdict != domain.StructureVerdictYes {
 			break
 		}
@@ -165,7 +161,29 @@ func (s *Service) editDraft(ctx context.Context, editor domain.StructureEditor, 
 			return nil, err
 		}
 	}
-	return s.submit(ctx, editor, caller, answer, change, isConfirmed)
+	return s.submit(ctx, editor, caller, answer, change, isNow)
+}
+
+func (s *Service) askEdit(ctx context.Context, ownerUserID int64, caller domain.StructureCaller, move domain.CrewMove) (domain.StructureAnswer, error) {
+	former, err := s.versions.GetStructureVersion(ctx, ownerUserID, move.Crew.StructureID, move.Crew.Version)
+	if err != nil {
+		return domain.StructureAnswer{}, err
+	}
+	answer := caller.AskChange(domain.StructureChangeRequest{
+		Gesture: domain.CrewChangeEditDraft, Version: former, Effect: domain.CompareStructures(move.Before, move.After).Effect,
+	})
+	if answer.Verdict != domain.StructureVerdictYes {
+		return answer, nil
+	}
+	waiting, err := s.waiting.GetWaitingChange(ctx, move.Crew.ID)
+	if err != nil || waiting == nil {
+		return answer, err
+	}
+	awaited, err := s.versions.GetStructureVersion(ctx, ownerUserID, waiting.StructureID, waiting.Version)
+	if err != nil {
+		return answer, err
+	}
+	return caller.AskOverWaiting(*waiting, awaited, move.After), nil
 }
 
 func (s *Service) SaveLayout(ctx context.Context, actor domain.Actor, structureID int64, layout domain.StructureLayout) error {
@@ -176,7 +194,15 @@ func (s *Service) SaveLayout(ctx context.Context, actor domain.Actor, structureI
 	if err := layout.Check(); err != nil {
 		return err
 	}
-	return s.structures.SaveStructureLayout(ctx, editor.OwnerUserID, structureID, layout)
+	return s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
+			return err
+		}
+		if _, err := s.activeStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
+			return err
+		}
+		return s.structures.SaveStructureLayout(txCtx, editor.OwnerUserID, structureID, layout)
+	})
 }
 
 func (s *Service) crewsOnDraft(ctx context.Context, ownerUserID int64, record domain.StructureRecord, draft Draft) ([]domain.CrewAtWork, error) {

@@ -10,6 +10,11 @@ func (plan StructurePlan) seat(key SeatKey) (Seat, bool) {
 	return plan.Seats[index], true
 }
 
+func (plan StructurePlan) NameOfSeat(key SeatKey) string {
+	seat, _ := plan.seat(key)
+	return seat.Name
+}
+
 func (plan StructurePlan) seatsAbove(key SeatKey) []SeatKey {
 	var above []SeatKey
 	seat, known := plan.seat(key)

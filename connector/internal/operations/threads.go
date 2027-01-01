@@ -41,6 +41,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 		Subject:      a.String("subject"),
 		Participants: argStringList(a, "with"),
 		WithoutMe:    a.Bool("without_me"),
+		Template:     a.String("template"),
 	}
 	if a.Bool("goal") {
 		goal := a.String("goal")

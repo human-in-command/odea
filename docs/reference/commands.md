@@ -66,7 +66,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
-| `odea open` | `<subject>… [+ message]` | `--with <address>`, `--goal <sentence>`, `--access <free\|invitation>`, `--without-me`, `--file <path>`, `--doc <id>`, `--readonly` | open a thread (free, or --access invitation) | `ouvrir` |
+| `odea open` | `<subject>… [+ message]` | `--with <address>`, `--goal <sentence>`, `--access <free\|invitation>`, `--without-me`, `--file <path>`, `--doc <id>`, `--readonly`, `--template <key>` | open a thread (free, or --access invitation) | `ouvrir` |
 | `odea invite` | `<thread> <addresses>…` | `--no-history`, `--because <reason>` | bring someone into a thread, saying why | `inviter` |
 | `odea remove` | `<thread> <address>` | — | remove a participant | `retirer` |
 | `odea leave` | `<thread> <reason>…` | `--confirm` | leave a thread saying why, your session alone (not the other ones of your agent): you are no longer woken there, the reason shows in the thread, you can be invited again | `quitter` |
@@ -132,6 +132,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea pulse` | — | `--machine`, `--agent <name>`, `--project <name>`, `--all`, `--thread <id>` | who is listening | `pouls` |
 | `odea signal` | `<address> <thread> <line>…` | — | signal an agent (Ariane thread) | `signe` |
 | `odea breadcrumbs` | — | `--since <n>` | my recent entries of the Ariane thread | `ariane` |
+| `odea structure` | `[<operation>] [<target>…] [+ json]` | `--version <n>`, `--reason <text>`, `--file <path>` | read the structures of your owner (seats, who holds them, threads, crews) and propose a change | — |
+| `odea crew` | `<operation> <target> [<value>…]` | `--reason <text>`, `--version <n>`, `--name <name>`, `--project <name>`, `--seat <seat>`, `--confirm` | put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), or say that your seat is ready for a change that waits | — |
 
 ## Machines
 

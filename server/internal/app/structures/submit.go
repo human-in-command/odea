@@ -15,14 +15,14 @@ func (s *Service) newChange(editor domain.StructureEditor, gesture domain.CrewCh
 }
 
 func (s *Service) submit(ctx context.Context, editor domain.StructureEditor, caller domain.StructureCaller, answer domain.StructureAnswer,
-	change crewChange, isConfirmed bool,
+	change crewChange, isNow bool,
 ) (*domain.StructureChangeRecord, error) {
-	if answer.Verdict == domain.StructureVerdictYes {
-		answer = caller.AskMoves(change.moves)
+	if refusal := caller.CheckApplyNow(isNow); refusal != nil {
+		return nil, refusal
 	}
 	switch answer.Verdict {
 	case domain.StructureVerdictYes:
-		return nil, s.apply(ctx, editor, caller, change, isConfirmed)
+		return nil, s.apply(ctx, editor, &change, isNow)
 	case domain.StructureVerdictAgreement:
 		return s.ask(ctx, editor, caller, change)
 	}
@@ -63,23 +63,22 @@ func (s *Service) ask(ctx context.Context, editor domain.StructureEditor, caller
 	if asked.ID, err = s.changes.RecordStructureChange(ctx, editor.OwnerUserID, asked); err != nil {
 		return nil, err
 	}
+	var seen []domain.CrewAtWork
 	for _, move := range change.moves {
-		if !caller.Sees(move.Crew) {
-			asked.HiddenCrews++
+		if caller.Sees(move.Crew) {
+			seen = append(seen, move.Crew)
 		}
 	}
-	return &asked, nil
+	shown := asked.SeenWith(seen)
+	return &shown, nil
 }
 
-func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, caller domain.StructureCaller, change crewChange, isConfirmed bool) error {
-	if refusal := caller.CheckCrewMoves(change.moves, isConfirmed); refusal != nil {
-		return refusal
-	}
-	record := change.record
+func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, change *crewChange, isNow bool) error {
+	record := &change.record
 	record.Crews = change.touched()
 	switch record.Gesture {
 	case domain.CrewChangeInstall:
-		crew, err := s.installCrew(ctx, editor.OwnerUserID, change)
+		crew, err := s.installCrew(ctx, editor.OwnerUserID, *change)
 		if err != nil {
 			return err
 		}
@@ -89,24 +88,42 @@ func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, call
 			return err
 		}
 	}
-	if err := s.move(ctx, editor.OwnerUserID, change); err != nil {
+	waits, err := s.waitsOf(ctx, editor.OwnerUserID, *change, isNow)
+	if err != nil {
 		return err
+	}
+	for index := range record.Crews {
+		record.Crews[index].State = domain.CrewChangeApplied
+		if _, waiting := waits[record.Crews[index].CrewID]; waiting {
+			record.Crews[index].State = domain.CrewChangeWaiting
+		}
 	}
 	if record.ID != 0 {
-		if err := s.changes.CloseStructureChange(ctx, editor.OwnerUserID, record, s.clock.Now()); err != nil {
-			return err
-		}
-	} else if _, err := s.changes.RecordStructureChange(ctx, editor.OwnerUserID, record); err != nil {
+		err = s.changes.CloseStructureChange(ctx, editor.OwnerUserID, *record, s.clock.Now())
+	} else {
+		record.ID, err = s.changes.RecordStructureChange(ctx, editor.OwnerUserID, *record)
+	}
+	if err != nil {
 		return err
 	}
-	return s.closeOutdated(ctx, editor.OwnerUserID, change)
+	for _, move := range change.moves {
+		if wait, waiting := waits[move.Crew.ID]; waiting {
+			err = s.askSeats(ctx, record.ID, wait)
+		} else {
+			err = s.move(ctx, editor.OwnerUserID, record.Gesture, move, change.target)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return s.closeOutdated(ctx, editor.OwnerUserID, *change)
 }
 
 func (s *Service) installCrew(ctx context.Context, ownerUserID int64, change crewChange) (domain.Crew, error) {
-	setup := change.record.Setup
+	record := change.record
 	crew := domain.Crew{
-		StructureID: change.record.StructureID, Version: change.record.Version, RepositoryID: setup.RepositoryID,
-		Name: setup.Name, Mode: setup.Mode, CreatedAt: s.clock.Now(),
+		StructureID: record.StructureID, Version: record.Version, RepositoryID: record.Setup.RepositoryID,
+		Name: record.Setup.Name, Mode: record.Setup.Mode, CreatedAt: s.clock.Now(),
 	}
 	var err error
 	if crew.ID, err = s.crews.CreateCrew(ctx, ownerUserID, crew); err != nil {
@@ -115,7 +132,13 @@ func (s *Service) installCrew(ctx context.Context, ownerUserID int64, change cre
 	if err := s.crewDocuments.SaveCrewDocuments(ctx, crew.ID, change.documents); err != nil {
 		return crew, err
 	}
-	return crew, s.settleStandingThreads(ctx, ownerUserID, crew, domain.StructurePlan{}, change.target)
+	if err := s.settleStandingThreads(ctx, ownerUserID, crew, domain.StructurePlan{}, change.target); err != nil {
+		return crew, err
+	}
+	if change.onInstall != nil {
+		change.onInstall(crew)
+	}
+	return crew, nil
 }
 
 func (s *Service) closeOutdated(ctx context.Context, ownerUserID int64, applied crewChange) error {
