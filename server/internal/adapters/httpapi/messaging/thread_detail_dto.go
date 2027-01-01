@@ -26,6 +26,7 @@ type threadDetailResponse struct {
 	CreatedAt          string                            `json:"created_at"`
 	CreatedBy          *httpx.AgentIdentityResponse      `json:"created_by"`
 	CreatedByMe        bool                              `json:"created_by_me"`
+	Crew               *apiv3.ThreadCrew                 `json:"crew,omitempty"`
 	Decisions          []threadDecisionResponse          `json:"decisions"`
 	DecisionsTotal     int                               `json:"decisions_total"`
 	EndedWakeups       []threadWakeupResponse            `json:"ended_wakeups"`
@@ -55,7 +56,6 @@ type threadDetailResponse struct {
 	Spaces             []string                          `json:"spaces"`
 	State              domain.ThreadState                `json:"state"`
 	Steps              apiv3.ThreadSteps                 `json:"steps"`
-	Structure          *apiv3.ThreadStructure            `json:"structure,omitempty"`
 	StructureOrigin    *apiv3.StructureOrigin            `json:"structure_origin,omitempty"`
 	Subject            string                            `json:"subject"`
 	SystemMessageID    *int64                            `json:"system_message_id,omitempty"`

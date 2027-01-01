@@ -5260,7 +5260,7 @@ paths:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
       description: >-
-        structure, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. structure names the structure the crew follows now; without structure_origin on the thread, the thread was attached and the structure did not open it. structure_seat is the seat a participant holds now in the crew of this thread. structure_origin is what the structure created, and its version is the version of the structure, not of the crew.
+        crew, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure.
       tags:
         - agents
       security:
@@ -15118,7 +15118,7 @@ paths:
       operationId: get_ui_threads_thread_id
       summary: 'Get thread details (UI)'
       description: >-
-        structure, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. structure names the structure the crew follows now; without structure_origin on the thread, the thread was attached and the structure did not open it. structure_seat is the seat a participant holds now in the crew of this thread. structure_origin is what the structure created, and its version is the version of the structure, not of the crew.
+        crew, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure.
       tags:
         - interface
       security: *id005
@@ -37433,6 +37433,22 @@ components:
             - creator
             - member
             - null
+    Apiv3ThreadCrew:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - structure_id
+        - structure_name
+      properties:
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        structure_id:
+          type: integer
+        structure_name:
+          type: string
     Apiv3ThreadDecision:
       type: object
       required:
@@ -38254,22 +38270,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3ThreadStep'
-    Apiv3ThreadStructure:
-      type: object
-      required:
-        - crew_id
-        - crew_name
-        - structure_id
-        - structure_name
-      properties:
-        crew_id:
-          type: integer
-        crew_name:
-          type: string
-        structure_id:
-          type: integer
-        structure_name:
-          type: string
     Apiv3ThreadStructureSeat:
       type: object
       required:
@@ -47957,6 +47957,8 @@ components:
             - type: 'null'
         created_by_me:
           type: boolean
+        crew:
+          $ref: '#/components/schemas/Apiv3ThreadCrew'
         decisions:
           type:
             - array
@@ -48065,8 +48067,6 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
-        structure:
-          $ref: '#/components/schemas/Apiv3ThreadStructure'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:

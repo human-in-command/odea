@@ -11,35 +11,51 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (r *MessagingRepo) GetThreadCrew(ctx context.Context, threadID, sessionID int64) (*domain.ThreadCrewReading, error) {
+func (r *MessagingRepo) GetThreadCrewAudience(ctx context.Context, threadID, sessionID int64) (*domain.CrewAudience, error) {
+	var audience domain.CrewAudience
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT st.owner_user_id, c.removed_at IS NULL AND `+holdsCrewSeatSQL("c.id")+`
+		FROM crew_threads ct
+		JOIN crews c ON c.id = ct.crew_id
+		JOIN structures st ON st.id = c.structure_id
+		WHERE ct.thread_id = $1
+	`, threadID, sessionID).Scan(&audience.OwnerUserID, &audience.HoldsSeat)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read who sees the crew of thread %d: %w", threadID, err)
+	}
+	return &audience, nil
+}
+
+func (r *MessagingRepo) GetThreadCrew(ctx context.Context, threadID int64) (*domain.ThreadCrew, error) {
 	querier := QuerierFromContext(ctx, r.pool)
-	var reading domain.ThreadCrewReading
-	crew, audience := &reading.Crew, &reading.Audience
+	var crew domain.ThreadCrew
+	var ownerUserID int64
 	var crewName, structureName, plan string
 	var crewKeyID, versionKeyID *string
 	err := querier.QueryRow(ctx, `
-		SELECT c.id, c.structure_id, c.name, c.content_key_id, v.name, v.plan, v.content_key_id,
-		       st.owner_user_id, c.removed_at IS NULL AND `+holdsCrewSeatSQL("c.id")+`
+		SELECT c.id, c.structure_id, st.owner_user_id, c.name, c.content_key_id, v.name, v.plan, v.content_key_id
 		FROM crew_threads ct
 		JOIN crews c ON c.id = ct.crew_id
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE ct.thread_id = $1
-	`, threadID, sessionID).Scan(&crew.CrewID, &crew.StructureID, &crewName, &crewKeyID, &structureName, &plan, &versionKeyID,
-		&audience.OwnerUserID, &audience.HoldsSeat)
+	`, threadID).Scan(&crew.CrewID, &crew.StructureID, &ownerUserID, &crewName, &crewKeyID, &structureName, &plan, &versionKeyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read the crew of thread %d: %w", threadID, err)
 	}
-	if crew.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", audience.OwnerUserID), crewKeyID, crewName); err != nil {
+	if crew.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), crewKeyID, crewName); err != nil {
 		return nil, fmt.Errorf("open crews.name %d: %w", crew.CrewID, err)
 	}
-	if crew.StructureName, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "name", audience.OwnerUserID), versionKeyID, structureName); err != nil {
+	if crew.StructureName, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "name", ownerUserID), versionKeyID, structureName); err != nil {
 		return nil, fmt.Errorf("open the name of the structure of crew %d: %w", crew.CrewID, err)
 	}
-	opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", audience.OwnerUserID), versionKeyID, plan)
+	opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), versionKeyID, plan)
 	if err != nil {
 		return nil, fmt.Errorf("open the plan of crew %d: %w", crew.CrewID, err)
 	}
@@ -47,7 +63,7 @@ func (r *MessagingRepo) GetThreadCrew(ctx context.Context, threadID, sessionID i
 		return nil, fmt.Errorf("decode the plan of crew %d: %w", crew.CrewID, err)
 	}
 	crew.HeldSeats, err = listSeatsHeldInThread(ctx, querier, threadID, crew.CrewID)
-	return &reading, err
+	return &crew, err
 }
 
 func listSeatsHeldInThread(ctx context.Context, querier Querier, threadID, crewID int64) (map[int64]domain.SeatKey, error) {

@@ -30,7 +30,7 @@ func TestTheSeatsOfAThreadAreShownToTheOwnerAndTheCrewPG(t *testing.T) {
 			t.Errorf("%s: %+v, seat %+v, want structure %d and seat %q", moment, shown, seat, structure, seatName)
 			return
 		}
-		if shown != nil && *shown != (apiv3.ThreadStructure{StructureID: structure, StructureName: "Support", CrewID: crew, CrewName: "Shop"}) {
+		if shown != nil && *shown != (apiv3.ThreadCrew{CrewID: crew, CrewName: "Shop", StructureID: structure, StructureName: "Support"}) {
 			t.Errorf("%s: %+v, want structure %d", moment, shown, structure)
 		}
 		if seat != nil && *seat != (apiv3.ThreadStructureSeat{Key: "desk", Name: seatName}) {
@@ -57,6 +57,12 @@ func TestTheSeatsOfAThreadAreShownToTheOwnerAndTheCrewPG(t *testing.T) {
 
 	pgExec(t, ctx, bench.pool, `UPDATE crew_threads SET left_plan_at = $2 WHERE thread_id = $1`, thread, bench.now)
 	shows("once the plan no longer names the thread", bench.agent(seated), thread, second, "Welcome desk")
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'lost' WHERE id = $1`, crew)
+	shows("an unreadable crew, another account", domain.Actor{Kind: domain.ActorOperator, UserID: bench.stranger}, thread, 0, "")
+	if _, err := bench.messaging().GetThreadCrew(ctx, bench.owner(), thread); err == nil {
+		t.Error("the owner is not told that the crew is unreadable")
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'v1' WHERE id = $1`, crew)
 	bench.remove(crew)
 	shows("once the crew is removed, the owner", bench.owner(), thread, second, "")
 	shows("once the crew is removed, its former agent", bench.agent(seated), thread, 0, "")

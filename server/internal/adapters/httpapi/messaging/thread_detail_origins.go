@@ -32,7 +32,7 @@ func (h *Handler) setStructureSeats(ctx context.Context, actor domain.Actor, det
 	if err != nil {
 		return err
 	}
-	detail.Structure = crew.Shown()
+	detail.Crew = crew.Shown()
 	for index := range detail.Participants {
 		detail.Participants[index].StructureSeat = crew.SeatShownFor(detail.Participants[index].SessionID)
 	}

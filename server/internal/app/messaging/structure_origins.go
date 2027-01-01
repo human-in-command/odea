@@ -21,9 +21,16 @@ func (s *Service) GetThreadCrew(ctx context.Context, actor domain.Actor, threadI
 	if s.stores.StructureOrigins == nil {
 		return nil, nil
 	}
-	reading, err := s.stores.StructureOrigins.GetThreadCrew(ctx, threadID, actor.SessionID)
+	audience, err := s.stores.StructureOrigins.GetThreadCrewAudience(ctx, threadID, actor.SessionID)
 	if err != nil {
 		return nil, domain.Unavailable(err)
 	}
-	return reading.ShownTo(actor), nil
+	if audience == nil || !audience.Includes(actor) {
+		return nil, nil
+	}
+	crew, err := s.stores.StructureOrigins.GetThreadCrew(ctx, threadID)
+	if err != nil {
+		return nil, domain.Unavailable(err)
+	}
+	return crew, nil
 }

@@ -11,12 +11,12 @@ type ThreadCrew struct {
 	HeldSeats     map[int64]SeatKey
 }
 
-func (crew *ThreadCrew) Shown() *apiv3.ThreadStructure {
+func (crew *ThreadCrew) Shown() *apiv3.ThreadCrew {
 	if crew == nil {
 		return nil
 	}
-	return &apiv3.ThreadStructure{
-		StructureID: crew.StructureID, StructureName: crew.StructureName, CrewID: crew.CrewID, CrewName: crew.CrewName,
+	return &apiv3.ThreadCrew{
+		CrewID: crew.CrewID, CrewName: crew.CrewName, StructureID: crew.StructureID, StructureName: crew.StructureName,
 	}
 }
 
