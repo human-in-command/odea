@@ -129,6 +129,14 @@ func (store *memoryStore) SaveStructureLayout(ctx context.Context, ownerUserID, 
 	return nil
 }
 
+func (store *memoryStore) SetStructureArchived(ctx context.Context, ownerUserID, structureID int64, archivedAt *time.Time) error {
+	if _, err := store.GetStructure(ctx, ownerUserID, structureID); err != nil {
+		return err
+	}
+	store.records[structureID-1].ArchivedAt = archivedAt
+	return nil
+}
+
 func (store *memoryStore) AddStructureVersion(_ context.Context, _ int64, version domain.StructureVersion) (int, error) {
 	record := &store.records[version.StructureID-1]
 	record.LastVersion++
@@ -333,10 +341,10 @@ func TestTheStructureOfAnotherUserIsNotFound(t *testing.T) {
 			t.Errorf("%s: %v, want not found", name, err)
 		}
 	}
-	if listed, err := service.List(ctx, bob); err != nil || len(listed) != 0 {
+	if listed, err := service.List(ctx, bob, false); err != nil || len(listed) != 0 {
 		t.Errorf("list = %+v, %v", listed, err)
 	}
-	if _, err := service.List(ctx, domain.Actor{Kind: domain.ActorMachine, UserID: 1}); err == nil {
+	if _, err := service.List(ctx, domain.Actor{Kind: domain.ActorMachine, UserID: 1}, false); err == nil {
 		t.Error("a machine reads the structures")
 	}
 }

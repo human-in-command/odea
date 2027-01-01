@@ -110,4 +110,17 @@ func TestWhatNeedsAttentionIsReadFromTheCrewPG(t *testing.T) {
 	if facts := read(); len(facts.Requests) != 0 {
 		t.Errorf("once the request is deleted: %+v", facts.Requests)
 	}
+
+	if err := bench.crews.StopSeat(ctx, crew, "desk", "lead", bench.now); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	facts = read()
+	if len(facts.Holds) != 1 || facts.Holds[0].EndedAt == nil {
+		t.Errorf("holds while the removed seat finishes its work = %+v", facts.Holds)
+	}
+	if len(facts.Threads) != 1 || len(facts.Threads[0].Listeners) != 2 || slices.ContainsFunc(facts.Threads[0].Listeners, func(listener domain.AttentionListener) bool {
+		return listener.Party == domain.PlanPartySeat
+	}) {
+		t.Errorf("threads while the removed seat finishes its work = %+v", facts.Threads)
+	}
 }

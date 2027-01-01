@@ -43,6 +43,9 @@ func OutdatedStructureRequest() *Refusal {
 }
 
 func (change StructureChangeRecord) StillStands(target StructureRecord, crews map[int64]Crew) bool {
+	if target.ArchivedAt != nil {
+		return false
+	}
 	switch change.Gesture {
 	case CrewChangeEditDraft:
 		return target.LastValidated == 0 && target.LastVersion == change.Version && target.FollowedVersion() == change.BaseVersion
@@ -159,6 +162,10 @@ func (change StructureChangeRecord) whatWasApplied() string {
 		return "the crew is installed"
 	case CrewChangeEditDraft:
 		return fmt.Sprintf("its crews now follow version %d, which stays a draft", change.Version)
+	case CrewChangeArchive:
+		return "the structure is archived"
+	case CrewChangeRestore:
+		return "the structure is restored"
 	case CrewChangeValidate:
 		return fmt.Sprintf("version %d is validated, and its crews follow it", change.Version)
 	case CrewChangeReplace:
