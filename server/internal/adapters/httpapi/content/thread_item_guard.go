@@ -29,16 +29,17 @@ func threadItemOf(path string) (domain.ThreadItemRef, bool) {
 	return domain.ThreadItemRef{ThreadID: threadID, Kind: kind, ID: itemID}, isItem && threadErr == nil && itemErr == nil
 }
 
-func (h *Handler) LetsThreadItemThrough(writer http.ResponseWriter, request *http.Request) bool {
+func (h *Handler) ServeThreadItem(next http.Handler, writer http.ResponseWriter, request *http.Request) {
 	ref, isItem := threadItemOf(request.URL.Path)
-	if !isItem || h.deps.Content == nil {
-		return true
+	if !isItem || h == nil || h.deps.Content == nil {
+		next.ServeHTTP(writer, request)
+		return
 	}
 	actor, _ := httpx.ActorFromContext(request.Context())
 	isReading := request.Method == http.MethodGet || request.Method == http.MethodHead
 	if err := h.deps.Content.CheckThreadItem(request.Context(), actor, ref, isReading); err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return false
+		return
 	}
-	return true
+	next.ServeHTTP(writer, request)
 }

@@ -567,6 +567,15 @@ func (rt *Router) publishUIEvent(ctx context.Context, tid int64, live domain.Liv
 	rt.ui().PublishUIEvent(ctx, tid, live)
 }
 
+func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Request, pattern string) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	if refusal := actor.AccountKind.AreaRefusal(httpx.AccountAreaOf(pattern)); refusal != nil {
+		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
+		return
+	}
+	rt.contentHandler.ServeThreadItem(rt.mux, writer, request)
+}
+
 func (rt *Router) toolAccounts() *toolaccountsapp.Service {
 	if rt.deps.Launches == nil {
 		return nil
