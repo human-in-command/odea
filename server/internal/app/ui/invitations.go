@@ -46,7 +46,6 @@ type UIAcceptInvitationInput struct {
 	CurrentUserID int64
 	Login         *string
 	DisplayName   *string
-	Email         *string
 	PersonalCode  *string
 	IsHTTPS       bool
 	ClientIP      string
@@ -161,7 +160,7 @@ func (s *Service) AcceptInvitation(ctx context.Context, in UIAcceptInvitationInp
 		checkEmailTaken func(string) (bool, error),
 		loadExisting func() ([]uiports.ExistingUserIdentity, error),
 	) (uiports.ResolvedInvitationNewUser, error) {
-		return resolveNewInvitationUser(inv, in.Email, requestedLogin, requestedName, codeFactorHash, checkEmailTaken, loadExisting)
+		return resolveNewInvitationUser(inv, requestedLogin, requestedName, codeFactorHash, checkEmailTaken, loadExisting)
 	}
 
 	txRes, err := s.stores.Invitations.AcceptInvitationTx(ctx, txParams, checkUsable, resolveNewUser)
@@ -234,14 +233,13 @@ func (s *Service) prepareNewInvitationUser(ctx context.Context, codeHash string,
 
 func resolveNewInvitationUser(
 	inv uiports.LockedInvitationRow,
-	inputEmail *string,
 	requestedLogin string,
 	requestedName string,
 	codeFactorHash []byte,
 	checkEmailTaken func(string) (bool, error),
 	loadExisting func() ([]uiports.ExistingUserIdentity, error),
 ) (uiports.ResolvedInvitationNewUser, error) {
-	resolvedEmail, err := resolveInvitationEmail(inv.Email, inputEmail)
+	resolvedEmail, err := resolveInvitationEmail(inv.Email)
 	if err != nil {
 		return uiports.ResolvedInvitationNewUser{}, err
 	}
@@ -292,7 +290,7 @@ func resolveNewInvitationUser(
 	}, nil
 }
 
-func resolveInvitationEmail(invEmail, inputEmail *string) (string, error) {
+func resolveInvitationEmail(invEmail *string) (string, error) {
 	if invEmail != nil && strings.TrimSpace(*invEmail) != "" {
 		email, refusal := domain.ValidateEmail(*invEmail)
 		if refusal != nil {
@@ -301,13 +299,6 @@ func resolveInvitationEmail(invEmail, inputEmail *string) (string, error) {
 				"This invitation carries an invalid e-mail address.",
 				"Ask for a new invitation sent to your e-mail address.",
 			)
-		}
-		return email, nil
-	}
-	if inputEmail != nil && strings.TrimSpace(*inputEmail) != "" {
-		email, refusal := domain.ValidateEmail(*inputEmail)
-		if refusal != nil {
-			return "", refusal
 		}
 		return email, nil
 	}

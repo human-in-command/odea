@@ -97,7 +97,6 @@ type acceptBody struct {
 	AsCurrentUser bool     `json:"as_current_user" api:"default=false"`
 	Login         *string  `json:"login" api:"max=63"`
 	DisplayName   *string  `json:"display_name" api:"max=200"`
-	Email         *string  `json:"email" api:"hidden"`
 	PersonalCode  *string  `json:"personal_code" api:"max=160"`
 }
 
@@ -164,10 +163,8 @@ type uiQuestionCloseBody struct {
 }
 
 type startBody struct {
-	_         struct{}        `api:"name=StartIn"`
-	Card      json.RawMessage `json:"card" api:"required,type=integer"`
-	MachineID *int64          `json:"machine_id" api:"hidden"`
-	Tool      string          `json:"tool" api:"hidden"`
+	_    struct{}        `api:"name=StartIn"`
+	Card json.RawMessage `json:"card" api:"required,type=integer"`
 }
 
 type codeBody struct {

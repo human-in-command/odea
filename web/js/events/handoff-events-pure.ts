@@ -71,14 +71,17 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
     };
   }
 
-  if (d.stage === 'launch_requested') {
-    const who = readableName(prev);
+  if (d.stage === 'launch_requested' || d.stage === 'replaced') {
+    const replaced = d.stage === 'replaced';
+    const who = readableName(replaced ? String(d.successor || '') : prev);
     const changes = handoffChangeParts(d).map((x) => tp('ev.sep') + x).join('');
     return {
       famille: 'arrivee',
       ton: null,
-      qui: null,
-      texte: tp('ev.handoff_launch_requested', { qui: who }) + changes,
+      qui: replaced ? who : null,
+      texte: replaced
+        ? tp('ev.handoff_replaced', { qui: who, predecessor: readableName(prev) })
+        : tp('ev.handoff_launch_requested', { qui: who }) + changes,
     };
   }
 

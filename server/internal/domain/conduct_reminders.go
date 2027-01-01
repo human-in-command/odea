@@ -292,6 +292,9 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	case "goal":
 		return silentFlag(data["confirmed"]) || silentFlag(data["reconfirme"])
 	case "invited":
+		if IsReplacedLine(eventData) {
+			return false
+		}
 		if hasAny("successor", "handoff", "handoff_id", "successor_session_id", "releve", "provider", "provider_label", "provider_libelle", "credit", "credit_moved") {
 			return true
 		}
