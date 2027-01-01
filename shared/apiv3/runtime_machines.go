@@ -85,6 +85,8 @@ type OverviewToolAccount struct {
 	PromptCacheTTL        *PromptCacheChoice         `json:"prompt_cache_ttl"`
 	UnusedCredit          *UnusedCredit              `json:"unused_credit"`
 	AtZero                *AtZero                    `json:"at_zero"`
+	CreditPerMonthUSD     *float64                   `json:"credit_per_month_usd"`
+	CreditRenewsOn        *string                    `json:"credit_renews_on"`
 	CreatedAt             string                     `json:"created_at"`
 	Plan                  *string                    `json:"plan"`
 	ManualOnly            bool                       `json:"manual_only"`
