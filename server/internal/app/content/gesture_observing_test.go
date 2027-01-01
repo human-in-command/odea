@@ -12,8 +12,15 @@ import (
 
 type recordedRule struct{ asked []domain.AskedGesture }
 
-func (rule *recordedRule) ObserveGesture(_ context.Context, asked domain.AskedGesture) {
+func (rule *recordedRule) ObserveGesture(_ context.Context, asked domain.AskedGesture) error {
 	rule.asked = append(rule.asked, asked)
+	return nil
+}
+
+func (*recordedRule) FindCrewOwner(context.Context, int64) int64 { return 0 }
+
+func (*recordedRule) StopGesture(_ context.Context, stopped *domain.StoppedGesture, _ domain.KeptGesture) error {
+	return stopped
 }
 
 type choicePanel struct{ *panelStub }

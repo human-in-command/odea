@@ -72,6 +72,7 @@ type Dependencies struct {
 	Memory           *memoryapp.Service
 	MemorySearch     *memoryapp.Search
 	Structures       *structuresapp.Service
+	Agreements       *structuresapp.AgreementDesk
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)
@@ -320,6 +321,7 @@ func (rt *Router) registerMessagingRoutes() {
 		LookupActionActor:       rt.lookupDeckActor,
 		EnsureHumanAgent:        rt.ensureHumanAgent,
 		RequireUIOperator:       rt.requireUIOperator,
+		ListWaitingAgreements:   rt.deps.Agreements.ListWaitingAgreements,
 	})
 }
 
@@ -395,6 +397,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		StaticAssetVersion:    rt.staticAssetVersion,
 		ListStaticStylesheets: rt.listStaticStylesheets,
 		ListStaticModules:     rt.listStaticModules,
+		ListWaitingAgreements: rt.deps.Agreements.ListWaitingAgreements,
 		LoadForYouProjectAlerts: func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 			var lookup projectshttp.UIForYouAlertsLookup
 			if rt.deps.UI != nil {

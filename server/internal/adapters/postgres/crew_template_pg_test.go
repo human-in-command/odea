@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"testing"
@@ -9,12 +10,14 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/app/shared"
 	structuresapp "odea/server/internal/app/structures"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testworker"
+	"odea/shared/apiv3"
 )
 
 func (bench *structureBench) templates() *messagingapp.Service {
@@ -165,6 +168,38 @@ func TestAThreadThatWaitsForItsAnswerStaysOpenPG(t *testing.T) {
 	bench.sweep(quiet.Add(3 * time.Hour))
 	bench.isOpen(thread, false)
 	bench.told(bench.lead, 1)
+}
+
+func TestACrewInBlockFollowsItsTemplatePG(t *testing.T) {
+	ctx, bench := newReviewBench(t)
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET mode = $2 WHERE id = $1`, bench.crew, string(domain.CrewBlocks))
+	observations := postgres.NewStructureObservationRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+	rule := shared.NewGestureObserver(postgres.NewTxManager(bench.pool), observations, ports.NewFakeClock(bench.now), slog.New(slog.DiscardHandler))
+	rule.SetCrewThreads(bench.crews)
+	service := bench.templates()
+	service.SetGestureObserver(rule)
+
+	opened, err := service.CreateThread(ctx, bench.agent(bench.desk), messagingapp.CreateThreadInput{Subject: "Review the till", Template: "plain"})
+	if err != nil {
+		t.Fatalf("open from the template: %v", err)
+	}
+	if foreseen := bench.id(`SELECT count(*) FROM structure_observations WHERE thread_id = $1 AND gesture = 'open_thread' AND verdict = 'yes' AND reason = 'foreseen'`, opened.ID); foreseen != 1 {
+		t.Errorf("the opening is foreseen %d times, want one", foreseen)
+	}
+	closing := messagingapp.CloseThreadInput{ThreadID: opened.ID, Conclusion: "The till is right", Confirm: true}
+	_, err = service.CloseThread(ctx, bench.agent(bench.desk), closing)
+	var refusal *domain.Refusal
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeStructureRefuses {
+		t.Errorf("closing before the answer gives %v, want a refusal of the structure", err)
+	}
+	bench.isOpen(opened.ID, true)
+
+	request := bench.ask(opened.ID, "web-claude@laptop#ccccc")
+	pgExec(t, ctx, bench.pool, `UPDATE request_statuses SET started_at = $2, done_at = $2, result = 'Right' WHERE message_id = $1`, request, bench.now)
+	if _, err := service.CloseThread(ctx, bench.agent(bench.desk), closing); err != nil {
+		t.Errorf("closing after the answer: %v", err)
+	}
+	bench.isOpen(opened.ID, false)
 }
 
 func TestAnAwaitedThreadWithNobodyAboveSaysSoOncePG(t *testing.T) {

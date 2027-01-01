@@ -51,6 +51,10 @@ func TestRenderStructureSheet(t *testing.T) {
 	if text := RenderStructureSheet(sheet); !strings.Contains(text, "Compared with version 3:\n- edited seat desk, held_by (tightens)") {
 		t.Errorf("the change is not told:\n%s", text)
 	}
+	sheet.Record.ArchivedAt = &sheet.Version.CreatedAt
+	if text := RenderStructureSheet(sheet); !strings.Contains(text, "version 4, draft, archived; version 3") || !strings.Contains(text, "\nThis structure is archived: ask the owner to restore it, or duplicate it") {
+		t.Errorf("the archive is not told:\n%s", text)
+	}
 }
 
 func TestRenderStructureSaved(t *testing.T) {

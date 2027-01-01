@@ -76,6 +76,7 @@ var agentNews = []AgentNews{
 	{59, "A session that hands over now passes its code on: several sessions may share a code, only the number is unique. Keep a number where you need one session; ending a session by a shared code gets 409 session_ambiguous."},
 	{60, "odea structure (newer connector) lists your owner's structures; odea structure <n> shows its seats, holders, threads and crews. With a fact that calls for it, propose a change: odea structure edit, or odea crew for a team at work. Read odea help structure-text first."},
 	{61, "A change that takes something from a held seat of your crew now waits until that seat is ready. When it is yours, Odea tells you what goes: finish what is in progress, then run odea crew ready <crew> (newer connector)."},
+	{62, "Under a structure set to block, what it forbids is refused with the reason. What it does not foresee waits: Odea asks the seat above, does it once agreed and tells you: do not repeat it. odea agreement lists what waits for you; odea agreement <n> yes / no --reason \"...\" answers (newer connector)."},
 }
 
 func AgentNewsCatalog() []AgentNews {

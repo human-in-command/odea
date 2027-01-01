@@ -19,6 +19,7 @@ type StructureView struct {
 	HiddenCrews    int
 	Request        *domain.StructureChangeRecord
 	VersionRequest *domain.StructureChangeRecord
+	Attention      []domain.Attention
 	Installed      *domain.Crew
 }
 
@@ -50,6 +51,9 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
 	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
+		return shown, err
+	}
+	if shown.Attention, err = s.attentionOf(ctx, editor, structureID, shown.Crews); err != nil {
 		return shown, err
 	}
 	documents, err := s.loadCrewDocuments(ctx, shown.Crews)

@@ -90,6 +90,12 @@ func TestACrewObservesTheGesturesThatTouchIt(t *testing.T) {
 			present: []GestureActor{leftActor, topActor}, want: []observedAnswer{yes(StructureGestureLeaveThread)}},
 		{name: "the seat that opened closes", asked: AskedGesture{Kind: StructureGestureCloseThread, Thread: 9, By: leftActor.Asked},
 			present: []GestureActor{topActor}, opener: leftActor, want: []observedAnswer{yes(StructureGestureCloseThread)}},
+		{name: "a seat opens from its template", asked: AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: leftActor.Asked, Template: "task", Named: []RecordedActor{lowActor.Asked}},
+			want: []observedAnswer{yes(StructureGestureOpenThread)}},
+		{name: "a seat opens the same thread without a template", asked: AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: leftActor.Asked, Named: []RecordedActor{lowActor.Asked}},
+			want: []observedAnswer{agreement(StructureGestureOpenThread)}},
+		{name: "a template of another crew says nothing of this one", asked: AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: elsewhere.Asked, Template: "task", Named: []RecordedActor{lowActor.Asked}},
+			want: []observedAnswer{agreement(StructureGestureOpenThread)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,10 +163,99 @@ func TestAnAgentNamedWithoutItsSessionIsTheOneAlreadyThere(t *testing.T) {
 	}
 }
 
+func TestAnAgreementAlreadyGivenCoversWhoArrives(t *testing.T) {
+	seatAgreed := func(seat SeatKey) GivenAgreement {
+		return GivenAgreement{CrewID: observedCrew, By: CrewMember{Party: PlanPartySeat, Seat: seat}}
+	}
+	byOwner := GivenAgreement{CrewID: observedCrew, By: CrewMember{Party: PlanPartyOwner}}
+	elsewhere := byOwner
+	elsewhere.CrewID = 41
+	cases := []struct {
+		name    string
+		given   GivenAgreement
+		arrives GestureActor
+		enters  bool
+	}{
+		{name: "nobody agreed", arrives: strangerActor},
+		{name: "the seat above agreed, a session without a seat arrives", given: seatAgreed("left"), arrives: strangerActor, enters: true},
+		{name: "a seat higher up agreed", given: seatAgreed("top"), arrives: strangerActor, enters: true},
+		{name: "the seat that agreed is too low for who arrives", given: seatAgreed("left"), arrives: rightActor},
+		{name: "the top agreed for a seat under it", given: seatAgreed("top"), arrives: rightActor, enters: true},
+		{name: "the owner agreed", given: byOwner, arrives: rightActor, enters: true},
+		{name: "the owner agreed in another crew", given: elsewhere, arrives: rightActor},
+		{name: "a no stays a no", given: byOwner, arrives: guestActor},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work := observedCrewWork()
+			work.Mode = CrewBlocks
+			around := GestureSurroundings{Asked: []GestureActor{lowActor, tc.arrives}, Present: []GestureActor{leftActor, lowActor}, Opener: leftActor}
+			asked := AskedGesture{Kind: StructureGestureEnterThread, Thread: 9, By: lowActor.Asked, Targets: []RecordedActor{tc.arrives.Asked}, Given: []GivenAgreement{tc.given}}
+			if stopped := work.Settle(asked, around); (stopped == nil) != tc.enters {
+				t.Errorf("stopped = %+v, want it to enter: %v", stopped, tc.enters)
+			}
+		})
+	}
+}
+
 func TestAnOpeningIsJudgedWithTheTemplateItNames(t *testing.T) {
-	asked := AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: leftActor.Asked, Template: "review"}
-	judged := observedCrewWork().gesturesOf(asked, GestureSurroundings{Asked: []GestureActor{leftActor}})
-	if len(judged) != 1 || judged[0].Template != "review" || judged[0].Thread.ID != 0 {
-		t.Errorf("judged = %+v, want an opening from the template", judged)
+	elsewhere := actorOf(50, "left", "")
+	elsewhere.Hold.CrewID = 41
+	for name, tc := range map[string]struct {
+		opener   GestureActor
+		template PlanThreadKey
+	}{
+		"a seat of the crew":               {leftActor, "review"},
+		"a session launched by that seat":  {helperActor, "review"},
+		"the same seat in another crew":    {elsewhere, ""},
+		"a session that no crew knows yet": {strangerActor, ""},
+	} {
+		asked := AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: tc.opener.Asked, Template: "review"}
+		judged := observedCrewWork().gesturesOf(asked, GestureSurroundings{Asked: []GestureActor{tc.opener}})
+		if len(judged) != 1 || judged[0].Template != tc.template || judged[0].Thread.ID != 0 {
+			t.Errorf("%s: judged = %+v, want the template %q", name, judged, tc.template)
+		}
+	}
+}
+
+func TestTheCrewNamedInAnOpeningJudgesItWithItsOwnPlan(t *testing.T) {
+	const otherCrew = 41
+	named := actorOf(50, "left", "")
+	named.Hold.CrewID = otherCrew
+	asked := AskedGesture{Kind: StructureGestureOpenThread, Thread: 9, By: leftActor.Asked, Template: "task", Named: []RecordedActor{named.Asked}}
+	around := GestureSurroundings{Asked: []GestureActor{leftActor, named}}
+	opensForAgents := func(work *CrewWork) {
+		work.Situation.Plan.Seats[1].OpensThreads.OnRequestOf = []SeatThreadRequester{SeatThreadForOwnerAgents}
+		visit := &work.Situation.Plan.Templates[1]
+		visit.Participants = append(visit.Participants, PlanParticipant{Party: PlanPartyOwnerAgents, Entry: PlanParticipantPresent})
+	}
+	for name, tc := range map[string]struct {
+		change      func(work *CrewWork)
+		isStopped   bool
+		needsAnswer bool
+	}{
+		"its seat opens for no other agent":     {func(*CrewWork) {}, true, true},
+		"its seat opens for the owner's agents": {opensForAgents, false, false},
+		"its seat never opens a thread":         {func(work *CrewWork) { work.Situation.Plan.Seats[1].OpensThreads.Total = &PlanCount{} }, true, false},
+		"its seat has all its threads open": {func(work *CrewWork) {
+			opensForAgents(work)
+			work.Situation.Plan.Seats[1].OpensThreads.Total = &PlanCount{AtMost: 2}
+		}, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			work := observedCrewWork()
+			work.CrewID, work.Mode = otherCrew, CrewBlocks
+			for thread := range int64(2) {
+				work.Situation.Threads = append(work.Situation.Threads, CrewThread{ID: 20 + thread, Key: "task", OpenedBy: "left"})
+			}
+			tc.change(&work)
+			stopped := work.Settle(asked, around)
+			if (stopped != nil) != tc.isStopped || (stopped != nil && (stopped.Needed != nil) != tc.needsAnswer) {
+				t.Fatalf("stopped = %+v, want stopped %v, for an agreement %v", stopped, tc.isStopped, tc.needsAnswer)
+			}
+			if tc.needsAnswer && stopped.Needed.Approver.Seat != "top" {
+				t.Errorf("approver = %+v, want the seat above", stopped.Needed.Approver)
+			}
+		})
 	}
 }

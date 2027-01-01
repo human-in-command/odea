@@ -37,7 +37,7 @@ func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalConte
 	s.notifySpawnRefusal(ctx, rc.notifyTarget, rc.originThreadID, rc.role, rc.machineName, sel.Tool, sel.Model, ref.Why, refusalReasonCode(ref), ref.LaunchDetails())
 }
 
-func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
+func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
 	prepared, err := s.launchPrepareActor(ctx, actor, in)
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)

@@ -26,7 +26,7 @@ func (handler *Handler) handleAgentList(resp http.ResponseWriter, req *http.Requ
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	httpx.WriteJSON(resp, http.StatusOK, agentStructureListJSON{structureListJSON: structuresToJSON(records), Text: domain.RenderStructureList(records)})
+	httpx.WriteJSON(resp, http.StatusOK, agentStructureListJSON{structureListJSON: structuresToJSON(records, nil), Text: domain.RenderStructureList(records)})
 }
 
 func (handler *Handler) handleAgentRead(resp http.ResponseWriter, req *http.Request) {

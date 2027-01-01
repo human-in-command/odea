@@ -34,6 +34,9 @@ func RenderStructureSheet(sheet StructureSheet) string {
 	_, human := welcomeHumanNames(sheet.Human)
 	version := sheet.Version
 	lines := []string{withPurpose(fmt.Sprintf("Structure #%d %q", version.StructureID, version.Name), version.Purpose), sheet.stateLine()}
+	if sheet.Record.ArchivedAt != nil {
+		lines = append(lines, "This structure is archived: ask the owner to restore it, or duplicate it and work on the copy.")
+	}
 	if sheet.VersionRequest != nil {
 		lines = append(lines, sheet.VersionRequest.versionLine())
 	}
@@ -52,6 +55,9 @@ func RenderStructureSheet(sheet StructureSheet) string {
 
 func (sheet StructureSheet) stateLine() string {
 	state := fmt.Sprintf("version %d, %s", sheet.Version.Number, sheet.Version.State())
+	if sheet.Record.ArchivedAt != nil {
+		state += ", archived"
+	}
 	validated := sheet.Record.LastValidated
 	if validated == 0 || validated == sheet.Version.Number {
 		return state

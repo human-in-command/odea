@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/machine"
 )
 
 func fakeRepo(d string) string { return d }
@@ -14,7 +13,7 @@ func fakeRepo(d string) string { return d }
 func TestLaunchRefusedOutsideGitRepoWhenNotApproved(t *testing.T) {
 	z := &ZCode{machine: &simulatedMachine{}, launchedList: map[string]*launchedConversation{}, Journal: func(string) {},
 		gitRoot: func(string) string { return "" }}
-	folder := machine.RealPath(t.TempDir())
+	folder := t.TempDir()
 	_, err := z.Launch(contract.Launch{Folder: folder, Instruction: "Accueil", Binary: "/x/zcode"})
 	var refusal *contract.Refusal
 	if !errors.As(err, &refusal) || !strings.Contains(err.Error(), contract.RefusalRepositoryNotApproved) || !strings.Contains(err.Error(), folder) {

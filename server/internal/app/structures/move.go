@@ -43,7 +43,13 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
 		return err
 	}
-	return s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, target)
+	if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, target); err != nil {
+		return err
+	}
+	if gesture == domain.CrewChangeRemove {
+		return s.settler.dropPending(ctx, next.ID)
+	}
+	return s.settler.raisePending(ctx, move)
 }
 
 func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domain.CrewMove) error {
