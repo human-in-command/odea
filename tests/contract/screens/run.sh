@@ -61,7 +61,7 @@ export SCREENS_PG="${PG_CONTAINER}"
 export SCREENS_STATE="${TMP_DIR}/state"
 export SCREENS_CONNECTOR="${TMP_DIR}/odea"
 export SCREENS_OUT="${OUT}"
-export ONLY="palettes"
+export ONLY="keycredit"
 
 start_server() {
     ODEA_DATABASE_URL="postgres://odea:odea_recette_pass@127.0.0.1:${PG_PORT}/odea_recette?sslmode=disable" \
@@ -75,28 +75,7 @@ start_server() {
     wait_for odea-server curl -fsS "${SCREENS_URL}/api/v3/health"
 }
 
-TODAY_SHA="087b176a396a19aeff97384dee801e055ac4224c"
-today_web=""
-if git -C "${REPO_ROOT}" fetch --quiet --depth=1 origin "${TODAY_SHA}" &&
-    mkdir -p "${TMP_DIR}/today" &&
-    git -C "${REPO_ROOT}" archive "${TODAY_SHA}" web | tar -x -C "${TMP_DIR}/today"; then
-    today_web="${TMP_DIR}/today/web"
-else
-    echo "warning: the code of main could not be fetched, no view of today"
-fi
-
 start_server "${REPO_ROOT}/web"
 python3 "${SCRIPT_DIR}/bootstrap.py"
 python3 "${SCRIPT_DIR}/seed.py"
-
-node_rc=0
-if [[ -n "${today_web}" ]]; then
-    kill -TERM "${SERVER_PID}" && wait "${SERVER_PID}" || true
-    start_server "${today_web}"
-    node "${SCRIPT_DIR}/palettes.mjs" today || node_rc=1
-    kill -TERM "${SERVER_PID}" && wait "${SERVER_PID}" || true
-    start_server "${REPO_ROOT}/web"
-fi
-node "${SCRIPT_DIR}/palettes.mjs" branch || node_rc=1
-node "${SCRIPT_DIR}/palettes.mjs" boards || node_rc=1
-exit "${node_rc}"
+node "${SCRIPT_DIR}/keycredit.mjs"

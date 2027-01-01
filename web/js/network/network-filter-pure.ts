@@ -89,11 +89,3 @@ export function inDisc(p: {x: number, z: number}, s: {x: number, z: number, r: n
 export function isMonitorUnreachable(session: { state?: string, hibernated?: boolean, handoff?: { state?: string } | null } | null | undefined, state: string): boolean {
   return !!session && session.state !== 'ended' && !isHibernatedSession(session) && state === 'injoignable';
 }
-
-const TOOLS_GAP = 30;
-
-export function besideTools(toolsEnd: number, width: number, room: number): number | null {
-  const free = toolsEnd + TOOLS_GAP;
-  if ((room - width) / 2 >= free) return null;
-  return Math.max(0, Math.min(free, room - width - TOOLS_GAP));
-}

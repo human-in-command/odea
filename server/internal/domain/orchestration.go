@@ -66,6 +66,8 @@ type ToolAccount struct {
 	PreferredTool         string
 	PromptCacheTTL        CacheWriteTTL
 	UnusedCredit          UnusedCredit
+	CreditPerMonthUSD     float64
+	CreditRenewsOn        string
 	AtZero                AtZero
 	AccessMode            AccessMode
 	CredentialCustody     CredentialCustody
@@ -283,7 +285,6 @@ type Arbiter struct {
 	LastLaunch       map[string]time.Time
 	AccountTiers     map[string]BillingTier
 	PaidPerUse       map[string]bool
-	CreditLost       map[string]bool
 	BillsAtZero      map[string]bool
 	LocalUnavailable map[string]string
 	QuotaPaused      map[string]bool

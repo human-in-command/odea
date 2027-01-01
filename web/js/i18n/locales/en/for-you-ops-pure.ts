@@ -229,6 +229,8 @@ export const TEXTS: Record<string, string> = {
   'sr.change_mode': 'Mode: {before} → {value}',
   'sr.change_preferred_tool': 'Preferred tool: {before} → {value}',
   'sr.change_prompt_cache_ttl': 'Cache lifetime: {before} → {value}',
+  'sr.change_credit_per_month_usd': 'Monthly credit (USD): {before} → {value}',
+  'sr.change_credit_renews_on': 'Credit renewal date: {before} → {value}',
   'sr.mode_auto': 'Odea may pick this subscription by itself.',
   'sr.mode_manual': 'Odea will no longer pick it by itself.',
   'sr.mode_suspended': 'Nothing will run on it any more.',

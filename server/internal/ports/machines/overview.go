@@ -71,6 +71,8 @@ type OverviewToolAccountRow struct {
 	PreferredTool         string
 	PromptCacheTTL        domain.CacheWriteTTL
 	UnusedCredit          domain.UnusedCredit
+	CreditPerMonthUSD     float64
+	CreditRenewsOn        string
 	AtZero                domain.AtZero
 	AccessMode            domain.AccessMode
 	CredentialCustody     domain.CredentialCustody

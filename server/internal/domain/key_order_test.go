@@ -35,8 +35,6 @@ func TestKeyFactsDecideItsPlace(t *testing.T) {
 				case atZero == apiv3.AtZeroBills:
 				case full:
 					want = keyID
-				case unused == apiv3.UnusedCreditLost && other.account.BillingTier == BillingTierPaid:
-					want = keyID
 				}
 				models := []AvailableModel{
 					{ID: "claude-sonnet-5-5", Rank: StandardRank, Account: "anthropic", ToolAccountID: otherID, Tool: "claude-code"},
@@ -51,7 +49,7 @@ func TestKeyFactsDecideItsPlace(t *testing.T) {
 				}
 				arbiter := NewDefaultArbiter()
 				arbiter.AccountTiers = BillingTiersOf(accounts)
-				arbiter.ReadKeyFacts(accounts)
+				arbiter.ReadKeyFacts(accounts, nil)
 				arbiter.Unreadable = map[string]bool{models[1].DecisionKey(): true}
 				for name, decision := range map[string]*ArbitrationChoice{
 					"launch":              arbiter.Choose(models, readings, StandardRank, nil),
@@ -92,7 +90,7 @@ func TestKeyFactsAmongTheAccountsOfOneModel(t *testing.T) {
 		name  string
 		other BillingTier
 		want  int64
-	}{{"free subscription", BillingTierFree, 1}, {"paid subscription", BillingTierPaid, 2}} {
+	}{{"free subscription", BillingTierFree, 1}, {"paid subscription", BillingTierPaid, 1}} {
 		other := ToolAccount{ID: 1, Provider: "openai", Type: AccountTypeSubscription, BillingTier: step.other}
 		got := pickBestAccountCandidate([]accountCandidate{{acc: other}, {acc: key}}, "codex", "gpt-6.1-codex", nil, nil, now)
 		if got.acc.ID != step.want {

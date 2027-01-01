@@ -275,6 +275,8 @@
 #view-abonnements .sp-dr-terms > :not(.sp-terms) { grid-column: 1 / -1; }
 #view-abonnements .sp-dr-terms .sp-terms { display: contents; }
 #view-abonnements .sp-dr-terms .sp-seg { justify-self: start; }
+#view-abonnements .sp-dr-terms .wh-input { width: 160px; max-width: 100%; justify-self: start; }
+#view-abonnements .sp-dr-terms .wh-actions { grid-column: -2 / -1; margin: 0; }
 @media (max-width: 640px) {
   #view-abonnements .sp-dr-terms { grid-template-columns: minmax(0, 1fr); }
 }

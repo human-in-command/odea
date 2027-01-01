@@ -1,10 +1,20 @@
 package domain
 
-import "odea/shared/apiv3"
+import (
+	"math"
+	"strconv"
+
+	"odea/shared/apiv3"
+)
+
+const maxCreditPerMonthUSD = 1_000_000
 
 type KeyTerms struct {
 	UnusedCredit UnusedCredit
 	AtZero       AtZero
+
+	CreditPerMonthUSD *float64
+	CreditRenewsOn    *string
 }
 
 func CheckKeyTerms(acc ToolAccount, terms KeyTerms) *Refusal {
@@ -19,5 +29,40 @@ func CheckKeyTerms(acc ToolAccount, terms KeyTerms) *Refusal {
 	if terms.AtZero != "" && !terms.AtZero.Valid() {
 		return InvalidInput(apiv3.CodeInvalidField, "at_zero is not valid.", "Send stops, bills or null.")
 	}
+	if amount := terms.CreditPerMonthUSD; amount != nil && (math.IsNaN(*amount) || *amount < 0 || *amount > maxCreditPerMonthUSD) {
+		return InvalidInput(apiv3.CodeInvalidField, "credit_per_month_usd is not valid.", "Send an amount above 0 or null.")
+	}
+	if date := terms.CreditRenewsOn; date != nil && *date != "" && !validRenewalDate(*date) {
+		return InvalidInput(apiv3.CodeInvalidField, "credit_renews_on is not a date.", "Send YYYY-MM-DD or null.")
+	}
 	return nil
+}
+
+func ProposedKeyCredit(acc ToolAccount, setting apiv3.SubscriptionSetting, value string) (current, asked string, terms KeyTerms, refusal *Refusal) {
+	terms = KeyTerms{UnusedCredit: acc.UnusedCredit, AtZero: acc.AtZero}
+	current, asked = SettingNoValue, value
+	if setting == apiv3.SubscriptionSettingCreditRenewsOn {
+		date := ""
+		if acc.CreditRenewsOn != "" {
+			current = acc.CreditRenewsOn
+		}
+		if value != SettingNoValue {
+			date = value
+		}
+		terms.CreditRenewsOn = &date
+		return current, asked, terms, CheckKeyTerms(acc, terms)
+	}
+	amount := 0.0
+	if acc.CreditPerMonthUSD > 0 {
+		current = strconv.FormatFloat(acc.CreditPerMonthUSD, 'f', -1, 64)
+	}
+	if value != SettingNoValue {
+		parsed, err := strconv.ParseFloat(value, 64)
+		if err != nil || !(parsed > 0) {
+			return current, asked, terms, InvalidInput(apiv3.CodeInvalidField, "credit_per_month_usd is not valid.", "Send an amount above 0 or none.")
+		}
+		amount, asked = parsed, strconv.FormatFloat(parsed, 'f', -1, 64)
+	}
+	terms.CreditPerMonthUSD = &amount
+	return current, asked, terms, CheckKeyTerms(acc, terms)
 }

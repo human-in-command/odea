@@ -55,17 +55,17 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 
 // creditArbiter is the arbiter over the accounts that may take a session: the tier,
 // the marks and the pauses it reads are theirs, never those of the account left.
-func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailoverInputs, targets domain.CreditTargets, now time.Time) domain.Arbiter {
+func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailoverInputs, targets domain.CreditTargets, quotas []domain.QuotaWindow, now time.Time) domain.Arbiter {
 	accounts := targets.Accounts
 	arbiter := domain.NewDefaultArbiter()
 	arbiter.ManualOnly = domain.ManualOnlyAccounts(accounts)
 	arbiter.Suspended = domain.SuspendedAccounts(accounts)
 	arbiter.UnusableKey = domain.UnusableKeyAccounts(accounts)
-	arbiter.Unknown = domain.UnknownFillings(domain.AccountsOn(targets.Installations, accounts), inputs.quotas, now)
+	arbiter.Unknown = domain.UnknownFillings(domain.AccountsOn(targets.Installations, accounts), quotas, now)
 	arbiter.PreferredTools = domain.PreferredToolsOf(accounts)
 	arbiter.LastLaunch = arbiterCtx.lastLaunch
 	arbiter.AccountTiers = domain.BillingTiersOf(accounts)
-	arbiter.ReadKeyFacts(accounts)
+	arbiter.ReadKeyFacts(accounts, quotas)
 	arbiter.QuotaPaused = domain.QuotaPausedProviders(accounts, now)
 	arbiter.Unreadable = domain.UnreadableRemainders(accounts)
 	arbiter.LocalUnavailable = domain.LocalUnavailableOf(inputs.installations, accounts, arbiterCtx.activeByAccount)
@@ -76,6 +76,7 @@ type creditSwitchTarget struct {
 	installation *domain.Installation
 	model        domain.AvailableModel
 	accounts     []domain.ToolAccount
+	quotas       []domain.QuotaWindow
 }
 
 func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlockedSession, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext, switchHistory domain.CreditSwitchHistory, now time.Time) (*creditSwitchTarget, error) {
@@ -119,9 +120,10 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 	if c.project.ClientZDR || c.project.NoSupervised {
 		catalog = domain.ModelsOffered(catalog, targets.Installations, targets.Accounts, c.project, c.project.ClientZDR)
 	}
+	quotas := s.stores.KeyCredit.With(ctx, inputs.ownerID, targets.Accounts, inputs.quotas, now)
 	inst, model := pickFailoverTarget(
-		creditArbiter(arbiterCtx, inputs, targets, now).ForProject(c.project, targets.Accounts), catalog,
-		domain.QuotasBySubscription(targets.Accounts, inputs.quotas), arbiterCtx.lastSwitchByProv, targets,
+		creditArbiter(arbiterCtx, inputs, targets, quotas, now).ForProject(c.project, targets.Accounts), catalog,
+		domain.QuotasBySubscription(targets.Accounts, quotas), arbiterCtx.lastSwitchByProv, targets,
 		c.tool, rank, c.cause, now,
 	)
 	// No successor in a project the owner has not approved.
@@ -129,7 +131,7 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 		domain.RepositoryToApprove(inst.Tool, knownOnMachine, c.sess.Repo, c.sess.CWD, machChoices) != nil) {
 		return nil, nil
 	}
-	return &creditSwitchTarget{installation: inst, model: model, accounts: targets.AccountsForModel(*inst, model)}, nil
+	return &creditSwitchTarget{installation: inst, model: model, accounts: targets.AccountsForModel(*inst, model), quotas: quotas}, nil
 }
 
 func installationsOfMachine(insts []domain.Installation, machineID int64) []domain.Installation {

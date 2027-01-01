@@ -5,8 +5,10 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -150,4 +152,57 @@ func TestAccountAccessHonorsAnExcludedMachine(t *testing.T) {
 	if !errors.As(err, &ref) || !strings.Contains(ref.Why, "not allowed") {
 		t.Fatalf("excluded machine = %v, want a refusal that says so", err)
 	}
+}
+
+func newStatedCreditHarness(t *testing.T) *wakeTestHarness {
+	t.Helper()
+	harness := newKeyedHarness(t)
+	stateMonthlyCredit(&harness.repo.toolAccounts[len(harness.repo.toolAccounts)-1])
+	harness.repo.installations[0].Capabilities = []byte(`{"state":"confirmed","models":["claude-sonnet-5-5"]}`)
+	return harness
+}
+
+func stateMonthlyCredit(acc *domain.ToolAccount) {
+	acc.UnusedCredit, acc.CreditPerMonthUSD, acc.CreditRenewsOn = apiv3.UnusedCreditLost, 100, "2027-01-01"
+}
+
+func prepareAutoHandoff(t *testing.T, harness *wakeTestHarness, request RequestHandoffInput) preparedHandoff {
+	t.Helper()
+	request.TriggerKind, request.UnknownRank = domain.HandoffTriggerAuto, domain.StandardRank
+	prep, err := harness.svc.prepareHandoffLaunch(harness.ctx, harness.sess, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return prep
+}
+
+func TestHandoffChoosesAgainForAKeyWithStatedCredit(t *testing.T) {
+	prep := prepareAutoHandoff(t, newStatedCreditHarness(t), RequestHandoffInput{})
+	if prep.TargetAccountID == nil || *prep.TargetAccountID == keyedAccountID || !prep.Arbitrated {
+		t.Fatalf("account = %v on %s, want a subscription chosen again", prep.TargetAccountID, prep.Tool)
+	}
+}
+
+func TestHandoffNeverMovesToAnotherPaidKey(t *testing.T) {
+	harness := newStatedCreditHarness(t)
+	const otherKeyID = int64(31)
+	other := harness.repo.toolAccounts[len(harness.repo.toolAccounts)-1]
+	other.ID, other.Label, other.Key = otherKeyID, "Second key", "anthropic:api:0022"
+	harness.repo.toolAccounts = append(harness.repo.toolAccounts, other)
+	last := &harness.repo.installations[len(harness.repo.installations)-1]
+	last.Accounts = append([]domain.InstallationAccount{
+		{InstallationID: last.ID, ToolAccountID: otherKeyID, Models: []byte(keyedModelsJSON)},
+	}, last.Accounts...)
+	harness.repo.toolAccounts[0].Suspended, harness.repo.toolAccounts[1].Suspended = true, true
+	full, resets := 100.0, harness.now.Add(time.Hour)
+	harness.repo.quotas = []domain.QuotaWindow{
+		{ToolAccountID: keyedAccountID, WindowName: "5h", Utilization: &full, MeasuredAt: harness.now, ResetsAt: &resets},
+	}
+
+	wantAccount(t, prepareAutoHandoff(t, harness, RequestHandoffInput{}), keyedAccountID)
+}
+
+func TestHandoffKeepsANamedKeyWithStatedCredit(t *testing.T) {
+	prep := prepareAutoHandoff(t, newStatedCreditHarness(t), RequestHandoffInput{ToolAccountID: keyedAccountID})
+	wantAccount(t, prep, keyedAccountID)
 }

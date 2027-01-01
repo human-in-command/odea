@@ -2,7 +2,6 @@
 import { $, appendAll, h } from '../core/core.ts';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.ts';
 import { createFilterBar } from './network-filter.ts';
-import { besideTools } from './network-filter-pure.ts';
 import { reframeTitle } from './network-frame.ts';
 import { reorderScene } from './network-g5.ts';
 import { graph as sharedGraph } from './network-graph.ts';
@@ -97,22 +96,10 @@ function buildToolbar(applyRendered: (name: string) => void) {
   $('#graph-wrap').appendChild(tools);
   $('#graph-wrap').appendChild(graph.filterBar.el);
   $('#graph-wrap').appendChild(graph.styleEl);
-  keepFiltersClear($('#graph-wrap'), tools, graph.filterBar.el);
 
   buildLegend();
   graph.legendEl.appendChild(circuitLine);
   updateCaption();
-}
-
-function keepFiltersClear(wrap: HTMLElement, tools: HTMLElement, filters: HTMLElement) {
-  if (typeof ResizeObserver === 'undefined') return;
-  const watcher = new ResizeObserver(() => {
-    const wide = matchMedia('(min-width: 900px)').matches && tools.offsetWidth > 0;
-    const left = wide ? besideTools(tools.offsetLeft + tools.offsetWidth, filters.offsetWidth, wrap.clientWidth) : null;
-    filters.style.left = left === null ? '' : `${left}px`;
-    filters.style.transform = left === null ? '' : 'none';
-  });
-  for (const part of [wrap, tools, filters]) watcher.observe(part);
 }
 
 function buildLegend() {

@@ -1,0 +1,92 @@
+package domain
+
+import (
+	"math"
+	"slices"
+	"time"
+)
+
+const renewalDateLayout = "2006-01-02"
+
+const QuotaSourceEstimate = "estimate"
+
+func validRenewalDate(date string) bool {
+	_, err := time.Parse(renewalDateLayout, date)
+	return err == nil
+}
+
+func StatesMonthlyCredit(acc ToolAccount) bool {
+	return LosesUnusedCredit(acc) && acc.CreditPerMonthUSD > 0 && validRenewalDate(acc.CreditRenewsOn)
+}
+
+func PaidKeysClosedTo(accounts []ToolAccount, heldID int64) []TriedAttempt {
+	if !slices.ContainsFunc(accounts, func(acc ToolAccount) bool { return acc.ID == heldID && StatesMonthlyCredit(acc) }) {
+		return nil
+	}
+	var closed []TriedAttempt
+	for _, acc := range accounts {
+		if acc.ID != heldID && IsPaidPerUse(acc) {
+			closed = append(closed, TriedAttempt{Account: acc.ID})
+		}
+	}
+	return closed
+}
+
+func CreditPeriod(renewsOn string, now time.Time, loc *time.Location) (start, end time.Time, ok bool) {
+	stated, err := time.Parse(renewalDateLayout, renewsOn)
+	if err != nil {
+		return time.Time{}, time.Time{}, false
+	}
+	zone := LocationOrUTC(loc)
+	year, month, _ := now.In(zone).Date()
+	renewal := func(offset time.Month) time.Time {
+		first := time.Date(year, month+offset, 1, 0, 0, 0, 0, zone)
+		lastDay := first.AddDate(0, 1, -1).Day()
+		return first.AddDate(0, 0, min(stated.Day(), lastDay)-1)
+	}
+	if now.Before(renewal(0)) {
+		return renewal(-1).UTC(), renewal(0).UTC(), true
+	}
+	return renewal(0).UTC(), renewal(1).UTC(), true
+}
+
+func KeyCreditSpend(accounts []ToolAccount, now time.Time, loc *time.Location) (accountIDs []int64, since time.Time) {
+	for _, acc := range accounts {
+		if !StatesMonthlyCredit(acc) {
+			continue
+		}
+		start, _, _ := CreditPeriod(acc.CreditRenewsOn, now, loc)
+		if len(accountIDs) == 0 || start.Before(since) {
+			since = start
+		}
+		accountIDs = append(accountIDs, acc.ID)
+	}
+	return accountIDs, since
+}
+
+func KeyCreditWindow(acc ToolAccount, sessions []UsageScreenSessionInput, now time.Time, loc *time.Location) (QuotaWindow, bool) {
+	if !StatesMonthlyCredit(acc) {
+		return QuotaWindow{}, false
+	}
+	start, end, _ := CreditPeriod(acc.CreditRenewsOn, now, loc)
+	spent := consumptionSince(sessions, acc.ID, ConsumptionTotals{Since: start})
+	if spent.CostUSD == nil {
+		return QuotaWindow{}, false
+	}
+	limit, used := acc.CreditPerMonthUSD, *spent.CostUSD
+	share := math.Min(used/limit*100, 100)
+	return QuotaWindow{
+		ToolAccountID: acc.ID, WindowName: "credit", Utilization: &share, Used: &used, Limit: &limit,
+		StartsAt: &start, ResetsAt: &end, MeasuredAt: now, Source: QuotaSourceEstimate,
+	}, true
+}
+
+func PauseBeforeRenewal(acc ToolAccount, pause AccountBackoff, now time.Time, loc *time.Location) AccountBackoff {
+	if pause.Stated || !StatesMonthlyCredit(acc) || !isQuotaPause(pause.Reason) {
+		return pause
+	}
+	if _, renewal, ok := CreditPeriod(acc.CreditRenewsOn, now, loc); ok && renewal.Before(pause.Until) {
+		pause.Until = renewal
+	}
+	return pause
+}
