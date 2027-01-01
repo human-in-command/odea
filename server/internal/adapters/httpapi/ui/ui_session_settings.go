@@ -64,7 +64,7 @@ func (h *Handler) HandleUISetSessionEffort(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, errors.New("orchestration service not configured"))
 		return
 	}
-	act, err := h.deps.SetSessionEffort(r.Context(), actor, sessionID, reasoning)
+	act, err := h.deps.SetSessionEffort(r.Context(), actor, sessionID, reasoning, 0)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

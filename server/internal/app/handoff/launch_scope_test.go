@@ -34,7 +34,7 @@ func TestSessionActionsStayOnTheirMachine(t *testing.T) {
 	assertRefusal(t, err, 403, domain.CodeLaunchElsewhere)
 	_, _, err = svc.DepositHandoffNote(ctx, machine, 200, "Do this.")
 	assertRefusal(t, err, 403, apiv3.CodeForeignSession)
-	_, err = svc.launches.SetSessionEffort(ctx, machine, 200, "low")
+	_, err = svc.launches.SetSessionEffort(ctx, machine, 200, "low", 0)
 	assertRefusal(t, err, 403, apiv3.CodeForeignSession)
 	_, err = svc.launches.TerminateSession(ctx, machine, 200, "nope")
 	assertRefusal(t, err, 403, domain.CodeNotLauncher)

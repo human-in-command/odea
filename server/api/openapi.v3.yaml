@@ -22542,6 +22542,9 @@ components:
           maxLength: 40
           minLength: 1
           title: Reasoning
+        approved_by:
+          type: integer
+          title: Approved By
       additionalProperties: false
       type: object
       required:
@@ -24874,6 +24877,8 @@ components:
             - mode
             - preferred_tool
             - prompt_cache_ttl
+            - credit_per_month_usd
+            - credit_renews_on
           title: Setting
         value:
           type: string
@@ -24963,6 +24968,16 @@ components:
                 - stops
             - type: 'null'
           title: At Zero
+        credit_per_month_usd:
+          anyOf:
+            - type: number
+            - type: 'null'
+          title: Credit Per Month Usd
+        credit_renews_on:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Credit Renews On
       additionalProperties: false
       type: object
       required:
@@ -33081,6 +33096,8 @@ components:
         - created_at
         - credential_custody
         - credential_state
+        - credit_per_month_usd
+        - credit_renews_on
         - declaration
         - detected_billing_tier
         - effective_billing_tier
@@ -33165,6 +33182,14 @@ components:
             - revoked_by_provider
             - unverified
             - valid
+        credit_per_month_usd:
+          type:
+            - number
+            - 'null'
+        credit_renews_on:
+          type:
+            - string
+            - 'null'
         declaration:
           type:
             - object
@@ -36449,6 +36474,8 @@ components:
         setting:
           type: string
           enum:
+            - credit_per_month_usd
+            - credit_renews_on
             - entrust_key
             - mode
             - preferred_tool
@@ -53361,6 +53388,8 @@ components:
         setting:
           type: string
           enum:
+            - credit_per_month_usd
+            - credit_renews_on
             - entrust_key
             - mode
             - preferred_tool
@@ -54221,6 +54250,8 @@ components:
         setting:
           type: string
           enum:
+            - credit_per_month_usd
+            - credit_renews_on
             - entrust_key
             - mode
             - preferred_tool
@@ -57650,6 +57681,9 @@ components:
         - credential_fingerprint
         - credential_state
         - credential_updated_at
+        - credit_per_month_usd
+        - credit_renews_on
+        - credit_used_percent
         - detected_billing_tier
         - effective_billing_tier
         - entrust_from_machines
@@ -57743,6 +57777,18 @@ components:
         credential_updated_at:
           type:
             - string
+            - 'null'
+        credit_per_month_usd:
+          type:
+            - number
+            - 'null'
+        credit_renews_on:
+          type:
+            - string
+            - 'null'
+        credit_used_percent:
+          type:
+            - number
             - 'null'
         detected_billing_tier:
           type: string

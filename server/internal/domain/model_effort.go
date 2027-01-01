@@ -37,6 +37,19 @@ func EffortVariantRank(tool, modelID, effort string, choices []LevelModelChoice,
 	return entry.Rank, true
 }
 
+func RunsAtMax(tool, modelID, effort string, choices []LevelModelChoice, legacy []UserLevelOverride) bool {
+	if rank, ok := EffortVariantRank(tool, modelID, effort, choices, legacy); ok {
+		return rank == MaxRank
+	}
+	rank, known := EffectiveModelRank(tool, modelID, choices, legacy)
+	return known && rank == MaxRank
+}
+
+func EffortRisesToMax(tool, modelID, current, next string, choices []LevelModelChoice, legacy []UserLevelOverride) bool {
+	rank, ok := EffortVariantRank(tool, modelID, next, choices, legacy)
+	return ok && rank == MaxRank && !RunsAtMax(tool, modelID, current, choices, legacy)
+}
+
 // The owner's per-level choices count, but never raise the session to max.
 func ContinuationRank(tool, modelID, effort string, choices []LevelModelChoice, legacy []UserLevelOverride) int {
 	normTool := NormalizeToolAlias(tool)
