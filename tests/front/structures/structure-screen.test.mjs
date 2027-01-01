@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDom } from '../decks/fake-dom.mjs';
+
+installFakeDom(() => ({ body: {} }));
+const view = document.createElement('section');
+view.id = 'view-structures';
+document.body.appendChild(view);
+
+const { loadStructures } = await import('../../../web/js/structures/structures.ts');
+const { source } = await import('../../../web/js/structures/structure-source.ts');
+
+await loadStructures();
+const stage = view.querySelector('.st-stage');
+const panel = view.querySelector('.st-panel');
+Object.assign(stage, { clientWidth: 1600, clientHeight: 900, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) });
+Object.assign(panel, { offsetWidth: 360, offsetHeight: 0 });
+await loadStructures();
+
+const node = (id) => view.querySelectorAll('.st-node').find((box) => box.dataset.node === id);
+const pointer = (type, target, x, y) =>
+  stage.dispatchEvent({ type, target, button: 0, pointerId: 1, clientX: x, clientY: y, preventDefault() {} });
+const click = (target) => {
+  pointer('pointerdown', target, 10, 10);
+  pointer('pointerup', target, 10, 10);
+};
+const percent = () => view.querySelector('.st-percent').textContent;
+
+test('the sheet draws every block, its links and the zoom', () => {
+  assert.equal(view.querySelectorAll('.st-node').length, 17);
+  assert.ok(view.querySelectorAll('g').length > 15);
+  assert.ok(parseInt(percent(), 10) >= 85);
+  assert.equal(view.querySelector('.st-world').dataset.level, 'mid');
+  assert.match(node('seat:intake').textContent, /^Front desk.*2\/4/);
+  assert.equal(panel.hidden, true);
+});
+
+test('a click on a seat opens its panel and fades what it does not touch', () => {
+  click(node('seat:billing'));
+  assert.equal(panel.hidden, false);
+  assert.match(panel.textContent, /You handle invoices and refunds/);
+  assert.ok(node('seat:billing').classList.contains('st-chosen'));
+  assert.ok(node('seat:quality').classList.contains('st-dim'));
+  assert.ok(!node('seat:lead').classList.contains('st-dim'));
+  view.querySelector('.st-close').click();
+  assert.equal(panel.hidden, true);
+  assert.ok(!node('seat:quality').classList.contains('st-dim'));
+});
+
+test('zooming changes what the blocks show, and a reload keeps it', async () => {
+  const out = view.querySelector('.st-zoom').querySelectorAll('button')[0];
+  out.click();
+  out.click();
+  const far = percent();
+  assert.equal(view.querySelector('.st-world').dataset.level, 'far');
+  assert.equal(node('seat:intake').textContent, 'Front desk2/4');
+  await loadStructures();
+  assert.equal(percent(), far);
+});
+
+test('a dragged block is saved with every position shown', async () => {
+  const before = node('seat:intake').style.left;
+  const other = node('seat:tech').style.left;
+  pointer('pointerdown', node('seat:intake'), 10, 10);
+  pointer('pointermove', node('seat:intake'), 210, 10);
+  pointer('pointerup', node('seat:intake'), 210, 10);
+  assert.notEqual(node('seat:intake').style.left, before);
+  assert.equal(node('seat:tech').style.left, other);
+  const { layout } = (await source.load()).structure;
+  assert.equal(Object.keys(layout.seats).length, 6);
+  assert.equal(Object.keys(layout.threads).length, 10);
+  assert.equal(panel.hidden, true);
+});
