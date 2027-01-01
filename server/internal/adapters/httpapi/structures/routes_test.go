@@ -2,8 +2,10 @@ package structures
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,7 +49,7 @@ type oneStructure struct {
 
 func (store *oneStructure) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {
 	store.record, store.version = record, first
-	store.record.ID, store.record.LastVersion, store.version.Number = 5, 1, 1
+	store.record.ID, store.record.LastVersion, store.record.LastOpen, store.version.Number = 5, 1, 1, 1
 	return 5, nil
 }
 
@@ -86,16 +88,40 @@ func (store *oneStructure) ListStructureCrews(context.Context, int64, int64) ([]
 	return store.crews, nil
 }
 
-func (store *oneStructure) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) error {
+func (store *oneStructure) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) (int64, error) {
 	change.ID = 3
 	change.Crews[0].CrewName = "Shop"
 	store.changes = append(store.changes, change)
+	return change.ID, nil
+}
+
+func (store *oneStructure) ListPendingStructureChanges(context.Context, int64, []int64, []int64) ([]domain.StructureChangeRecord, error) {
+	return slices.DeleteFunc(slices.Clone(store.changes), func(change domain.StructureChangeRecord) bool { return change.State != domain.StructureChangePending }), nil
+}
+
+func (store *oneStructure) GetStructureChange(_ context.Context, _, changeID int64) (domain.StructureChangeRecord, error) {
+	for _, change := range store.changes {
+		if change.ID == changeID {
+			return change, nil
+		}
+	}
+	return domain.StructureChangeRecord{}, domain.ErrNotFound
+}
+
+func (store *oneStructure) CloseStructureChange(_ context.Context, _ int64, closed domain.StructureChangeRecord, _ time.Time) error {
+	for index := range store.changes {
+		if store.changes[index].ID == closed.ID {
+			store.changes[index].State, store.changes[index].Answer = closed.State, closed.Answer
+		}
+	}
 	return nil
 }
 
 func (store *oneStructure) ListStructureChanges(context.Context, int64, int64) ([]domain.StructureChangeRecord, error) {
 	return store.changes, nil
 }
+
+func (store *oneStructure) TellSession(context.Context, int64, string, time.Time) error { return nil }
 
 func (store *oneStructure) ReadableDocumentTitles(context.Context, int64, []int64) (map[int64]string, error) {
 	return map[int64]string{}, nil
@@ -155,6 +181,7 @@ func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 		{http.MethodGet, "/structures/5/versions"}, {http.MethodPost, "/structures/5/versions"}, {http.MethodGet, "/structures/5/versions/1"}, {http.MethodPost, "/structures/5/versions/1/validate"},
 		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodPost, "/structures/5/crews"},
 		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"}, {http.MethodPut, "/crews/8/documents"},
+		{http.MethodPost, "/structure-requests/3/accept"}, {http.MethodPost, "/structure-requests/3/refuse"}, {http.MethodPost, "/structure-requests/3/close"},
 	} {
 		if got := call(&oneStructure{}, agent, route.method, route.path, "{}"); got.Code != http.StatusForbidden {
 			t.Errorf("%s %s by an agent = %d %s", route.method, route.path, got.Code, got.Body)
@@ -187,7 +214,7 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 		}},
 	}
 	store := &oneStructure{
-		record:  domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 1},
+		record:  domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 1, LastOpen: 1},
 		version: domain.StructureVersion{StructureID: 5, Number: 1, Name: "Support", Purpose: "Answers customers", Plan: plan},
 	}
 	installed := call(store, owner, http.MethodPost, "/structures/5/crews", `{"name":"Shop","version":1,"mode":"block","reason":"Opening"}`)
@@ -195,8 +222,8 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 	if installed.Code != http.StatusCreated || !strings.Contains(installed.Body.String(), crews) {
 		t.Errorf("installed = %d %s", installed.Code, installed.Body)
 	}
-	const want = `{"changes":[{"id":3,"gesture":"install","structure_id":5,"version":1,"created_at":"2027-01-04T09:00:00Z","reason":"Opening",` +
-		`"crews":[{"id":8,"name":"Shop","mode":"block"}]}]}`
+	const want = `{"changes":[{"id":3,"gesture":"install","structure_id":5,"version":1,"state":"applied","created_at":"2027-01-04T09:00:00Z","reason":"Opening",` +
+		`"setup":{"name":"Shop","mode":"block"},"crews":[{"id":8,"name":"Shop","mode":"block"}]}]}`
 	if got := call(store, owner, http.MethodGet, "/structures/5/changes", ""); got.Code != http.StatusOK || strings.TrimSpace(got.Body.String()) != want {
 		t.Errorf("changes = %d %s\nwant %s", got.Code, got.Body, want)
 	}
@@ -213,5 +240,56 @@ func TestNamingTheDocumentsOfACrewNeedsThem(t *testing.T) {
 	got := call(&oneStructure{}, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, http.MethodPut, "/crews/8/documents", "{}")
 	if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "empty object") {
 		t.Errorf("no documents = %d %s", got.Code, got.Body)
+	}
+}
+
+func TestTheOwnerAnswersARequest(t *testing.T) {
+	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	asker := int64(9)
+	for _, example := range []struct {
+		answer, body string
+		want         int
+		state        domain.StructureChangeState
+		shown        string
+	}{
+		{"refuse", `{"reason":"Too many"}`, http.StatusNoContent, domain.StructureChangeRefused, `"answer":{"reason":"Too many","answered_at":"2027-01-04T09:00:00Z"}`},
+		{"close", ``, http.StatusNoContent, domain.StructureChangeClosed, `"answer":{"answered_at":"2027-01-04T09:00:00Z"}`},
+		{"accept", `{"reason":"Fine","confirm":true}`, http.StatusNoContent, domain.StructureChangeApplied, `"answer":{"reason":"Fine","answered_at":"2027-01-04T09:00:00Z"}`},
+	} {
+		store := &oneStructure{
+			record:  domain.StructureRecord{ID: 5, OwnerUserID: 1, LastVersion: 1, LastOpen: 1},
+			version: domain.StructureVersion{StructureID: 5, Number: 1, Name: "Support"},
+			changes: []domain.StructureChangeRecord{{
+				ID: 3, StructureID: 5, Version: 1, Gesture: domain.CrewChangeInstall, State: domain.StructureChangePending, CreatedAt: written, Reason: "Opening",
+				AuthorSessionID: &asker, Setup: &domain.StructureChangeSetup{Name: "Shop", Mode: domain.CrewObserves},
+			}},
+		}
+		got := call(store, owner, http.MethodPost, "/structure-requests/3/"+example.answer, example.body)
+		if got.Code != example.want || store.changes[0].State != example.state {
+			t.Errorf("%s = %d %s, state %s", example.answer, got.Code, got.Body, store.changes[0].State)
+		}
+		if listed := call(store, owner, http.MethodGet, "/structures/5/changes", ""); !strings.Contains(listed.Body.String(), example.shown) {
+			t.Errorf("%s: history = %s", example.answer, listed.Body)
+		}
+		if missing := call(store, owner, http.MethodPost, "/structure-requests/4/"+example.answer, `{}`); missing.Code != http.StatusNotFound {
+			t.Errorf("%s of a missing request = %d %s", example.answer, missing.Code, missing.Body)
+		}
+	}
+}
+
+func TestACardIsWrittenForForYou(t *testing.T) {
+	documented := domain.PlanThread{Key: "daily", Name: "Day to day", Documents: []domain.PlanDocumentKey{"rules"}}
+	card := requestCardToJSON(structuresapp.RequestCard{
+		Request:       domain.StructureChangeRecord{ID: 3, StructureID: 5, Gesture: domain.CrewChangeInstall, Reason: "Opening", CreatedAt: written, Setup: &domain.StructureChangeSetup{Name: "Shop", Mode: domain.CrewObserves}},
+		StructureName: "Support", After: &structuresapp.VersionRef{StructureID: 5, Number: 1}, SessionsAfter: domain.PlanCount{Unlimited: true},
+		HeldSeats: []domain.CrewHeldSeats{}, OpenThreads: []domain.PlanThread{documented},
+		Documents: map[domain.PlanDocumentKey]int64{"rules": 7}, DocumentTitles: map[int64]string{7: "House rules"},
+	})
+	const want = `{"id":3,"gesture":"install","structure_id":5,"structure_name":"Support","reason":"Opening","created_at":"2027-01-04T09:00:00Z",` +
+		`"setup":{"name":"Shop","mode":"observe"},"after":{"structure_id":5,"version":1},"comparison":{"effect":"","changes":[],"ready":[]},` +
+		`"sessions_before":0,"sessions_after":"unlimited","crews":[],"held_seats":[],` +
+		`"open_threads":[{"key":"daily","name":"Day to day","documents":[{"key":"rules","id":7,"title":"House rules"}]}]}`
+	if got, err := json.Marshal(card); err != nil || string(got) != want {
+		t.Errorf("card = %s, %v\nwant %s", got, err, want)
 	}
 }

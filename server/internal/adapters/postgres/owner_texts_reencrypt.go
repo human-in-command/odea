@@ -29,6 +29,11 @@ var (
 	}
 	structureChangeTexts = ownerTextTable{
 		name: "structure_changes", fromSQL: "structure_changes t JOIN structures st ON st.id = t.structure_id",
+		ownerSQL: "st.owner_user_id", columns: []string{"reason", "crew_name"},
+	}
+	structureAnswerTexts = ownerTextTable{
+		name:     "structure_change_answers",
+		fromSQL:  "structure_change_answers t JOIN structure_changes ch ON ch.id = t.change_id JOIN structures st ON st.id = ch.structure_id",
 		ownerSQL: "st.owner_user_id", columns: []string{"reason"},
 	}
 )

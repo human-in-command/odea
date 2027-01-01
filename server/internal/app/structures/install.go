@@ -17,59 +17,53 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 	if refusal := domain.CheckStructureReason(setup.Reason); refusal != nil {
 		return StructureView{}, refusal
 	}
+	var request *domain.StructureChangeRecord
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, setup.StructureID); err != nil {
 			return err
 		}
-		version, err := s.versionToFollow(txCtx, editor.OwnerUserID, setup.StructureID, setup.Version)
+		version, isHeldBack, err := s.versionToFollow(txCtx, editor.OwnerUserID, setup.StructureID, setup.Version)
 		if err != nil {
 			return err
 		}
-		request := domain.StructureChangeRequest{Gesture: domain.CrewChangeInstall, Version: version, Mode: setup.Mode}
+		asked := domain.StructureChangeRequest{Gesture: domain.CrewChangeInstall, Version: version, Mode: setup.Mode, IsHeldBack: isHeldBack}
 		if setup.RepositoryID != nil {
 			already, err := s.locks.LockRepositoryCrews(txCtx, editor.OwnerUserID, *setup.RepositoryID)
 			if err != nil {
 				return err
 			}
-			request.IsRepositoryTaken = already > 0
+			asked.IsRepositoryTaken = already > 0
 		}
-		if _, err := s.allow(txCtx, editor, request); err != nil {
+		caller, err := s.callerOf(txCtx, editor)
+		if err != nil {
 			return err
 		}
-		crew := domain.Crew{
-			StructureID: setup.StructureID, Version: setup.Version, RepositoryID: setup.RepositoryID,
-			Name: setup.Name, Mode: setup.Mode, CreatedAt: s.clock.Now(),
-		}
-		if crew.ID, err = s.crews.CreateCrew(txCtx, editor.OwnerUserID, crew); err != nil {
+		if err := s.checkCrewDocuments(txCtx, editor, version, setup.Documents); err != nil {
 			return err
 		}
-		if err := s.saveDocuments(txCtx, editor, crew.ID, version, setup.Documents); err != nil {
-			return err
-		}
-		if err := s.settleStandingThreads(txCtx, editor.OwnerUserID, crew, domain.StructurePlan{}, version); err != nil {
-			return err
-		}
-		installed := domain.StructureChangeCrew{CrewID: crew.ID, Mode: crew.Mode}
-		return s.record(txCtx, editor, domain.CrewChangeInstall, version, setup.Reason, installed)
+		change := crewChange{record: s.newChange(editor, domain.CrewChangeInstall, version, version.Number, setup.Reason), target: version, documents: setup.Documents}
+		change.record.Setup = &domain.StructureChangeSetup{Name: setup.Name, RepositoryID: setup.RepositoryID, Mode: setup.Mode}
+		request, err = s.submit(txCtx, editor, caller, caller.AskChange(asked), change, false)
+		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.view(ctx, editor, setup.StructureID, 0)
+	return s.viewAfter(ctx, editor, setup.StructureID, 0, request)
 }
 
-func (s *Service) versionToFollow(ctx context.Context, ownerUserID, structureID int64, number int) (domain.StructureVersion, error) {
+func (s *Service) versionToFollow(ctx context.Context, ownerUserID, structureID int64, number int) (domain.StructureVersion, bool, error) {
 	record, err := s.structures.GetStructure(ctx, ownerUserID, structureID)
 	if err != nil {
-		return domain.StructureVersion{}, err
+		return domain.StructureVersion{}, false, err
 	}
 	version, err := s.versions.GetStructureVersion(ctx, ownerUserID, structureID, number)
 	if err != nil {
-		return domain.StructureVersion{}, err
+		return domain.StructureVersion{}, false, err
 	}
 	if refusal := domain.CheckVersionToFollow(version, record); refusal != nil {
-		return domain.StructureVersion{}, refusal
+		return domain.StructureVersion{}, false, refusal
 	}
-	return version, nil
+	return version, record.IsHeldBack, nil
 }
 
 func (s *Service) callerOf(ctx context.Context, editor domain.StructureEditor) (domain.StructureCaller, error) {
@@ -77,24 +71,4 @@ func (s *Service) callerOf(ctx context.Context, editor domain.StructureEditor) (
 		return domain.StructureCaller{IsOwner: true}, nil
 	}
 	return s.callers.GetStructureCaller(ctx, editor.OwnerUserID, *editor.SessionID)
-}
-
-func (s *Service) allow(ctx context.Context, editor domain.StructureEditor, request domain.StructureChangeRequest) (domain.StructureCaller, error) {
-	caller, err := s.callerOf(ctx, editor)
-	if err != nil {
-		return caller, err
-	}
-	if refusal := caller.AskChange(request).ChangeRefusal(); refusal != nil {
-		return caller, refusal
-	}
-	return caller, nil
-}
-
-func (s *Service) record(ctx context.Context, editor domain.StructureEditor, gesture domain.CrewChangeGesture,
-	version domain.StructureVersion, reason string, touched ...domain.StructureChangeCrew,
-) error {
-	return s.changes.RecordStructureChange(ctx, editor.OwnerUserID, domain.StructureChangeRecord{
-		StructureID: version.StructureID, Version: version.Number, Gesture: gesture,
-		AuthorSessionID: editor.SessionID, Reason: reason, CreatedAt: s.clock.Now(), Crews: touched,
-	})
 }
