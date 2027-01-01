@@ -88,7 +88,7 @@ Odea never goes below it. When such a seat has no session left and no agent can 
 - An agent that holds no seat may set up a validated structure, or its own draft, unless the repository already has a crew; a crew without a repository is fine. It gains nothing it could not already do. Any other case needs the owner.
 - A draft cannot open the outside, nor give a level its author would not have without it. Once it is in use, its author may only tighten it.
 - Changing a validated structure needs an approval that shows before, after, every crew concerned and the reason.
-- Replacing or removing a structure, going back to `observe`, and attaching an existing thread belong to the owner.
+- Replacing or removing a structure, switching a crew to `block` or back to `observe`, and attaching an existing thread belong to the owner.
 - Every approval is the owner's. Entrusting it to a seat may come later.
 
 ### A change that reaches a crew
@@ -113,7 +113,7 @@ Odea never goes below it. When such a seat has no session left and no agent can 
 - *Copying a structure for each project.* A correction would have to be made in every copy.
 - *Going past a limit with an agreement.* A limit that can be negotiated is not a limit, and the total the owner approved would grow without them.
 - *Temporary seats, or a holder with helpers.* A seat held by zero to N sessions says the same with one object less, and no holder becomes a bottleneck. The price: a seat that several others need below them is written once for each.
-- *A brief common to the whole structure.* The owner does not want it.
+- *A brief common to the whole structure.* Each seat carries its own brief; a second text would have to be kept consistent with every one of them.
 - *Doors.* The address of a seat that opens threads at the request of the outside does the same with one object less.
 - *Applying a change to half of a crew.* Nobody could say which rules apply.
 - *Letting a reply mean "ready".* Replying already closes a request, so "not yet" would be read as yes.
