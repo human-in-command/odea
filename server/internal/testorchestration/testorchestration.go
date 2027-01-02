@@ -40,6 +40,7 @@ func Stores(repo *postgres.OrchestrationRepo) launchapp.Stores {
 		ThreadZDR:           repo,
 		Relief:              repo,
 		Seats:               repo,
+		LaunchRefusals:      repo,
 	}
 }
 
@@ -110,6 +111,8 @@ func HandoffStores(repo *postgres.OrchestrationRepo) handoffapp.Stores {
 		AutoHandoffNotices: repo,
 		WarmHibernate:      repo,
 		WakeWaits:          repo,
+		LaunchFallback:     repo,
+		LaunchRefusals:     repo,
 		Sleeping:           repo,
 		Launches:           repo,
 		Actions:            repo,

@@ -21,6 +21,8 @@ type forYouHandoffJSON struct {
 	DoneAt       *string                     `json:"done_at"`
 	Feedback     string                      `json:"feedback"`
 	ID           int64                       `json:"id"`
+	Machine      string                      `json:"machine"`
+	MachineID    *int64                      `json:"machine_id"`
 	Previous     forYouSessionRef            `json:"previous"`
 	Reason       string                      `json:"reason"`
 	RequestedAt  string                      `json:"requested_at"`
@@ -29,6 +31,7 @@ type forYouHandoffJSON struct {
 	SessionID    int64                       `json:"session_id"`
 	State        domain.HandoffState         `json:"state"`
 	Successor    *forYouSessionRef           `json:"successor"`
+	TriedTools   []string                    `json:"tried_tools,omitempty"`
 	TriggerKind  domain.HandoffTrigger       `json:"trigger_kind"`
 
 	actionID int64
@@ -69,6 +72,8 @@ func handoffCardOf(h uiports.UIUnseenHandoff, hm uiports.UIForYouHandoffMetaRow)
 		AbandonedAt: httpx.OptionalTimeString(h.AbandonedAt),
 		DoneAt:      httpx.OptionalTimeString(hm.DoneAt),
 		ID:          h.ID,
+		Machine:     h.Machine,
+		MachineID:   h.MachineID,
 		Previous:    forYouSessionRef{Code: h.SessionCode, ID: h.SessionID, Name: prevName},
 		Reason:      h.Reason,
 		RequestedAt: h.RequestedAt.UTC().Format(time.RFC3339Nano),
@@ -76,6 +81,7 @@ func handoffCardOf(h uiports.UIUnseenHandoff, hm uiports.UIForYouHandoffMetaRow)
 		SessionCode: h.SessionCode,
 		SessionID:   h.SessionID,
 		State:       domain.HandoffState(h.State),
+		TriedTools:  h.TriedTools,
 		TriggerKind: domain.HandoffTrigger(h.TriggerKind),
 	}
 	if h.State == "done" {

@@ -111,6 +111,9 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 	targets := domain.NewCreditTargets(inputs.accounts, installationsOfMachine(arbiterCtx.targetInstallations, c.sess.MachineID), c.account, sourceScopes, c.cause, c.tried, inputs.board, now)
 	targets.Installations = domain.FilterInstallationsForTried(
 		domain.InstallationsForProject(targets.Installations, targets.Accounts, c.project), c.tried)
+	if choicesRead {
+		targets.Installations = domain.FilterInstallationsForProjectApproval(targets.Installations, knownOnMachine, c.sess.Repo, c.sess.CWD, machChoices)
+	}
 	// As for a launch, a model of the grid takes the exact ID its tool declares:
 	// the host connector refuses any other.
 	catalog := domain.FilterModelsForTried(

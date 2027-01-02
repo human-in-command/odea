@@ -224,13 +224,13 @@ func TestEvaluateContentEncryptionStatus(t *testing.T) {
 func TestContentKeyTableNamesMatchesInventory(t *testing.T) {
 	t.Parallel()
 	tables := ContentKeyTableNames()
-	if len(tables) != 35 {
-		t.Fatalf("ContentKeyTableNames count = %d, want 35: %v", len(tables), tables)
+	if len(tables) != 36 {
+		t.Fatalf("ContentKeyTableNames count = %d, want 36: %v", len(tables), tables)
 	}
 	if !slices.IsSorted(tables) {
 		t.Fatalf("ContentKeyTableNames not sorted: %v", tables)
 	}
-	for _, want := range []string{"messages", "documents", "decks", "deck_rounds", "blocks", "block_versions", "block_proposals", "block_remarks", "attachments", "threads", "decisions", "actions", "handoffs", "sessions", "project_command_sets", "served_welcomes", "session_termination_requests", "structure_versions", "crews", "crew_agreements"} {
+	for _, want := range []string{"messages", "documents", "decks", "deck_rounds", "blocks", "block_versions", "block_proposals", "block_remarks", "attachments", "threads", "decisions", "actions", "handoffs", "launch_refusals", "sessions", "project_command_sets", "served_welcomes", "session_termination_requests", "structure_versions", "crews", "crew_agreements"} {
 		if !slices.Contains(tables, want) {
 			t.Errorf("ContentKeyTableNames missing %q", want)
 		}

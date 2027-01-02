@@ -48,6 +48,8 @@ func (s *Service) CompleteHandoffInAttachTx(
 			return false, 0, nil, err
 		}
 		if done {
+			s.resolveLaunchRefusalsForHandoff(txCtx, handoff.ID, now)
+			s.resolveLaunchRefusalsForSession(txCtx, handoff.SessionID, now)
 			return true, handoff.ID, transferredThreads, nil
 		}
 	case domain.HandoffStateAbandoned:
@@ -426,12 +428,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 			prep.Choice.Fallback = prep.LevelFallback
 		}
 	}
-	// The account may have been suspended since the handoff was requested.
-	if err := s.checkHandoffToolNotSuspended(ctx, sess, prep.Tool); err != nil {
-		return preparedHandoff{}, err
-	}
-	// The project's approval may have changed since the handoff was requested.
-	if err := s.checkHandoffRepositoryApproved(ctx, actor, sess, prep.Tool); err != nil {
+	if err := s.verifyDepositToolOrFallback(ctx, actor, sess, handoff, handoffParams, &prep); err != nil {
 		return preparedHandoff{}, err
 	}
 	if iso := strings.TrimSpace(handoffParams.Isolation); iso != "" && prep.Isolation == "" {
@@ -441,16 +438,6 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	}
 	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
 		return preparedHandoff{}, err
-	}
-	targetMajor, consent, err := s.handoffSetupRefusal(ctx, actor.Kind, sess, prep.Tool)
-	if err != nil {
-		return preparedHandoff{}, err
-	}
-	if consent != nil {
-		return preparedHandoff{}, depositRefusal(consent, actor.Kind)
-	}
-	if prep.TargetMajor == "" {
-		prep.TargetMajor = targetMajor
 	}
 	return prep, nil
 }

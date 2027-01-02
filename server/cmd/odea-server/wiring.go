@@ -385,6 +385,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	workerSvc.SetGestureObserver(svcs.gestures)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.handoffs, svcs.launches, svcs.toolAccounts)
 	workerSvc.SetExpiredHandoffRescuer(svcs.handoffs)
+	workerSvc.SetHandoffLaunchRetrier(svcs.handoffs)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.handoffs)
 	workerSvc.SetAutoHandoffQueueDrainer(svcs.handoffs)
 	workerSvc.SetSubscriptionRequestExpirer(svcs.toolAccounts)

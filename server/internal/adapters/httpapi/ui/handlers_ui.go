@@ -39,6 +39,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/organizations/{org_id}", h.handleUIAdministeredOrganization)
 	mux.HandleFunc("GET /api/v3/ui/logins", h.handleUILogins)
 	mux.HandleFunc("POST /api/v3/ui/logins/{login_id}/seen", h.handleUILoginSeen)
+	mux.HandleFunc("POST /api/v3/ui/launch-refusals/{refusal_id}/seen", h.handleUILaunchRefusalSeen)
 	mux.HandleFunc("GET /api/v3/ui/auth-factors", h.handleUIAuthFactors)
 	mux.HandleFunc("GET /api/v3/ui/availabilities", h.handleUIAvailabilities)
 	mux.HandleFunc("GET /api/v3/ui/availabilities/{availability_id}/activity", h.HandleUIAvailabilityActivity)

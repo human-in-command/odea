@@ -219,6 +219,7 @@ var contentProbeSpecs = map[string]contentProbeSpec{
 		scopeIDExpr: handoffOwnerUserIDSQL("h"),
 		cols:        []contentProbeColumn{{column: "handoff_note"}, {column: "reason"}, {column: "parameters", isJSONB: true, hasClearKeys: true}},
 	},
+	"launch_refusals":       ownerTextProbeSpec(launchRefusalTexts),
 	"mandate_transfers":     threadProbeSpec("mandate_transfers", "line"),
 	"messages":              threadProbeSpec("messages", "content"),
 	"pending_agent_invites": threadProbeSpec("pending_agent_invites", "reason"),

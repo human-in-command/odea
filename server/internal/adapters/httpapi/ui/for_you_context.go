@@ -32,6 +32,7 @@ func filterForYouByContext(payload *ForYouPayloadJSON, mode string) {
 	payload.Decks, _ = httpx.KeepVisibleCards(payload.Decks, mode)
 	payload.Compactions, _ = httpx.KeepVisibleCards(payload.Compactions, mode)
 	payload.AbandonedHandoffs, _ = httpx.KeepVisibleCards(payload.AbandonedHandoffs, mode)
+	payload.LaunchRefusals, _ = httpx.KeepVisibleCards(payload.LaunchRefusals, mode)
 	payload.ProjectAlerts = filterProjectAlertsBySpace(payload.ProjectAlerts, mode)
 	payload.Documents, _ = httpx.KeepVisibleCards(payload.Documents, mode)
 	payload.ContextSessions, _ = httpx.KeepVisibleCards(payload.ContextSessions, mode)

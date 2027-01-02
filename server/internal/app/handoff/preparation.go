@@ -47,6 +47,7 @@ type RequestHandoffInput struct {
 	WakeCreditWait  bool
 	HibernationWake bool
 	HasHandoffNote  bool
+	TriedTools      []string
 }
 
 type preparedHandoff struct {
@@ -85,6 +86,7 @@ type preparedHandoff struct {
 	ArbitratedUnavailable     string
 	ArbitratedCreditBlocked   bool
 	SeatBounded               bool
+	TriedTools                []string
 }
 
 // The outgoing session is left running (#121). A read failure refuses too:
@@ -144,6 +146,7 @@ func (s *Service) arbitrateHandoffLaunch(
 	hibernationWake bool,
 	levelChoices []domain.LevelModelChoice,
 	levelLegacy []domain.UserLevelOverride,
+	triedTools []string,
 ) (handoffArbitrationResult, error) {
 	rankToArbitrate := domain.SuccessorRank(targetRank, inheritedLevel, currentTool, inheritedModel, inheritedReasoning, levelChoices, levelLegacy)
 	if rankToArbitrate == 0 {
@@ -161,7 +164,11 @@ func (s *Service) arbitrateHandoffLaunch(
 	if choicesErr != nil {
 		return handoffArbitrationResult{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
 	}
+	allOnMachine := allInstallations
 	allInstallations = domain.FilterInstallationsForTried(allInstallations, project.closed)
+	if reqTool == "" && len(triedTools) > 0 {
+		allInstallations = domain.FilterInstallationsForTriedTools(allInstallations, triedTools)
+	}
 	_, availableInstallations, _ := toolaccountsapp.FilterAvailableInstallations(allInstallations, choices)
 	installations := availableInstallations
 	if reqTool != "" {
@@ -172,6 +179,8 @@ func (s *Service) arbitrateHandoffLaunch(
 			}
 		}
 		installations = filtered
+	} else {
+		installations = domain.FilterInstallationsForProjectApproval(installations, allOnMachine, sess.Repo, sess.CWD, choices)
 	}
 	installations = domain.InstallationsForProject(installations, project.accounts, project.marks)
 	if hibernationWake {
@@ -320,7 +329,7 @@ func (s *Service) prepareHandoffLaunch(
 	if sess.OwnerUserID > 0 && reqModel == "" && kept == nil {
 		arb, err = s.arbitrateHandoffLaunch(
 			ctx, sess, project, reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel,
-			targetRank, in.UnknownRank, in.HibernationWake, levelChoices, levelLegacy,
+			targetRank, in.UnknownRank, in.HibernationWake, levelChoices, levelLegacy, in.TriedTools,
 		)
 		if err != nil {
 			return waiting.insteadOf(err)

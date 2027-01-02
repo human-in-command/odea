@@ -161,6 +161,8 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 	if err != nil {
 		if cause, waiting := domain.WakeWaitCauseOf(err); waiting {
 			s.recordWakeWaiting(ctx, sleeping, predecessor, cause, wakeThreadID, now)
+		} else {
+			s.recordWakeLaunchRefusal(ctx, predecessor, handoffID, wakeThreadID, err, now)
 		}
 		return false, err
 	}
@@ -168,6 +170,7 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 		return false, nil
 	}
 
+	s.resolveLaunchRefusalsForHandoff(ctx, updated.ID, now)
 	s.publishHandoffStageLines(ctx, updated.ID, stageLines, now)
 	shared.PublishMachineWake(ctx, s.bus, s.clock, sess.MachineID, domain.LiveActionRequested{
 		ActionID:  launchAction.ID,
@@ -245,52 +248,12 @@ func (s *Service) wakeSetup(
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	prep, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Level:           wakeLevel,
-		PromptCacheTTL:  reprepareCacheRequest(handoffParams.PromptCacheTTL),
-		Reason:          claimed.Reason,
-		TriggerKind:     claimed.TriggerKind,
-		UnknownRank:     domain.StandardRank,
-		SetupByOdea:     !handoffParams.RequesterNamed,
-		OwnerChose:      handoffParams.ownerChose(claimed),
-		WakeCreditWait:  true,
-		HibernationWake: true,
-		HasHandoffNote:  hasHandoffNote,
+	allowFallback := domain.HandoffAllowsToolFallback(claimed.TriggerKind, handoffParams.Choice, handoffParams.ToolNamed, handoffParams.ToolAccountID)
+	prep, _, err := prepareWithToolFallback(handoffParams.TriedTools, domain.InferSessionTool(sess.Adapter, sess.AgentType), allowFallback, func(tried []string) (preparedHandoff, error) {
+		return s.tryWakeSetupCandidate(ctx, sess, claimed, handoffParams, wakeLevel, hasHandoffNote, tried)
 	})
 	if err != nil {
 		return preparedHandoff{}, err
-	}
-	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
-	if sess.OwnerUserID > 0 {
-		if !prep.Arbitrated {
-			if prep.ArbitratedCreditBlocked {
-				if prep.Tool != "" {
-					if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
-						return preparedHandoff{}, err
-					}
-				}
-				return preparedHandoff{}, &domain.WakeWaitError{
-					Cause:  wakeWaitCauseForSeat(prep.SeatBounded),
-					Detail: fmt.Sprintf("no model available for session %d at level %s: subscriptions are paused on credit", sess.ID, wakeLevel),
-				}
-			}
-			return preparedHandoff{}, fmt.Errorf("no model available for session %d at level %s: %w", sess.ID, wakeLevel, domain.ErrConflict)
-		}
-		if prep.ArbitratedSaturated {
-			if prep.Tool != "" {
-				if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
-					return preparedHandoff{}, err
-				}
-			}
-			detail := fmt.Sprintf("all subscriptions for session %d at level %s are out of credit", sess.ID, wakeLevel)
-			if prep.ArbitratedSaturatedReason != "" {
-				detail = fmt.Sprintf("nothing available for session %d at level %s: %s", sess.ID, wakeLevel, prep.ArbitratedSaturatedReason)
-			}
-			return preparedHandoff{}, &domain.WakeWaitError{
-				Cause:  wakeWaitCauseForSeat(prep.SeatBounded),
-				Detail: detail,
-			}
-		}
 	}
 	isLowered, err := s.departBelowMax(ctx, sess, claimed, handoffParams, true, &prep)
 	if err != nil {
@@ -316,14 +279,87 @@ func (s *Service) wakeSetup(
 			prep.Choice.Fallback = prep.LevelFallback
 		}
 	}
-
-	if err := s.checkHandoffToolNotSuspended(ctx, sess, prep.Tool); err != nil {
-		return preparedHandoff{}, err
-	}
-	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
-		return preparedHandoff{}, err
-	}
 	return prep, nil
+}
+
+func (s *Service) tryWakeSetupCandidate(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	claimed domain.Handoff,
+	handoffParams handoffParameters,
+	wakeLevel string,
+	hasHandoffNote bool,
+	tried []string,
+) (preparedHandoff, error) {
+	cand, pErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
+		Level:           wakeLevel,
+		PromptCacheTTL:  reprepareCacheRequest(handoffParams.PromptCacheTTL),
+		Reason:          claimed.Reason,
+		TriggerKind:     claimed.TriggerKind,
+		UnknownRank:     domain.StandardRank,
+		SetupByOdea:     !handoffParams.RequesterNamed,
+		OwnerChose:      handoffParams.ownerChose(claimed),
+		WakeCreditWait:  true,
+		HibernationWake: true,
+		HasHandoffNote:  hasHandoffNote,
+		TriedTools:      tried,
+	})
+	if pErr != nil {
+		return cand, pErr
+	}
+	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
+	if err := s.checkWakeCandidateAvailability(ctx, opActor, sess, wakeLevel, cand); err != nil {
+		return cand, err
+	}
+	if err := s.checkHandoffToolNotSuspended(ctx, sess, cand.Tool); err != nil {
+		return cand, err
+	}
+	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, cand.Tool); err != nil {
+		return cand, err
+	}
+	return cand, nil
+}
+
+func (s *Service) checkWakeCandidateAvailability(
+	ctx context.Context,
+	opActor domain.Actor,
+	sess domain.SessionDetail,
+	wakeLevel string,
+	cand preparedHandoff,
+) error {
+	if sess.OwnerUserID <= 0 {
+		return nil
+	}
+	if !cand.Arbitrated {
+		if cand.ArbitratedCreditBlocked {
+			if cand.Tool != "" {
+				if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, cand.Tool); err != nil {
+					return err
+				}
+			}
+			return &domain.WakeWaitError{
+				Cause:  wakeWaitCauseForSeat(cand.SeatBounded),
+				Detail: fmt.Sprintf("no model available for session %d at level %s: subscriptions are paused on credit", sess.ID, wakeLevel),
+			}
+		}
+		return fmt.Errorf("no model available for session %d at level %s: %w", sess.ID, wakeLevel, domain.ErrConflict)
+	}
+	if cand.ArbitratedSaturated {
+		if cand.Tool != "" {
+			if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, cand.Tool); err != nil {
+				return err
+			}
+		}
+		detail := fmt.Sprintf("all subscriptions for session %d at level %s are out of credit", sess.ID, wakeLevel)
+		if cand.ArbitratedSaturatedReason != "" {
+			detail = fmt.Sprintf("nothing available for session %d at level %s: %s", sess.ID, wakeLevel, cand.ArbitratedSaturatedReason)
+		}
+		return &domain.WakeWaitError{
+			Cause:  wakeWaitCauseForSeat(cand.SeatBounded),
+			Detail: detail,
+		}
+	}
+	return nil
 }
 
 func (s *Service) launchWokenSuccessor(

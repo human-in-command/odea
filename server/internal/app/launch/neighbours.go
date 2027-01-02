@@ -12,4 +12,5 @@ type handoffSide interface {
 	AfterHandoffAttached(ctx context.Context, handoffID int64, successor domain.SessionDetail, now time.Time)
 	RetryWake(ctx context.Context, req WakeRequest, failedAt time.Time) error
 	CurrentSetup(ctx context.Context, sess domain.SessionDetail) (model, effort string, err error)
+	RetryRejectedHandoffLaunch(ctx context.Context, handoffID, rejectedActionID int64, reasonCode, reason string) (bool, error)
 }

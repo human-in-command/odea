@@ -131,6 +131,11 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 		return "Successor session declaration deadline expired.", domain.HandoffAbandonSuccessorNotDeclared, false, false, false
 	}
 	if h.State == domain.HandoffStateLaunch && (h.ActionState == domain.ActionStateFailed || h.ActionState == domain.ActionStateRejected || h.ActionState == domain.ActionStateCancelled) {
+		if h.ActionState == domain.ActionStateRejected {
+			if handled, acted := s.tryRetryRejectedHandoff(ctx, h); handled {
+				return "", "", false, true, acted
+			}
+		}
 		return launchActionAbandonReason(h), domain.LaunchAbandonCause(h.ActionState), false, false, false
 	}
 	if domain.LaunchCompletedWithoutSession(h.ActionState, h.ActionResult) {
@@ -175,6 +180,38 @@ func launchActionDetail(result []byte) string {
 		return text
 	}
 	return ""
+}
+
+func launchActionReasonCode(result []byte) string {
+	var ar struct {
+		ReasonCode string `json:"reason_code"`
+	}
+	if err := json.Unmarshal(result, &ar); err != nil {
+		return ""
+	}
+	return string(apiv3.NormalizeLaunchReasonCode(ar.ReasonCode))
+}
+
+func (s *Service) tryRetryRejectedHandoff(ctx context.Context, h workerports.ActiveHandoff) (handled, acted bool) {
+	if s.handoffLaunchRetrier == nil || h.ActionID == nil || *h.ActionID <= 0 {
+		return false, false
+	}
+	ok, err := s.handoffLaunchRetrier.RetryRejectedHandoffLaunch(
+		ctx, h.ID, *h.ActionID, launchActionReasonCode(h.ActionResult), launchActionAbandonReason(h),
+	)
+	if err != nil {
+		s.logger.Warn("rejected handoff launch fallback failed",
+			slog.Int64("handoff_id", h.ID),
+			slog.Int64("action_id", *h.ActionID),
+			slog.String("error", err.Error()),
+		)
+		// Never destroy a sleeping hibernation handoff on a transient error (Axiom 7).
+		if h.TriggerKind == domain.HandoffTriggerHibernate {
+			return true, false
+		}
+		return false, false
+	}
+	return ok, ok
 }
 
 func boundLaunchDetail(s string) string {

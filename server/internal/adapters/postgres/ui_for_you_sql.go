@@ -8,6 +8,7 @@ func forYouMainQuery() string {
 		UNION ALL ` + forYouMainRequestRecipientSQL + `
 		UNION ALL ` + forYouMainEnrollmentSQL + `
 		UNION ALL ` + forYouMainHandoffSQL + `
+		UNION ALL ` + forYouMainLaunchRefusalSQL + `
 		UNION ALL ` + forYouMainAlertAndDriftSQL + `
 		ORDER BY section ASC, ord ASC`
 }
@@ -138,7 +139,7 @@ const forYouMainEnrollmentSQL = `
 const forYouMainHandoffSQL = `
 		SELECT 'handoff'::text AS section,
 		       row_number() OVER (ORDER BY ho_src.requested_at DESC) AS ord,
-		       ho_src.id AS id1, ho_src.session_id AS id2, ho_src.action_id AS id3, 0::bigint AS id4,
+		       ho_src.id AS id1, ho_src.session_id AS id2, ho_src.action_id AS id3, ho_src.machine_id AS id4,
 		       ho_src.successor_session_id AS opt1,
 		       NULL::integer AS i1, NULL::integer AS i2, NULL::integer AS i3,
 		       ho_src.session_ended AS b1, ho_src.later_handoff_succeeded AS b2,
@@ -147,8 +148,9 @@ const forYouMainHandoffSQL = `
 		       ho_src.seen_at AS ts4, NULL::timestamptz AS ts5, NULL::timestamptz AS ts6,
 		       ho_src.code AS s1, ho_src.state AS s2, ho_src.trigger_kind AS s3, ho_src.reason AS s4,
 		       ho_src.abandon_cause AS s5, ho_src.requester AS s6, ho_src.previous_name AS s7,
-		       ho_src.successor_code AS s8, ho_src.successor_name AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, ho_src.content_key_id AS tk1
+		       ho_src.successor_code AS s8, ho_src.successor_name AS s9, ho_src.machine_name AS s10,
+		       NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14, NULL::text AS s15,
+		       ho_src.parameters AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, ho_src.content_key_id AS tk1
 		FROM (
 			` + forYouUnseenHandoffsQuery + `
 		) AS ho_src`

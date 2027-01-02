@@ -38,6 +38,7 @@ type handoffParameters struct {
 	ToolAccountID     int64                   `json:"tool_account_id,omitempty"`
 	ToolChanged       bool                    `json:"tool_changed"`
 	ToolNamed         bool                    `json:"tool_named,omitempty"`
+	TriedTools        []string                `json:"tried_tools,omitempty"`
 }
 
 // readHandoffParameters reads stored parameters field by field: a field of

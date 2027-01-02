@@ -113,6 +113,7 @@ type SpawnParameters struct {
 	ToolAccountID        int64                `json:"tool_account_id,omitempty"`
 	ToolVersionMajor     string               `json:"tool_version_major,omitempty"`
 	Tried                []LaunchTriedAttempt `json:"tried,omitempty"`
+	TriedTools           []string             `json:"tried_tools,omitempty"`
 	UnavailableCause     *string              `json:"unavailable_cause,omitempty"`
 	Warning              string               `json:"warning,omitempty"`
 }

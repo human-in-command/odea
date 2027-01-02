@@ -31,6 +31,7 @@ type ForYouPayloadJSON struct {
 	Guide                  *domain.NewcomerGuide              `json:"guide"`
 	JoinRequests           []ForYouJoinRequestJSON            `json:"join_requests"`
 	LaunchConsents         []apiv3.LaunchConsentCard          `json:"launch_consents"`
+	LaunchRefusals         []ForYouLaunchRefusalJSON          `json:"launch_refusals"`
 	NewLogins              []forYouLoginJSON                  `json:"new_logins"`
 	PendingAgentInvites    []forYouAgentInviteJSON            `json:"pending_agent_invites"`
 	Permissions            []httpx.PermissionCard             `json:"permissions"`
@@ -67,6 +68,7 @@ type forYouSections struct {
 	pendingInvites       []forYouAgentInviteJSON
 	gatewayProposals     []forYouGatewayProposalJSON
 	launchConsents       []apiv3.LaunchConsentCard
+	launchRefusals       []ForYouLaunchRefusalJSON
 	sessionEnds          []ForYouSessionEndJSON
 	secretApprovals      []ForYouSecretApprovalJSON
 	subscriptionRequests []ForYouSubscriptionRequestJSON
@@ -95,6 +97,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		pendingInvites:       make([]forYouAgentInviteJSON, 0),
 		gatewayProposals:     make([]forYouGatewayProposalJSON, 0),
 		launchConsents:       make([]apiv3.LaunchConsentCard, 0),
+		launchRefusals:       forYouLaunchRefusals(data.LaunchRefusals),
 		sessionEnds:          make([]ForYouSessionEndJSON, 0),
 		secretApprovals:      make([]ForYouSecretApprovalJSON, 0),
 		subscriptionRequests: make([]ForYouSubscriptionRequestJSON, 0),
@@ -194,6 +197,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		Guide:                  data.Guide,
 		JoinRequests:           s.joinRequests,
 		LaunchConsents:         s.launchConsents,
+		LaunchRefusals:         s.launchRefusals,
 		NewLogins:              s.newLogins,
 		PendingAgentInvites:    s.pendingInvites,
 		Permissions:            s.permissions,

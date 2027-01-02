@@ -188,6 +188,7 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 		PendingAgentInvites:    len(payload.PendingAgentInvites),
 		GatewayProposals:       len(payload.GatewayProposals),
 		LaunchConsents:         len(payload.LaunchConsents),
+		LaunchRefusals:         len(payload.LaunchRefusals),
 		UnapprovedRepositories: len(payload.UnapprovedRepositories),
 		StructureRequests:      len(payload.StructureRequests),
 	}

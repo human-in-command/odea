@@ -212,9 +212,20 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 		return domain.Action{}, err
 	}
 	now := s.clock.Now().UTC()
-	updated, postedFailures, retried, err := s.completeActionResultTx(ctx, actor, existing, state, rawResult, in, payload, now)
+	handoffID := handoffIDOfParams(existing.Parameters)
+	delegateToHandoff := toolaccounts.IsSpawnActionType(existing.Type) && state == domain.ActionStateRejected && handoffID > 0 && s.handoffs != nil
+	updated, postedFailures, retried, exhaustedTriedTools, err := s.completeActionResultTx(ctx, actor, existing, state, rawResult, in, payload, delegateToHandoff, now)
 	if err != nil {
 		return domain.Action{}, err
+	}
+	if delegateToHandoff {
+		if _, rErr := s.handoffs.RetryRejectedHandoffLaunch(ctx, handoffID, updated.ID, extractActionReasonCode(payload), extractActionFailureReason(in, payload)); rErr != nil && s.logger != nil {
+			s.logger.Warn("retry rejected handoff launch failed; sweeper will recover",
+				"handoff_id", handoffID, "action_id", updated.ID, "error", rErr.Error())
+		}
+	}
+	if retried == nil && len(exhaustedTriedTools) > 0 {
+		s.recordAutoLaunchRefusal(ctx, actor, targetMachineID, updated, extractActionReasonCode(payload), extractActionFailureReason(in, payload), exhaustedTriedTools, now)
 	}
 	s.publishTurnFailureActions(ctx, targetMachineID, retried, nil)
 	s.publishPostedActionFailures(ctx, updated, postedFailures, now)
@@ -311,31 +322,39 @@ func (s *Service) settleKeyEntrust(ctx context.Context, action domain.Action, st
 	return state, payload, raw, err
 }
 
-func (s *Service) completeActionResultTx(ctx context.Context, actor domain.Actor, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, []postedActionFailure, *domain.Action, error) {
+func (s *Service) completeActionResultTx(ctx context.Context, actor domain.Actor, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, skipHandoffFailurePost bool, now time.Time) (domain.Action, []postedActionFailure, *domain.Action, []string, error) {
 	var updated domain.Action
 	var postedFailures []postedActionFailure
 	var retried *domain.Action
+	var exhaustedTriedTools []string
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		done, txErr := s.completeActionResultInTx(txCtx, existing, state, rawResult, payload, now)
 		if txErr != nil {
 			return txErr
 		}
 		updated = done
-		retried, txErr = s.retryLaunchOfUnusableKey(txCtx, actor, updated, extractActionFailureReason(in, payload), now)
+		reason := extractActionFailureReason(in, payload)
+		retried, txErr = s.retryLaunchOfUnusableKey(txCtx, actor, updated, reason, now)
 		if txErr != nil || retried != nil {
 			return txErr
 		}
-		postedFailures, txErr = s.postSpawnFailureMessagesInTx(txCtx, updated, in, payload, now)
-		if txErr != nil {
-			return txErr
+		if !skipHandoffFailurePost {
+			retried, exhaustedTriedTools, txErr = s.retryRejectedAutoLaunch(txCtx, actor, updated, reason, now)
+			if txErr != nil || retried != nil {
+				return txErr
+			}
+			postedFailures, txErr = s.postSpawnFailureMessagesInTx(txCtx, updated, in, payload, now)
+			if txErr != nil {
+				return txErr
+			}
 		}
 		postedFailures, txErr = s.applyKeyEntrustInTx(txCtx, updated, payload, postedFailures)
 		return txErr
 	})
 	if err != nil {
-		return domain.Action{}, nil, nil, err
+		return domain.Action{}, nil, nil, nil, err
 	}
-	return updated, postedFailures, retried, nil
+	return updated, postedFailures, retried, exhaustedTriedTools, nil
 }
 
 func (s *Service) completeActionResultInTx(txCtx context.Context, existing domain.Action, state string, rawResult []byte, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, error) {

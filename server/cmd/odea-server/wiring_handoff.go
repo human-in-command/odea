@@ -30,6 +30,8 @@ func newHandoffService(
 		HandoffWaitCauses:  repos.orchestration,
 		WarmHibernate:      repos.orchestration,
 		WakeWaits:          repos.orchestration,
+		LaunchFallback:     repos.orchestration,
+		LaunchRefusals:     repos.orchestration,
 		Sleeping:           repos.orchestration,
 		Launches:           repos.orchestration,
 		Actions:            repos.orchestration,

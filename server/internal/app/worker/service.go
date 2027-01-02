@@ -257,6 +257,10 @@ type AutoHandoffQueueDrainer interface {
 	DrainAutoHandoffQueue(ctx context.Context) (int, error)
 }
 
+type HandoffLaunchRetrier interface {
+	RetryRejectedHandoffLaunch(ctx context.Context, handoffID, rejectedActionID int64, reasonCode, reason string) (bool, error)
+}
+
 type livenessStore interface {
 	ports.PresenceStore
 	ports.KVStore
@@ -277,6 +281,7 @@ type Service struct {
 	launches             launchSide
 	deliveryStates       deliveryStateSide
 	handoffRescuer       handoffapp.ExpiredHandoffRescuer
+	handoffLaunchRetrier HandoffLaunchRetrier
 	handoffNoteReminder  handoffapp.HandoffNoteReminderSweeper
 	subscriptionRequests subscriptionRequestExpirer
 	autoHandoffDrainer   AutoHandoffQueueDrainer
@@ -320,6 +325,13 @@ func (s *Service) SetExpiredHandoffRescuer(r handoffapp.ExpiredHandoffRescuer) {
 		return
 	}
 	s.handoffRescuer = r
+}
+
+func (s *Service) SetHandoffLaunchRetrier(r HandoffLaunchRetrier) {
+	if s == nil {
+		return
+	}
+	s.handoffLaunchRetrier = r
 }
 
 func (s *Service) SetHandoffNoteReminderSweeper(r handoffapp.HandoffNoteReminderSweeper) {
