@@ -309,7 +309,7 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 		t.Fatalf("enter seat threads: %v", err)
 	}
 
-	pgExec(t, ctx, bench.pool, `UPDATE request_statuses SET done_at = $2 WHERE message_id = $1`, calling, bench.now)
+	pgExec(t, ctx, bench.pool, `UPDATE request_statuses SET done_at = $2, result = 'done' WHERE message_id = $1`, calling, bench.now)
 
 	candidates, err := bench.crews.ListReinforcementIdleCandidates(ctx, crew, bench.now.Add(-10*time.Minute))
 	if err != nil || len(candidates) != 1 {
@@ -345,6 +345,8 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 		t.Errorf("active reinforcement session must be excluded from ListThreadlessSessions")
 	}
 
+	pgExec(t, ctx, bench.pool, `INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id) VALUES ($1, 'claude-code', '', $2, 'test-std')`, bench.user, domain.StandardRank)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET model = 'test-std' WHERE id = $1`, reinforcement)
 	later := bench.now.Add(5 * time.Minute)
 	if _, err := bench.sessionRepo().CloseSession(ctx, reinforcement, apiv3.SessionEndSessionLeft, later); err != nil {
 		t.Fatalf("close reinforcement involuntarily: %v", err)
@@ -382,11 +384,17 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 		t.Errorf("reinforcement freed and placed back by owner must not be auto-stopped: %+v", afterOwnerRehold)
 	}
 
-	colleagueAction, _ := bench.launchInto(desk, "desk")
-	colleague := bench.arrive(colleagueAction, "ddddd")
+	launchedFrom := func(launcher int64, code string) (int64, int64) {
+		t.Helper()
+		action := bench.launchedBy(launcher)
+		if _, err := bench.launches().ReserveLaunchedSeat(ctx, domain.SeatLaunch{ActionID: action, LauncherSessionID: launcher, Seat: "desk"}, bench.now); err != nil {
+			t.Fatalf("launch %s into desk: %v", code, err)
+		}
+		return action, bench.arrive(action, code)
+	}
+	colleagueAction, colleague := launchedFrom(desk, "ddddd")
 	pgExec(t, ctx, bench.pool, `UPDATE actions SET target_session_id = $2, result_session_id = $2, state = 'done', finished_at = $3 WHERE id = $1`, colleagueAction, colleague, bench.now)
-	leadAction, _ := bench.launchInto(lead, "desk")
-	fromLead := bench.arrive(leadAction, "eeee1")
+	leadAction, fromLead := launchedFrom(lead, "eeee1")
 	pgExec(t, ctx, bench.pool, `UPDATE actions SET target_session_id = $2, result_session_id = $2, state = 'done', finished_at = $3 WHERE id = $1`, leadAction, fromLead, bench.now)
 	ownerAct := bench.ownerAction()
 	if _, err := bench.ownerLaunch(crew, ownerAct, "desk"); err != nil {
