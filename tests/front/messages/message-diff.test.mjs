@@ -170,3 +170,39 @@ test('addMessage rebuilds an existing DOM node on update even when msgsById.set 
   assert.equal(renders, 3);
   assert.equal(rebuiltEl.dataset.renderSig, messageRenderSig(v2Again));
 });
+
+test('messageRenderSig returns a compact bounded 128-bit plus length fingerprint independent of content size', () => {
+  const shortMsg = { ...baseMsg(), content: 'short' };
+  const hugeContent = 'synthetic-line-0123456789-abcdef\n'.repeat(3000);
+  const hugeMsg = { ...baseMsg(), content: hugeContent };
+  const shortSig = messageRenderSig(shortMsg);
+  const hugeSig = messageRenderSig(hugeMsg);
+  assert.match(shortSig, /^[0-9a-f]+:[0-9a-f]{32}$/);
+  assert.match(hugeSig, /^[0-9a-f]+:[0-9a-f]{32}$/);
+  assert.ok(shortSig.length <= 48, `expected compact sig, got length ${shortSig.length}`);
+  assert.ok(hugeSig.length <= 48, `expected compact sig, got length ${hugeSig.length}`);
+  assert.notEqual(shortSig, hugeSig);
+  assert.equal(hugeSig.includes('synthetic-line'), false);
+  assert.equal(messageRenderSig(hugeMsg), hugeSig);
+});
+
+test('messageRenderSig detects single-character mutations at every tail alignment, position, and unicode code unit', () => {
+  for (let pad = 0; pad < 8; pad++) {
+    const body = 'x'.repeat(32 + pad);
+    const baseline = messageRenderSig({ ...baseMsg(), content: body });
+    const mutatedEnd = messageRenderSig({ ...baseMsg(), content: body.slice(0, -1) + 'y' });
+    const mutatedStart = messageRenderSig({ ...baseMsg(), content: 'z' + body.slice(1) });
+    assert.notEqual(mutatedEnd, baseline);
+    assert.notEqual(mutatedStart, baseline);
+  }
+  const longBody = 'a'.repeat(8192) + 'b' + 'a'.repeat(8192);
+  const longBase = messageRenderSig({ ...baseMsg(), content: longBody });
+  const longMidMut = messageRenderSig({ ...baseMsg(), content: 'a'.repeat(8192) + 'c' + 'a'.repeat(8192) });
+  assert.notEqual(longMidMut, longBase);
+
+  const uniBase = messageRenderSig({ ...baseMsg(), content: 'Résumé 🚀 état' });
+  const uniAccentMut = messageRenderSig({ ...baseMsg(), content: 'Resumé 🚀 état' });
+  const uniEmojiMut = messageRenderSig({ ...baseMsg(), content: 'Résumé 🎯 état' });
+  assert.notEqual(uniAccentMut, uniBase);
+  assert.notEqual(uniEmojiMut, uniBase);
+});

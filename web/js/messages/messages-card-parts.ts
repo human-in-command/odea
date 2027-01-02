@@ -6,6 +6,7 @@ import { attachmentPath, isExpandedFile, lineKind, messageFiles, readableSize, r
   tokenPath } from '../attachments/attachments-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { optionConfidenceText, stakesKey } from './card-signals-pure.ts';
+import { getMessageIndex, repliesForParent } from './message-index-pure.ts';
 import { eachChosenOptionIndices } from './question-answers-pure.ts';
 import { eachAnswerStateEl } from './question-answers.ts';
 import { recordImages } from '../viewer/viewer.ts';
@@ -56,10 +57,12 @@ function selectedOptionsForQuestion(m: CardMessage, byId: Map<number, CardMessag
   const optTexts = questionOptionTexts(m);
   const chosen = new Set<number>();
   if (!optTexts || !byId) return chosen;
-  for (const cand of byId.values()) {
+  const idx = getMessageIndex(byId);
+  const candidates = idx ? repliesForParent(idx, m.id) : byId.values();
+  for (const cand of candidates) {
     if (!cand || cand.reply_to !== m.id || cand.deleted_at || cand.hidden_at) continue;
     const { matched } = matchReplyOptions(cand.content, optTexts);
-    for (const idx of matched) chosen.add(idx);
+    for (const i of matched) chosen.add(i);
   }
   return chosen;
 }

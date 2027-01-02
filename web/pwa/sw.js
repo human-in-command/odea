@@ -335,6 +335,7 @@ const MODULES = [
   'messages/markdown-autolink-pure.ts',
   'messages/mermaid-theme-pure.ts',
   'messages/message-diff-pure.ts',
+  'messages/message-index-pure.ts',
   'messages/messages-actions.ts',
   'messages/messages-card-parts.ts',
   'messages/messages-card.ts',

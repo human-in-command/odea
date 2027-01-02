@@ -56,10 +56,83 @@ type DeliveryState = {
   busy?: boolean|null;
 };
 
+function rotl32(x: number, r: number): number {
+  return ((x << r) | (x >>> (32 - r))) >>> 0;
+}
+
+function fmix32(h: number): number {
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function hex32(n: number): string {
+  return (n >>> 0).toString(16).padStart(8, '0');
+}
+
+function fingerprint128(s: string): string {
+  const c1 = 0x239b961b;
+  const c2 = 0xab0e9789;
+  const c3 = 0x38b34ae5;
+  const c4 = 0xa1e38b93;
+  let h1 = 0x9e3779b9;
+  let h2 = 0x85ebca6b;
+  let h3 = 0xc2b2ae35;
+  let h4 = 0x27d4eb2f;
+  const len = s.length;
+  const nblocks = len >>> 3;
+  for (let b = 0; b < nblocks; b++) {
+    const off = b << 3;
+    let k1 = (s.charCodeAt(off) | (s.charCodeAt(off + 1) << 16)) >>> 0;
+    let k2 = (s.charCodeAt(off + 2) | (s.charCodeAt(off + 3) << 16)) >>> 0;
+    let k3 = (s.charCodeAt(off + 4) | (s.charCodeAt(off + 5) << 16)) >>> 0;
+    let k4 = (s.charCodeAt(off + 6) | (s.charCodeAt(off + 7) << 16)) >>> 0;
+
+    k1 = Math.imul(k1, c1) >>> 0; k1 = rotl32(k1, 15); k1 = Math.imul(k1, c2) >>> 0; h1 ^= k1;
+    h1 = rotl32(h1, 19); h1 = (h1 + h2) >>> 0; h1 = (Math.imul(h1, 5) + 0x561ccd1b) >>> 0;
+
+    k2 = Math.imul(k2, c2) >>> 0; k2 = rotl32(k2, 16); k2 = Math.imul(k2, c3) >>> 0; h2 ^= k2;
+    h2 = rotl32(h2, 17); h2 = (h2 + h3) >>> 0; h2 = (Math.imul(h2, 5) + 0x0bcaa747) >>> 0;
+
+    k3 = Math.imul(k3, c3) >>> 0; k3 = rotl32(k3, 17); k3 = Math.imul(k3, c4) >>> 0; h3 ^= k3;
+    h3 = rotl32(h3, 15); h3 = (h3 + h4) >>> 0; h3 = (Math.imul(h3, 5) + 0x96cd1c35) >>> 0;
+
+    k4 = Math.imul(k4, c4) >>> 0; k4 = rotl32(k4, 18); k4 = Math.imul(k4, c1) >>> 0; h4 ^= k4;
+    h4 = rotl32(h4, 13); h4 = (h4 + h1) >>> 0; h4 = (Math.imul(h4, 5) + 0x32ac3b17) >>> 0;
+  }
+
+  const tail = nblocks << 3;
+  const rem = len & 7;
+  let k1 = 0, k2 = 0, k3 = 0, k4 = 0;
+  if (rem >= 7) k4 ^= s.charCodeAt(tail + 6);
+  if (rem >= 6) k3 ^= s.charCodeAt(tail + 5) << 16;
+  if (rem >= 5) k3 ^= s.charCodeAt(tail + 4);
+  if (rem >= 4) k2 ^= s.charCodeAt(tail + 3) << 16;
+  if (rem >= 3) k2 ^= s.charCodeAt(tail + 2);
+  if (rem >= 2) k1 ^= s.charCodeAt(tail + 1) << 16;
+  if (rem >= 1) k1 ^= s.charCodeAt(tail);
+  if (rem > 6) { k4 = Math.imul(k4 >>> 0, c4) >>> 0; k4 = rotl32(k4, 18); k4 = Math.imul(k4, c1) >>> 0; h4 ^= k4; }
+  if (rem > 4) { k3 = Math.imul(k3 >>> 0, c3) >>> 0; k3 = rotl32(k3, 17); k3 = Math.imul(k3, c4) >>> 0; h3 ^= k3; }
+  if (rem > 2) { k2 = Math.imul(k2 >>> 0, c2) >>> 0; k2 = rotl32(k2, 16); k2 = Math.imul(k2, c3) >>> 0; h2 ^= k2; }
+  if (rem > 0) { k1 = Math.imul(k1 >>> 0, c1) >>> 0; k1 = rotl32(k1, 15); k1 = Math.imul(k1, c2) >>> 0; h1 ^= k1; }
+
+  const byteLen = (len << 1) >>> 0;
+  h1 = (h1 ^ byteLen) >>> 0; h2 = (h2 ^ byteLen) >>> 0; h3 = (h3 ^ byteLen) >>> 0; h4 = (h4 ^ byteLen) >>> 0;
+  h1 = (h1 + h2) >>> 0; h1 = (h1 + h3) >>> 0; h1 = (h1 + h4) >>> 0;
+  h2 = (h2 + h1) >>> 0; h3 = (h3 + h1) >>> 0; h4 = (h4 + h1) >>> 0;
+  h1 = fmix32(h1); h2 = fmix32(h2); h3 = fmix32(h3); h4 = fmix32(h4);
+  h1 = (h1 + h2) >>> 0; h1 = (h1 + h3) >>> 0; h1 = (h1 + h4) >>> 0;
+  h2 = (h2 + h1) >>> 0; h3 = (h3 + h1) >>> 0; h4 = (h4 + h1) >>> 0;
+  return `${len.toString(16)}:${hex32(h1)}${hex32(h2)}${hex32(h3)}${hex32(h4)}`;
+}
+
 export function messageRenderSig(m: DiffMessage | null | undefined): string {
   if (!m || typeof m !== 'object') return '';
   const a = m.author;
-  return JSON.stringify([
+  return fingerprint128(JSON.stringify([
     m.id ?? null,
     m.thread_id ?? null,
     m.kind ?? null,
@@ -97,7 +170,7 @@ export function messageRenderSig(m: DiffMessage | null | undefined): string {
     m.secret_like ?? null,
     !!m._local,
     m._localState ?? null,
-  ]);
+  ]));
 }
 
 export function shouldRebuildMessage(prev: DiffMessage | string | null | undefined, next: DiffMessage | null | undefined, hasDomNode: boolean): boolean {

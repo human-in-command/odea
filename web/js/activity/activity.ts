@@ -60,6 +60,10 @@ export function readActivity(opts?: import('../core/core-pure.ts').ReadOptions):
     if (parsedServerWorking !== null) {
       serverWorkingMap = parsedServerWorking;
       serverBgJobMap = parseServerBackgroundJobThreads(data) || new Map();
+      if (!hasAuthoritativeServerWorking) {
+        transitiveMap = new Map();
+        transitiveBgJobMap = new Map();
+      }
       hasAuthoritativeServerWorking = true;
     }
     const t = data && data.now ? Date.parse(data.now) : NaN;
@@ -256,6 +260,7 @@ export function setKnownThreads(threads: ThreadItem[] | null | undefined) {
 }
 
 function recomputeTransitive() {
+  if (hasAuthoritativeServerWorking) return;
   const busy = transitiveBusyThreads(knownThreads, index.parId);
   transitiveMap = busy.working;
   transitiveBgJobMap = busy.backgroundJob;

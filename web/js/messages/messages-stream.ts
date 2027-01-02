@@ -7,7 +7,7 @@ import { canMergeCarrierIntoText, continuationOf, expandedByPerson, groupHumanCa
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.ts';
 import { groupEventSeries } from '../events/events-series-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { EVERYTHING, slice, SLICE } from './mounting-pure.ts';
+import { EVERYTHING, maxElementMessageId, slice, sliceAroundAnchor, sliceForward, SLICE } from './mounting-pure.ts';
 import { shouldRebuildMessage } from './message-diff-pure.ts';
 import { redrawHeld } from './question-hold.ts';
 import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure.ts';
@@ -72,8 +72,78 @@ function renderOf(g: ThreadGroup, byId: Map<number, CardMessage>, values: Map<nu
   };
 }
 
+type RenderEntry = {
+  render: () => HTMLElement;
+  containsId: (id: number) => boolean;
+};
+
+function elementGroupRaw(el: HTMLElement): string | undefined {
+  return el.dataset.groupe;
+}
+
+function takeBackward(end: number, renders: RenderEntry[], setting: SliceOptions): { elements: Node[]; nextEnd: number } {
+  const r = slice(end, (i) => renders[i].render(), () => performance.now(), setting);
+  return { elements: (r.elements as Node[]), nextEnd: r.debut };
+}
+
+function mountWindowRest(
+  box: HTMLElement,
+  markBefore: Comment | null,
+  markAfter: Comment | null,
+  renders: RenderEntry[],
+  initialBeforeEnd: number,
+  initialAfterStart: number,
+  deps: StreamDeps,
+) {
+  let beforeEnd = initialBeforeEnd;
+  let afterStart = initialAfterStart;
+  let preferAfter = true;
+  const schedule = () => requestAnimationFrame(() => setTimeout(next, 0));
+  function next() {
+    if (!box.isConnected) return;
+    const canAfter = afterStart < renders.length && !!markAfter && markAfter.isConnected;
+    const canBefore = beforeEnd > 0 && !!markBefore && markBefore.isConnected;
+    if (!canAfter && !canBefore) {
+      if (markBefore && markBefore.isConnected) markBefore.remove();
+      if (markAfter && markAfter.isConnected) markAfter.remove();
+      return;
+    }
+    const doAfter = canAfter && (preferAfter || !canBefore);
+    preferAfter = !preferAfter;
+    if (doAfter && markAfter) {
+      const r = sliceForward(afterStart, renders.length, (i) => renders[i].render(), () => performance.now(), SLICE);
+      afterStart = r.nextStart;
+      markAfter.before(...(r.elements as Node[]));
+      if (afterStart >= renders.length) markAfter.remove();
+    } else if (canBefore && markBefore) {
+      const win = box.closest('.thread-stream');
+      const top = win ? win.scrollTop : 0;
+      const beforeValue = win ? win.scrollHeight : 0;
+      const r = takeBackward(beforeEnd, renders, SLICE);
+      beforeEnd = r.nextEnd;
+      markBefore.after(...r.elements);
+      if (win) {
+        win.scrollTop = (win as { __stuck?: boolean }).__stuck ? win.scrollHeight
+          : topAfterAppend(top, beforeValue, win.scrollHeight);
+      }
+      if (beforeEnd <= 0) markBefore.remove();
+    }
+    deps.renderMermaid();
+    const stillAfter = afterStart < renders.length && !!markAfter && markAfter.isConnected;
+    const stillBefore = beforeEnd > 0 && !!markBefore && markBefore.isConnected;
+    if (stillAfter || stillBefore) schedule();
+  }
+  schedule();
+}
+
+function groupContainsId(g: ThreadGroup, id: number): boolean {
+  if (g.m.id === id) return true;
+  if (Array.isArray(g.m._mergedCarrierIds) && g.m._mergedCarrierIds.includes(id)) return true;
+  return g.members.some((x) => x.id === id);
+}
+
 // Return thunks that re-read byId on slice mount so heartbeat updates are picked up.
-function rendersOf(items: ThreadLine[] | null | undefined, byId: Map<number, CardMessage>, deps: StreamDeps): Array<() => HTMLElement> {
+function rendersOf(items: ThreadLine[] | null | undefined, byId: Map<number, CardMessage>, deps: StreamDeps): RenderEntry[] {
   const filtered = (items || []).filter((m) => !isDeckCarrierBubble(m) && !isDraftFilePill(m, deps.pillDocumentState(m)));
   const visible = groupHumanCarriers(filtered);
   const groups: ThreadGroup[] = [];
@@ -90,9 +160,15 @@ function rendersOf(items: ThreadLine[] | null | undefined, byId: Map<number, Car
   const kept = groups.filter((g) => !absorbed.has(g.m.id));
   return groupEventSeries(kept, deps.pillDocumentState).map((item) => {
     if (item.kind === 'series') {
-      return () => (deps.seriesEl ? deps.seriesEl(item) : deps.pillEl(item.entries[0].group));
+      return {
+        render: () => (deps.seriesEl ? deps.seriesEl(item) : deps.pillEl(item.entries[0].group)),
+        containsId: (id: number) => item.memberIds.includes(id),
+      };
     }
-    return renderOf(item.group, byId, values, deps);
+    return {
+      render: renderOf(item.group, byId, values, deps),
+      containsId: (id: number) => groupContainsId(item.group, id),
+    };
   });
 }
 
@@ -147,16 +223,33 @@ async function loadMessages(deps: StreamDeps, t: { id: number, last_message_id?:
     frag.appendChild(btn);
   }
   const renders = rendersOf(items, msgsById, deps);
+  const anchorIdx = anchor && found ? renders.findIndex((entry) => entry.containsId(anchor)) : -1;
   let remainder = renders.length;
+  let mark: Comment | null = null;
+  let markBefore: Comment | null = null;
+  let markAfter: Comment | null = null;
+  let winBeforeEnd = 0;
+  let winAfterStart = renders.length;
   const take = (setting: SliceOptions) => {
-    const r = slice(remainder, (i) => renders[i](), () => performance.now(), setting);
-    remainder = r.debut;
-    return (r.elements as Node[]);
+    const r = takeBackward(remainder, renders, setting);
+    remainder = r.nextEnd;
+    return r.elements;
   };
-  const firstOnes = take(integer || anchor ? EVERYTHING : SLICE);
-  const mark = remainder ? document.createComment('montage') : null;
-  if (mark) frag.appendChild(mark);
-  frag.append(...firstOnes);
+  if (!integer && anchorIdx >= 0) {
+    const initial = sliceAroundAnchor(renders.length, anchorIdx, (i) => renders[i].render(), () => performance.now(), SLICE);
+    winBeforeEnd = initial.beforeEnd;
+    winAfterStart = initial.afterStart;
+    markBefore = winBeforeEnd > 0 ? document.createComment('montage-avant') : null;
+    markAfter = winAfterStart < renders.length ? document.createComment('montage-apres') : null;
+    if (markBefore) frag.appendChild(markBefore);
+    frag.append(...(initial.elements as Node[]));
+    if (markAfter) frag.appendChild(markAfter);
+  } else {
+    const firstOnes = take(integer ? EVERYTHING : SLICE);
+    mark = remainder ? document.createComment('montage') : null;
+    if (mark) frag.appendChild(mark);
+    frag.append(...firstOnes);
+  }
   const win = before ? box.closest('.thread-stream') : null;
   const beforeValue = win ? win.scrollHeight : 0;
   if (before && anchor) {
@@ -166,14 +259,15 @@ async function loadMessages(deps: StreamDeps, t: { id: number, last_message_id?:
   box.insertBefore(frag, box.firstChild);
   if (win) win.scrollTop = topAfterAppend(win.scrollTop, beforeValue, win.scrollHeight);
   deps.renderMermaid();
-  if (mark) mountLeRest(box, mark, () => remainder, take, deps);
+  if (markBefore || markAfter) mountWindowRest(box, markBefore, markAfter, renders, winBeforeEnd, winAfterStart, deps);
+  else if (mark) mountLeRest(box, mark, () => remainder, take, deps);
   return !!found;
 }
 
 function continuationEl(deps: StreamDeps, box: HTMLElement, m: CardMessage, msgsById: Map<number, CardMessage>): HTMLElement | null {
   const last = (box.lastElementChild as HTMLElement | null);
   const ids = last && last.matches('.msg') && last.dataset.mid
-    ? (last.dataset.groupe || last.dataset.mid).split(',').map(Number) : null;
+    ? (elementGroupRaw(last) || last.dataset.mid).split(',').map(Number) : null;
   const next = ids && ids.every((id) => msgsById.has(id))
     ? ids.map((id) => (msgsById.get(id) as CardMessage)) : null;
   if (next && last && continuationOf(next[next.length - 1], m)) {
@@ -200,34 +294,99 @@ function carrierMergeEl(deps: StreamDeps, box: HTMLElement, m: CardMessage, msgs
   return el;
 }
 
+export function tailMaxMessageId(box: HTMLElement): number {
+  let cur: Element | null = box.lastElementChild;
+  while (cur) {
+    const el = cur as HTMLElement;
+    const ds = el.dataset;
+    if (ds && ds.mid !== undefined && (el.classList?.contains('msg') || el.classList?.contains('msg-sys'))) {
+      return maxElementMessageId(ds.mid, elementGroupRaw(el), ds.fus);
+    }
+    const prev: Element | null | undefined = cur.previousElementSibling;
+    if (prev === undefined) return Infinity;
+    cur = prev;
+  }
+  return 0;
+}
+
+function inspectTailForInsert(box: HTMLElement, msgId: number | null): {
+  skipExisting: boolean;
+  insertionPoint: Element | null;
+  fallbackScan: boolean;
+} {
+  let cur: Element | null = box.lastElementChild;
+  if (!cur) return { skipExisting: true, insertionPoint: null, fallbackScan: false };
+  let localFirst: Element | null = null;
+  let higher: Element | null = null;
+  let sawConfirmed = false;
+  let tailStrictlyBefore = false;
+  while (cur) {
+    const el = cur as HTMLElement;
+    const ds = el.dataset;
+    if (ds && ds.localId !== undefined) {
+      localFirst = cur;
+    } else if (ds && ds.mid !== undefined && (el.classList?.contains('msg') || el.classList?.contains('msg-sys'))) {
+      if (!sawConfirmed) {
+        sawConfirmed = true;
+        const tailMax = maxElementMessageId(ds.mid, elementGroupRaw(el), ds.fus);
+        if (msgId != null && msgId > tailMax) {
+          tailStrictlyBefore = true;
+          break;
+        }
+      }
+      const cid = Number(ds.mid);
+      if (msgId != null && cid > msgId) {
+        higher = cur;
+      } else {
+        break;
+      }
+    }
+    const prev: Element | null | undefined = cur.previousElementSibling;
+    if (prev === undefined) {
+      return { skipExisting: false, insertionPoint: higher || localFirst, fallbackScan: true };
+    }
+    cur = prev;
+  }
+  return {
+    skipExisting: !sawConfirmed || tailStrictlyBefore,
+    insertionPoint: higher || localFirst,
+    fallbackScan: false,
+  };
+}
+
 // Insert before in-flight local-first bubbles (data-local-id) and higher server IDs.
 function addMessage(deps: StreamDeps, box: HTMLElement, m: CardMessage): HTMLElement | null {
   const msgsById = deps.getMsgsById();
   if (isDeckCarrierBubble(m) || isDraftFilePill(m, deps.pillDocumentState(m))) return null;
-  let existing = m && typeof m.id === 'number'
-    ? (box.querySelector(`.msg[data-mid="${m.id}"], .msg-sys[data-mid="${m.id}"]`) as HTMLElement | null)
-    : null;
-  if (!existing && m && typeof m.id === 'number') {
-    const inner = (box.querySelector(`.msg-sys [data-mid="${m.id}"]`) as HTMLElement | null);
-    existing = inner ? (inner.closest('.msg-sys') as HTMLElement | null) : null;
-  }
-  if (existing) {
-    if (existing.classList.contains('msg-sys') && deps.rebuildEventEl) {
-      return deps.rebuildEventEl(existing) || existing;
+  const msgId = m && typeof m.id === 'number' ? m.id : null;
+  const tail = inspectTailForInsert(box, msgId);
+  if (!tail.skipExisting && msgId != null) {
+    let existing = (box.querySelector(`.msg[data-mid="${msgId}"], .msg-sys[data-mid="${msgId}"]`) as HTMLElement | null);
+    if (!existing) {
+      const inner = (box.querySelector(`.msg-sys [data-mid="${msgId}"]`) as HTMLElement | null);
+      existing = inner ? (inner.closest('.msg-sys') as HTMLElement | null) : null;
     }
-    if (redrawHeld(existing, m) || !shouldRebuildMessage(existing.dataset?.renderSig, m, true)) return existing;
-    const fresh = deps.messageEl(m, msgsById);
-    existing.replaceWith(fresh);
-    return fresh;
-  }
-  const localFirst = box.querySelector(':scope > [data-local-id]');
-  let largeMoreNext = null;
-  if (m && typeof m.id === 'number') {
-    for (const candidate of box.querySelectorAll(':scope > .msg[data-mid], :scope > .msg-sys[data-mid]')) {
-      if (Number((candidate as HTMLElement).dataset.mid) > m.id) { largeMoreNext = candidate; break; }
+    if (existing) {
+      if (existing.classList.contains('msg-sys') && deps.rebuildEventEl) {
+        return deps.rebuildEventEl(existing) || existing;
+      }
+      if (redrawHeld(existing, m) || !shouldRebuildMessage(existing.dataset?.renderSig, m, true)) return existing;
+      const fresh = deps.messageEl(m, msgsById);
+      existing.replaceWith(fresh);
+      return fresh;
     }
   }
-  const pointInsertion = largeMoreNext || localFirst || null;
+  let pointInsertion = tail.insertionPoint;
+  if (tail.fallbackScan) {
+    const localFirst = box.querySelector(':scope > [data-local-id]');
+    let largeMoreNext: Element | null = null;
+    if (msgId != null) {
+      for (const candidate of box.querySelectorAll(':scope > .msg[data-mid], :scope > .msg-sys[data-mid]')) {
+        if (Number((candidate as HTMLElement).dataset.mid) > msgId) { largeMoreNext = candidate; break; }
+      }
+    }
+    pointInsertion = largeMoreNext || localFirst || null;
+  }
 
   if (m.kind === 'system') {
     return deps.addEvent(box, m, pointInsertion);
@@ -250,7 +409,7 @@ function addMessage(deps: StreamDeps, box: HTMLElement, m: CardMessage): HTMLEle
 export function createMessageStream(deps: StreamDeps) {
   return {
     loadMessages: (t: Parameters<typeof loadMessages>[1], box: HTMLElement, before: number | null, anchor: number | null, isStale?: () => boolean, integer?: boolean) => loadMessages(deps, t, box, before, anchor, isStale, integer),
-    elementsOf: (items: ThreadLine[], byId: Map<number, CardMessage>) => rendersOf(items, byId, deps).map((render) => render()),
+    elementsOf: (items: ThreadLine[], byId: Map<number, CardMessage>) => rendersOf(items, byId, deps).map((entry) => entry.render()),
     addMessage: (box: HTMLElement, m: CardMessage) => addMessage(deps, box, m),
   };
 }
