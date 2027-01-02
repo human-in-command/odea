@@ -53,6 +53,13 @@ func (s *Service) readShareSource(ctx context.Context, actor domain.Actor, sourc
 		}
 		return domain.Attachment{}, err
 	}
+	hidden, err := s.hiddenItems(ctx, actor, sourceID, domain.ThreadItemFile, []int64{attID})
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	if isHiddenItem(hidden, attID) {
+		return domain.Attachment{}, domain.AttachmentShareSourceRefusal()
+	}
 	att, err := s.stores.Attachments.GetAttachment(ctx, sourceID, attID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.Attachment{}, domain.AttachmentShareSourceRefusal()

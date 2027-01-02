@@ -80,7 +80,7 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 			return nil
 		}
 		changed = true
-		fields, err := s.editedBlockFields(txCtx, row, in)
+		fields, err := s.editedBlockFields(txCtx, actor, row, in)
 		if err != nil {
 			return err
 		}
@@ -136,10 +136,10 @@ func checkBlockEditable(row contentports.BlockEditRow, in EditBlockInput) error 
 	return nil
 }
 
-func (s *Service) editedBlockFields(ctx context.Context, row contentports.BlockEditRow, in EditBlockInput) (blockFields, error) {
+func (s *Service) editedBlockFields(ctx context.Context, actor domain.Actor, row contentports.BlockEditRow, in EditBlockInput) (blockFields, error) {
 	f := blockFields{content: row.Content, caption: row.Caption, attachmentID: row.AttachmentID}
 	if in.Attachment != nil {
-		if err := s.checkBlockAttachment(ctx, row.BlockType, *in.Attachment, in.ThreadID); err != nil {
+		if err := s.checkBlockAttachment(ctx, actor, row.BlockType, *in.Attachment, in.ThreadID); err != nil {
 			return f, err
 		}
 		attID := *in.Attachment
@@ -162,7 +162,7 @@ func (s *Service) editedBlockFields(ctx context.Context, row contentports.BlockE
 	return f, nil
 }
 
-func (s *Service) checkBlockAttachment(ctx context.Context, blockType string, attachmentID, threadID int64) error {
+func (s *Service) checkBlockAttachment(ctx context.Context, actor domain.Actor, blockType string, attachmentID, threadID int64) error {
 	if domain.BlockType(blockType) == domain.BlockTypeText {
 		return domain.InvalidInput(
 			apiv3.CodeInvalidField,
@@ -178,6 +178,9 @@ func (s *Service) checkBlockAttachment(ctx context.Context, blockType string, at
 			"Provide a valid attachment identifier.",
 			apiv3.FieldProblem{Name: "attachment", Problem: "must be a positive integer"},
 		)
+	}
+	if err := s.CheckThreadItem(ctx, actor, domain.ThreadItemRef{ThreadID: threadID, Kind: domain.ThreadItemFile, ID: attachmentID}, false); err != nil {
+		return err
 	}
 	exists, err := s.stores.BlockEditReads.BlockAttachmentVisible(ctx, attachmentID, threadID)
 	if err != nil {

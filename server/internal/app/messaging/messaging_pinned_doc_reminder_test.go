@@ -17,7 +17,7 @@ type stubPinnedDocRepo struct {
 	participants []domain.ThreadParticipant
 }
 
-func (stub *stubPinnedDocRepo) ListPinnedDocFreshness(context.Context, int64) ([]domain.PinnedDocFreshness, error) {
+func (stub *stubPinnedDocRepo) ListPinnedDocFreshness(context.Context, int64, int64, int64) ([]domain.PinnedDocFreshness, error) {
 	return stub.docs, nil
 }
 

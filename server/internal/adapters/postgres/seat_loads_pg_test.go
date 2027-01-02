@@ -26,7 +26,7 @@ func TestTheLoadOfTheSeatsUnderAnotherPG(t *testing.T) {
 	}
 	first := write("message")
 	for _, member := range []int64{lead, busy} {
-		bench.id(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from) VALUES ($1, $2, $3, 'member', $4, $5) RETURNING id`, thread, bench.claude, member, bench.now, first)
+		bench.id(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from) VALUES ($1, $2, $3, 'member', $4, $5) RETURNING id`, thread, bench.claude, member, bench.now, first+1)
 	}
 	bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, write("request"), bench.claude, busy)
 

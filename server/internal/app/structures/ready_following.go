@@ -62,5 +62,17 @@ func (s *Service) tellReady(ctx context.Context, held heldWait, followup domain.
 	if err := s.readyWaits.SaveReadyWait(ctx, held.waiting.ChangeID, held.wait.Move.Crew.ID, followup.Wait); err != nil {
 		return err
 	}
-	return s.tellSessions(ctx, sessions, held.wait.LineToFollow(followup))
+	if followup.IsToItsSeat() {
+		for _, place := range followup.Tell {
+			hasPastRequests, err := s.hasPastRequests(ctx, held.wait.Move, place)
+			if err != nil {
+				return err
+			}
+			if err := s.seats.TellSession(ctx, place.SessionID, held.wait.LineToFollow(followup, hasPastRequests), s.clock.Now()); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return s.tellSessions(ctx, sessions, held.wait.LineToFollow(followup, false))
 }

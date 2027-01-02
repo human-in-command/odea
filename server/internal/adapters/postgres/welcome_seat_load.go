@@ -23,7 +23,7 @@ func readSeatLoad(ctx context.Context, querier Querier, lineageID int64, since t
 		received AS (
 			SELECT m.author_session AS session_id, m.author_agent AS agent_id
 			FROM followed f
-			JOIN messages m ON m.thread_id = f.thread_id AND m.id > f.reads_from
+			JOIN messages m ON m.thread_id = f.thread_id AND m.id >= f.reads_from
 			WHERE m.created_at >= $2 AND m.deleted_at IS NULL AND m.archived_at IS NULL
 			  AND m.kind IN ('message', 'request')
 			  AND NOT EXISTS (SELECT 1 FROM relays r WHERE r.id = m.author_session)

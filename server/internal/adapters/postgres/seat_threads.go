@@ -54,12 +54,21 @@ func enterSeatThreads(ctx context.Context, querier Querier, crypto contentCrypto
 	`, crewID, textKeys(plan.ThreadsPresentToSeat(domain.SeatKey(seat)))); err != nil {
 		return fmt.Errorf("list the threads of seat %s of crew %d: %w", seat, crewID, err)
 	}
-	return enterStandingThreads(ctx, querier, crypto, sessionID, threadIDs, now)
+	return enterStandingThreads(ctx, querier, crypto, sessionID, domain.SeatKey(seat), threadIDs, now)
 }
 
-func enterStandingThreads(ctx context.Context, querier Querier, crypto contentCrypto, sessionID int64, threadIDs []int64, now time.Time) error {
+func enterStandingThreads(ctx context.Context, querier Querier, crypto contentCrypto, sessionID int64, seat domain.SeatKey, threadIDs []int64, now time.Time) error {
 	if len(threadIDs) == 0 {
 		return nil
+	}
+	linked, err := readLinkedThreads(ctx, querier, threadIDs, 0)
+	if err != nil {
+		return err
+	}
+	readsFrom := make([]int64, 0, len(threadIDs))
+	for _, threadID := range threadIDs {
+		thread := linked[threadID]
+		readsFrom = append(readsFrom, thread.approval.ReadsFrom(domain.ThreadReader{Party: domain.PlanPartySeat, Seat: seat}, thread.firstNewMessageID))
 	}
 	owners := map[int64]*int64{}
 	var entered []int64
@@ -79,16 +88,17 @@ func enterStandingThreads(ctx context.Context, querier Querier, crypto contentCr
 			WHERE s.id = $1 AND s.ended_at IS NULL
 		), entered AS (
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-			SELECT t.id, entrant.agent_id, entrant.id, 'member', $3::timestamptz, NULL, 0
-			FROM threads t CROSS JOIN entrant
-			WHERE t.id = ANY($2::bigint[]) AND t.state = 'open'
+			SELECT t.id, entrant.agent_id, entrant.id, 'member', `+enteredAtSQL("$3", "t.id")+`, NULL, entry.reads_from
+			FROM unnest($2::bigint[], $4::bigint[]) AS entry (thread_id, reads_from)
+			JOIN threads t ON t.id = entry.thread_id CROSS JOIN entrant
+			WHERE t.state = 'open'
 			ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
 			RETURNING thread_id
 		)
 		SELECT entered.thread_id, t.owner_user_id, entrant.address
 		FROM entered JOIN threads t ON t.id = entered.thread_id CROSS JOIN entrant
 		ORDER BY entered.thread_id
-	`, sessionID, threadIDs, now); err != nil {
+	`, sessionID, threadIDs, now, readsFrom); err != nil {
 		return fmt.Errorf("enter session %d in its standing threads: %w", sessionID, err)
 	}
 	for _, threadID := range entered {

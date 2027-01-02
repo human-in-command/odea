@@ -116,7 +116,7 @@ func readAttentionObservations(ctx context.Context, querier Querier, crewID int6
 		SELECT structure_id, version_number, gesture, verdict, COALESCE(seat_constraint, ''), COALESCE(thread_constraint, ''),
 		       COALESCE(author_seat_key, ''), created_at
 		FROM structure_observations
-		WHERE crew_id = $1 AND created_at >= $2
+		WHERE crew_id = $1 AND created_at >= $2 AND NOT is_from_move
 		ORDER BY id
 	`, crewID, since)
 }
@@ -126,7 +126,7 @@ func readAttentionThreads(ctx context.Context, querier Querier, ownerUserID, cre
 		var threadID int64
 		var key, party, seat string
 		var listener domain.AttentionListener
-		if err := rows.Scan(&threadID, &key, &party, &seat, &listener.At); err != nil {
+		if err := rows.Scan(&threadID, &key, &party, &seat, &listener.At, &listener.WasThereBefore); err != nil {
 			return err
 		}
 		listener.Party, listener.Seat = domain.PlanParty(party), domain.SeatKey(seat)
@@ -145,7 +145,7 @@ func readAttentionThreads(ctx context.Context, querier Querier, ownerUserID, cre
 		           WHEN held.seat_key IS NOT NULL THEN 'seat'
 		           ELSE 'owner_agents'
 		       END,
-		       COALESCE(held.seat_key, ''), p.joined_at
+		       COALESCE(held.seat_key, ''), p.joined_at, `+thereBeforeLinkSQL("p")+`
 		FROM crew_threads ct
 		JOIN threads t ON t.id = ct.thread_id AND t.state = 'open'
 		JOIN thread_participants p ON p.thread_id = ct.thread_id

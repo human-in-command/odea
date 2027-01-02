@@ -20,7 +20,36 @@ func (work SeatWork) IsEmpty() bool {
 
 func (work SeatWork) PassedOnly(passed []int64) SeatWork {
 	kept := slices.DeleteFunc(slices.Clone(work.Requests), func(request SeatWorkRequest) bool { return !slices.Contains(passed, request.MessageID) })
-	return SeatWork{Requests: kept, Threads: work.Threads, Others: len(work.Requests) - len(kept)}
+	return SeatWork{Requests: kept, Threads: work.Threads, Others: work.Others}
+}
+
+func (work SeatWork) RequestsBeforeLink() []int64 {
+	var requests []int64
+	for _, request := range work.Requests {
+		if request.IsBeforeLink {
+			requests = append(requests, request.MessageID)
+		}
+	}
+	return requests
+}
+
+func (work SeatWork) ShareAmong(receivers []SeatPlaceLoad, readers map[int64][]int64) []SeatWorkShare {
+	shares := make([]SeatWorkShare, 0, len(receivers))
+	for _, receiver := range receivers {
+		shares = append(shares, SeatWorkShare{Receiver: receiver})
+	}
+	for _, request := range work.Requests {
+		index := slices.IndexFunc(shares, func(share SeatWorkShare) bool {
+			return !request.IsBeforeLink || slices.Contains(readers[request.MessageID], share.Receiver.SessionID)
+		})
+		if index >= 0 {
+			shares[index].Work.Requests = append(shares[index].Work.Requests, request)
+		}
+	}
+	if len(shares) > 0 {
+		shares[0].Work.Threads = work.Threads
+	}
+	return shares
 }
 
 func (work SeatWork) ReadableIn(reads map[int64]bool) SeatWork {
