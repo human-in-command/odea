@@ -53,6 +53,8 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, reads *httpx.ReadM
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/restore", handler.handleRestore)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions", handler.handlePlaceSession)
 	mux.HandleFunc("DELETE /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}", handler.handleFreeSession)
+	mux.HandleFunc("GET /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link", handler.handleReadThreadLink)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link", handler.handleLinkThread)
 	return handler
 }
 

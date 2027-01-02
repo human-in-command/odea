@@ -231,10 +231,12 @@ func (plan StructurePlan) unforeseenListeners(thread AttentionThread) []time.Tim
 		switch {
 		case listener.Party == PlanPartyOwner:
 		case !isListed:
-			unforeseen = append(unforeseen, listener.At)
+			if !listener.WasThereBefore {
+				unforeseen = append(unforeseen, listener.At)
+			}
 		case listener.Party == PlanPartySeat:
 			taken[listener.Seat]++
-			if seat, planned := plan.SeatOf(listener.Seat); planned && !seat.HeldBy.Unlimited && taken[listener.Seat] > seat.HeldBy.AtMost {
+			if seat, planned := plan.SeatOf(listener.Seat); planned && !listener.WasThereBefore && !seat.HeldBy.Unlimited && taken[listener.Seat] > seat.HeldBy.AtMost {
 				unforeseen = append(unforeseen, listener.At)
 			}
 		}

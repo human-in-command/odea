@@ -36,7 +36,7 @@ func (work CrewWork) followLeft(request AwaitedRequest, open map[int64]int) Requ
 	move := RequestMove{Work: work, Request: request, Open: open, Cause: RequestMoveSessionEnded}
 	receiver := move.Receiver()
 	isOwnerUntried := receiver.Party == PlanPartyOwner && !receiver.IsRequester && !slices.Contains(request.Wait.LeftSeats, request.Wait.Seat)
-	if receiver.Party == PlanPartySeat || move.ClosesUnlessHanded(receiver) || isOwnerUntried {
+	if receiver.Party == PlanPartySeat || move.ClosesUnlessHanded(receiver) || move.movesWaitingSeat(receiver) || isOwnerUntried {
 		return RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}
 	}
 	return RequestFollow{Step: SeatWaitNothing}
@@ -52,5 +52,5 @@ func (work CrewWork) hasNewHolder(request AwaitedRequest, open map[int64]int) bo
 		return false
 	}
 	excluded := []int64{request.Holder.Lineage, request.Requester.Lineage}
-	return work.Situation.holderWithFewestRequests(request.Wait.Seat, excluded, open) != 0
+	return work.Situation.readableFor(request.Past).holderWithFewestRequests(request.Wait.Seat, excluded, open) != 0
 }

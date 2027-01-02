@@ -153,7 +153,7 @@ func (store *oneStructure) ListDocumentThreads(context.Context, []int64) (map[in
 func call(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, CrewDocuments: store,
+		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, ThreadLinks: store, CrewDocuments: store,
 		Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store, Releases: store,
 		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
 	}, nil, fixedClock{}), &httpx.ReadModel{Clock: fixedClock{}}, nil)

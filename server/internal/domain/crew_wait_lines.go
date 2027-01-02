@@ -11,18 +11,21 @@ func (wait CrewWait) hasReceiver(key SeatKey) bool {
 	for _, place := range wait.Places {
 		loads = append(loads, SeatPlaceLoad{SeatPlace: place})
 	}
-	_, held := wait.Move.ReceiverOf(key, loads)
-	return held
+	return len(wait.Move.ReceiversOf(key, loads)) > 0
 }
 
-func (wait CrewWait) whatGoes(key SeatKey) string {
+func (wait CrewWait) whatGoes(key SeatKey, hasPastRequests bool) string {
 	before := wait.Move.Before.Structure.Plan
 	seat, _ := before.seat(key)
 	switch {
 	case wait.Move.IsRemoval:
 		return "The crew is removed: you go on with your task, without its brief and its limits, and its threads stay open."
 	case wait.Move.takesSeat(key) && wait.hasReceiver(key):
-		return fmt.Sprintf("Your seat %q is removed: once the change applies, your session is stopped, and the seat above takes over your open requests in the threads it may enter.", seat.Name)
+		line := fmt.Sprintf("Your seat %q is removed: once the change applies, your session is stopped, and your open requests go to a seat above.", seat.Name)
+		if hasPastRequests {
+			line += " Those from before a thread was linked only go to a seat approved to read that past: answer them first."
+		}
+		return line
 	case wait.Move.takesSeat(key):
 		return fmt.Sprintf("Your seat %q is removed: once the change applies, your session is stopped. Nobody holds a seat above yours, so your open requests go to the owner: answer them first.", seat.Name)
 	}
@@ -45,9 +48,9 @@ func (wait CrewWait) whatGoes(key SeatKey) string {
 	return "What goes: " + strings.Join(lost, "; ") + "."
 }
 
-func (wait CrewWait) LineToAsk(key SeatKey) string {
+func (wait CrewWait) LineToAsk(key SeatKey, hasPastRequests bool) string {
 	crew := wait.Move.Crew
-	line := fmt.Sprintf("A change of your crew %q waits until you are ready. %s Finish what is in progress, then run: odea crew ready %d.", crew.Name, wait.whatGoes(key), crew.ID)
+	line := fmt.Sprintf("A change of your crew %q waits until you are ready. %s Finish what is in progress, then run: odea crew ready %d.", crew.Name, wait.whatGoes(key, hasPastRequests), crew.ID)
 	if !wait.Move.IsRemoval && !wait.Move.takesSeat(key) {
 		line += " One session of your seat is enough."
 	}
@@ -61,13 +64,13 @@ func (wait CrewWait) PlacesToTellAgain(former CrewMove) []SeatPlace {
 	})
 }
 
-func (wait CrewWait) LineToTellAgain(place SeatPlace) string {
+func (wait CrewWait) LineToTellAgain(place SeatPlace, hasPastRequests bool) string {
 	seat, _ := wait.awaited(place.Seat)
 	if !seat.isReady() && !wait.isReady(place) {
-		return "The change that waited in your crew was replaced by another one. " + wait.LineToAsk(place.Seat)
+		return "The change that waited in your crew was replaced by another one. " + wait.LineToAsk(place.Seat, hasPastRequests)
 	}
 	return fmt.Sprintf("The change that waited in your crew %q was replaced by another one, which takes no more from you. %s It was already said that you are ready: nothing more to do.",
-		wait.Move.Crew.Name, wait.whatGoes(place.Seat))
+		wait.Move.Crew.Name, wait.whatGoes(place.Seat, hasPastRequests))
 }
 
 func (wait CrewWait) LineToUnask() string {

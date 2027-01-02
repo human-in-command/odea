@@ -5,6 +5,16 @@ import (
 	"slices"
 )
 
+func (situation CrewSituation) readableFor(access PastRequestAccess) CrewSituation {
+	if !access.IsBeforeLink {
+		return situation
+	}
+	situation.Sessions = slices.DeleteFunc(slices.Clone(situation.Sessions), func(session CrewSession) bool {
+		return !access.MaySessionRead(session)
+	})
+	return situation
+}
+
 func (situation CrewSituation) holderWithFewestRequests(seat SeatKey, excluded []int64, open map[int64]int) int64 {
 	holders := slices.DeleteFunc(slices.Clone(situation.Sessions), func(session CrewSession) bool {
 		return session.Seat != seat || session.Lineage == 0 || slices.Contains(excluded, session.Lineage)

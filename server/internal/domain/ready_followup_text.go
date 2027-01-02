@@ -2,9 +2,9 @@ package domain
 
 import "fmt"
 
-func (wait CrewWait) LineToFollow(followup ReadyFollowup) string {
+func (wait CrewWait) LineToFollow(followup ReadyFollowup, hasPastRequests bool) string {
 	if followup.IsToItsSeat() {
-		return "Odea: this still waits for you. " + wait.LineToAsk(followup.Wait.For)
+		return "Odea: this still waits for you. " + wait.LineToAsk(followup.Wait.For, hasPastRequests)
 	}
 	crew := wait.Move.Crew
 	seat, _ := wait.Move.Before.Structure.Plan.seat(followup.Wait.For)

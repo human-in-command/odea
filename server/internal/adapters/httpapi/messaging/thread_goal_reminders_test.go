@@ -29,7 +29,7 @@ func (failingGoalReminders) AnsweredAuthorType(context.Context, int64, *int64) (
 	return "", nil
 }
 
-func (failingGoalReminders) ListPinnedDocFreshness(context.Context, int64) ([]domain.PinnedDocFreshness, error) {
+func (failingGoalReminders) ListPinnedDocFreshness(context.Context, int64, int64, int64) ([]domain.PinnedDocFreshness, error) {
 	return nil, nil
 }
 

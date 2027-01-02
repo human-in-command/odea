@@ -73,6 +73,8 @@ type ThreadSummary struct {
 	CreatedBy      int64
 	LastMessageID  *int64
 	ReservedTo     int64
+
+	OutsideStoppedAt *time.Time
 }
 
 type ActorIdentity struct {

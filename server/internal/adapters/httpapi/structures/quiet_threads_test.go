@@ -5,9 +5,12 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	structuresports "odea/server/internal/ports/structures"
 )
 
-type quietThreads struct{}
+type quietThreads struct {
+	structuresports.ThreadLinkRepository
+}
 
 func (quietThreads) ListStandingThreads(context.Context, int64) ([]domain.CrewThreadOrigin, error) {
 	return nil, nil
@@ -25,7 +28,9 @@ func (quietThreads) ReserveThreadsToOwner(context.Context, int64, []domain.PlanT
 
 func (quietThreads) EnterOwner(context.Context, int64, int64, time.Time) error { return nil }
 
-func (quietThreads) EnterStandingThread(context.Context, int64, []int64, time.Time) error { return nil }
+func (quietThreads) EnterStandingThread(context.Context, int64, domain.SeatKey, []int64, time.Time) error {
+	return nil
+}
 
 func (quietThreads) SettleCrewWakes(context.Context, int64) error { return nil }
 

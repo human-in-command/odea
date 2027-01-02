@@ -140,6 +140,7 @@ export const TEXTS: Record<string, string> = {
   'ev.answer_missing_no_one': 'Le fil #{n} est calme et reste ouvert : personne d’autre ne peut donner la réponse attendue, seul le propriétaire le ferme',
   'ev.request_unanswered': 'La demande #{n} est fermée sans réponse : le poste qui la tenait n’est plus dans la structure, et personne ne la reprend',
   'ev.request_unanswered_crew': 'La demande #{n} est fermée sans réponse : l’équipe qui la tenait a été retirée, et personne ne la reprend',
+  'ev.request_unanswered_past': 'La demande #{n} est fermée sans réponse : aucun poste pouvant la reprendre ne peut lire le passé de ce fil. Posez-la à nouveau, et la nouvelle demande ira à l’équipe',
   'ev.answer_missing_seat': 'poste « {name} »',
   'ev.answer_missing_owner': 'propriétaire',
   'ev.answer_missing_or': ' ou ',

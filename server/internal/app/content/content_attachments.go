@@ -10,6 +10,7 @@ import (
 	"hash"
 	"io"
 	"path"
+	"slices"
 	"strings"
 
 	"odea/server/internal/app/shared"
@@ -254,6 +255,11 @@ func (s *Service) ListAttachments(ctx context.Context, actor domain.Actor, threa
 	if err != nil {
 		return nil, err
 	}
+	hidden, err := s.hiddenItems(ctx, actor, threadID, domain.ThreadItemFile, attachmentIDsOf(list))
+	if err != nil {
+		return nil, err
+	}
+	list = slices.DeleteFunc(list, func(att domain.Attachment) bool { return isHiddenItem(hidden, att.ID) })
 	for i := range list {
 		if err := s.decryptAttachment(&list[i]); err != nil {
 			return nil, err

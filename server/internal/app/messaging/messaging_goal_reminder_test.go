@@ -34,7 +34,7 @@ func (r *stubGoalReminderRepo) CountGoalRemindersSince(_ context.Context, _ int6
 	return r.reminded, nil
 }
 
-func (r *stubGoalReminderRepo) ListPinnedDocFreshness(context.Context, int64) ([]domain.PinnedDocFreshness, error) {
+func (r *stubGoalReminderRepo) ListPinnedDocFreshness(context.Context, int64, int64, int64) ([]domain.PinnedDocFreshness, error) {
 	return nil, nil
 }
 
