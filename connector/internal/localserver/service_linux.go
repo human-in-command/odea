@@ -56,10 +56,10 @@ func (c linuxServiceController) Install(binaryPath string, layout Layout) (strin
 		return fmt.Sprintf("systemd unit written to %s (user systemd unavailable; auto-start not enabled)", unitPath), nil
 	}
 	if out, err := machine.Systemctl("daemon-reload"); err != nil {
-		return "", fmt.Errorf("systemctl --user daemon-reload: %v (%s)", err, out)
+		return "", fmt.Errorf("systemctl --user daemon-reload: %w (%s)", err, out)
 	}
 	if out, err := machine.Systemctl("enable", LinuxSystemdUnitName); err != nil {
-		return "", fmt.Errorf("systemctl --user enable %s: %v (%s)", LinuxSystemdUnitName, err, out)
+		return "", fmt.Errorf("systemctl --user enable %s: %w (%s)", LinuxSystemdUnitName, err, out)
 	}
 	detail := fmt.Sprintf("systemd user unit enabled (%s)", unitPath)
 	if linger := machine.ReadLinger(); linger == apiv3.LingerInactive {
@@ -71,7 +71,7 @@ func (c linuxServiceController) Install(binaryPath string, layout Layout) (strin
 func (linuxServiceController) Start() error {
 	out, err := machine.Systemctl("start", LinuxSystemdUnitName)
 	if err != nil {
-		return fmt.Errorf("systemctl --user start %s: %v (%s)", LinuxSystemdUnitName, err, out)
+		return fmt.Errorf("systemctl --user start %s: %w (%s)", LinuxSystemdUnitName, err, out)
 	}
 	return nil
 }
@@ -82,7 +82,7 @@ func (linuxServiceController) Stop() error {
 	}
 	out, err := machine.Systemctl("stop", LinuxSystemdUnitName)
 	if err != nil {
-		return fmt.Errorf("systemctl --user stop %s: %v (%s)", LinuxSystemdUnitName, err, out)
+		return fmt.Errorf("systemctl --user stop %s: %w (%s)", LinuxSystemdUnitName, err, out)
 	}
 	return nil
 }

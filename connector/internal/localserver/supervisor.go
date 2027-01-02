@@ -149,7 +149,7 @@ func (s Supervisor) superviseLoop(ctx context.Context, postgres PostgresControll
 	}
 }
 
-func (s Supervisor) watchChild(ctx context.Context, postgres PostgresController, cfg ServerConfig, serverPID int, exitCh <-chan error, notifiedReady *bool) bool {
+func (s Supervisor) watchChild(ctx context.Context, postgres PostgresController, cfg ServerConfig, serverPID int, exitCh <-chan struct{}, notifiedReady *bool) bool {
 	pollDelay := supervisorPGPollInterval
 	if s.Deps.WaitStep != nil {
 		pollDelay = 10 * time.Millisecond
@@ -195,7 +195,7 @@ func (s Supervisor) watchChild(ctx context.Context, postgres PostgresController,
 	}
 }
 
-func (s Supervisor) stopChildGracefully(serverPID int, exitCh <-chan error) {
+func (s Supervisor) stopChildGracefully(serverPID int, exitCh <-chan struct{}) {
 	procs := s.processes()
 	_ = procs.SignalServerStop(serverPID)
 	graceCtx, cancel := context.WithTimeout(context.Background(), serverStopGracePeriod)
@@ -236,7 +236,7 @@ func (s Supervisor) shutdownPostgres(postgres PostgresController) {
 	_ = postgres.Stop(stopCtx, s.Layout)
 }
 
-func (s Supervisor) startServerChild(ctx context.Context, env []string) (int, <-chan error, error) {
+func (s Supervisor) startServerChild(ctx context.Context, env []string) (int, <-chan struct{}, error) {
 	if s.Deps.StartServer != nil {
 		return s.Deps.StartServer(ctx, s.Layout, env)
 	}
@@ -258,11 +258,11 @@ func (s Supervisor) startServerChild(ctx context.Context, env []string) (int, <-
 		_ = logFile.Close()
 		return 0, nil, fmt.Errorf("start odea-server: %w", err)
 	}
-	exitCh := make(chan error, 1)
+	exitCh := make(chan struct{})
 	go func() {
-		waitErr := cmd.Wait()
+		_ = cmd.Wait()
 		_ = logFile.Close()
-		exitCh <- waitErr
+		close(exitCh)
 	}()
 	return cmd.Process.Pid, exitCh, nil
 }

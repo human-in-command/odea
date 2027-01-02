@@ -57,7 +57,7 @@ func (c darwinServiceController) Install(binaryPath string, layout Layout) (stri
 	domain := launchdDomain()
 	_, _ = runLaunchctl("bootout", domain+"/"+MacOSLaunchdLabel)
 	if out, err := runLaunchctl("bootstrap", domain, plistPath); err != nil {
-		return "", fmt.Errorf("launchctl bootstrap: %v (%s)", err, out)
+		return "", fmt.Errorf("launchctl bootstrap: %w (%s)", err, out)
 	}
 	return fmt.Sprintf("launchd agent installed (%s, starts on login)", plistPath), nil
 }
@@ -67,11 +67,11 @@ func (darwinServiceController) Start() error {
 	domain := launchdDomain()
 	if _, err := runLaunchctl("print", domain+"/"+MacOSLaunchdLabel); err != nil {
 		if out, bootErr := runLaunchctl("bootstrap", domain, plistPath); bootErr != nil {
-			return fmt.Errorf("launchctl bootstrap: %v (%s)", bootErr, out)
+			return fmt.Errorf("launchctl bootstrap: %w (%s)", bootErr, out)
 		}
 	}
 	if out, err := runLaunchctl("kickstart", domain+"/"+MacOSLaunchdLabel); err != nil {
-		return fmt.Errorf("launchctl kickstart: %v (%s)", err, out)
+		return fmt.Errorf("launchctl kickstart: %w (%s)", err, out)
 	}
 	return nil
 }

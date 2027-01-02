@@ -23,7 +23,7 @@ type Dependencies struct {
 	Now         func() time.Time
 	NotifyReady func(state string) error
 	ResolveSelf func() (string, error)
-	StartServer func(ctx context.Context, layout Layout, env []string) (int, <-chan error, error)
+	StartServer func(ctx context.Context, layout Layout, env []string) (int, <-chan struct{}, error)
 	ProbeHealth func(ctx context.Context, listenAddr string) (bool, bool)
 }
 

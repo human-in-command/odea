@@ -43,13 +43,13 @@ func TestSupervisorRecoversCrashAndStopsCleanly(t *testing.T) {
 	runner := &fakeCommandRunner{pgDir: layout.PGDataDir, alive: alive}
 	procs := &fakeProcessController{alive: alive}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	starts := 0
 	notified := ""
-	secondExit := make(chan error, 1)
-	procs.onServerStop = func() { secondExit <- nil }
+	secondExit := make(chan struct{})
+	procs.onServerStop = func() { close(secondExit) }
 
 	sup := Supervisor{
 		Layout: layout,
@@ -66,21 +66,18 @@ func TestSupervisorRecoversCrashAndStopsCleanly(t *testing.T) {
 				return nil
 			},
 			ProbeHealth: func(_ context.Context, _ string) (bool, bool) {
-				if starts >= 2 {
-					cancel()
-					return true, true
-				}
 				return true, true
 			},
-			StartServer: func(_ context.Context, _ Layout, _ []string) (int, <-chan error, error) {
+			StartServer: func(_ context.Context, _ Layout, _ []string) (int, <-chan struct{}, error) {
 				starts++
 				if starts == 1 {
-					exitCh := make(chan error, 1)
-					exitCh <- os.ErrClosed
+					exitCh := make(chan struct{})
+					close(exitCh)
 					delete(alive, 4242)
 					return 7001, exitCh, nil
 				}
 				alive[7002] = true
+				cancel()
 				return 7002, secondExit, nil
 			},
 		},

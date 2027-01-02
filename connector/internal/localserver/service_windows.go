@@ -54,14 +54,14 @@ func (c windowsServiceController) Install(binaryPath string, layout Layout) (str
 		return fmt.Sprintf("scheduled task XML written to %s (not imported)", layout.WindowsTaskXMLPath), nil
 	}
 	if out, err := machine.Schtasks("/Create", "/TN", WindowsTaskName, "/XML", layout.WindowsTaskXMLPath, "/F"); err != nil {
-		return "", fmt.Errorf("schtasks /Create %s: %v (%s)", WindowsTaskName, err, out)
+		return "", fmt.Errorf("schtasks /Create %s: %w (%s)", WindowsTaskName, err, out)
 	}
 	return fmt.Sprintf("scheduled task %q registered (starts on login)", WindowsTaskName), nil
 }
 
 func (windowsServiceController) Start() error {
 	if out, err := machine.Schtasks("/Run", "/TN", WindowsTaskName); err != nil {
-		return fmt.Errorf("schtasks /Run /TN %s: %v (%s)", WindowsTaskName, err, out)
+		return fmt.Errorf("schtasks /Run /TN %s: %w (%s)", WindowsTaskName, err, out)
 	}
 	return nil
 }

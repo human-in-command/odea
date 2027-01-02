@@ -107,36 +107,43 @@ func (e ArchiveExtractor) extractTarGz(archivePath, absDest string, allowLibAlia
 		if cleanRel == "." {
 			continue
 		}
-		switch header.Typeflag {
-		case tar.TypeDir:
-			if err := ensureNoSymlinkParents(absDest, targetPath); err != nil {
-				return err
-			}
-			if err := os.MkdirAll(targetPath, 0o700); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			if header.Size < 0 || totalBytes+header.Size > e.maxBytes() {
-				return fmt.Errorf("archive exceeds maximum extracted size (%d bytes)", e.maxBytes())
-			}
-			fileMode := sanitizeArchiveFileMode(header.FileInfo().Mode())
-			written, err := writeConfinedFile(absDest, targetPath, tarReader, header.Size, fileMode)
-			if err != nil {
-				return err
-			}
-			totalBytes += written
-		case tar.TypeSymlink:
+		if header.Typeflag == tar.TypeSymlink {
 			alias, err := validateDeferredLibAlias(absDest, cleanRel, targetPath, header.Linkname, allowLibAlias)
 			if err != nil {
 				return err
 			}
 			aliases = append(aliases, alias)
-		default:
-			return fmt.Errorf("archive entry %q has forbidden tar type %d", header.Name, header.Typeflag)
+			continue
 		}
+		written, err := extractTarEntry(absDest, targetPath, tarReader, header, e.maxBytes()-totalBytes)
+		if err != nil {
+			return err
+		}
+		totalBytes += written
 	}
 
 	return materializeDeferredLibAliases(absDest, aliases, &totalBytes, e.maxBytes())
+}
+
+func extractTarEntry(absDest, targetPath string, reader io.Reader, header *tar.Header, remaining int64) (int64, error) {
+	switch header.Typeflag {
+	case tar.TypeDir:
+		return 0, makeConfinedDir(absDest, targetPath)
+	case tar.TypeReg:
+		if header.Size < 0 || header.Size > remaining {
+			return 0, fmt.Errorf("archive entry %q exceeds the remaining extraction size (%d bytes)", header.Name, remaining)
+		}
+		return writeConfinedFile(absDest, targetPath, reader, header.Size, sanitizeArchiveFileMode(header.FileInfo().Mode()))
+	default:
+		return 0, fmt.Errorf("archive entry %q has forbidden tar type %d", header.Name, header.Typeflag)
+	}
+}
+
+func makeConfinedDir(absDest, targetPath string) error {
+	if err := ensureNoSymlinkParents(absDest, targetPath); err != nil {
+		return err
+	}
+	return os.MkdirAll(targetPath, 0o700)
 }
 
 func validateDeferredLibAlias(absDest, cleanRel, targetPath, linkName string, allowLibAlias bool) (deferredLibAlias, error) {
@@ -217,51 +224,43 @@ func (e ArchiveExtractor) extractZip(archivePath, absDest string) error {
 	}
 	var totalBytes int64
 	for _, entry := range zipReader.File {
-		mode := entry.Mode()
-		if mode&os.ModeSymlink != 0 {
-			return fmt.Errorf("zip entry %q is a symlink (disallowed)", entry.Name)
-		}
-		if mode&(os.ModeDevice|os.ModeNamedPipe|os.ModeSocket|os.ModeCharDevice) != 0 {
-			return fmt.Errorf("zip entry %q has forbidden special file mode", entry.Name)
-		}
-		cleanRel, targetPath, err := confineArchivePath(absDest, entry.Name)
+		written, err := extractZipEntry(absDest, entry, e.maxBytes()-totalBytes)
 		if err != nil {
 			return err
-		}
-		if cleanRel == "." {
-			continue
-		}
-		if entry.FileInfo().IsDir() {
-			if err := ensureNoSymlinkParents(absDest, targetPath); err != nil {
-				return err
-			}
-			if err := os.MkdirAll(targetPath, 0o700); err != nil {
-				return err
-			}
-			continue
-		}
-		remaining := e.maxBytes() - totalBytes
-		if remaining < 0 {
-			return fmt.Errorf("archive exceeds maximum extracted size (%d bytes)", e.maxBytes())
-		}
-		reader, err := entry.Open()
-		if err != nil {
-			return err
-		}
-		written, writeErr := writeConfinedFile(absDest, targetPath, reader, remaining, sanitizeArchiveFileMode(mode))
-		closeErr := reader.Close()
-		if writeErr != nil {
-			return writeErr
-		}
-		if closeErr != nil {
-			return closeErr
 		}
 		totalBytes += written
-		if totalBytes > e.maxBytes() {
-			return fmt.Errorf("archive exceeds maximum extracted size (%d bytes)", e.maxBytes())
-		}
 	}
 	return nil
+}
+
+func extractZipEntry(absDest string, entry *zip.File, remaining int64) (int64, error) {
+	mode := entry.Mode()
+	if mode&os.ModeSymlink != 0 {
+		return 0, fmt.Errorf("zip entry %q is a symlink (disallowed)", entry.Name)
+	}
+	if mode&(os.ModeDevice|os.ModeNamedPipe|os.ModeSocket|os.ModeCharDevice) != 0 {
+		return 0, fmt.Errorf("zip entry %q has forbidden special file mode", entry.Name)
+	}
+	cleanRel, targetPath, err := confineArchivePath(absDest, entry.Name)
+	if err != nil {
+		return 0, err
+	}
+	if cleanRel == "." {
+		return 0, nil
+	}
+	if entry.FileInfo().IsDir() {
+		return 0, makeConfinedDir(absDest, targetPath)
+	}
+	reader, err := entry.Open()
+	if err != nil {
+		return 0, err
+	}
+	written, writeErr := writeConfinedFile(absDest, targetPath, reader, remaining, sanitizeArchiveFileMode(mode))
+	closeErr := reader.Close()
+	if writeErr != nil {
+		return 0, writeErr
+	}
+	return written, closeErr
 }
 
 func confineArchivePath(absDest, rawName string) (string, string, error) {

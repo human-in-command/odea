@@ -279,7 +279,7 @@ func (m Manager) Uninstall(ctx context.Context, opts UninstallOptions) error {
 }
 
 func (m Manager) Run(ctx context.Context) error {
-	return Supervisor{Layout: m.Layout, Deps: m.Deps}.Run(ctx)
+	return Supervisor(m).Run(ctx)
 }
 
 type serviceInstallOutcome struct {
