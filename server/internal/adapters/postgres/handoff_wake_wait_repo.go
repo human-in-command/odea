@@ -59,7 +59,6 @@ func (r *OrchestrationRepo) ClearHibernatedWakeWait(ctx context.Context, handoff
 func (r *OrchestrationRepo) ListWaitingHibernatedHandoffs(
 	ctx context.Context,
 	ownerUserID int64,
-	limit int,
 ) ([]handoffports.WaitingHibernatedHandoff, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	query := `
@@ -81,16 +80,12 @@ func (r *OrchestrationRepo) ListWaitingHibernatedHandoffs(
 		WHERE h.state = 'hibernated'
 		  AND h.wake_wait_cause IS NOT NULL
 	`
-	args := make([]any, 0, 2)
+	args := make([]any, 0, 1)
 	if ownerUserID > 0 {
 		args = append(args, ownerUserID)
 		query += fmt.Sprintf(` AND %s = $%d`, handoffOwnerUserIDSQL("h"), len(args))
 	}
 	query += ` ORDER BY h.wake_waiting_since ASC NULLS LAST, h.id ASC`
-	if limit > 0 {
-		args = append(args, limit)
-		query += fmt.Sprintf(` LIMIT $%d`, len(args))
-	}
 	rows, err := querier.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list waiting hibernated handoffs: %w", err)

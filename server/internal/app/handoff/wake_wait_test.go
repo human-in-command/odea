@@ -1,10 +1,12 @@
 package handoff
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,8 +50,12 @@ func (r *hibernateWakeTestRepo) ClearHibernatedWakeWait(_ context.Context, hando
 	return nil
 }
 
-func (r *hibernateWakeTestRepo) ListWaitingHibernatedHandoffs(_ context.Context, ownerUserID int64, limit int) ([]handoffports.WaitingHibernatedHandoff, error) {
-	var out []handoffports.WaitingHibernatedHandoff
+func (r *hibernateWakeTestRepo) ListWaitingHibernatedHandoffs(_ context.Context, ownerUserID int64) ([]handoffports.WaitingHibernatedHandoff, error) {
+	type orderedWait struct {
+		item  handoffports.WaitingHibernatedHandoff
+		since *time.Time
+	}
+	var ordered []orderedWait
 	for _, item := range r.handoffs {
 		if item.State != domain.HandoffStateHibernated || item.WakeWaitCause == "" {
 			continue
@@ -61,15 +67,32 @@ func (r *hibernateWakeTestRepo) ListWaitingHibernatedHandoffs(_ context.Context,
 		if item.WakeThreadID != nil {
 			tid = *item.WakeThreadID
 		}
-		out = append(out, handoffports.WaitingHibernatedHandoff{
-			HandoffID:    item.ID,
-			SessionID:    item.SessionID,
-			WakeThreadID: tid,
-			Cause:        item.WakeWaitCause,
+		ordered = append(ordered, orderedWait{
+			item: handoffports.WaitingHibernatedHandoff{
+				HandoffID:    item.ID,
+				SessionID:    item.SessionID,
+				WakeThreadID: tid,
+				Cause:        item.WakeWaitCause,
+			},
+			since: item.WakeWaitingSince,
 		})
-		if limit > 0 && len(out) >= limit {
-			break
+	}
+	slices.SortFunc(ordered, func(a, b orderedWait) int {
+		switch {
+		case a.since == nil && b.since != nil:
+			return 1
+		case a.since != nil && b.since == nil:
+			return -1
+		case a.since != nil && b.since != nil:
+			if c := a.since.Compare(*b.since); c != 0 {
+				return c
+			}
 		}
+		return cmp.Compare(a.item.HandoffID, b.item.HandoffID)
+	})
+	out := make([]handoffports.WaitingHibernatedHandoff, 0, len(ordered))
+	for _, entry := range ordered {
+		out = append(out, entry.item)
 	}
 	return out, nil
 }
@@ -380,6 +403,80 @@ func TestRetryWaitingHibernatedHandoffs_BoundsBatchPerPass(t *testing.T) {
 	second, err := harness.svc.RetryWaitingHibernatedHandoffs(harness.ctx)
 	if err != nil || second != 1 {
 		t.Fatalf("second retry batch = (%d, %v), want (1, nil)", second, err)
+	}
+}
+
+func TestRetryWaitingHibernatedHandoffs_BlockedWaitsDoNotStarveLaterWakeableWait(t *testing.T) {
+	harness := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+	apiAccID := int64(101)
+	harness.repo.installations[0].Capabilities = []byte(`{"state":"confirmed","models":["claude-sonnet-5-5"]}`)
+	harness.repo.installations = append(harness.repo.installations, domain.Installation{
+		ID: 3, MachineID: 10, MachineName: "devbox", Tool: "pi",
+		Capabilities: []byte(`{"state":"confirmed","parallel_accounts":"yes","models":["gemini-2.5-pro"]}`),
+		Accounts:     []domain.InstallationAccount{{InstallationID: 3, ToolAccountID: apiAccID, Provider: "google", Models: json.RawMessage(`["gemini-2.5-pro"]`)}},
+	})
+	harness.repo.toolAccounts = append(harness.repo.toolAccounts, domain.ToolAccount{
+		ID: apiAccID, OwnerUserID: 1, Provider: "google", Label: "Google API",
+		Type: domain.AccountTypeAPI, Key: "google:api:fp-1", ManualOnly: true,
+	})
+	harness.setQuotas(10.0, 10.0)
+	full := 100.0
+	resets := harness.now.Add(time.Hour)
+	harness.repo.quotas = append(harness.repo.quotas, domain.QuotaWindow{
+		ToolAccountID: apiAccID, WindowName: "5h", Utilization: &full, MeasuredAt: harness.now, ResetsAt: &resets,
+	})
+
+	blockedRaw, err := json.Marshal(map[string]any{"tool": "pi", "model": "gemini-2.5-pro", "level": "standard", "depth": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wakeableRaw, err := json.Marshal(map[string]any{"tool": "claude-code", "model": "claude-sonnet-5-5", "level": "advanced", "depth": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	threadID := int64(77)
+	for idx := range DefaultWakeWaitRetryBatchLimit {
+		sid := int64(800 + idx)
+		sess := harness.sess
+		sess.ID, sess.AgentID, sess.Code = sid, sid+10, fmt.Sprintf("b%d", sid)
+		sess.Adapter, sess.AgentType, sess.ToolAccountID = "pi", "pi", &apiAccID
+		harness.sessions.sessions[sid] = sess
+		stamp := harness.now.Add(time.Duration(idx) * time.Second)
+		harness.repo.handoffs[sid] = domain.Handoff{
+			ID: int64(960 + idx), SessionID: sid, AgentID: sess.AgentID,
+			State: domain.HandoffStateHibernated, RequesterKind: domain.RequesterKindOperator,
+			RequesterHandle: "owner@odea", Parameters: blockedRaw, HandoffNote: "Still waiting on API key.",
+			Reason: "warm hibernate", TriggerKind: domain.HandoffTriggerHibernate,
+			WakeWaitCause: domain.WakeWaitNoCredit, WakeWaitingSince: &stamp, WakeThreadID: &threadID,
+		}
+	}
+
+	wakeableSID := int64(800 + DefaultWakeWaitRetryBatchLimit)
+	wakeableSess := harness.sess
+	wakeableSess.ID, wakeableSess.AgentID, wakeableSess.Code = wakeableSID, wakeableSID+10, "w999"
+	harness.sessions.sessions[wakeableSID] = wakeableSess
+	wakeableStamp := harness.now.Add(time.Duration(DefaultWakeWaitRetryBatchLimit) * time.Second)
+	harness.repo.handoffs[wakeableSID] = domain.Handoff{
+		ID: int64(960 + DefaultWakeWaitRetryBatchLimit), SessionID: wakeableSID, AgentID: wakeableSess.AgentID,
+		State: domain.HandoffStateHibernated, RequesterKind: domain.RequesterKindOperator,
+		RequesterHandle: "owner@odea", Parameters: wakeableRaw, HandoffNote: "Ready to resume.",
+		Reason: "warm hibernate", TriggerKind: domain.HandoffTriggerHibernate,
+		WakeWaitCause: domain.WakeWaitNoCredit, WakeWaitingSince: &wakeableStamp, WakeThreadID: &threadID,
+	}
+
+	woken, err := harness.svc.RetryWaitingHibernatedHandoffs(harness.ctx)
+	if err != nil || woken != 1 {
+		t.Fatalf("first retry pass with %d blocked waits ahead = (%d, %v), want (1, nil)", DefaultWakeWaitRetryBatchLimit, woken, err)
+	}
+	if got := harness.repo.handoffs[wakeableSID]; got.State != domain.HandoffStateLaunch || got.WakeWaitCause != "" {
+		t.Fatalf("4th wakeable handoff = (state=%q cause=%q), want (launch, empty)", got.State, got.WakeWaitCause)
+	}
+	for idx := range DefaultWakeWaitRetryBatchLimit {
+		sid := int64(800 + idx)
+		if got := harness.repo.handoffs[sid]; got.State != domain.HandoffStateHibernated || got.WakeWaitCause != domain.WakeWaitNoCredit {
+			t.Fatalf("blocked handoff %d = (state=%q cause=%q), want (hibernated, no_credit)", idx, got.State, got.WakeWaitCause)
+		}
 	}
 }
 

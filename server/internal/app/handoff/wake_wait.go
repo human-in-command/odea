@@ -80,7 +80,7 @@ func (s *Service) retryWaitingHibernatedHandoffs(ctx context.Context, ownerUserI
 	if s == nil || s.stores.WakeWaits == nil {
 		return 0, nil
 	}
-	waiting, err := s.stores.WakeWaits.ListWaitingHibernatedHandoffs(ctx, ownerUserID, DefaultWakeWaitRetryBatchLimit)
+	waiting, err := s.stores.WakeWaits.ListWaitingHibernatedHandoffs(ctx, ownerUserID)
 	if err != nil {
 		return 0, err
 	}
