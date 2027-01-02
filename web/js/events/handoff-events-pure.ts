@@ -15,6 +15,7 @@ export interface HandoffEventData {
   reasoning_set?: boolean;
   arbitration?: string;
   trigger?: string;
+  wait_cause?: string;
   context?: number;
   threshold?: number;
   relay?: number;
@@ -59,12 +60,14 @@ function handoffExtraSuffix(d: HandoffEventData, includeChanges: boolean): strin
 export function renderHandoffEvent(d: HandoffEventData, readableName: (name: string) => string): HandoffEventView {
   const prev = String(d.predecessor || '');
 
-  if (d.stage === 'note_deposited' || d.stage === 'successor_waiting' || d.stage === 'successor_cancelled') {
+  if (d.stage === 'note_deposited' || d.stage === 'wake_waiting' || d.stage === 'successor_waiting' || d.stage === 'successor_cancelled') {
     const who = readableName(prev);
     const hibernating = d.hibernated ? tp('ev.sep') + tp('ev.handoff_hibernating') : '';
     const text = d.stage === 'note_deposited'
       ? tp('ev.handoff_note_deposited', { qui: who }) + hibernating + handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, false)
-      : tp('ev.handoff_' + d.stage, { qui: who });
+      : d.stage === 'wake_waiting'
+        ? tp(d.wait_cause === 'seat_levels' ? 'ev.handoff_wake_waiting_seat_levels' : 'ev.handoff_wake_waiting', { qui: who })
+        : tp('ev.handoff_' + d.stage, { qui: who });
     return {
       famille: 'fil',
       ton: null,

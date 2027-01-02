@@ -15,6 +15,7 @@ const ReplacedHandoffReason = "another session took over its work"
 // A completed takeover omits the stage field, for backward compatibility with older rows.
 const (
 	HandoffLineStageNoteDeposited      = "note_deposited"
+	HandoffLineStageWakeWaiting        = "wake_waiting"
 	HandoffLineStageSuccessorWaiting   = "successor_waiting"
 	HandoffLineStageSuccessorCancelled = "successor_cancelled"
 	HandoffLineStageLaunchRequested    = "launch_requested"
@@ -144,6 +145,7 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 		Stage:                detail.Stage,
 		Successor:            detail.Successor,
 		SuccessorSessionID:   detail.SuccessorSessionID,
+		WaitCause:            detail.WaitCause,
 	}
 	if detail.Relay > 0 {
 		kept.Relay = detail.Relay
@@ -162,6 +164,8 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 	switch kept.Stage {
 	case HandoffLineStageNoteDeposited:
 		return HandoffNoteDepositedContent(pred, kept.Hibernated), shared
+	case HandoffLineStageWakeWaiting:
+		return HandoffWakeWaitingContent(pred, kept.WaitCause), shared
 	case HandoffLineStageLaunchRequested:
 		return HandoffLaunchRequestedContent(pred), shared
 	case HandoffLineStageSuccessorWaiting:
@@ -200,7 +204,16 @@ func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 }
 
 func IsAddedHandoffLine(stage string) bool {
-	return stage == HandoffLineStageSuccessorWaiting || stage == HandoffLineStageSuccessorCancelled
+	return stage == HandoffLineStageSuccessorWaiting ||
+		stage == HandoffLineStageSuccessorCancelled ||
+		stage == HandoffLineStageWakeWaiting
+}
+
+func HandoffWakeWaitingContent(predecessor string, cause WakeWaitCause) string {
+	if cause == WakeWaitSeatLevels {
+		return fmt.Sprintf("handoff: wake-up of %s waits for credit: no model allowed by the seat is free; it will wake automatically when one is", predecessor)
+	}
+	return fmt.Sprintf("handoff: wake-up of %s waits for credit: no usable subscription is free; it will wake automatically when credit returns", predecessor)
 }
 
 func HandoffSuccessorWaitingContent(predecessor string) string {

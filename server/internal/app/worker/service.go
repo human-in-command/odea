@@ -236,6 +236,7 @@ type WarmHibernateOrchestrator interface {
 	WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error)
 	WakeHibernatedHandoffsForMessage(ctx context.Context, threadID int64, excludeSessionID *int64, msg domain.Message, replyParentSession *int64, humanAuthor bool) (int, []domain.SleepingSession, error)
 	WakeHibernatedLineOfSession(ctx context.Context, threadID, sessionID int64) (int, error)
+	RetryWaitingHibernatedHandoffs(ctx context.Context) (int, error)
 }
 
 type deliveryStateSide interface {

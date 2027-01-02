@@ -44,6 +44,10 @@ type livenessStore interface {
 	ports.KVStore
 }
 
+type HibernatedWakeRetrier interface {
+	RetryWaitingHibernatedHandoffsForOwner(ctx context.Context, ownerUserID int64) (int, error)
+}
+
 type Service struct {
 	tx         ports.TxManager
 	stores     Stores
@@ -57,6 +61,11 @@ type Service struct {
 
 	contentKeyState domain.ContentKeyState
 	logger          *slog.Logger
+	hibernatedWakes HibernatedWakeRetrier
+}
+
+func (s *Service) SetHibernatedWakeRetrier(r HibernatedWakeRetrier) {
+	s.hibernatedWakes = r
 }
 
 func (s *Service) SetEphemeralStore(ephemeral livenessStore) {
