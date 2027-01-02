@@ -18,7 +18,7 @@ func (h *Handler) setStructureOrigins(ctx context.Context, actor domain.Actor, d
 	if err != nil {
 		return err
 	}
-	detail.StructureOrigin = origins.Thread.Shown()
+	detail.StructureOrigin, detail.StructureLink = origins.Thread.Shown(), origins.Link.Shown()
 	detail.StructureAgreements = domain.ShownOriginAgreements(origins.Agreements[0])
 	for _, wakeups := range [][]threadWakeupResponse{detail.Wakeups, detail.EndedWakeups} {
 		for index := range wakeups {

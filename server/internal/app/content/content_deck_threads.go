@@ -317,7 +317,14 @@ func (s *Service) FilterReadableThreadIDs(ctx context.Context, actor domain.Acto
 		if err != nil {
 			return nil, err
 		}
-		if ok {
+		if !ok {
+			continue
+		}
+		bound, err := s.itemBound(ctx, actor, tid)
+		if err != nil {
+			return nil, err
+		}
+		if bound.IsOpen() {
 			out[tid] = true
 		}
 	}

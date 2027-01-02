@@ -14,5 +14,6 @@ type StructureObservation struct {
 	AuthorSeat    SeatKey
 	AuthorLineage int64
 	ThreadID      int64
+	IsFromMove    bool
 	At            time.Time
 }

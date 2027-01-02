@@ -99,8 +99,8 @@ func TestARemovedSeatIsAwaitedThenStoppedPG(t *testing.T) {
 	if passed := bench.id(`SELECT count(*) FROM request_statuses rs JOIN messages m ON m.id = rs.message_id WHERE m.id = $1 AND rs.session_id = $2 AND m.for_session = $2 AND rs.closed_at IS NULL`, request, lead); passed != 1 {
 		t.Error("the open request did not go to the seat above")
 	}
-	if reads := bench.id(`SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, side, lead); reads != request-1 {
-		t.Errorf("the seat above reads the thread from %d, want %d", reads, request-1)
+	if reads := bench.id(`SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, side, lead); reads != request {
+		t.Errorf("the seat above reads the thread from %d, want %d", reads, request)
 	}
 	bench.received(lead, side, request-1)
 	if again := bench.standing(crew); again != standing {

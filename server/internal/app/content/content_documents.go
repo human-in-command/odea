@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"odea/server/internal/app/shared"
@@ -267,7 +268,15 @@ func (s *Service) ListDocuments(ctx context.Context, actor domain.Actor, threadI
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
 	}
-	return s.stores.Documents.ListDocuments(ctx, threadID, includeArchived, clampLimit(limit))
+	docs, err := s.stores.Documents.ListDocuments(ctx, threadID, includeArchived, clampLimit(limit))
+	if err != nil {
+		return nil, err
+	}
+	hidden, err := s.hiddenItems(ctx, actor, threadID, domain.ThreadItemDocument, documentIDsOf(docs))
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(docs, func(doc domain.Document) bool { return isHiddenItem(hidden, doc.ID) }), nil
 }
 
 func (s *Service) GetDocument(ctx context.Context, actor domain.Actor, threadID, docID int64) (domain.Document, error) {

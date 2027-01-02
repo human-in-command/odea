@@ -28,7 +28,14 @@ func TestARetriedLaunchKeepsItsAgreementAndAStopHasNonePG(t *testing.T) {
 	launch := create(domain.ActionTypeSessionSpawn, nil, &agreement.ID)
 	retry := create(domain.ActionTypeSessionSpawn, &launch.ID, nil)
 	stop := create(domain.ActionTypeSessionTerminate, &launch.ID, nil)
-	if retry.AgreementID == nil || *retry.AgreementID != agreement.ID || stop.AgreementID != nil {
-		t.Errorf("retry = %v, stop = %v, want %d and none", retry.AgreementID, stop.AgreementID, agreement.ID)
+	kept := func(action domain.Action) (agreed int64) {
+		t.Helper()
+		if err := bench.pool.QueryRow(ctx, `SELECT COALESCE(agreement_id, 0) FROM actions WHERE id = $1`, action.ID).Scan(&agreed); err != nil {
+			t.Fatalf("read action %d: %v", action.ID, err)
+		}
+		return agreed
+	}
+	if kept(retry) != agreement.ID || kept(stop) != 0 {
+		t.Errorf("retry = %d, stop = %d, want %d and none", kept(retry), kept(stop), agreement.ID)
 	}
 }

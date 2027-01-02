@@ -132,6 +132,7 @@ var sqlOutsideTheGestures = map[string]string{
 	"enterStandingThreads":                  "Odea lets a seat into the threads of the plan",
 	"notifySoleRemainingParticipant":        "Odea signals",
 	"reencryptThreadsBatch":                 "changes the key, not the text",
+	"replaceStandingThread":                 "the owner puts another thread in the place of an empty one",
 	"removeEndedSessionParticipant":         "the session has ended",
 	"removeOutsideAgents":                   "the owner keeps a thread of the plan to the crew",
 	"removeOrgParticipationsAndAnnounceTx":  "the person has left the organisation",

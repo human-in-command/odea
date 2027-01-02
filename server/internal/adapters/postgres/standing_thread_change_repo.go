@@ -50,6 +50,10 @@ func (r *CrewRepo) CloseStandingThreads(ctx context.Context, threadIDs []int64, 
 
 func (r *CrewRepo) LeaveStandingThread(ctx context.Context, threadID int64, sessionIDs []int64, now time.Time) error {
 	querier := QuerierFromContext(ctx, r.pool)
+	sessionIDs, err := leavingSessions(ctx, querier, threadID, sessionIDs)
+	if err != nil {
+		return err
+	}
 	type exit struct {
 		sessionID, agentID int64
 		ownerUserID        *int64
@@ -94,6 +98,25 @@ func (r *CrewRepo) LeaveStandingThread(ctx context.Context, threadID int64, sess
 		}
 	}
 	return nil
+}
+
+func leavingSessions(ctx context.Context, querier Querier, threadID int64, sessionIDs []int64) ([]int64, error) {
+	leaving := []int64{}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var sessionID int64
+		err := rows.Scan(&sessionID)
+		leaving = append(leaving, sessionID)
+		return err
+	}, `
+		SELECT named.id FROM unnest($2::bigint[]) AS named (id)
+		WHERE NOT EXISTS (
+			SELECT 1 FROM thread_participants present
+			WHERE present.thread_id = $1 AND present.session_id = named.id AND `+thereBeforeLinkSQL("present")+`
+		)
+	`, threadID, sessionIDs); err != nil {
+		return nil, fmt.Errorf("list which of the sessions %v leave thread %d: %w", sessionIDs, threadID, err)
+	}
+	return leaving, nil
 }
 
 func (r *CrewRepo) RewriteStandingThread(ctx context.Context, threadID int64, text domain.PlanThreadText, now time.Time) error {
