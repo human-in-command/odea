@@ -209,6 +209,9 @@ func TestWakeupPauseTargetsNeverFallBackToAnotherCrewPG(t *testing.T) {
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'member', $7), ($1, $2, $4, 'member', $7), ($1, $5, $6, 'member', $7), ($1, $5, $8, 'member', $7)`,
 		teamThread, bench.claude, leadA, devA, box.agent, unseatedB, bench.now, devB)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at)
+		VALUES ($1, $2, $3, $6), ($1, $4, $5, $6)`,
+		teamThread, bench.claude, bench.user, box.agent, box.user, bench.now)
 
 	personalShared := bench.personal()
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
