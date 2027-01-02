@@ -376,6 +376,7 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       ['compactions', [{ id: 4, handle: 'a@b', session_code: 'x', requester: 'a@b', requested_on: '2026-12-25T10:00:00Z' }]],
       ['join_requests', [{ id: 5, thread_id: 6, thread_subject: 'T', who: 'a@b', reason: 'Help', requested_on: '2026-12-25T10:00:00Z', ref: 'a@b' }]],
       ['abandoned_handoffs', [{ id: 6, handle: 'a@b', session_code: 'x', requester: 'a@b', abandoned_at: '2026-12-25T10:00:00Z' }]],
+      ['launch_refusals', [{ id: 12, kind: 'auto_launch', machine: 'box', machine_id: 1, session: null, reason: 'Refused', occurred_at: '2026-12-25T10:00:00Z', spaces: [], all_spaces: false, project_name: 'repo', color_slot: null, color_hex: null, thread_id: null, thread_subject: null }]],
       ['enrollments', [{ kind: 'machine', machine: 'box', user_code: 'ABCD', requested_at: '2026-12-25T10:00:00Z' }]],
       ['new_logins', [{ id: 7, ip: '203.0.113.1', at: '2026-12-25T10:00:00Z' }]],
       ['factor_changes', [{ id: 8, kind: 'passkey', action: 'added', origin: 'lan', at: '2026-12-25T10:00:00Z' }]],

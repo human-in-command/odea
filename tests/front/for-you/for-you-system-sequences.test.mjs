@@ -139,6 +139,28 @@ test('"Seen" on an information card records it and moves on', async () => {
   } finally { await restore(); }
 });
 
+test('"Seen" on a launch refusal card posts to its seen route and keeps the secondary screen link when tied to a thread', async () => {
+  const { dom, restore } = environment();
+  try {
+    const item = {
+      id: 42, kind: 'hibernate_wake', machine: 'workstation', machine_id: 10,
+      session: { id: 5, code: 'ab12c', name: 'Analyst' }, reason: 'All tools refused.',
+      tried_tools: ['claude-code'], occurred_at: '2027-01-02T10:00:00Z',
+      thread_id: 40, thread_subject: 'Ops', project_name: 'Odea',
+      color_slot: 1, color_hex: null, spaces: [], all_spaces: false,
+    };
+    const card = await show(dom, 'launch_refusals', item);
+    const secondaryLink = card.card().querySelector('.pt-sys-seen a');
+    assert.ok(secondaryLink, 'secondary screen link is shown when thread_id is set');
+    assert.equal(secondaryLink.getAttribute('href'), '/sessions');
+    press(card.card().querySelector('.pt-sys-seen button'));
+    await settle();
+    assert.deepEqual(card.posted, [{ path: '/api/v3/ui/launch-refusals/42/seen', body: {} }]);
+    assert.ok(card.ptState.sysSettled.has('sys-launch_refusal-42'));
+    assert.equal(card.refreshed.length, 1);
+  } finally { await restore(); }
+});
+
 test('an approved gateway keeps its link and code on the card until "Done"', async () => {
   const { dom, restore } = environment();
   try {

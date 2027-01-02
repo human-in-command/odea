@@ -7329,6 +7329,9 @@ export interface DomainLaunchFailedEvent {
 /** Go: odea/server/internal/domain.LaunchFailureState */
 export type DomainLaunchFailureState = 'failed' | 'rejected';
 
+/** Go: odea/server/internal/domain.LaunchRefusalKind */
+export type DomainLaunchRefusalKind = 'auto_handoff' | 'auto_launch' | 'hibernate_wake';
+
 /** Go: odea/server/internal/domain.LeftEvent */
 export interface DomainLeftEvent {
   actor: DomainEventActor;
@@ -10818,6 +10821,8 @@ export interface UiForYouHandoffJSON {
   done_at: string | null;
   feedback: string;
   id: number;
+  machine: string;
+  machine_id: number | null;
   previous: UiForYouSessionRef;
   reason: string;
   requested_at: string;
@@ -10826,6 +10831,7 @@ export interface UiForYouHandoffJSON {
   session_id: number;
   state: Apiv3HandoffState;
   successor: UiForYouSessionRef | null;
+  tried_tools?: string[];
   trigger_kind: Apiv3HandoffTrigger;
 }
 
@@ -10968,6 +10974,28 @@ export interface UiForYouJoinRequestJSON {
   who: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouLaunchRefusalJSON */
+export interface UiForYouLaunchRefusalJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
+  handoff_id?: number;
+  id: number;
+  kind: DomainLaunchRefusalKind;
+  machine: string;
+  machine_id: number | null;
+  occurred_at: string;
+  reason: string;
+  reason_code?: string;
+  repo?: string;
+  session: UiForYouSessionRef | null;
+  tried_tools?: string[];
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouLoginJSON */
 export interface UiForYouLoginJSON {
   at: string;
@@ -11003,6 +11031,7 @@ export interface UiForYouPayloadJSON {
   guide: DomainNewcomerGuide | null;
   join_requests: UiForYouJoinRequestJSON[] | null;
   launch_consents: Apiv3LaunchConsentCard[] | null;
+  launch_refusals: UiForYouLaunchRefusalJSON[] | null;
   new_logins: UiForYouLoginJSON[] | null;
   pending_agent_invites: UiForYouAgentInviteJSON[] | null;
   permissions: (PermissionRequestCard | PermissionWaitCard)[] | null;
@@ -11386,6 +11415,13 @@ export interface UiLaunchOffersResponseJSON {
   unavailable: UiLaunchUnavailableOfferJSON[] | null;
   machines_without_offer?: UiLaunchMachineBlockerJSON[];
   has_thread: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.LaunchRefusalSeenResponseJSON */
+export interface UiLaunchRefusalSeenResponseJSON {
+  id: number;
+  ok: boolean;
+  seen_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.launchRepoJSON */
@@ -13391,6 +13427,7 @@ export interface Routes {
   'POST /api/v3/ui/join-requests/{request_id}/dismiss': UiJoinRequestDismissedJSON;
   'POST /api/v3/ui/join-requests/{request_id}/reject': UiJoinRequestRejectedJSON;
   'POST /api/v3/ui/key-entrustments': Apiv3KeyEntrustmentRecorded;
+  'POST /api/v3/ui/launch-refusals/{refusal_id}/seen': UiLaunchRefusalSeenResponseJSON;
   'POST /api/v3/ui/login': AuthUiLoginResponseJSON;
   'POST /api/v3/ui/login/passkey/options': AuthPasskeyLoginOptionsResponseJSON;
   'POST /api/v3/ui/login/passkey/verify': AuthPasskeyLoginResultJSON;

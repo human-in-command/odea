@@ -289,6 +289,7 @@ export function screenData(data: Payload & {code_to_set?: string}, questions: Qu
     factor_changes: data.factor_changes || [],
     enrollments: data.enrollments || [],
     abandoned_handoffs: data.abandoned_handoffs || [],
+    launch_refusals: data.launch_refusals || [],
     documents: data.documents || [],
     decks: data.decks || [],
     permissions: data.permissions || [],

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
-import { handoffView, permissionView, systemViews, viewSignature } from '../../../web/js/for-you/for-you-system-pure.ts';
+import { handoffView, launchRefusalView, permissionView, systemViews, viewSignature } from '../../../web/js/for-you/for-you-system-pure.ts';
 import { NO_HISTORY, friezeRows, requestCount, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { carouselPendingRows, carouselPosition } from '../../../web/js/for-you/for-you-shape-pure.ts';
 
@@ -73,6 +73,76 @@ test('a permission asks a decision only when the request offers allow or deny', 
   assert.equal(wait.asks, false);
   assert.ok(wait.lines.includes('Answer in the terminal.'));
   assert.equal(wait.seen.path, '/api/v3/ui/actions/4/close');
+});
+
+test('an abandoned handoff includes machine and formatted tried_tools under details when present', () => {
+  const toolNames = { ...names, tool: (id) => ({ 'claude-code': 'Claude Code', codex: 'Codex' }[id] || id) };
+  inLanguages((lang) => {
+    const bare = handoffView(abandoned(), toolNames);
+    assert.ok(!bare.details.some((d) => d.label === 'Machine'));
+    assert.ok(!bare.details.some((d) => d.label === (lang === 'fr' ? 'Outils essayés' : 'Tools tried')));
+
+    const enriched = handoffView(abandoned({ machine: 'workstation', machine_id: 10, tried_tools: ['claude-code', 'codex'] }), toolNames);
+    assert.equal(enriched.details[0].text, 'Handoff note deadline expired.');
+    assert.ok(enriched.details.some((d) => d.label === 'Machine' && d.text === 'workstation'));
+    assert.ok(enriched.details.some((d) => d.label === (lang === 'fr' ? 'Outils essayés' : 'Tools tried') && d.text === 'Claude Code, Codex'));
+  });
+  const rawTools = handoffView(abandoned({ tried_tools: ['claude-code', 'codex'] }), names);
+  assert.ok(rawTools.details.some((d) => d.text === 'claude-code, codex'));
+});
+
+test('launchRefusalView handles the three closed kinds, reason fallback, details, screen, and seen action in FR and EN', () => {
+  const toolNames = { ...names, tool: (id) => ({ 'claude-code': 'Claude Code', codex: 'Codex' }[id] || id) };
+  const refusal = (more = {}) => ({
+    id: 11, kind: 'hibernate_wake', machine: 'workstation', machine_id: 10,
+    session: { id: 5, code: 'ab12c', name: 'Analyst' }, repo: 'odea-repo',
+    reason: 'Project not approved for this tool.', tried_tools: ['claude-code', 'codex'],
+    occurred_at: '2027-01-02T10:00:00Z', spaces: [], all_spaces: false,
+    project_name: 'Odea', color_slot: 2, color_hex: null, thread_id: 40, thread_subject: 'Ops', ...more,
+  });
+  inLanguages((lang) => {
+    const wake = launchRefusalView(refusal(), toolNames);
+    assert.equal(wake.key, 'sys-launch_refusal-11');
+    assert.equal(wake.kind, 'launch_refusal');
+    assert.equal(wake.asks, false);
+    assert.equal(wake.urgent, false);
+    assert.equal(wake.who, 'Analyst');
+    assert.equal(wake.project, 'Odea');
+    assert.equal(wake.at, '2027-01-02T10:00:00Z');
+    assert.equal(wake.screen.href, '/sessions');
+    assert.equal(wake.title, lang === 'fr' ? 'Réveil de la session refusé' : 'Session wake-up refused');
+    assert.deepEqual(wake.lines, ['Project not approved for this tool.']);
+    assert.ok(!wake.details.some((d) => d.text.includes('Project not approved')), 'reason is not duplicated under details');
+    assert.deepEqual(wake.details, [
+      { label: 'Machine', text: 'workstation' },
+      { label: lang === 'fr' ? 'Projet' : 'Project', text: 'odea-repo' },
+      { label: lang === 'fr' ? 'Outils essayés' : 'Tools tried', text: 'Claude Code, Codex' },
+    ]);
+    assert.deepEqual(wake.seen, { path: '/api/v3/ui/launch-refusals/11/seen', body: {} });
+    assert.deepEqual([wake.threadId, wake.threadSubject], [40, 'Ops']);
+
+    const handoff = launchRefusalView(refusal({ id: 12, kind: 'auto_handoff' }), toolNames);
+    assert.equal(handoff.title, lang === 'fr' ? 'Passation automatique refusée' : 'Automatic handoff refused');
+    assert.equal(handoff.screen.href, '/sessions');
+
+    const handoffNoSession = launchRefusalView(refusal({ id: 13, kind: 'auto_handoff', session: null, project_name: null, repo: 'notes', reason: '' }), toolNames);
+    assert.equal(handoffNoSession.who, 'workstation');
+    assert.equal(handoffNoSession.project, 'notes');
+    assert.equal(handoffNoSession.screen.href, '/machines');
+    assert.deepEqual(handoffNoSession.lines, [lang === 'fr'
+      ? 'Aucun outil disponible n’a pu lancer la session.'
+      : 'No available tool could launch the session.']);
+    assert.ok(!handoffNoSession.details.some((d) => d.text === 'notes'), 'repo matching project is not duplicated');
+
+    const autoLaunch = launchRefusalView(refusal({ id: 14, kind: 'auto_launch', session: null, machine: '', repo: '', project_name: null, tried_tools: [] }), toolNames);
+    assert.equal(autoLaunch.title, lang === 'fr' ? 'Lancement automatique refusé' : 'Automatic launch refused');
+    assert.equal(autoLaunch.who, lang === 'fr' ? 'la session' : 'the session');
+    assert.equal(autoLaunch.screen.href, '/machines');
+    assert.deepEqual(autoLaunch.details, []);
+  });
+  const rows = systemCardRows(systemViews({ abandoned_handoffs: [abandoned()], launch_refusals: [refusal()] }, toolNames));
+  assert.deepEqual(rows.map((r) => r.key), ['sys-handoff-6', 'sys-launch_refusal-11']);
+  assert.equal(requestCount(rows), 2);
 });
 
 test('two abandoned handoffs are two cards: "1 / 2" and 2 in the filter', () => {

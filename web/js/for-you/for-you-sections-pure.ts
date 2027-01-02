@@ -32,7 +32,7 @@ export type ForYouThread = Omit<PayloadThread, PayloadOnlyKey | 'next_wakeup' | 
 /** The last read as the screen keeps it: the payload with every list present. */
 export type ListKey = 'abandoned_handoffs' | 'agreements' | 'compactions' | 'context_sessions' | 'decks'
   | 'disconnections' | 'documents' | 'enrollments' | 'factor_changes' | 'gateway_proposals'
-  | 'join_requests' | 'structure_requests' | 'subscription_requests' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
+  | 'join_requests' | 'structure_requests' | 'subscription_requests' | 'launch_consents' | 'launch_refusals' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
   | 'questions' | 'secret_approvals' | 'session_ends' | 'unapproved_repositories';
 export type ForYouData = {[K in ListKey]: NonNullable<Payload[K]>} & Pick<Payload, 'badge' | 'short_code' | 'guide' | 'unread'>
   & {all_questions: Question[], threads: ForYouThread[], code_to_set: string,
@@ -150,7 +150,7 @@ export function forYouTopSignature(d?: Partial<ForYouData> | null, done?: Set<nu
     (s: NonNullable<Payload['context_sessions']>[number]) => [s.session_id,
       'percent' in s.metrics ? s.metrics.percent : undefined]);
   return stringifyNoAge([openOnes, x.compactions || [], alerts, x.join_requests || [],
-    x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [],
+    x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [], x.launch_refusals || [],
     x.factor_changes || [], x.guide || null,
     plainDecks(x).map((d) => [d.id, d.reader?.state, d.reader?.remaining, d.reader?.unread, d.spaces || [], !!d.all_spaces]),
     deckEntries(x).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
