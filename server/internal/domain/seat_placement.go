@@ -19,13 +19,13 @@ func (work CrewWork) JudgePlacement(key SeatKey, placement SeatPlacement) error 
 	if work.Mode != CrewBlocks {
 		return nil
 	}
-	by := CrewMember{Party: PlanPartySeat, Seat: key}
+	placer := CrewMember{Party: PlanPartySeat, Seat: key}
 	if placement.ByOwner {
-		by = CrewMember{Party: PlanPartyOwner, Account: work.Situation.Owner}
+		placer = CrewMember{Party: PlanPartyOwner, Account: work.Situation.Owner}
 	}
 	answer := JudgeStructureGesture(work.Situation, StructureGesture{
 		Kind:   StructureGestureLaunchSession,
-		By:     by,
+		By:     placer,
 		Target: CrewMember{Party: PlanPartySeat, Seat: key},
 		Level:  placement.Level,
 	})
