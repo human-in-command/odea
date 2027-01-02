@@ -159,3 +159,54 @@ func TestAnAgentAsksToSwitchTheModeOfACrewPG(t *testing.T) {
 		t.Errorf("switched = %+v, %v", switched.Crews, err)
 	}
 }
+
+func TestFirstValidationStoresNullBaseVersionAndAcceptsPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	service, owner := bench.service(), domain.Actor{Kind: domain.ActorOperator, UserID: bench.user}
+	agent := domain.Actor{Kind: domain.ActorSession, UserID: bench.user, SessionID: bench.declare("aaaaa")}
+	made, err := service.Create(ctx, agent, bench.requestDraft("Greet"), domain.StructureLayout{})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	structure := made.Record.ID
+
+	firstAsk, err := service.Validate(ctx, agent, structure, 1, 0, structuresapp.Decision{Reason: "Ready to validate"})
+	if err != nil || firstAsk.Request == nil || firstAsk.Request.BaseVersion != 0 {
+		t.Fatalf("first validate = %+v, %v", firstAsk.Request, err)
+	}
+	if nullCount := bench.plainRows(`SELECT 1 FROM structure_changes WHERE id = $1 AND base_version_number IS NULL`, firstAsk.Request.ID); nullCount != 1 {
+		t.Fatalf("expected NULL base_version_number for first validation change %d", firstAsk.Request.ID)
+	}
+	cards, err := service.PendingRequests(ctx, bench.user)
+	if err != nil || len(cards) != 1 || cards[0].Before != nil || cards[0].After == nil || cards[0].After.Number != 1 ||
+		cards[0].SessionsBefore != (domain.PlanCount{}) || cards[0].SessionsAfter == (domain.PlanCount{}) || len(cards[0].Comparison.Changes) == 0 {
+		t.Fatalf("first validation cards = %+v, %v", cards, err)
+	}
+	if _, err := service.Accept(ctx, owner, firstAsk.Request.ID, structuresapp.Decision{}); err != nil {
+		t.Fatalf("accept first validation: %v", err)
+	}
+	validated, err := service.Read(ctx, owner, structure)
+	if err != nil || validated.Record.LastValidated != 1 {
+		t.Fatalf("after first accept = %+v, %v", validated.Record, err)
+	}
+
+	if _, err := service.Save(ctx, owner, structure, 1, bench.requestDraft("Greet twice"), false); err != nil {
+		t.Fatalf("save v2: %v", err)
+	}
+	secondAsk, err := service.Validate(ctx, agent, structure, 2, 1, structuresapp.Decision{Reason: "Updated brief"})
+	if err != nil || secondAsk.Request == nil || secondAsk.Request.BaseVersion != 1 {
+		t.Fatalf("second validate = %+v, %v", secondAsk.Request, err)
+	}
+	nextCards, err := service.PendingRequests(ctx, bench.user)
+	if err != nil || len(nextCards) != 1 || nextCards[0].Before == nil || nextCards[0].Before.Number != 1 ||
+		nextCards[0].After == nil || nextCards[0].After.Number != 2 {
+		t.Fatalf("second validation cards = %+v, %v", nextCards, err)
+	}
+	if _, err := service.Accept(ctx, owner, secondAsk.Request.ID, structuresapp.Decision{}); err != nil {
+		t.Fatalf("accept second validation: %v", err)
+	}
+	updated, err := service.Read(ctx, owner, structure)
+	if err != nil || updated.Record.LastValidated != 2 {
+		t.Fatalf("after second accept = %+v, %v", updated.Record, err)
+	}
+}
