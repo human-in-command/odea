@@ -44,3 +44,9 @@ test('unseating sends DELETE on the crew seat session route', async () => {
   await source.unseat(4, 'billing', 9);
   assert.deepEqual(sent.at(-1), { method: 'DELETE', path: '/api/v3/ui/crews/4/seats/billing/sessions/9', body: undefined });
 });
+
+test('figures asks the structure figures route for the chosen period', async () => {
+  await source.figures(7, 30);
+  assert.equal(sent.at(-1).method, 'GET');
+  assert.equal(sent.at(-1).path, '/api/v3/ui/structures/7/figures');
+});

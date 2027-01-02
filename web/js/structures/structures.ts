@@ -1,9 +1,8 @@
 import { navigate } from '../core/core.ts';
 import { appendAll, clear, h } from '../core/core-dom.ts';
-import { paintAbout } from './structure-about.ts';
-import type { Archiving } from './structure-about.ts';
+import { archiveHost, paintAbout } from './structure-about.ts';
 import { archivedSection, paintStructures } from './structure-catalog.ts';
-import { aimShelf, forgetReason, shelfOf, unfoldAimed } from './structure-shelf.ts';
+import { aimShelf, shelfOf, unfoldAimed } from './structure-shelf.ts';
 import type { ShelfHost } from './structure-shelf.ts';
 import { archivedLines, chooseStructure, structureLines } from './structure-catalog-pure.ts';
 import type { About } from './structure-about.ts';
@@ -20,6 +19,8 @@ import { paintLinkable } from './structure-link.ts';
 import { paintCrews, paintVersions } from './structure-lists.ts';
 import { paintAttention, paintAttentionButton } from './structure-attention.ts';
 import { type AttentionLine, markedBlocks } from './structure-attention-pure.ts';
+import { createFigures } from './structure-figures.ts';
+import type { FiguresPanel } from './structure-figures.ts';
 import { paintMini } from './structure-overview.ts';
 import { chosenCrew } from './structure-lists-pure.ts';
 import type { VersionEntry } from './structure-lists-pure.ts';
@@ -44,7 +45,7 @@ import type { Box, Camera, Point, Size } from './structure-zoom-pure.ts';
 
 const PHONE = '(max-width: 760px)';
 
-type List = 'structures' | 'versions' | 'crews' | 'attention' | 'about';
+type List = 'structures' | 'versions' | 'crews' | 'figures' | 'attention' | 'about';
 
 interface Screen {
   sheet: Sheet;
@@ -71,6 +72,7 @@ interface Screen {
   pressing: boolean;
   versions: VersionEntry[] | null;
   versionsFailed: boolean;
+  figures: FiguresPanel;
   repositories: Record<number, string>;
   title: HTMLElement;
 }
@@ -111,10 +113,11 @@ function paintList(shown: Screen): void {
   const { crews, version } = shown.view;
   if (shown.list === 'about') {
     const { name, purpose } = shown.view.structure;
-    return paintAbout(shown.panel, { name, purpose }, editable(), (next) => describe(shown, next), close,
-      editable() ? archivingOf(shown) : null);
+    const arch = editable() ? archiveHost(shown.view.id, crews.map((crew) => crew.name), shown.dirty, () => { screen = null; return loadStructures(); }) : null;
+    return paintAbout(shown.panel, { name, purpose }, editable(), (next) => describe(shown, next), close, arch);
   }
   if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close, shelfOf(shelfHost, () => paintList(shown)));
+  if (shown.list === 'figures') return shown.figures.paint(shown.panel, shown.view, close);
   if (shown.list === 'attention') return paintAttention(shown.panel, shown.view, editable(), close, () => paintList(shown), (line) => void settle(shown, line));
   if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => {
@@ -140,25 +143,6 @@ async function settle(shown: Screen, { structure, act }: AttentionLine): Promise
 
 const shelfHost: ShelfHost = { editable: () => editable(), reload: () => loadStructures(), opened: () => { crewShown = null; } };
 
-function archivingOf(shown: Screen): Archiving {
-  const { id } = shown.view;
-  return {
-    followers: shown.view.crews.map((crew) => crew.name),
-    unsaved: shown.dirty,
-    send: async (reason) => {
-      try {
-        await source.archive(id, reason);
-      } catch (error) {
-        return flawOf(error).why;
-      }
-      forgetReason(id);
-      screen = null;
-      await loadStructures();
-      return '';
-    },
-  };
-}
-
 async function openStructure(id: number): Promise<void> {
   if (screen?.dirty || screen?.view.id === id) return;
   chooseStructure(id);
@@ -175,6 +159,7 @@ export function aimStructure(id: number, crew: number): void {
 }
 
 async function loadList(shown: Screen, name: List): Promise<void> {
+  if (name === 'figures') return void shown.figures.load(shown.view);
   if (name !== 'versions' && name !== 'crews') return;
   try {
     if (name === 'versions') shown.versions = await source.versions(shown.view);
@@ -191,6 +176,7 @@ function openList(shown: Screen, name: List | null): void {
   shown.panel.hidden = !name;
   shown.versionsFailed = false;
   paintList(shown);
+  shown.figures.sync(shown.sheet, shown.view, name === 'figures');
   makeRoom(shown);
   if (name) void loadList(shown, name);
 }
@@ -202,6 +188,7 @@ function choose(shown: Screen, id: string | null): void {
     return;
   }
   shown.list = null;
+  shown.figures.sync(shown.sheet, shown.view, false);
   for (const button of Object.values(shown.lists)) button.setAttribute('aria-pressed', 'false');
   shown.selected = id && (id.startsWith('seat:') || id.startsWith('thread:')) ? id : null;
   shown.sheet.select(shown.selected);
@@ -243,6 +230,7 @@ function paintActs(shown: Screen): void {
     const text = tp(`structures.${label}`);
     shown.lists[name].textContent = phone() ? text : `${text} · ${counts[name]}`;
   }
+  shown.lists.figures.textContent = tp('structures.figures');
   paintAttentionButton(shown.lists.attention, shown.view);
   makeRoom(shown);
   const marked = markedBlocks(shown.view.attention || []);
@@ -370,6 +358,7 @@ function redrawSheet(shown: Screen, plan: Plan, layout: SheetLayout): void {
   clear(shown.stage).appendChild(sheet.world);
   shown.sheet = sheet;
   shown.signature = signatureOf(shown.view);
+  shown.figures.sync(sheet, shown.view, shown.list === 'figures');
   sheet.select(shown.selected);
   setCamera(shown, shown.camera);
   paintActs(shown);
@@ -468,9 +457,15 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
     structures: listButton('structures'),
     versions: listButton('versions'),
     crews: listButton('crews'),
+    figures: listButton('figures'),
     attention: listButton('attention'),
   };
-  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
+  const figures = createFigures(() => {
+    if (screen !== shown) return;
+    if (shown.list === 'figures') paintList(shown);
+    shown.figures.sync(shown.sheet, shown.view, shown.list === 'figures');
+  });
+  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, figures, repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
     save: () => void send(shown, source.save, true),
     validate: () => void send(shown, source.validate, false),
     reload: () => { shown.dirty = false; screen = null; void loadStructures(); },
@@ -480,7 +475,7 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
     shown.tools = toolbar(stage, (at) => newSeat(shown, at), () => setLinking(shown, shown.linking ? null : []));
   }
   appendAll(titleBar, [named, status, shown.tools?.bar,
-    h('div', { class: 'st-lists' }, lists.structures, lists.versions, lists.crews, lists.attention)]);
+    h('div', { class: 'st-lists' }, lists.structures, lists.versions, lists.crews, lists.figures, lists.attention)]);
   const middle = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
   const button = (text: string, label: string, onclick: () => void): HTMLElement =>
     h('button', { type: 'button', text, title: label, 'aria-label': label, onclick });
