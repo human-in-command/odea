@@ -10,6 +10,7 @@ import { closePartition } from './network-partition.ts';
 import { hideTip } from './network-tips.ts';
 import { syncEditorialPbr } from './network-metal.ts';
 import { withRedrawCause } from './network-redraw-telemetry.ts';
+import { clearCircuitCrews } from './network-circuit-crews.ts';
 
 import type { SceneNode } from './network-facts.ts';
 import type { SceneGraph, Three3d } from './network-style-3d.ts';
@@ -45,6 +46,7 @@ export function applyRendered(name: string, reread?: () => void, { keep = true }
   if (!selectRendered(name, { keep })) return;
   if (rendered().partition) {
     if (flat) return;
+    clearCircuitCrews();
     hideTip();
     resumeScene();
     backToNow();
