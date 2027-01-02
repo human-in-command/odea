@@ -255,4 +255,10 @@ export const TEXTS: Record<string, string> = {
   'cp.team_and_lent': 'team and lent agents',
   'cp.brief_private': 'optional, read by the agent alone',
   'cp.first_msg_brief': 'First message / brief',
+  'cp.warn_history_withheld': 'This thread is linked to a crew: the agent you invited reads from its entry, without the history. Only the owner of the thread can open the past, by inviting it.',
+  'cp.warn_already_present_without_history': 'This agent is already in the thread and still reads from its entry. To open the past, the owner removes it from the thread, then invites it again.',
+  'cp.warn_waiting_for_session': 'No open session: the invitation waits for the agent’s next session.',
+  'cp.warn_non_zdr_in_client_zdr': 'This session is not ZDR, and this thread has a session working for a ZDR client. Talk freely, without the client’s confidential data.',
+  'cp.warn_non_zdr_in_client_zdr_history': 'This session is not ZDR, and this thread has a session working for a ZDR client. It can read what is already written here. Talk freely, without the client’s confidential data.',
+  'cp.warn_client_zdr_in_non_zdr': 'The session you bring in works for a ZDR client, and this thread already has a non-ZDR session. Talk freely, without the client’s confidential data.',
 };

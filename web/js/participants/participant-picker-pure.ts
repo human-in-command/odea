@@ -4,7 +4,9 @@ import { chosenModelLabel, regroupModelsByBase } from '../machines/machines-pure
 import { offerModelSubscription } from './agent-address-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
-export type ServedOffer = import('../../../tests/front/types/api.generated.js').UiLaunchOfferJSON;
+import type { Apiv3InviteWarningCode, UiLaunchOfferJSON } from '../../../tests/front/types/api.generated.js';
+
+export type ServedOffer = UiLaunchOfferJSON;
 export type ServedRepo = ServedOffer['repository_details'] extends (infer R)[] | null ? R : never;
 
 /** Drops legacy fields never sent by launch routes (#2086). */
@@ -127,6 +129,37 @@ export function appendOutcome(t: LaunchTally): { close: boolean, text: string } 
     return { close: false, text: t.toApprove > 1 ? tp('cp.many_wait', { n: t.toApprove }) : tp('cp.one_waits') };
   }
   return { close: false, text: t.refusal > 1 ? tp('cp.many_refusals', { n: t.refusal }) : tp('cp.one_refusal') };
+}
+
+const INVITE_WARNING_KEYS: Record<Apiv3InviteWarningCode, string> = {
+  history_withheld: 'cp.warn_history_withheld',
+  already_present_without_history: 'cp.warn_already_present_without_history',
+  waiting_for_session: 'cp.warn_waiting_for_session',
+  non_zdr_in_client_zdr_thread: 'cp.warn_non_zdr_in_client_zdr',
+  non_zdr_in_client_zdr_thread_with_history: 'cp.warn_non_zdr_in_client_zdr_history',
+  client_zdr_in_non_zdr_thread: 'cp.warn_client_zdr_in_non_zdr',
+};
+
+export type InviteWarningReply = {
+  warning?: string | null;
+  warning_codes?: readonly (Apiv3InviteWarningCode | string)[] | null;
+  pending_invitation?: boolean;
+};
+
+export function inviteWarningText(answer: InviteWarningReply | null | undefined): string {
+  if (!answer) return '';
+  const codes = Array.isArray(answer.warning_codes) ? answer.warning_codes : [];
+  if (codes.length) {
+    const shown = answer.pending_invitation ? codes.filter((code) => code !== 'waiting_for_session') : codes;
+    if (!shown.length) return '';
+    const texts: string[] = [];
+    for (const code of shown) {
+      if (!Object.hasOwn(INVITE_WARNING_KEYS, code)) return answer.warning || texts.join(' ');
+      texts.push(tp(INVITE_WARNING_KEYS[code as Apiv3InviteWarningCode]));
+    }
+    return texts.join(' ');
+  }
+  return answer.warning && !answer.pending_invitation ? answer.warning : '';
 }
 
 export function grantConfirm(current: LaunchConfirm | null, body: LaunchBody,
