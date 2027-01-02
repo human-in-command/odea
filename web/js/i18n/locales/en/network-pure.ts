@@ -307,4 +307,5 @@ export const TEXTS: Record<string, string> = {
   'net.layer_structures_off': 'Hidden',
   'net.layer_structures_on': 'Shown',
   'net.tip_structure': 'Structure {name}',
+  'net.crew_badge': 'CREW · {occupied}/{total}',
 };
