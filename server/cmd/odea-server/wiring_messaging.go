@@ -30,6 +30,7 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		Announcements:         repos.messaging,
 		Reactions:             repos.messaging,
 		Wakeups:               repos.messaging,
+		PlanWakeups:           repos.crews,
 		Receipts:              repos.messaging,
 		MessageDelivery:       repos.messaging,
 		Conduct:               repos.messaging,
@@ -59,10 +60,15 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		MessagePayloadData:    repos.messaging,
 		ThreadRead:            repos.messaging,
 		ThreadView:            repos.messaging,
+		StructureOrigins:      repos.messaging,
+		PlanThreadEntries:     repos.messaging,
 		UIPostRecipient:       repos.messaging,
 		UIPostContext:         repos.messaging,
 		PublicAgentNames:      repos.messaging,
 		ThreadZDR:             repos.messaging,
+		CrewTemplates:         repos.crews,
+		SeatAddresses:         repos.crews,
+		SeatRequests:          repos.messaging,
 	}, repos.auth, st.eventBus, clk)
 	conduct := domain.DefaultConductConfig()
 	conduct.GoalReviewRefuseAt = cfg.GoalReviewRefuseAt
@@ -71,5 +77,6 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 	messagingSvc.SetLogger(logger)
 	messagingSvc.SetLocation(cfg.Location)
 	messagingSvc.SetSecretKeys(st.secretKeys)
+	messagingSvc.SetWakeupPauses(repos.messaging)
 	return messagingSvc
 }

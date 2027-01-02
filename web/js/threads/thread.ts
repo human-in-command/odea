@@ -20,6 +20,7 @@ import { emptyRail, fillHead, fillRail, headActions } from './thread-head.ts';
 import { refreshThreadStepsLang } from './thread-steps.ts';
 import { createThreadLive } from './thread-live.ts';
 import { backButton } from './thread-panels.ts';
+import { holdSigns } from '../structures/structure-sign.ts';
 import {
   accessPill,
   foldedSection,
@@ -269,17 +270,18 @@ function scrollShown(stream: Stream, msgs: HTMLElement, anchor: number|string|nu
   }
 }
 
-function redrawPeople(rail: RailElement, t: ThreadDetail) {
-  const previousOne = $('.thread-people', rail);
-  if (!previousOne) return;
+function mountPeopleCard(rail: RailElement, t: ThreadDetail) {
+  const placeholder = $('.thread-people', rail);
+  if (!placeholder) return;
   const codesInit = codesSessions(msgsById.values());
   const neuPeople = peopleCard(t, codesInit);
   neuPeople.dataset.sig = threadParticipantsSig(t, codesInit);
   neuPeople.dataset.layoutSig = threadParticipantsLayoutSig(t, codesInit);
-  previousOne.replaceWith(neuPeople);
+  placeholder.replaceWith(neuPeople);
 }
 
 async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep, tops, appScrolls, stale }: {keep: boolean, tops: Position|null, appScrolls: HTMLElement|null, stale: () => boolean}) {
+  holdSigns(t);
   const sheet = document.createDocumentFragment();
   const col = h('div', { class: 'thread-col' });
   const { rail, veil } = emptyRail();
@@ -304,6 +306,7 @@ async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep
   markSeen(id, t.last_message_id || 0);
   const card = $(`.thread-item[data-id="${id}"] .nouveau`);
   if (card) card.remove();
+  mountPeopleCard(rail, t);
   clear(main).appendChild(sheet);
   main.dataset.tid = String(id);
   main.classList.remove('chargement');
@@ -318,7 +321,6 @@ async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep
   followStream(stream, msgs, fresh);
   followQuestions(trackingThread);
   scrollShown(stream, msgs, anchor, tops);
-  redrawPeople(rail, t);
   readListening();
 }
 

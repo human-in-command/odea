@@ -2,7 +2,7 @@
 import { $, api, clear, errorBox, h, toolName } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { setBadge } from '../shell/state.ts';
-import { freshAnnouncement, readAdminMachines, readEnrollments,
+import { enrollCard, freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from '../admin/admin.ts';
 import type { AdminEnrollment } from '../admin/admin.ts';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.ts';
@@ -18,17 +18,17 @@ import { placeRepositories } from '../projects/repositories-machines-pure.ts';
 import { missedTick } from '../core/core-pure.ts';
 import type { ReadOptions } from '../core/core-pure.ts';
 import { pendingActions, pendingUnread, restorable, sameSkip, sameSnapshot, snapshotOf,
-  typingSkip, UNREAD_LABELS, unreadAt, unreadParts, unreadPlaces } from './machines-view-pure.ts';
-import { anyLaunchRight, boardColumns, ignoredRepos, projectRows, toolRows,
-  trustOf } from './machines-board-pure.ts';
+  typingSkip, UNREAD_LABELS, unreadParts, unreadPlaces } from './machines-view-pure.ts';
+import { boardColumns, ignoredRepos, projectRows, toolRows,
+  } from './machines-board-pure.ts';
 import type { BoardColumn, BoardToolRow } from './machines-board-pure.ts';
 import { captureView, restoreView, titleOf, typingIn } from './machines-redraw.ts';
 import type { SavedState } from './machines-redraw.ts';
-import { filterMachineColumns, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
-  paginateMachines, statusFilterCounts } from './machines-list-pure.ts';
+import { filterMachineColumns, MACHINES_PAGE_SIZE, mergeListViewState,
+  paginateMachines, showsMachineSearch, statusFilterCounts } from './machines-list-pure.ts';
 import type { MachineListViewState } from './machines-list-pure.ts';
-import { groupPendingByMachine, reconcilePendingView } from './machines-pending-pure.ts';
-import type { PendingDecisionItem, PendingGroup, PendingViewState } from './machines-pending-pure.ts';
+import { groupPendingByMachine } from './machines-pending-pure.ts';
+import type { PendingDecisionItem, PendingGroup } from './machines-pending-pure.ts';
 import { placeToolStrip, toolComparison, toolSheet } from './tool-sheet.ts';
 import type { ToolsModel } from './tool-sheet.ts';
 import { TOOLS_PATH, toolsTarget } from './tool-sheet-pure.ts';
@@ -36,9 +36,11 @@ import { action, groupInv, ignoredLines, machineTools, repoLine, sectionIgnores,
   setDefaultReload, tagConnector } from './machines-inventory.ts';
 import type { ProjectIn } from './machines-inventory.ts';
 import { createMachineCells, message } from './machines-cells.ts';
+import { navigate } from '../core/core.ts';
 import { cardsOf, createCardCells } from './machines-cards.ts';
+import { createOpenedPage } from './machines-opened.ts';
 import type { Card } from './machines-cards.ts';
-import { orderCards } from './machines-cards-pure.ts';
+import { openedPath, openedTarget, orderCards } from './machines-cards-pure.ts';
 import type { ActivityMark } from './machines-cards-pure.ts';
 import { duration, indexItems, stateLine } from '../activity/activity-pure.ts';
 import type { BulkErrorInfo } from './machines-cells-parts.ts';
@@ -48,7 +50,7 @@ import type { MachinesMachineRecordJSON, Reply, SessionCandidatesResponse, UiDec
 
 export { action, repoLine, sectionIgnores, tagConnector };
 
-export type { MachineListViewState, ProjectIn, BulkErrorInfo, BoardColumn, BoardToolRow, ToolsModel, PendingDecisionItem, PendingGroup, PendingViewState, MachineRow, SavedState };
+export type { MachineListViewState, ProjectIn, BulkErrorInfo, BoardColumn, BoardToolRow, ToolsModel, PendingDecisionItem, PendingGroup, MachineRow, SavedState };
 
 export type MachinesReply = Reply<'GET /api/v3/machines'>;
 export type ProjectsReply = Reply<'GET /api/v3/ui/projects'>;
@@ -85,10 +87,8 @@ let view: MachineListViewState = readView();
 let focusedKey: string | null = null;
 let pendingDrawn: PendingDecisionItem[] = [];
 let pendingGroups: PendingGroup[] = [];
-let pendingState: PendingViewState = reconcilePendingView(null, []);
 let asking: string | null = null;
 let focusTarget: string | null = null;
-const examined: Set<string> = new Set();
 const bulkErrors: Map<string, BulkErrorInfo> = new Map();
 
 function readView(): MachineListViewState {
@@ -98,13 +98,14 @@ function saveView(): void {
   try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* private mode: kept in memory */ }
 }
 
-let target: { tool?: string, compare?: boolean } | null = null;
+let target: { tool?: string, compare?: boolean, machine?: string } | null = null;
+let reveal: string | null = null;
 let lit: string | null = null;
 let boardScroll = 0;
 
 export function askMachines(segments: string[], shown: boolean): void {
   // toolsTarget returns a wider value than the two fields read here.
-  const next = (toolsTarget(segments) as { tool?: string, compare?: boolean } | null);
+  const next = (openedTarget(segments) || toolsTarget(segments)) as typeof target;
   const from = target;
   if (JSON.stringify(next) === JSON.stringify(from)) return;
   const page = $('main');
@@ -119,6 +120,7 @@ export function askMachines(segments: string[], shown: boolean): void {
   page.scrollTop = next ? 0 : boardScroll;
   if (next) $('#view-postes h1').focus({ preventScroll: true });
   else if (from && from.tool) focusOn(`sheet|${from.tool}`);
+  else if (from && from.machine) focusOn(`row|${from.machine}`);
 }
 
 function redraw(): void {
@@ -149,17 +151,24 @@ if (PHONE.addEventListener) {
   });
 }
 
-function openMachineTab(machineId: string | number, tab: string = 'tools', then: string | null = null) {
-  show({ openMachine: machineId, openTab: tab });
-  const box = document.getElementById(`ml-detail-${machineId}`);
-  if (!box) return;
-  const b = then ? (box.querySelector(then) as HTMLElement | null) : null;
-  if (b) {
-    const fold = b.closest('details');
-    if (fold) fold.open = true;
-    b.click();
-  }
-  (b || box).scrollIntoView({ block: 'nearest' });
+function openMachine(machineId: string | number, then: string | null = null) {
+  reveal = then;
+  navigate(openedPath(machineId));
+  showRevealed();
+}
+
+function showRevealed(): void {
+  const wanted = reveal ? $('#view-postes').querySelector(reveal) as HTMLElement | null : null;
+  if (!wanted) return;
+  reveal = null;
+  const fold = wanted.closest('details');
+  if (fold) fold.open = true;
+  wanted.click();
+  wanted.scrollIntoView({ block: 'nearest' });
+}
+
+function save(button: HTMLButtonElement, msg: HTMLElement, call: () => Promise<unknown>) {
+  return action([button], msg, async () => { await call(); focusTarget = button.dataset.key || null; });
 }
 
 const context = {
@@ -168,8 +177,6 @@ const context = {
   setFocusTarget: (k: string | null) => { focusTarget = k; },
   getPendingDrawn: () => pendingDrawn,
   getPendingGroups: () => pendingGroups,
-  getPendingState: () => pendingState,
-  setPendingState: (next: PendingViewState | null) => { pendingState = reconcilePendingView(next, pendingGroups); },
   getBulkError: (k: string) => bulkErrors.get(k) || null,
   setBulkError: (k: string, info: BulkErrorInfo) => { bulkErrors.set(k, info); },
   clearBulkError: (k: string) => { bulkErrors.delete(k); },
@@ -177,16 +184,18 @@ const context = {
   getFocusedKey: () => focusedKey,
   saveView,
   show,
-  examined,
   redraw,
   focusOn,
-  openMachineTab,
+  openMachine,
+  save,
   reload: loadMachineScreen,
   connectView: CONNECT_VIEW,
 };
 
 const cells = createMachineCells(context);
-const cards = createCardCells({ ...context, marks: () => (lastLoaded && lastLoaded.marks ? new Map(lastLoaded.marks) : null) });
+const cardsContext = { ...context, marks: () => (lastLoaded && lastLoaded.marks ? new Map(lastLoaded.marks) : null) };
+const cards = createCardCells(cardsContext);
+const opened = createOpenedPage(cardsContext);
 
 setDefaultReload(loadMachineScreen);
 
@@ -206,7 +215,7 @@ function pageHeader(columns: BoardColumn[], m: ScreenModel) {
   const total = columns.length;
   const live = columns.filter((c) => c.health === 'live').length;
   const enrollments = pendingDrawn.filter((item) => item.kind === 'enrollment').length;
-  const pendingN = cardsOf(columns, m, pendingDrawn).reduce((sum, card) => sum + card.decisions, enrollments);
+  const pendingN = cardsOf(columns, pendingDrawn).reduce((sum, card) => sum + card.decisions, enrollments);
   const noneActive = columns.some((c) => c.health === 'unread') ? null : tp('machines.summary_none_active');
   const noPending = columns.some((c) => pendingUnread(c.unread)) ? null : tp('machines.summary_nothing_pending');
   const summaryParts = [
@@ -214,7 +223,6 @@ function pageHeader(columns: BoardColumn[], m: ScreenModel) {
     live ? tn('machines.summary_on', live) : noneActive,
     pendingN ? tn('machines.to_decide', pendingN) : noPending,
   ].filter(Boolean);
-  const hasRights = columns.length >= 2 && (anyLaunchRight(columns, m.machines) || columns.some((c) => trustOf(c.host) || unreadAt('folders', c.unread)));
   return h('header', { class: 'ml-header' },
     h('div', { class: 'ml-header-left' },
       h('div', { class: 'machines-title ml-title-wrap' },
@@ -223,10 +231,6 @@ function pageHeader(columns: BoardColumn[], m: ScreenModel) {
     h('div', { class: 'ml-header-actions' },
       m.tools.length ? h('a', { class: 'btn small ml-tools-btn', href: TOOLS_PATH, dataset: { key: 'tools-compare' },
         text: tp('machines.tools_and_capabilities') }) : null,
-      hasRights ? h('button', { class: `btn small ml-rights-btn${view.showRights ? ' on' : ''}`, type: 'button',
-        'aria-expanded': String(view.showRights), dataset: { key: 'toggle-rights' },
-        text: tp(view.showRights ? 'machines.rights_hide' : 'machines.rights_show'),
-        onclick: () => show({ showRights: !view.showRights }) }) : null,
       connectButton(CONNECT_VIEW)));
 }
 
@@ -238,31 +242,11 @@ function openPanels(columns: BoardColumn[], m: ScreenModel) {
   return out.length ? h('div', { class: 'ml-panels' }, out) : null;
 }
 
-function rightsTable(columns: BoardColumn[], m: ScreenModel) {
-  if (!view.showRights || !columns.length) return null;
-  const hasLaunch = anyLaunchRight(columns, m.machines);
-  const hasTrust = columns.some((c) => trustOf(c.host) || unreadAt('folders', c.unread));
-  if (!hasLaunch && !hasTrust) return null;
-  return h('section', { class: 'ml-rights-box', 'aria-label': tp('machines.rights') },
-    h('div', { class: 'ml-box-head' },
-      h('h2', { text: tp('machines.rights_comparative') }),
-      h('button', { class: 'btn small', type: 'button', text: tp('common.close'), onclick: () => show({ showRights: false }) })),
-    h('div', { class: 'ml-table-scroll' },
-      h('table', { class: 'ml-rights-table' },
-        h('thead', null, h('tr', null,
-          h('th', { text: tp('machines.col_machine') }),
-          hasLaunch ? h('th', { text: tp('machines.right_launch') }) : null,
-          hasTrust ? h('th', { text: tp('machines.right_trust') }) : null)),
-        h('tbody', null, columns.map((c) => {
-          const msgL = message();
-          const msgT = message();
-          return h('tr', null,
-            h('td', { class: 'ml-rt-name' },
-              h('span', { class: `ml-dot ${c.health}`, 'aria-hidden': 'true' }),
-              h('span', { text: c.name })),
-            hasLaunch ? h('td', null, cells.launchCell(c, msgL, m.machines) || h('span', { class: 'ml-muted', text: '—' }), msgL) : null,
-            hasTrust ? h('td', null, h('div', { class: 'ml-rt-trust' }, cells.trustCell(c, msgT) || h('span', { class: 'ml-muted', text: '—' })), msgT) : null);
-        })))));
+function enrollmentCards(waiting: PendingDecisionItem[], m: ScreenModel) {
+  return waiting.flatMap((item) => {
+    const asked = m.codes.get(String(item.key));
+    return asked ? [h('div', { dataset: { key: `pending|${item.id}` } }, enrollCard(asked, loadMachineScreen))] : [];
+  });
 }
 
 function unreadNotice(columns: { unread: string[] }[]) {
@@ -272,15 +256,16 @@ function unreadNotice(columns: { unread: string[] }[]) {
 }
 
 function machinesList(columns: BoardColumn[], m: ScreenModel) {
-  const all = cardsOf(columns, m, pendingDrawn);
+  const all = cardsOf(columns, pendingDrawn);
   const pendingCounts = new Map(all.map((card) => [card.column.id, card.decisions]));
   const bucket = statusFilterCounts(columns, pendingCounts);
   const listBox = h('div', { class: 'mcard-list' });
+  const searchable = showsMachineSearch(columns.length);
 
   const drawRows = () => {
     const filtered = filterMachineColumns(columns, {
-      query: view.machineQuery,
-      status: view.status,
+      query: searchable ? view.machineQuery : '',
+      status: searchable ? view.status : 'all',
       pendingCounts,
       toolsOf: machineTools,
     });
@@ -288,7 +273,7 @@ function machinesList(columns: BoardColumn[], m: ScreenModel) {
     const shown = new Set(filtered.map((column) => column.id));
     const ordered = orderCards(all.filter((card) => shown.has(card.column.id)).map((card) => ({ ...card, health: card.column.health })),
       (card) => card.decisions).slice(0, page.visible.length);
-    const draw = (card: Card) => cards.machineCard(card, m, machineCounters(card.column, machineTools));
+    const draw = (card: Card) => cards.machineCard(card, m);
     const nodes: HTMLElement[] = page.visible.length
       ? [cards.machineColumns(ordered, PHONE.matches, draw)]
       : [h('p', { class: 'ml-empty', text: tp('machines.filter_none') })];
@@ -304,7 +289,7 @@ function machinesList(columns: BoardColumn[], m: ScreenModel) {
   };
 
   let toolbar = null;
-  if (columns.length >= 2) {
+  if (searchable) {
     const search = h('input', { type: 'search', class: 'mb-filter', value: view.machineQuery,
       placeholder: tp('machines.search_machines'), 'aria-label': tp('machines.search_machines'),
       autocomplete: 'off', spellcheck: 'false', dataset: { key: 'filter|machines', pollFree: '' } });
@@ -366,7 +351,6 @@ function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: bo
   pendingDrawn = pendingActions(data.machines, accountsById, enrollments, unread);
   const grouped = groupPendingByMachine(pendingDrawn);
   pendingGroups = grouped.groups;
-  pendingState = reconcilePendingView(pendingState, pendingGroups);
   const activeGroupKeys = new Set(pendingGroups.map((g) => g.key));
   for (const k of [...bulkErrors.keys()]) {
     if (!activeGroupKeys.has(k)) bulkErrors.delete(k);
@@ -378,7 +362,18 @@ function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: bo
     codes: new Map(((enrollments && enrollments.pending && enrollments.pending.items) || []).map((e) => [e.user_code, e])),
     tools: toolRows(columns, machineTools, toolName), projects: projectRows(columns),
   };
-  if (target && columns.length) {
+  const shownCard = target && target.machine
+    ? cardsOf(columns, pendingDrawn).find((card) => String(card.column.id) === target?.machine) : null;
+  if (shownCard) {
+    el.replaceChildren(h('div', { class: 'machines-page ml-page' },
+      announcement ? h('div', { class: 'ok-line mannouncement', role: 'status', text: announcement }) : null,
+      unreadNotice(columns), openPanels(columns, m), opened.openedPage(shownCard, m)));
+    if (kept) restoreView(el, kept);
+    placeFocusAfterAction(el);
+    showRevealed();
+    return;
+  }
+  if (target && !target.machine && columns.length) {
     const options = { phone: PHONE.matches, toolSwitch: cells.toolSwitch, toolCell: (c: BoardColumn, r: BoardToolRow, msg: HTMLElement) => cells.toolCell(c, r, msg), message, redraw, lit, msg: message() };
     el.replaceChildren(h('div', { class: 'machines-page mb-page tool-page' },
       unreadNotice(columns), target.tool ? toolSheet(target.tool, m, options) : toolComparison(m, options)));
@@ -395,9 +390,8 @@ function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: bo
     reload: () => loadMachineScreen(),
     redraw,
   });
-  const body = !columns.length
-    ? [pageHeader(columns, m), openPanels(columns, m), cells.pendingBox(m, grouped), h('div', { class: 'empty', text: tp('machines.none_yet') }), delegationsBox]
-    : [pageHeader(columns, m), openPanels(columns, m), rightsTable(columns, m), cells.pendingBox(m, grouped), machinesList(columns, m), delegationsBox];
+  const list = columns.length ? machinesList(columns, m) : h('div', { class: 'empty', text: tp('machines.none_yet') });
+  const body = [pageHeader(columns, m), openPanels(columns, m), enrollmentCards(grouped.enrollments, m), list, delegationsBox];
   el.replaceChildren(h('div', { class: 'machines-page ml-page' },
     announcement ? h('div', { class: 'ok-line mannouncement', role: 'status', text: announcement }) : null,
     unreadNotice(columns),

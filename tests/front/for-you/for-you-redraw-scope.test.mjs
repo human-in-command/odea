@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 
 let dom, isWide = true, store, mainEl, view, proto, setCurrent, FY, ptState;
+const flush = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
 
 function test(name, fn) {
   return nodeTest(name, async (t) => {
@@ -89,10 +90,12 @@ function test(name, fn) {
     FY = await import('../../../web/js/for-you/for-you.ts');
     ({ ptState } = await import('../../../web/js/for-you/for-you-shared.ts'));
 
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     try {
       return await fn(t);
     } finally {
       FY.forgetForYou();
+      t.mock.timers.reset();
       await chooseLanguage('fr');
       installed.restore();
       for (const k of extraKeys) {
@@ -265,7 +268,7 @@ test('the cadence ribbon stays on screen across an in-place refresh', async () =
   }
 });
 
-test('regression #2714: answering a question keeps the remaining 1/1 request or deck visible after transition and SSE refresh', async () => {
+test('regression #2714: answering a question keeps the remaining 1/1 request or deck visible after transition and SSE refresh', async (t) => {
   isWide = true;
   setCurrent('pourtoi');
   store.clear();
@@ -330,7 +333,9 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       badge: 1,
       threads: [makeThread(1)],
     }));
-    await new Promise((r) => setTimeout(r, 480));
+    await flush();
+    t.mock.timers.tick(480);
+    await flush();
 
     assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 1');
     assert.ok(view.querySelector('.pt-fr-head-bar').textContent.includes('1'));
@@ -351,7 +356,9 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       decks: [{ id: 8, title: 'Review deck', author: 'dev', thread_id: 9, thread_subject: 'Deck thread', reader: { state: 'to_answer', remaining: 1, unread: false }, decisions: 1, created_at: '2026-12-25T09:00:00Z', ready_at: '2026-12-25T09:30:00Z' }],
       threads: [makeThread(1)],
     }));
-    await new Promise((r) => setTimeout(r, 480));
+    await flush();
+    t.mock.timers.tick(480);
+    await flush();
 
     assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 1');
     assert.equal(view.querySelector('.p2-carousel-stage').hidden, false);
@@ -369,6 +376,7 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       ['compactions', [{ id: 4, handle: 'a@b', session_code: 'x', requester: 'a@b', requested_on: '2026-12-25T10:00:00Z' }]],
       ['join_requests', [{ id: 5, thread_id: 6, thread_subject: 'T', who: 'a@b', reason: 'Help', requested_on: '2026-12-25T10:00:00Z', ref: 'a@b' }]],
       ['abandoned_handoffs', [{ id: 6, handle: 'a@b', session_code: 'x', requester: 'a@b', abandoned_at: '2026-12-25T10:00:00Z' }]],
+      ['launch_refusals', [{ id: 12, kind: 'auto_launch', machine: 'box', machine_id: 1, session: null, reason: 'Refused', occurred_at: '2026-12-25T10:00:00Z', spaces: [], all_spaces: false, project_name: 'repo', color_slot: null, color_hex: null, thread_id: null, thread_subject: null }]],
       ['enrollments', [{ kind: 'machine', machine: 'box', user_code: 'ABCD', requested_at: '2026-12-25T10:00:00Z' }]],
       ['new_logins', [{ id: 7, ip: '203.0.113.1', at: '2026-12-25T10:00:00Z' }]],
       ['factor_changes', [{ id: 8, kind: 'passkey', action: 'added', origin: 'lan', at: '2026-12-25T10:00:00Z' }]],
@@ -401,7 +409,7 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
   }
 });
 
-test('a resolved system card leaves no ghost behind, and the next item takes its place', async () => {
+test('a resolved system card leaves no ghost behind, and the next item takes its place', async (t) => {
   isWide = true;
   setCurrent('pourtoi');
   store.clear();
@@ -419,7 +427,9 @@ test('a resolved system card leaves no ghost behind, and the next item takes its
     await FY.refreshForYou('geste', undefined, read({ pending_agent_invites: [], badge: 0 }));
     assert.equal(view.querySelectorAll('.pt-fr-sys').length, 1, 'the settled card stays to be read, alone');
     assert.ok(view.querySelector('.pt-fr-sys').textContent.includes('Settled elsewhere.'));
-    await new Promise((r) => setTimeout(r, 3100));
+    await flush();
+    t.mock.timers.tick(3100);
+    await flush();
     assert.equal(view.querySelectorAll('.pt-fr-sys').length, 0, 'then it leaves no ghost');
     assert.ok(view.querySelector('.p2-end-card'), 'the calm end card is shown');
   } finally {
@@ -428,7 +438,7 @@ test('a resolved system card leaves no ghost behind, and the next item takes its
   }
 });
 
-test('the screen title follows the cards: one fewer decision, then a settled card read as information', async () => {
+test('the screen title follows the cards: one fewer decision, then a settled card read as information', async (t) => {
   isWide = true;
   setCurrent('pourtoi');
   store.clear();
@@ -452,7 +462,9 @@ test('the screen title follows the cards: one fewer decision, then a settled car
     globalThis.document.body ??= globalThis.document.createElement('body');
     press(view.querySelector('.pt-fr-sys').querySelectorAll('.pt-copt')[2]);
     press(view.querySelector('.pt-fr-sys').querySelector('.pt-reply .btn.primary'));
-    await new Promise((r) => setTimeout(r, 700));
+    await flush();
+    t.mock.timers.tick(700);
+    await flush();
     globalThis.fetch = savedFetch;
     assert.match(title(), /\b2\b/, 'the refused one no longer counts');
 

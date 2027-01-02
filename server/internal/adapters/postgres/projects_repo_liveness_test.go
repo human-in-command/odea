@@ -7,14 +7,12 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestMachineLivenessAgreesAcrossProjectsAndLaunchPG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	authRepo := postgres.NewAuthRepo(pool)
 	machineRepo := postgres.NewMachineRepo(pool)

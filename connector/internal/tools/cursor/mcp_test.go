@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"odea/connector/internal/tools/turnspine"
-	"odea/shared/apiv3"
 	"os"
 	"path/filepath"
 	"strings"
@@ -79,7 +78,7 @@ func TestMCPPureTranslation(t *testing.T) {
 	if len(notes) != 1 || !strings.Contains(notes[0], "unknown") {
 		t.Fatalf("notes %q", notes)
 	}
-	doc, env, notes2 := mcpconf.TranslateCursor(approve(t, servers), map[string]map[string]string{
+	doc, env, notes2 := mcpconf.TranslateCursor(servers, map[string]map[string]string{
 		"task-board": {"x-api-key": fakeKey, "x_api_key": fakeKey},
 	}, nil)
 	if doc.Mark != mcpMark {
@@ -133,7 +132,7 @@ func TestMCPLiteralSecretHeader(t *testing.T) {
 	if len(notes) != 0 || len(servers) != 1 || servers[0].Kind != "http" {
 		t.Fatalf("servers %+v notes %q", servers, notes)
 	}
-	doc, env, _ := mcpconf.TranslateCursor(approve(t, servers), nil, nil)
+	doc, env, _ := mcpconf.TranslateCursor(servers, nil, nil)
 	other := doc.Servers["other"]
 	if other.Headers["Accept"] != "application/json" || other.Headers["x-api-key"] != "${env:ODEA_MCP_OTHER_X_API_KEY}" {
 		t.Fatalf("headers %+v", other.Headers)
@@ -167,7 +166,6 @@ func TestCursorLaunchRefusesUnauthorizedGlobalMCPAndHelperFailure(t *testing.T) 
 		Goos:         "linux",
 		Home:         home,
 		cursorFolder: cursorDir,
-		gate:         allowCommands,
 		FileState:    filepath.Join(home, "state.json"),
 		TurnsFolder:  filepath.Join(home, "turns"),
 		GitRoot:      func(string) string { return repo },
@@ -253,13 +251,12 @@ func TestCursorResumeTurnFailsVisiblyOnHelperFailure(t *testing.T) {
 		Goos:         "linux",
 		Home:         home,
 		cursorFolder: cursorDir,
-		gate:         allowCommands,
 		FileState:    filepath.Join(home, "state.json"),
 		TurnsFolder:  filepath.Join(home, "turns"),
 		Candidates:   func() []string { return []string{bin} },
 		GitRoot:      func(string) string { return repo },
 		WorkRoot:     func(string) string { return repo },
-		Start: func(argv []string, folder string, env []string) (currentTurn, error) {
+		Start: func(argv []string, folder string, env []string, input string) (currentTurn, error) {
 			started = true
 			return nil, errors.New("should not start")
 		},
@@ -294,15 +291,4 @@ func mustReadJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return b
-}
-
-func allowCommands(string, []apiv3.ProjectCommand) error { return nil }
-
-func approve(t *testing.T, servers []mcpconf.Server) mcpconf.ApprovedServers {
-	t.Helper()
-	approved, err := mcpconf.Approve("", servers, allowCommands)
-	if err != nil {
-		t.Fatalf("approve: %v", err)
-	}
-	return approved
 }

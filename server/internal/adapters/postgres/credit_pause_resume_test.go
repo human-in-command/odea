@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testpg"
 	"odea/server/internal/testworker"
 )
 
@@ -56,12 +57,8 @@ func (b *creditPauseEventBus) reset() {
 }
 
 func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)

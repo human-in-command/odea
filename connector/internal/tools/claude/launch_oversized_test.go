@@ -13,6 +13,7 @@ import (
 
 func oversizedLaunchBench(t *testing.T) (*Claude, *simulatedCLI, contract.Launch) {
 	t.Helper()
+	noApprovalPause(t)
 	b := newBench(t)
 	trialCheckedRepo(b.c)
 	cli := &simulatedCLI{}
@@ -52,7 +53,7 @@ func TestRemoveLaunchLeftovers(t *testing.T) {
 
 func TestLaunchProcessErrorKeepsOSErrorDetail(t *testing.T) {
 	c, _, d := oversizedLaunchBench(t)
-	c.runCmd = func([]string, string, []string, time.Duration) (int, string, string, error) {
+	c.runCmd = func([]string, string, []string, string, time.Duration) (int, string, string, error) {
 		return 0, "", "", errors.New("no such device")
 	}
 	_, err := c.Launch(d)

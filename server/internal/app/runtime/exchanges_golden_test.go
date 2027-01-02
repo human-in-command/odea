@@ -65,8 +65,12 @@ type openRequests struct {
 	requests []domain.PermissionRequest
 }
 
-func (r *openRequests) ListOpenPermissionRequestsForSession(context.Context, int64) ([]domain.PermissionRequest, error) {
-	return r.requests, nil
+func (r *openRequests) ListOpenPermissionRequestsBatch(_ context.Context, sessionIDs []int64) (map[int64][]domain.PermissionRequest, error) {
+	out := make(map[int64][]domain.PermissionRequest, len(sessionIDs))
+	for _, sid := range sessionIDs {
+		out[sid] = r.requests
+	}
+	return out, nil
 }
 
 func TestPermissionAuditDetailsGolden(t *testing.T) {
@@ -91,7 +95,7 @@ func TestPermissionAuditDetailsGolden(t *testing.T) {
 	}
 	svc.stores.PermissionLifecycle = &openRequests{requests: []domain.PermissionRequest{pr}}
 	since := now
-	if _, err := svc.closeAnsweredPermissionRequests(ctx, sessionID, &since, now); err != nil {
+	if _, err := svc.closeAnsweredPermissionRequests(ctx, []domain.PermissionRequest{pr}, &since, now); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{`{"decision":"allow","input_sha256":"abc","input_sha256_seen":"def","refusal":"expired","request_id":"req-1","session_id":601,"tool":"Bash"}`, `{"by":"server","request_id":"req-1","state":"expired"}`, `{"decision":"deny","input_sha256":"abc","input_sha256_seen":"abc","reason":"","request_id":"req-1","session_id":601,"state":"denied","tool":"Bash"}`, `{"by":"connector","reason":"withdrawn","request_id":"req-1","state":"cancelled"}`, `{"by":"odea","reason":"expired","request_id":"req-1","state":"expired"}`, `{"by":"activity","request_id":"req-1","state":"answered_elsewhere"}`}

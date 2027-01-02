@@ -50,6 +50,18 @@ func PublishUserEvent(ctx context.Context, bus ports.EventBus, clock ports.Clock
 	}
 }
 
+func PublishThreadEvent(ctx context.Context, bus ports.EventBus, clock ports.Clock, threadID int64, live domain.LiveEvent) {
+	if bus == nil || threadID <= 0 {
+		return
+	}
+	event, err := ports.NewEvent(live, "", clock.Now().UTC())
+	if err != nil {
+		return
+	}
+	event.Channel = fmt.Sprintf("thread_%d", threadID)
+	_ = bus.Publish(ctx, event.Channel, event)
+}
+
 func SessionPresences(ctx context.Context, store ports.PresenceStore, sessionIDs []int64) map[int64]ports.SessionPresence {
 	if store == nil || len(sessionIDs) == 0 {
 		return nil

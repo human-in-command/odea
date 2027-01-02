@@ -43,6 +43,7 @@ func New(
 		WarmHibernate:      repo,
 		ThreadFreshness:    repo,
 		AgentlessThreads:   repo,
+		ThreadEndings:      repo,
 		SessionExpiry:      repo,
 		HandoffSweep:       repo,
 		HandoffActionSweep: repo,

@@ -41,6 +41,7 @@ type Lease interface {
 
 type PresenceStore interface {
 	UpsertPresence(ctx context.Context, p SessionPresence, ttl time.Duration) error
+	UpsertPresencesBatch(ctx context.Context, presences []SessionPresence, ttl time.Duration) error
 	GetPresence(ctx context.Context, sessionID int64) (*SessionPresence, error)
 	GetPresences(ctx context.Context, sessionIDs []int64) (map[int64]SessionPresence, error)
 	DeletePresence(ctx context.Context, sessionID int64) error

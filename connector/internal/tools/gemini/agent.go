@@ -109,7 +109,7 @@ type Agent struct {
 	transcripts       map[string]*transcriptCursor
 	number            int
 	vmu               sync.Mutex
-	version           versionCache
+	version           machine.VersionCache
 	hmu               sync.Mutex
 	hooksCheck        hooksCheckCache
 	cxmu              sync.Mutex
@@ -132,7 +132,6 @@ type Agent struct {
 	allowedGlobals []string
 	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
-	gate      mcpconf.CommandGate
 }
 
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
@@ -252,7 +251,7 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	}
 	inst := &contract.Installation{Tool: Tool, Binary: b}
 	a.vmu.Lock()
-	v := a.version.read(b, func() string { return versionOf(b) })
+	v := a.version.Read(b, func() string { return versionOf(b) })
 	a.vmu.Unlock()
 	if v != "" {
 		inst.Version, inst.SourceVersion = v, "agy --version"

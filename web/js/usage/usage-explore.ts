@@ -12,10 +12,12 @@ export type SessionDetailCacheEntry = import('./usage-explore-sessions.ts').Sess
 import { t as tr } from '../i18n/i18n.ts';
 import { appendAll, clear, errorBox, h } from '../core/core.ts';
 import { isAbortError } from '../core/core-pure.ts';
+import { formatDayMonth } from '../core/formats-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { bindDialog } from '../core/dialog.ts';
 import { measureRenderedInteraction } from '../core/telemetry.ts';
 import {
+  countedSince,
   hasSessionDetail,
   buildExploreApiUrl,
   buildExploreMinutesUrl,
@@ -201,6 +203,7 @@ function renderExploreSessions(st: ExploreState) {
   const total = Array.isArray(st.data.sessions) ? st.data.sessions.length : 0;
   appendAll(clear(st.sessionsSlot), [renderSessionsPanel({
     sessions: st.data.sessions,
+    omitted: st.data.sessions_omitted,
     metric: st.filter.metric,
     expandedIds: st.expandedIds,
     detailsById: st.detailsById,
@@ -229,8 +232,10 @@ function renderExploreBody(st: ExploreState) {
   const computedCompare = recomputeCompareForMetric(st.data.compare, st.filter.metric);
   const slots = assignCompareColorSlots(computedCompare && computedCompare.rows);
   const unread = isUnfiltered24hFilter(st.filter) ? null : unreadSentence(st.data.unread);
+  const counted = countedSince(st.filter.window, st.data.since, st.data.measured_since);
   appendAll(clear(st.gridSlot), [
     unread ? h('div', { class: 'error-line', role: 'status', text: unread }) : null,
+    counted ? h('p', { class: 'ue-since', text: tr('usage_explore.counted_since', { date: formatDayMonth(counted) }) }) : null,
     h('div', { class: 'ue-explore-grid' },
       renderRhythmPanel({
         rhythm: st.data.rhythm,

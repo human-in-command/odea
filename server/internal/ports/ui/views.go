@@ -88,6 +88,9 @@ type UIUnseenHandoff struct {
 	Reason                string
 	ActionID              int64
 	AbandonCause          string
+	Machine               string
+	MachineID             *int64
+	TriedTools            []string
 	RequestedAt           time.Time
 	AbandonedAt           *time.Time
 	DoneAt                *time.Time
@@ -121,6 +124,7 @@ type UIForYouData struct {
 	PendingEnrollments []domain.Enrollment
 	ProjectAlerts      []UIProjectAlert
 	UnseenHandoffs     []UIUnseenHandoff
+	LaunchRefusals     []domain.LaunchRefusal
 	Drifts             []UIProjectDrift
 	// Nil once an agent has replied to the user.
 	Guide                   *domain.NewcomerGuide

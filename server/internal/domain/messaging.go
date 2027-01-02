@@ -142,6 +142,7 @@ type Thread struct {
 	TeamVisibility string
 	Access         string
 	CreatorAbsent  bool
+	ReservedTo     int64
 }
 
 // Participant-restricted threads stay scoped to their participants.
@@ -244,6 +245,8 @@ type ThreadDetail struct {
 	CreatedByHandle  string
 	ClosedByHandle   string
 	SessionRedirects []SessionRedirect
+	OpeningHint      string
+	Reminders        []ConductReminder
 }
 
 type ThreadFilter struct {

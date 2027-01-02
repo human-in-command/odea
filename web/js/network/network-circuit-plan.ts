@@ -1,6 +1,6 @@
 import { graph } from './network-graph.ts';
 import { g5Model } from './network-g5-window-pure.ts';
-import { circuitPlanKey, peekCircuitPlan, provideCircuitPlan, wantsWholePlan } from './network-g5-layout-pure.ts';
+import { circuitPlanKey, hasStandingSeat, peekCircuitPlan, provideCircuitPlan, wantsWholePlan } from './network-g5-layout-pure.ts';
 import { planWorker } from './network-circuit-worker.ts';
 import { answerApplies, cleared, nextAsked, planDecision } from './network-circuit-plan-pure.ts';
 import type { PlanSearchState, PlanStatus } from './network-circuit-plan-pure.ts';
@@ -42,6 +42,7 @@ function ensureWorker() {
 
 export function planStatus(entry: Entry, settings: Partial<Settings>, inReplay: boolean): PlanStatus {
   if (inReplay) return 'sync';
+  if (hasStandingSeat(entry, settings.seats)) return 'ready';
   const m = g5Model(entry, settings);
   if (!wantsWholePlan(m)) return 'ready';
   const key = circuitPlanKey(m);
@@ -68,6 +69,7 @@ export function planStatus(entry: Entry, settings: Partial<Settings>, inReplay: 
 // keep the held layout instead of searching on the main thread.
 export function holdLayout(entry: Entry, settings: Partial<Settings>, inReplay: boolean): Layout | null {
   if (inReplay || asked.key === null) return null;
+  if (hasStandingSeat(entry, settings.seats)) return null;
   const m = g5Model(entry, settings);
   if (!wantsWholePlan(m) || peekCircuitPlan(circuitPlanKey(m))) return null;
   return (graph as unknown as { g5?: Layout }).g5 ?? null;

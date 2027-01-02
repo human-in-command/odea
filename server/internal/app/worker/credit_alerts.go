@@ -412,14 +412,7 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 	if successorName == "" {
 		successorName = targetInst.Tool
 	}
-	acceptedReasoning := ""
-	if r := strings.TrimSpace(c.sess.Reasoning); r != "" && domain.ToolAcceptsReasoning(targetInst.Tool, r) {
-		acceptedReasoning = r
-	}
-	// The effort the target model serves its level with wins over the old one.
-	if target.Effort != "" {
-		acceptedReasoning = target.Effort
-	}
+	acceptedReasoning := switchReasoning(c.sess.Reasoning, targetInst.Tool, target)
 	note := s.buildRescueHandoffInstruction(ctx, c.sess, c.cause, targetInst.Tool, target.ID, acceptedReasoning, now)
 	cause := string(c.cause)
 	params := apiv3.SpawnParameters{
@@ -427,6 +420,7 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 		PredecessorID:        &c.sess.SessionID,
 		PredecessorSessionID: &c.sess.SessionID,
 		Tool:                 targetInst.Tool,
+		ToolVersionMajor:     strings.TrimSpace(targetInst.VersionMajor),
 		Model:                &target.ID,
 		Instruction:          &note,
 		Role:                 &c.sess.Role,
@@ -440,7 +434,8 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 	}
 	if folder := strings.TrimSpace(c.sess.CWD); folder != "" {
 		params.Folder = &folder
-	} else if repoName := domain.SessionRepoName("", c.sess.Repo); repoName != "" {
+	}
+	if repoName := domain.SessionRepoName("", c.sess.Repo); repoName != "" {
 		params.Repository = &repoName
 	}
 	if level := creditSwitchLevel(c); level != "" {

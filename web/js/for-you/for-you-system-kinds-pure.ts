@@ -10,6 +10,8 @@ import type { SecretApproval } from './for-you-secret-approval-pure.ts';
 import { sessionEndCanAnswer, sessionEndStatusKey } from './for-you-session-end-pure.ts';
 import type { SessionEnd } from './for-you-session-end-pure.ts';
 import { formatShortDayTime } from '../core/formats-pure.ts';
+import { requestLines, requestTitle } from './for-you-structure-request-pure.ts';
+import type { StructureRequestCard } from './for-you-structure-request-pure.ts';
 import { gatewayProposalView, pendingInviteView, unapprovedRepositoryView } from './for-you-sections-pure.ts';
 
 export type SharedContext = {
@@ -21,6 +23,8 @@ export type SharedContext = {
 };
 export type Payload = import('./for-you-sections-pure.ts').Payload;
 
+export const SYSTEM_REASON_MAX = 4000;
+
 export type Choice = {
   id: string;
   label: string;
@@ -28,7 +32,7 @@ export type Choice = {
   path: string;
   body: Record<string, unknown>;
   toast?: string;
-  reason?: {field: string, placeholder: string};
+  reason?: {field: string, placeholder: string, required?: boolean, always?: boolean};
   stays?: boolean;
   result?: 'gateway';
 };
@@ -56,6 +60,8 @@ export type SystemView = {
   choices: Choice[];
   seen: {path: string, body: Record<string, unknown>, label?: string}|null;
   link: {href: string, label: string}|null;
+  close?: {path: string};
+  partial?: boolean;
   aid: string|number|null;
   stamp: string|null;
 };
@@ -171,6 +177,24 @@ function sessionEndView(card: SessionEnd, names: Names): SystemView {
 }
 
 export const sessionEndViews = (cards: SessionEnd[], names: Names) => cards.map((card) => sessionEndView(card, names));
+
+function structureRequestView(card: StructureRequestCard): SystemView {
+  const path = `/api/v3/ui/structure-requests/${card.id}`;
+  const reason = { field: 'reason', placeholder: tp('structures.req_reason'), always: true };
+  const { author } = card;
+  return makeView('structure', card.id, card, {
+    urgent: true, yields: true, asks: true, at: card.created_at,
+    who: card.structure_name, project: author ? author.role || `${author.agent}#${author.session_code}` : 'Odea',
+    screen: { href: '/structures', label: tp('structures.req_see') }, title: requestTitle(card), lines: requestLines(card),
+    close: { path: `${path}/close` }, partial: !card.plans, stamp: `${currentAppLanguage()}:${JSON.stringify(card)}`,
+    choices: [
+      { id: 'accept', label: tp('structures.req_yes'), path: `${path}/accept`, body: {}, reason },
+      { id: 'refuse', label: tp('structures.req_no'), path: `${path}/refuse`, body: {}, reason },
+    ],
+  });
+}
+
+export const structureRequestViews = (cards: StructureRequestCard[]) => cards.map(structureRequestView);
 
 export function inviteView(inv: any): SystemView {
   const v = pendingInviteView(inv);

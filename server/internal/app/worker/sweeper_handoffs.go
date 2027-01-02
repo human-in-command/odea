@@ -16,6 +16,28 @@ import (
 	"odea/shared/apiv3"
 )
 
+func (s *Service) RunHandoffEndsTick(ctx context.Context) (int, error) {
+	if s.stores.HandoffSweep == nil {
+		return 0, nil
+	}
+	var (
+		effects       int
+		machineEvents []pendingMachineEvent
+	)
+	now := s.clock.Now().UTC()
+	acquired, err := s.withTickLock(ctx, "handoff_ends", lockKeyHandoffEnds, func(lockCtx context.Context) error {
+		finished, events, sweepErr := s.finishPendingHandoffEnds(lockCtx, now)
+		effects = finished
+		machineEvents = events
+		return sweepErr
+	})
+	if err != nil || !acquired {
+		return 0, err
+	}
+	s.publishMachineEvents(ctx, machineEvents, now)
+	return effects, nil
+}
+
 func (s *Service) SweepHandoffs(ctx context.Context, now time.Time) (int, error) {
 	n, _, err := s.sweepHandoffs(ctx, now)
 	return n, err
@@ -84,15 +106,18 @@ func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Tim
 }
 
 func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (reason string, cause domain.HandoffAbandonCause, silent, skip, rescued bool) {
-	if h.State == domain.HandoffStateNote && h.SessionEnded {
-		// The session is already closed: silently cancel the pending
-		// handoff_note handoff without notifying the operator that it
-		// "remains in place".
-		return "Session ended before depositing its handoff note.", domain.HandoffAbandonSessionEnded, true, false, false
-	}
 	if h.State == domain.HandoffStateNote && h.NoteDeposited {
-		// Pre-compaction deposit queued for owner pace already has its note (#2412).
+		if h.SessionEnded && !domain.HandoffSurvivesSessionEnd(h.SessionEndReason) {
+			return "Session ended before launching its successor.", domain.HandoffAbandonSessionEnded, true, false, false
+		}
+		// A deposited note waiting for owner pace or seat levels stays alive,
+		// including after an involuntary stop of the outgoing session (#1860, #2412).
 		return "", "", false, false, false
+	}
+	if h.State == domain.HandoffStateNote && h.SessionEnded {
+		// The session is already closed without a note: silently cancel without
+		// notifying the operator that it "remains in place".
+		return "Session ended before depositing its handoff note.", domain.HandoffAbandonSessionEnded, true, false, false
 	}
 	if h.DueAt != nil && !h.DueAt.After(now) {
 		if h.State == domain.HandoffStateNote {
@@ -106,6 +131,11 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 		return "Successor session declaration deadline expired.", domain.HandoffAbandonSuccessorNotDeclared, false, false, false
 	}
 	if h.State == domain.HandoffStateLaunch && (h.ActionState == domain.ActionStateFailed || h.ActionState == domain.ActionStateRejected || h.ActionState == domain.ActionStateCancelled) {
+		if h.ActionState == domain.ActionStateRejected {
+			if handled, acted := s.tryRetryRejectedHandoff(ctx, h); handled {
+				return "", "", false, true, acted
+			}
+		}
 		return launchActionAbandonReason(h), domain.LaunchAbandonCause(h.ActionState), false, false, false
 	}
 	if domain.LaunchCompletedWithoutSession(h.ActionState, h.ActionResult) {
@@ -150,6 +180,38 @@ func launchActionDetail(result []byte) string {
 		return text
 	}
 	return ""
+}
+
+func launchActionReasonCode(result []byte) string {
+	var ar struct {
+		ReasonCode string `json:"reason_code"`
+	}
+	if err := json.Unmarshal(result, &ar); err != nil {
+		return ""
+	}
+	return string(apiv3.NormalizeLaunchReasonCode(ar.ReasonCode))
+}
+
+func (s *Service) tryRetryRejectedHandoff(ctx context.Context, h workerports.ActiveHandoff) (handled, acted bool) {
+	if s.handoffLaunchRetrier == nil || h.ActionID == nil || *h.ActionID <= 0 {
+		return false, false
+	}
+	ok, err := s.handoffLaunchRetrier.RetryRejectedHandoffLaunch(
+		ctx, h.ID, *h.ActionID, launchActionReasonCode(h.ActionResult), launchActionAbandonReason(h),
+	)
+	if err != nil {
+		s.logger.Warn("rejected handoff launch fallback failed",
+			slog.Int64("handoff_id", h.ID),
+			slog.Int64("action_id", *h.ActionID),
+			slog.String("error", err.Error()),
+		)
+		// Never destroy a sleeping hibernation handoff on a transient error (Axiom 7).
+		if h.TriggerKind == domain.HandoffTriggerHibernate || errors.Is(err, domain.ErrUnavailable) {
+			return true, false
+		}
+		return false, false
+	}
+	return ok, ok
 }
 
 func boundLaunchDetail(s string) string {
@@ -222,8 +284,7 @@ func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (
 }
 
 func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.PendingHandoffEnd, now time.Time) (bool, domain.Action, error) {
-	force := pe.ImmediateEnd || now.Sub(pe.WaitEndsAt) >= s.cfg.HandoffGentleEndMaxWait
-	if !pe.SessionEnded && !force {
+	if domain.HandoffPendingEndNeedsWait(pe.SessionEnded, pe.LaunchedByAgora, pe.ImmediateEnd, true, pe.WaitEndsAt, s.cfg.HandoffGentleEndMaxWait, now) {
 		wait, err := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, pe.SessionID)
 		if err != nil && s.logger != nil {
 			s.logger.Warn("handoff gentle end: presence read failed, skipping pass",
@@ -317,6 +378,9 @@ func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.Act
 	rescued, rErr := s.handoffRescuer.RescueExpiredHandoff(ctx, h.ID)
 	if rErr == nil {
 		return true, rescued
+	}
+	if errors.Is(rErr, domain.ErrOutsideLevels) {
+		return true, false
 	}
 	if errors.Is(rErr, domain.ErrUnavailable) && h.DueAt != nil && domain.KeepsUnreadHandoff(*h.DueAt, now) {
 		// Bound is age since DueAt (not failure duration): >1h outage abandons on 1 read failure.
@@ -430,22 +494,24 @@ func (s *Service) publishThreadEvents(ctx context.Context, events []pendingThrea
 		if err != nil || len(busEvent.Payload) > apiv3.EventPayloadMaxBytes {
 			continue
 		}
-		for _, ch := range s.threadEventChannels(ctx, ev.ThreadID) {
+		for _, ch := range s.threadEventChannels(ctx, ev.ThreadID, !ev.SkipMachines) {
 			busEvent.Channel = ch
 			_ = s.bus.Publish(ctx, ch, busEvent)
 		}
 	}
 }
 
-func (s *Service) threadEventChannels(ctx context.Context, threadID int64) []string {
+func (s *Service) threadEventChannels(ctx context.Context, threadID int64, includeMachines bool) []string {
 	channels := []string{fmt.Sprintf("thread_%d", threadID)}
 	aud, err := s.stores.ThreadOutputs.GetThreadAudience(ctx, threadID)
 	if err != nil {
 		return channels
 	}
-	for _, mid := range aud.MachineIDs {
-		if mid > 0 {
-			channels = append(channels, fmt.Sprintf("machine_%d", mid))
+	if includeMachines {
+		for _, mid := range aud.MachineIDs {
+			if mid > 0 {
+				channels = append(channels, fmt.Sprintf("machine_%d", mid))
+			}
 		}
 	}
 	for _, uid := range aud.UserIDs {

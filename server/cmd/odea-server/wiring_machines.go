@@ -33,7 +33,7 @@ func newMachinesService(logger *slog.Logger, txManager ports.TxManager, repo *po
 		RepoProposals:     repo,
 		AdminDetails:      repo,
 		ToolUpdates:       repo,
-		ProjectCommands:   repo,
+		ActiveMajors:      repo,
 		Tx:                txManager,
 		Logger:            logger,
 	})

@@ -46,6 +46,11 @@ func TestForYouBadge(t *testing.T) {
 			want: 1,
 		},
 		{
+			name: "requests about structures counted",
+			in:   ForYouBadgeCounts{StructureRequests: 2},
+			want: 2,
+		},
+		{
 			name: "session ends counted once they wait for the owner or stalled",
 			in: ForYouBadgeCounts{
 				SessionEnds: 2,
@@ -58,6 +63,13 @@ func TestForYouBadge(t *testing.T) {
 				SecretApprovals: 3,
 			},
 			want: 3,
+		},
+		{
+			name: "agreements that wait for the owner counted",
+			in: ForYouBadgeCounts{
+				Agreements: 2,
+			},
+			want: 2,
 		},
 		{
 			name: "only auto departing question",

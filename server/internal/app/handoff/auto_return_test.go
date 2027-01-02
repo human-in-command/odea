@@ -23,6 +23,10 @@ func (e *returnGuardEphemeral) UpsertPresence(context.Context, ports.SessionPres
 	return nil
 }
 
+func (e *returnGuardEphemeral) UpsertPresencesBatch(context.Context, []ports.SessionPresence, time.Duration) error {
+	return nil
+}
+
 func (e *returnGuardEphemeral) GetPresences(context.Context, []int64) (map[int64]ports.SessionPresence, error) {
 	return nil, nil
 }

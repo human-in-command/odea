@@ -16,6 +16,7 @@ import (
 
 type handoffParameters struct {
 	ApprovedBy        int64                   `json:"approved_by,omitempty"`
+	AskedReasoning    string                  `json:"asked_reasoning,omitempty"`
 	Choice            string                  `json:"choice,omitempty"`
 	Confirm           bool                    `json:"confirm,omitempty"`
 	CreditSwitch      bool                    `json:"credit_switch,omitempty"`
@@ -36,6 +37,8 @@ type handoffParameters struct {
 	Tool              string                  `json:"tool"`
 	ToolAccountID     int64                   `json:"tool_account_id,omitempty"`
 	ToolChanged       bool                    `json:"tool_changed"`
+	ToolNamed         bool                    `json:"tool_named,omitempty"`
+	TriedTools        []string                `json:"tried_tools,omitempty"`
 }
 
 // readHandoffParameters reads stored parameters field by field: a field of

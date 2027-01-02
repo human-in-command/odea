@@ -37,6 +37,7 @@ type Stores struct {
 	ThreadZDR           ports.ThreadZDRRepository
 	Relief              launchports.ReliefRepository
 	Seats               launchports.SeatRepository
+	LaunchRefusals      launchports.LaunchRefusalRecorder
 	KeyCredit           *shared.KeyCredit
 }
 
@@ -59,6 +60,7 @@ type Service struct {
 	incidents *incidentsapp.Service
 	logger    *slog.Logger
 	handoffs  handoffSide
+	gestures  shared.GestureRule
 
 	deferred deferredList
 }

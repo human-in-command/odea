@@ -186,7 +186,7 @@ func TestBlockKeepsItsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	text, err := readText(g, g.Command("write"), nil, rWrite.Args)
-	if err == nil || text != nil || !strings.Contains(err.Error(), "odea write 88 --text-file "+p) {
+	if err == nil || text != nil || (!strings.Contains(err.Error(), "odea write 88 --text-file "+p) && !strings.Contains(err.Error(), "odea write 88 --text-file '"+p+"'")) {
 		t.Errorf("write --file without text: text %v, err %v", text, err)
 	}
 	if files := rWrite.Args.List("file"); len(files) != 1 || files[0].String() != p {

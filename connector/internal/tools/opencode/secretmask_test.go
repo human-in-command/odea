@@ -183,12 +183,12 @@ type testSessionEntry struct {
 func finishFixture(t *testing.T, sent string, listing []testSessionEntry) (helperOptions, *int, string) {
 	t.Helper()
 	dir := t.TempDir()
-	o := helperOptions{serverFile: dir + "/t.server", out: dir + "/t.out", quiet: time.Nanosecond}
+	o := helperOptions{serverFile: filepath.Join(dir, "t.server"), out: filepath.Join(dir, "t.out"), quiet: time.Nanosecond}
 	if err := os.WriteFile(o.out, []byte(stepLine), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if sent != "" {
-		if err := os.WriteFile(dir+"/t.sent."+sent, []byte("1"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "t.sent."+sent), []byte("1"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -254,7 +254,7 @@ func TestFinishNeverTreatsTruncationAsNotSeen(t *testing.T) {
 	if strings.Contains(string(b), `odea_entered_done`) || *calls != 3 {
 		t.Fatalf("calls %d (200, 800, 3200 once): %s", *calls, b)
 	}
-	if _, err := fetchSince(o.hc, "http://127.0.0.1:1", "pw", "ses", "msg_00001"); !errors.Is(err, errTruncated) {
+	if _, err := fetchSince(o.hc, driverByMajor("1"), "http://127.0.0.1:1", "pw", "ses", "msg_00001"); !errors.Is(err, errTruncated) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -262,10 +262,10 @@ func TestFinishNeverTreatsTruncationAsNotSeen(t *testing.T) {
 func TestFetchSinceStopsAtTheFloor(t *testing.T) {
 	t.Parallel()
 	o, calls, _ := finishFixture(t, "", longSession(450))
-	if msgs, err := fetchSince(o.hc, "http://127.0.0.1:1", "pw", "ses", "msg_00250"); err != nil || len(msgs) != 200 || *calls != 1 {
+	if msgs, err := fetchSince(o.hc, driverByMajor("1"), "http://127.0.0.1:1", "pw", "ses", "msg_00250"); err != nil || len(msgs) != 200 || *calls != 1 {
 		t.Fatalf("%d %v calls %d", len(msgs), err, *calls)
 	}
-	if msgs, err := fetchSince(o.hc, "http://127.0.0.1:1", "pw", "ses", "msg_00249"); err != nil || len(msgs) != 450 || *calls != 3 {
+	if msgs, err := fetchSince(o.hc, driverByMajor("1"), "http://127.0.0.1:1", "pw", "ses", "msg_00249"); err != nil || len(msgs) != 450 || *calls != 3 {
 		t.Fatalf("%d %v calls %d", len(msgs), err, *calls)
 	}
 }
@@ -274,14 +274,14 @@ func TestFirstSentTakesTheSmallestWellNamed(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	for _, n := range []string{"t.sent.msg_0005", "t.sending.msg_0003", "t.sent.msg_0009", "t.sent.", "t.sent.junk"} {
-		if err := os.WriteFile(dir+"/"+n, []byte("1"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("1"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := firstSent(dir + "/t.server"); got != "msg_0003" {
+	if got := firstSent(filepath.Join(dir, "t.server")); got != "msg_0003" {
 		t.Fatal(got)
 	}
-	if firstSent(t.TempDir()+"/t.server") != "" {
+	if firstSent(filepath.Join(t.TempDir(), "t.server")) != "" {
 		t.Fatal("no trace: no floor")
 	}
 }

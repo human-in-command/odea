@@ -61,6 +61,15 @@ func (e *autoQueueEphemeral) UpsertPresence(_ context.Context, p ports.SessionPr
 	return nil
 }
 
+func (e *autoQueueEphemeral) UpsertPresencesBatch(ctx context.Context, presences []ports.SessionPresence, ttl time.Duration) error {
+	for _, p := range presences {
+		if err := e.UpsertPresence(ctx, p, ttl); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (e *autoQueueEphemeral) GetPresence(_ context.Context, sessionID int64) (*ports.SessionPresence, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -100,6 +109,7 @@ type autoQueueTestRepo struct {
 	queue    []domain.AutoHandoffQueueEntry
 	nextSeq  int64
 	launched []int64
+	replaced map[int64]bool
 }
 
 func (r *autoQueueTestRepo) GetUserAutoSuccessorConfig(_ context.Context, userID int64) (domain.UserAutoSuccessorConfig, error) {
@@ -198,6 +208,7 @@ func (r *autoQueueTestRepo) GetSessionAutoHandoffGuard(_ context.Context, sessio
 		SessionEnded:    sess.EndedAt != nil,
 		LaunchedByAgora: true,
 		OwnerUserID:     sess.OwnerUserID,
+		Replaced:        r.replaced[sessionID],
 	}
 	if h, ok := r.handoffs[sessionID]; ok {
 		if h.State == domain.HandoffStateNote || h.State == domain.HandoffStateLaunch {
@@ -248,12 +259,20 @@ func (r *autoQueueTestRepo) EnqueueAutoHandoff(_ context.Context, sessionID, own
 	return true, nil
 }
 
-func (r *autoQueueTestRepo) DequeueAutoHandoff(_ context.Context, sessionID int64) error {
+func (r *autoQueueTestRepo) KeepHandoffNote(context.Context, int64, string, time.Time) (domain.Handoff, error) {
+	return domain.Handoff{}, domain.ErrNotFound
+}
+
+func (r *autoQueueTestRepo) DequeueAutoHandoffsBatch(_ context.Context, sessionIDs []int64) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	drop := make(map[int64]bool, len(sessionIDs))
+	for _, id := range sessionIDs {
+		drop[id] = true
+	}
 	filtered := r.queue[:0]
 	for _, e := range r.queue {
-		if e.SessionID != sessionID {
+		if !drop[e.SessionID] {
 			filtered = append(filtered, e)
 		}
 	}

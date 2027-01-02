@@ -44,6 +44,9 @@ func (s *stubMultiAccountTool) CatalogModelsForAccount(spec contract.AccountCata
 	return s.catalogs[spec.Provider]
 }
 func (s *stubMultiAccountTool) LaunchCondition(*contract.Installation) string { return "" }
+func (s *stubMultiAccountTool) PermissionEffect(string) apiv3.PermissionEffect {
+	return apiv3.PermissionFollowed
+}
 func (s *stubMultiAccountTool) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	s.lastLaunch = l
 	return &contract.LaunchedSession{Job: "job-1", Name: l.Name, Via: "stub", SessionKey: "job-1"}, nil

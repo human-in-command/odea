@@ -11,16 +11,13 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestTypedJSONBLookupsMigration000117(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000117_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000117_")); err != nil {
-		t.Fatalf("migrate pre-000117: %v", err)
-	}
 
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 	one := func(query string, args ...any) int64 {

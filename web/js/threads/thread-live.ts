@@ -1,5 +1,5 @@
 
-import { $, $$, api, HUMAN_TYPE } from '../core/core.ts';
+import { api, HUMAN_TYPE } from '../core/core.ts';
 import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.ts';
 import { POLL_DELAY_MS } from '../core/core-pure.ts';
 import { readActivity } from '../activity/activity.ts';
@@ -7,6 +7,7 @@ import { pendingLineIds } from '../decks/decks-pure.ts';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.ts';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rebuildEventEl, rememberMessagePageRefs, renderMermaid } from '../messages/messages.ts';
+import { tailMaxMessageId } from '../messages/messages-stream.ts';
 import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.ts';
 import { questionIdsToReread } from '../messages/question-answers-pure.ts';
 import { QUESTION_LEFT, redrawHeld } from '../messages/question-hold.ts';
@@ -50,10 +51,15 @@ function readRoutes(f: TrackedThread, routes: Set<string>): Promise<[MessagePage
 
 function applyMessages(f: TrackedThread, page: MessagePage, goAtBottom: (stream: TrackedThread['stream']) => void, signalFresh: (fresh: TrackedThread['fresh'], count: number) => void, mark: number): Message[]|null {
   if (!page.items || !page.items.length) return null;
-  const empty = $(':scope > .empty', f.box);
-  const alreadyShownIds = new Set(
-    $$('.msg[data-mid]', f.box).map((el) => Number(el.dataset.mid)).filter(Number.isFinite)
-  );
+  const empty = f.box.firstElementChild?.classList?.contains('empty') ? f.box.firstElementChild : null;
+  const tailMax = tailMaxMessageId(f.box);
+  const alreadyShownIds = new Set<number>();
+  for (const item of page.items) {
+    if (!item || typeof item.id !== 'number') continue;
+    if (item.id <= tailMax && f.box.querySelector(`.msg[data-mid="${item.id}"]`)) {
+      alreadyShownIds.add(item.id);
+    }
+  }
   const { toAdd, toUpdate, after: afterNew } = classifyPollMessages({
     pageItems: page.items,
     after: f.after,
@@ -198,7 +204,8 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       }),
     );
     if (catchUp) {
-      for (const id of pendingLineIds([...msgsById.values()].filter((m) => m.thread_id === f.id), Date.now())) {
+      const deckMsgs = ([...msgsById.values()].filter((m) => m.thread_id === f.id) as unknown) as import('../decks/decks-merge-pure.ts').ThreadMessage[];
+      for (const id of pendingLineIds(deckMsgs, Date.now())) {
         idsToReread.add(id);
       }
     }

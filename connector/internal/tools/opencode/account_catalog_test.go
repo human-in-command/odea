@@ -22,7 +22,8 @@ func TestFreeAndPaidAccountsOfOneProviderKeepTheirOwnCatalog(t *testing.T) {
 	agent.Candidates = func() []string { return []string{bin} }
 	agent.readModels = func(string, string) (string, error) {
 		calls++
-		return "openrouter/vendor/paid\nopenrouter/vendor/open:free\n", nil
+		return "openrouter/vendor/paid\n{\n  \"cost\": {\"input\": 1, \"output\": 2},\n  \"limit\": {\"context\": 128000},\n  \"capabilities\": {\"toolcall\": true}\n}\n" +
+			"openrouter/vendor/open:free\n{\n  \"cost\": {\"input\": 0, \"output\": 0},\n  \"limit\": {\"context\": 128000},\n  \"capabilities\": {\"toolcall\": true}\n}\n", nil
 	}
 	ids := func(payer apiv3.AllowancePayer) []string {
 		var out []string

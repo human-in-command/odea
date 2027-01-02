@@ -41,6 +41,9 @@ func TestStructureClosedLists(t *testing.T) {
 	checkPlanList(t, "effects", AllStructureEffects())
 	checkPlanList(t, "objects", AllStructureObjects())
 	checkPlanList(t, "changes", AllStructureChangeKinds())
+	checkPlanList(t, "crew changes", AllCrewChangeGestures())
+	checkPlanList(t, "change states", AllStructureChangeStates())
+	checkPlanList(t, "plan problems", AllPlanProblemCodes())
 	checkPlanList(t, "ready sessions", AllStructureReadySessions())
 	checkPlanList(t, "replay gaps", AllStructureReplayGapCauses())
 	if len(AllSeatConstraints()) != 10 || len(AllPlanThreadConstraints()) != 6 {

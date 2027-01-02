@@ -11,6 +11,20 @@ import (
 
 func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.Installation) (domain.Installation, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	if len(inst.InstalledMajors) > 0 {
+		selected, err := resolveExistingSelectedMajor(ctx, q, inst.MachineID, inst.Tool)
+		if err != nil {
+			return domain.Installation{}, err
+		}
+		if active, _, ok := domain.ResolveActiveInstallationMajor(selected, inst.InstalledMajors); ok {
+			inst.Version = active.Version
+			inst.VersionMajor = active.Major
+			inst.CompatStatus = active.CompatStatus
+			inst.TestedMinVersion = active.TestedMinVersion
+			inst.TestedMaxVersion = active.TestedMaxVersion
+			inst.UntestedMajor = active.UntestedMajor
+		}
+	}
 	compat := strings.TrimSpace(inst.CompatStatus)
 	if compat == "" {
 		compat = domain.CompatStatusUnknown
@@ -88,6 +102,12 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 	}
 	out.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 	out.MachineName = inst.MachineName
+	out.VersionMajor = strings.TrimSpace(inst.VersionMajor)
+	out.UntestedMajor = inst.UntestedMajor
+	if err := syncInstallationMajors(ctx, q, out.ID, inst); err != nil {
+		return domain.Installation{}, err
+	}
+	out.InstalledMajors = domain.SortInstalledToolMajors(declaredMajorsToStore(inst))
 	return out, nil
 }
 
@@ -98,7 +118,8 @@ func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, mach
 		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
 		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status,
 		       i.available_version, i.available_checked_at,
-		       i.version_major, i.untested_major, c.confirmed_by, c.confirmed_at
+		       i.version_major, i.untested_major, c.confirmed_by, c.confirmed_at,
+		       i.selected_major, i.selected_major_by, i.selected_major_at
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
 		`+installationMajorJoinSQL+`
@@ -123,6 +144,9 @@ func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, mach
 	if err := r.hydrateInstallationAccounts(ctx, out); err != nil {
 		return nil, err
 	}
+	if err := r.hydrateInstallationMajors(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -133,7 +157,8 @@ func (r *OrchestrationRepo) ListInstallationsByOwner(ctx context.Context, ownerU
 		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
 		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status,
 		       i.available_version, i.available_checked_at,
-		       i.version_major, i.untested_major, c.confirmed_by, c.confirmed_at
+		       i.version_major, i.untested_major, c.confirmed_by, c.confirmed_at,
+		       i.selected_major, i.selected_major_by, i.selected_major_at
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
 		`+installationMajorJoinSQL+`
@@ -152,7 +177,30 @@ func (r *OrchestrationRepo) ListInstallationsByOwner(ctx context.Context, ownerU
 	if err := r.hydrateInstallationAccounts(ctx, shared); err != nil {
 		return nil, err
 	}
+	if err := r.hydrateInstallationMajors(ctx, shared); err != nil {
+		return nil, err
+	}
 	return shared, nil
+}
+
+func (r *OrchestrationRepo) hydrateInstallationMajors(ctx context.Context, insts []domain.Installation) error {
+	if len(insts) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(insts))
+	for _, inst := range insts {
+		ids = append(ids, inst.ID)
+	}
+	byInst, err := listInstallationMajorsByIDs(ctx, QuerierFromContext(ctx, r.pool), ids)
+	if err != nil {
+		return err
+	}
+	for i := range insts {
+		if majors := byInst[insts[i].ID]; len(majors) > 0 {
+			insts[i].InstalledMajors = majors
+		}
+	}
+	return nil
 }
 
 func (r *OrchestrationRepo) hydrateInstallationAccounts(ctx context.Context, insts []domain.Installation) error {
@@ -324,14 +372,21 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 		consentKind  *string
 		consentState *string
 		available    *string
+		major        *string
+		confirmedBy  *string
+		selected     *string
+		selectedBy   *string
 	)
 	err := q.QueryRow(ctx, `
 		SELECT i.id, i.machine_id, m.name, i.tool, i.version, `+installationPrimaryAccountIDSQL+`,
 		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
 		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status,
-		       i.available_version, i.available_checked_at
+		       i.available_version, i.available_checked_at,
+		       i.version_major, i.untested_major, c.confirmed_by, c.confirmed_at,
+		       i.selected_major, i.selected_major_by, i.selected_major_at
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
+		`+installationMajorJoinSQL+`
 		WHERE i.machine_id = $1 AND lower(i.tool) = lower($2)
 		LIMIT 1
 	`, machineID, tool).Scan(
@@ -339,6 +394,8 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 		&out.Capabilities, &consentKind, &consentState, &out.ParallelAccounts,
 		&out.MeasuredAt, &testedMin, &testedMax, &out.CompatStatus,
 		&available, &out.AvailableCheckedAt,
+		&major, &out.UntestedMajor, &confirmedBy, &out.MajorConfirmedAt,
+		&selected, &selectedBy, &out.SelectedMajorAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -358,9 +415,24 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 	if testedMax != nil {
 		out.TestedMaxVersion = *testedMax
 	}
+	if major != nil {
+		out.VersionMajor = *major
+	}
+	if confirmedBy != nil {
+		out.MajorConfirmedBy = *confirmedBy
+	}
+	if selected != nil {
+		out.SelectedMajor = *selected
+	}
+	if selectedBy != nil {
+		out.SelectedMajorBy = *selectedBy
+	}
 	out.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 	if accs, iaErr := r.ListInstallationAccountsByInstallationIDs(ctx, []int64{out.ID}); iaErr == nil && len(accs[out.ID]) > 0 {
 		out.Accounts = accs[out.ID]
+	}
+	if majors, mErr := listInstallationMajorsByIDs(ctx, q, []int64{out.ID}); mErr == nil && len(majors[out.ID]) > 0 {
+		out.InstalledMajors = majors[out.ID]
 	}
 	return out, nil
 }
@@ -378,6 +450,8 @@ func scanInstallations(rows pgx.Rows) ([]domain.Installation, error) {
 			available    *string
 			major        *string
 			confirmedBy  *string
+			selected     *string
+			selectedBy   *string
 		)
 		if err := rows.Scan(
 			&inst.ID, &inst.MachineID, &inst.MachineName, &inst.Tool, &ver, &inst.ToolAccountID,
@@ -385,6 +459,7 @@ func scanInstallations(rows pgx.Rows) ([]domain.Installation, error) {
 			&inst.MeasuredAt, &testedMin, &testedMax, &inst.CompatStatus,
 			&available, &inst.AvailableCheckedAt,
 			&major, &inst.UntestedMajor, &confirmedBy, &inst.MajorConfirmedAt,
+			&selected, &selectedBy, &inst.SelectedMajorAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan installation: %w", err)
 		}
@@ -405,6 +480,12 @@ func scanInstallations(rows pgx.Rows) ([]domain.Installation, error) {
 		}
 		if confirmedBy != nil {
 			inst.MajorConfirmedBy = *confirmedBy
+		}
+		if selected != nil {
+			inst.SelectedMajor = *selected
+		}
+		if selectedBy != nil {
+			inst.SelectedMajorBy = *selectedBy
 		}
 		inst.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 		out = append(out, inst)

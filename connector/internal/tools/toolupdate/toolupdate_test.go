@@ -2,6 +2,7 @@ package toolupdate
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,8 +14,9 @@ func fakeHost(resolved, npm string, readOnly ...string) Host {
 		GOOS:    "linux",
 		Resolve: func(string) (string, error) { return resolved, nil },
 		Writable: func(dir string) bool {
+			slash := filepath.ToSlash(dir)
 			for _, r := range readOnly {
-				if dir == r {
+				if slash == filepath.ToSlash(r) {
 					return false
 				}
 			}

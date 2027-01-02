@@ -232,6 +232,10 @@ type MachineInstallation struct {
 	UntestedMajor      bool                        `json:"untested_major,omitempty"`
 	MajorConfirmedBy   *string                     `json:"major_confirmed_by,omitempty"`
 	MajorConfirmedAt   *string                     `json:"major_confirmed_at,omitempty"`
+	InstalledMajors    []InstalledToolMajor        `json:"installed_majors,omitempty"`
+	SelectedMajor      *string                     `json:"selected_major,omitempty"`
+	SelectedMajorBy    *string                     `json:"selected_major_by,omitempty"`
+	SelectedMajorAt    *string                     `json:"selected_major_at,omitempty"`
 	Family             string                      `json:"family"`
 	Level              int                         `json:"level"`
 	Deprecated         bool                        `json:"deprecated"`
@@ -312,9 +316,10 @@ type MachineOverview struct {
 	Owner               *string                    `json:"owner,omitempty"`
 	LaunchesElsewhere   *bool                      `json:"launches_elsewhere,omitempty"`
 	Unread              []UnreadPart               `json:"unread,omitempty"`
-	// Scopes: the systemd scopes no living session owns, on the caller's own
-	// machines only.
+	// Scopes (unowned systemd scopes) and Linger (user systemd linger) are
+	// served on the caller's own machines only.
 	Scopes *MachineScopes `json:"scopes,omitempty"`
+	Linger LingerState    `json:"linger,omitempty"`
 	Load   *MachineLoad   `json:"load,omitempty"`
 
 	PendingProjectCommands int `json:"pending_project_commands,omitempty"`

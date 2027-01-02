@@ -28,6 +28,7 @@ import (
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	appshared "odea/server/internal/app/shared"
+	structuresapp "odea/server/internal/app/structures"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	uiapp "odea/server/internal/app/ui"
 	workerapp "odea/server/internal/app/worker"
@@ -197,6 +198,9 @@ type repositories struct {
 	conduct        *postgres.ConductRepo
 	decisions      *postgres.MemoryDecisionsRepo
 	memorySearch   *postgres.MemorySearchRepo
+	structures     *postgres.StructureRepo
+	crews          *postgres.CrewRepo
+	observations   *postgres.StructureObservationRepo
 	keyCredit      *appshared.KeyCredit
 }
 
@@ -219,6 +223,9 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		conduct:        postgres.NewConductRepo(pool),
 		decisions:      postgres.NewMemoryDecisionsRepo(pool, secretKeys),
 		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
+		structures:     postgres.NewStructureRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		crews:          postgres.NewCrewRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		observations:   postgres.NewStructureObservationRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 	}
 }
 
@@ -235,6 +242,8 @@ type services struct {
 	runtime      *runtimeapp.Service
 	projects     *projectsapp.Service
 	ui           *uiapp.Service
+	agreements   *structuresapp.AgreementDesk
+	gestures     appshared.GestureRule
 }
 
 type ephemeralStore interface {
@@ -262,7 +271,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	)
 	enrollSvc := newEnrollmentService(clk, repos.txMgr, repos.auth, repos.machine)
 	machineSvc := newMachinesService(logger, repos.txMgr, repos.machine)
-	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.sessionSecrets, repos.orchestration, st.ephemeral)
+	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.sessionSecrets, repos.orchestration, repos.observations, st.ephemeral)
 	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
 	contentSvc := newContentService(clk, repos, st)
@@ -283,6 +292,16 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
+	sessionSvc.SetLaunchOrigins(repos.crews)
+	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
+	gestures.SetCrewThreads(repos.crews)
+	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
+		Agreements: repos.crews, Waits: repos.crews, Relays: repos.crews, Works: repos.observations, Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Callers: repos.crews,
+		Names: repos.messaging,
+	}, clk, logger)
+	agreements.SetGestures(messagingSvc, launchSvc, messagingSvc)
+	gestures.SetAgreementDesk(agreements)
+	observeGestures(gestures, messagingSvc, contentSvc, launchSvc, handoffSvc, sessionSvc)
 	return services{
 		auth:         authSvc,
 		enrollment:   enrollSvc,
@@ -294,8 +313,10 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		toolAccounts: toolAccountsSvc,
 		handoffs:     handoffSvc,
 		runtime:      runtimeSvc,
-		projects:     newProjectsService(repos.txMgr, repos.projects, clk),
+		projects:     newProjectsService(repos.txMgr, repos.projects, repos.observations, clk),
 		ui:           uiSvc,
+		agreements:   agreements,
+		gestures:     gestures,
 	}
 }
 
@@ -348,6 +369,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		WarmHibernate:      repos.worker,
 		ThreadFreshness:    repos.worker,
 		AgentlessThreads:   repos.worker,
+		ThreadEndings:      repos.worker,
 		SessionExpiry:      repos.worker,
 		HandoffSweep:       repos.worker,
 		HandoffActionSweep: repos.worker,
@@ -360,8 +382,10 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		RequestFollowups:   repos.worker,
 		QuestionExpiries:   repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
+	workerSvc.SetGestureObserver(svcs.gestures)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.handoffs, svcs.launches, svcs.toolAccounts)
 	workerSvc.SetExpiredHandoffRescuer(svcs.handoffs)
+	workerSvc.SetHandoffLaunchRetrier(svcs.handoffs)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.handoffs)
 	workerSvc.SetAutoHandoffQueueDrainer(svcs.handoffs)
 	workerSvc.SetSubscriptionRequestExpirer(svcs.toolAccounts)
@@ -473,6 +497,16 @@ func newHTTPDependencies(
 	build buildInfo,
 ) httpapi.Dependencies {
 	var autoAnswerNotBefore time.Time
+	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
+	structures.SetLocation(cfg.Location)
+	structures.SetSessionStopper(svcs.launches)
+	structures.SetCrewPauses(repos.crews, cfg.Location)
+	worker.svc.SetCrewChangeRunner(structures)
+	follower := structuresapp.NewSeatFollower(repos.crews, repos.observations, svcs.agreements, st.eventBus, clk)
+	follower.SetSleeperWaker(repos.crews, svcs.handoffs)
+	follower.SetReinforcer(repos.crews, repos.crews, repos.crews, svcs.launches, svcs.launches)
+	follower.SetCrewPause(repos.txMgr, repos.crews, svcs.toolAccounts, cfg.Location)
+	worker.svc.SetSeatWaitFollower(follower)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}
@@ -502,6 +536,8 @@ func newHTTPDependencies(
 		Incidents:         worker.incidents,
 		Memory:            memory,
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
+		Structures:        structures,
+		Agreements:        svcs.agreements,
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
 		UpdateStatus:      worker.updates.Status,
@@ -513,10 +549,24 @@ func newHTTPDependencies(
 		PasskeyRPID:       cfg.PasskeyRPID,
 		PasskeyOrigin:     cfg.PublicURL,
 		PublicURL:         cfg.PublicURL,
+		SecretKeyState:    domain.ContentKeyStateOf(cfg.SecretKeyHex),
+		TimezoneExplicit:  cfg.TimezoneExplicit,
 		StaticDir:         cfg.StaticDir,
 		BinariesDir:       cfg.BinariesDir,
 		ThumbnailCacheDir: cfg.ThumbnailCacheDir,
 
 		AutoAnswerNotBefore: autoAnswerNotBefore,
 	}
+}
+
+func newStructuresService(clk ports.Clock, repos repositories, threads *messagingapp.Service, bus ports.EventBus) *structuresapp.Service {
+	return structuresapp.NewService(repos.txMgr, structuresapp.Stores{
+		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
+		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
+		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, ThreadLinks: repos.crews, CrewDocuments: repos.crews,
+		PlanWakeups: repos.crews,
+		Agreements:  repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
+		Waiting: repos.crews, ReadyWaits: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews, Occupants: repos.crews, Releases: repos.crews,
+		Figures: repos.crews,
+	}, bus, clk)
 }

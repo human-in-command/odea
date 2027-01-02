@@ -9,6 +9,30 @@ export function rebuildState(): RebuildState {
   return { sig: undefined, nodesSig: undefined, pendingPeriod: false };
 }
 
+export function rebuildFingerprint({
+  sig,
+  nodesSig,
+  nodesOnly,
+}: {
+  sig: readonly string[];
+  nodesSig: string;
+  nodesOnly: boolean;
+}): string {
+  return nodesOnly ? nodesSig : [...sig].sort().join('|');
+}
+
+export function countAddedNodes(
+  knownIds: ReadonlySet<string> | null | undefined,
+  nodeIds: readonly string[],
+): number {
+  if (!knownIds) return nodeIds.length;
+  let added = 0;
+  for (const id of nodeIds) {
+    if (!knownIds.has(id)) added += 1;
+  }
+  return added;
+}
+
 export function decide(state: RebuildState, { signature: fingerprint, nodesSig, glissement: swipe, framed, periodChanged }: { signature: unknown, nodesSig: unknown, glissement: boolean, framed: boolean, periodChanged: boolean }) {
   const period = !!(state.pendingPeriod || periodChanged);
   if (fingerprint !== state.sig && !swipe) {

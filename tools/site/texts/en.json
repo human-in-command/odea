@@ -197,11 +197,11 @@
       "diagram": "How it connects"
     },
     "alts": {
-      "live": "The Machines screen showing connected Linux and Windows hosts (macOS tried on test machines only), detected CLI tools, approved projects, global MCP audit and active sessions",
+      "live": "The Machines screen showing connected Linux and Windows hosts, detected CLI tools, approved projects, global MCP audit and active sessions",
       "diagram": "One Odea in the centre with three people and their devices wired to it"
     },
     "captions": {
-      "live": "Connected Linux and Windows hosts (macOS tried on test machines only) with detected CLI tools, approved projects, global MCP audit and active sessions.",
+      "live": "Connected Linux and Windows hosts with detected CLI tools, approved projects, global MCP audit and active sessions.",
       "diagram": "Install Odea once. Each teammate connects their own machines and runs their own official CLI tools, meeting in the same shared threads."
     }
   },

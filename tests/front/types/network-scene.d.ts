@@ -374,6 +374,8 @@ export interface ThreadViz {
   opF?: number;
   rTarget?: number;
   tirets?: number;
+  look?: string;
+  labelEl?: SceneTagElement | null;
 }
 
 export type SceneG5Layout = ReturnType<typeof layoutG5>;

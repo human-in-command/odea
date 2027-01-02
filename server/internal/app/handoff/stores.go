@@ -1,6 +1,8 @@
 package handoff
 
-import handoffports "odea/server/internal/ports/handoff"
+import (
+	handoffports "odea/server/internal/ports/handoff"
+)
 
 type Stores struct {
 	HandoffInventory   handoffports.HandoffInventoryRepository
@@ -12,7 +14,12 @@ type Stores struct {
 	HandoffReminders   handoffports.HandoffReminderRepository
 	AutoHandoffQueue   handoffports.AutoHandoffQueueRepository
 	AutoHandoffNotices handoffports.AutoHandoffNoticeRepository
+	HandoffWaitCauses  handoffports.HandoffWaitCauseRepository
 	WarmHibernate      handoffports.WarmHibernateHandoffRepository
+	WakeWaits          handoffports.HibernatedWakeWaitRepository
+	LaunchFallback     handoffports.HandoffLaunchFallbackRepository
+	LaunchRefusals     handoffports.LaunchRefusalRepository
+	Sleeping           handoffports.SleepingParticipationRepository
 	Launches           handoffports.LaunchRepository
 	Actions            handoffports.ActionRepository
 	Installations      handoffports.InstallationRepository

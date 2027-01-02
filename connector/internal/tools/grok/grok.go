@@ -5,7 +5,6 @@ package grok
 import (
 	"crypto/rand"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -99,25 +98,6 @@ func newSessionUUID() string {
 	b[8] = (b[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
 		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
-}
-
-type versionCache struct {
-	binary  string
-	modTime time.Time
-	readOne time.Time
-	version string
-}
-
-func (v *versionCache) read(binary string, read func() string) string {
-	st, err := os.Stat(binary)
-	if err != nil {
-		return ""
-	}
-	if v.binary == binary && v.modTime.Equal(st.ModTime()) && time.Since(v.readOne) < time.Hour {
-		return v.version
-	}
-	v.binary, v.modTime, v.readOne, v.version = binary, st.ModTime(), time.Now(), read()
-	return v.version
 }
 
 // Extracts the version from `grok --version` output (e.g. "grok 0.2.93", "grok-build v0.2.93",

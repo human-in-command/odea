@@ -11,6 +11,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
 // The working root stays the worktree, never moved up to the main repository (one rule for every tool).
@@ -38,6 +39,10 @@ func (a *Agent) confEnv() map[string]string {
 
 func (a *Agent) confArgs() []string {
 	return slices.Clone(a.conf.OrEmpty().Args)
+}
+
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
 }
 
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
@@ -81,7 +86,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	initialMCP, err := a.prepareACPMCP(root)
 	if err != nil {
-		return nil, contract.ProjectMCPFailure(root, err)
+		return nil, contract.NewRefusal("project MCP in %s: %v", root, err)
 	}
 	c, d, err := a.declareLaunch(declare, job, root, l)
 	if err != nil {

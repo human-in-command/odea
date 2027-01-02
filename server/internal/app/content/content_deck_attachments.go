@@ -111,6 +111,9 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 	if err != nil {
 		return AttachDeckResult{}, err
 	}
+	if err := s.checkDeckReachable(txCtx, actor, deckID); err != nil {
+		return AttachDeckResult{}, err
+	}
 	inOriginScope, err := s.actorInThreadPolicyScope(txCtx, actor, info.OriginThread)
 	if err != nil {
 		return AttachDeckResult{}, err

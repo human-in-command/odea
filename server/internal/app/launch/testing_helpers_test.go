@@ -247,6 +247,23 @@ func (r *lot1aOrchRepo) HibernatedHandoffExists(_ context.Context, sessionID int
 	return ok && h.State == domain.HandoffStateHibernated, nil
 }
 
+func (r *lot1aOrchRepo) DepositedHandoffExists(_ context.Context, sessionID int64) (bool, error) {
+	h, ok := r.handoffs[sessionID]
+	return ok && h.State == domain.HandoffStateNote && h.DepositedAt != nil, nil
+}
+
+func (r *lot1aOrchRepo) AbandonDepositedHandoff(_ context.Context, sessionID int64, _ domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
+	handoff, ok := r.handoffs[sessionID]
+	if !ok || handoff.State != domain.HandoffStateNote || handoff.DepositedAt == nil {
+		return false, nil
+	}
+	handoff.State = domain.HandoffStateAbandoned
+	handoff.Reason = reason
+	handoff.AbandonedAt = &now
+	r.handoffs[sessionID] = handoff
+	return true, nil
+}
+
 func (r *lot1aOrchRepo) AbandonHibernatedHandoff(_ context.Context, sessionID int64, _ domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	h, ok := r.handoffs[sessionID]
 	if !ok || h.State != domain.HandoffStateHibernated {
@@ -303,6 +320,10 @@ func (r *lot1aOrchRepo) ListInstallationAccountsByInstallationIDs(context.Contex
 
 func (r *lot1aOrchRepo) ListOpenSessionsForArbitration(context.Context, int64) ([]domain.ArbitrationSession, error) {
 	return nil, nil
+}
+
+func (r *lot1aOrchRepo) CountOpenSessionsByAccount(context.Context, int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
 }
 
 func (r *lot1aOrchRepo) FindAliveChainLaunch(_ context.Context, _ domain.RequesterKind, _, _ *int64, _ int64, _ string, _ time.Time) (domain.Action, bool, error) {

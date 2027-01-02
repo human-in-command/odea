@@ -1,6 +1,7 @@
 package toolaccounts
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"strings"
@@ -12,6 +13,7 @@ import (
 // arbitrationBoard holds all that decides which model serves a level at one
 // moment: a launch picks from it, and the levels panel shows it.
 type arbitrationBoard struct {
+	levels       domain.SeatLevels
 	now          time.Time
 	toolAccounts []domain.ToolAccount
 	// choices are the owner's per-level model choices (#838); overrides the
@@ -36,6 +38,9 @@ func (s *Service) loadArbitrationBoard(ctx context.Context, ownerUserID int64, i
 // pick returns the model that serves a level, and why: "best_quota",
 // "fallback" (a model of another level) or "saturated_best_quota".
 func (b *arbitrationBoard) pick(rank int) (*domain.ArbitrationChoice, string) {
+	if b.levels.IsBounded() {
+		return b.pickWithin(rank)
+	}
 	choice := b.arb.Choose(b.models, b.accounts, rank, nil)
 	saturated := func(m domain.AvailableModel) bool {
 		return b.arb.IsSaturatedModel(m, b.accounts)
@@ -53,6 +58,28 @@ func (b *arbitrationBoard) pick(rank int) (*domain.ArbitrationChoice, string) {
 		choice.Saturated = true
 		choice.SaturatedReason = domain.LevelUnavailableReason(b.candidates(rank, nil))
 		return choice, "saturated_best_quota"
+	}
+	return nil, "best_quota"
+}
+
+func (b *arbitrationBoard) pickWithin(rank int) (*domain.ArbitrationChoice, string) {
+	var full *domain.ArbitrationChoice
+	for _, allowed := range b.levels.RanksNear(rank) {
+		choice := b.arb.Choose(b.models, b.accounts, allowed, nil)
+		switch {
+		case choice == nil:
+		case b.arb.IsSaturatedModel(choice.Model, b.accounts):
+			full = cmp.Or(full, choice)
+		case allowed == rank:
+			return choice, "best_quota"
+		default:
+			choice.Unavailable = domain.LevelUnavailableReason(b.candidates(rank, nil))
+			return choice, "fallback"
+		}
+	}
+	if full != nil {
+		full.Saturated, full.SaturatedReason = true, domain.LevelUnavailableReason(b.candidates(rank, nil))
+		return full, "saturated_best_quota"
 	}
 	return nil, "best_quota"
 }
@@ -130,6 +157,15 @@ func (s *Service) ArbitrateForRank(ctx context.Context, ownerUserID int64, rank 
 	selected, reason := board.pick(rank)
 	s.recordArbitration(ctx, ownerUserID, rank, selected, reason, project.ClientZDR, kind)
 	return selected, nil
+}
+
+func (s *Service) HasCreditBlockedModel(ctx context.Context, ownerUserID int64, installations []domain.Installation, project domain.ProjectMarks) (bool, error) {
+	board, err := s.loadArbitrationBoard(ctx, ownerUserID, installations, false)
+	if err != nil {
+		return false, err
+	}
+	board = board.forProject(installations, project)
+	return board.arb.HasCreditBlockedModel(board.models, board.accounts), nil
 }
 
 // ArbitrateForTool picks the model of a tool that was named without one: among the models of

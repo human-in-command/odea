@@ -14,6 +14,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 const expectedLineagesBeforeMigration = `
@@ -154,13 +155,10 @@ func countLineages(t *testing.T, ctx context.Context, pool *pgxpool.Pool) int {
 }
 
 func TestSessionLineagesMigration000154(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000154_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000154_")); err != nil {
-		t.Fatalf("migrate pre-000154: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 
 	first := seed.session(seed.claude, "", nil)
@@ -200,7 +198,7 @@ func TestSessionLineagesMigration000154(t *testing.T) {
 	if err := pool.QueryRow(ctx, expectedLineagesBeforeMigration).Scan(&expected); err != nil {
 		t.Fatalf("count expected lineages: %v", err)
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000154_")); err != nil {
 		t.Fatalf("migrate 000154: %v", err)
 	}
 	chains := [][]int64{

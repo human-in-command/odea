@@ -3,7 +3,7 @@
 > Odea is a self-hosted, provider-agnostic workspace where human teams (engineering, design, editorial, operations or research) and official AI agents collaborate in shared threads, across code repositories and plain local folders. Agents work together in threads of their own; only a real decision reaches the human, as a short card or a block-by-block review deck. It scales from a solo workstation to a multi-tenant organization: each member connects their own machines and accounts with no credential sharing. It drives nine native CLI harnesses (Claude Code, Codex CLI, Gemini CLI, Cursor Agent, OpenCode, Grok Build, ZCode / GLM, Pi, Mistral Vibe) and local models (Ollama, vLLM, llama.cpp, or any OpenAI-compatible endpoint), with per-project Zero Data Retention (ZDR) isolation and server-enforced guardrails instead of prompt or skill bloat.
 
 - Odea is an orchestrator, not an AI agent: it sits above yours and gets them working together. No tokens to buy from us (your agents still spend their own provider tokens), no skill pack bloating your prompts.
-- Free software under the GNU AGPL-3.0. You run it yourself: a Go server with PostgreSQL 17 and MinIO via Docker Compose, a zero-bundler web interface (PWA), and a zero-CGO Go connector for Linux and Windows workstations (macOS tried on test machines only).
+- Free software under the GNU AGPL-3.0. You run it yourself: a Go server with PostgreSQL 17 and MinIO via Docker Compose, a zero-bundler web interface (PWA), and a zero-CGO Go connector for Linux and Windows workstations (macOS tested on CI runners so far; early Mac feedback welcome).
 - Part of Human in Command, with Visum.
 
 ## Links

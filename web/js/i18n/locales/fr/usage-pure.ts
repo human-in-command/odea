@@ -10,6 +10,7 @@ export const TEXTS: Record<string, string> = {
   'unread.history': 'début de l’historique',
   'unread.other': 'une partie de la réponse',
   'unread.projects': 'projets',
+  'unread.structure_requests': 'demandes sur les structures',
   'unread.awaiting': 'demandes qui vous attendent',
   'unread.wakeups': 'réveils',
   'unread.thread_sheet': 'fiche du fil',
@@ -289,4 +290,5 @@ export const TEXTS: Record<string, string> = {
   'usage.quota_detail_horizon_range': 'entre {from} et {to}',
   'usage.quota_detail_reserve': 'Réserve restante',
   'usage_top.cents': '{n} ¢',
+  'unread.structure_crews': 'structures',
 };

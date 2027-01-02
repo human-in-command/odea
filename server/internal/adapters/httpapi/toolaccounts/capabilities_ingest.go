@@ -146,6 +146,7 @@ type machineDeclarationCaps struct {
 	Present                json.RawMessage            `json:"present,omitempty"`
 	Roots                  []json.RawMessage          `json:"roots,omitempty"`
 	Scopes                 *apiv3.MachineScopes       `json:"scopes,omitempty"`
+	Linger                 apiv3.LingerState          `json:"linger,omitempty"`
 }
 
 func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[string]json.RawMessage) {
@@ -188,6 +189,21 @@ func withAcceptedAccess(caps map[string]json.RawMessage, accepted *[]apiv3.Accep
 		out = make(map[string]json.RawMessage, 1)
 	}
 	if err := marshalCapField(out, "accepted_access", apiv3.NormalizeAcceptedAccess(*accepted)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func withPermissionEffect(caps map[string]json.RawMessage, effect apiv3.PermissionEffect) (map[string]json.RawMessage, error) {
+	kept := effect.Unfollowed()
+	if kept == "" {
+		return caps, nil
+	}
+	out := maps.Clone(caps)
+	if out == nil {
+		out = make(map[string]json.RawMessage, 1)
+	}
+	if err := marshalCapField(out, "permission_effect", kept); err != nil {
 		return nil, err
 	}
 	return out, nil

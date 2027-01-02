@@ -48,6 +48,9 @@ type LaunchSessionInput struct {
 	// confirming one never confirms the other.
 	ConfirmRunning         bool
 	ConfirmUntestedVersion bool
+	GuardPausedRole        bool
+	Replaces               string
+	ConfirmPausedRole      bool
 	AvailabilityID         *int64
 	ToolAccountID          *int64
 	DocIDs                 []int64
@@ -61,6 +64,7 @@ type LaunchSessionInput struct {
 	// OutputSchema activates ephemeral task worker mode when non-empty (agents only).
 	OutputSchema json.RawMessage
 	Seat         string
+	CrewID       int64
 }
 
 type LaunchSessionResult struct {
@@ -208,12 +212,14 @@ func (s *Service) ConsumeMaxLevelApproval(ctx context.Context, actor domain.Acto
 }
 
 type launchFinalized struct {
-	sel           launchSelection
-	levelFallback *domain.LevelFallback
-	approvedBy    int64
-	warning       string
-	resolvedRepo  string
-	resolvedCWD   string
-	level         domain.CognitiveLevel
-	confirmMajor  *domain.Installation
+	sel            launchSelection
+	levelFallback  *domain.LevelFallback
+	approvedBy     int64
+	warning        string
+	resolvedRepo   string
+	resolvedCWD    string
+	level          domain.CognitiveLevel
+	finalModelRank int
+	unknownModel   string
+	confirmMajor   *domain.Installation
 }

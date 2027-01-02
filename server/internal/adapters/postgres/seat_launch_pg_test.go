@@ -9,6 +9,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
@@ -32,7 +33,7 @@ func (bench *structureBench) launchInto(launcher int64, seat domain.SeatKey) (in
 	bench.t.Helper()
 	action := bench.launch(launcher)
 	hold, err := bench.launches().ReserveLaunchedSeat(bench.ctx, domain.SeatLaunch{
-		ActionID: action, LauncherSessionID: launcher, Seat: seat, Level: domain.CognitiveLevelStandard,
+		ActionID: action, LauncherSessionID: launcher, Seat: seat,
 	}, bench.now)
 	if err != nil {
 		bench.t.Fatalf("launch into %q: %v", seat, err)
@@ -91,11 +92,9 @@ func TestLaunchIntoASeatThatCannotTakeItIsRefusedPG(t *testing.T) {
 		launch domain.SeatLaunch
 		want   error
 	}{
-		"a seat out of the plan":    {domain.SeatLaunch{LauncherSessionID: lead, Seat: "nowhere", Level: domain.CognitiveLevelStandard}, domain.ErrSeatNotPlanned},
-		"a level above the highest": {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk", Level: domain.CognitiveLevelMax}, nil},
-		"a level not known":         {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk"}, nil},
-		"the seat below":            {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk", Level: domain.CognitiveLevelStandard}, nil},
-		"outside the structure":     {domain.SeatLaunch{LauncherSessionID: outsider, Seat: "nowhere"}, nil},
+		"a seat out of the plan": {domain.SeatLaunch{LauncherSessionID: lead, Seat: "nowhere"}, domain.ErrSeatNotPlanned},
+		"the seat below":         {domain.SeatLaunch{LauncherSessionID: lead, Seat: "desk"}, nil},
+		"outside the structure":  {domain.SeatLaunch{LauncherSessionID: outsider, Seat: "nowhere"}, nil},
 	} {
 		if err := bench.launches().CheckLaunchedSeat(ctx, tc.launch); !errors.Is(err, tc.want) {
 			t.Errorf("%s, checked: %v, want %v", name, err, tc.want)
@@ -118,20 +117,18 @@ func TestLevelOfALaunchIntoASeatPG(t *testing.T) {
 		t.Fatalf("seat the lead: %v", err)
 	}
 	for name, tc := range map[string]struct {
-		seat  domain.SeatKey
-		level domain.CognitiveLevel
-		want  domain.LaunchedSeat
+		seat domain.SeatKey
+		want domain.LaunchedSeat
 	}{
-		"above the highest":             {"desk", domain.CognitiveLevelMax, domain.LaunchedSeat{SeatHold: domain.SeatHold{Seat: "desk"}}},
-		"not known":                     {"desk", "", domain.LaunchedSeat{SeatHold: domain.SeatHold{CountsFor: "lead"}, LevelUnknown: true}},
-		"not known, without a seat":     {"", "", domain.LaunchedSeat{SeatHold: domain.SeatHold{CountsFor: "lead"}}},
-		"above the highest, a neighbor": {"lead", domain.CognitiveLevelMax, domain.LaunchedSeat{SeatHold: domain.SeatHold{Seat: "lead"}}},
+		"the seat below": {"desk", domain.LaunchedSeat{SeatHold: domain.SeatHold{Seat: "desk"}}},
+		"without a seat": {"", domain.LaunchedSeat{SeatHold: domain.SeatHold{CountsFor: "lead"}}},
+		"a neighbor":     {"lead", domain.LaunchedSeat{SeatHold: domain.SeatHold{Seat: "lead"}}},
 	} {
 		got, err := bench.launches().ReserveLaunchedSeat(ctx, domain.SeatLaunch{
-			ActionID: bench.launch(lead), LauncherSessionID: lead, Seat: tc.seat, Level: tc.level,
+			ActionID: bench.launch(lead), LauncherSessionID: lead, Seat: tc.seat,
 		}, bench.now)
-		if err != nil || got == nil || got.Seat != tc.want.Seat || got.CountsFor != tc.want.CountsFor || got.LevelUnknown != tc.want.LevelUnknown {
-			t.Errorf("a level %s: %+v, %v, want %+v", name, got, err, tc.want)
+		if err != nil || got == nil || got.Seat != tc.want.Seat || got.CountsFor != tc.want.CountsFor {
+			t.Errorf("%s: %+v, %v, want %+v", name, got, err, tc.want)
 		}
 	}
 }
@@ -255,12 +252,9 @@ func TestUnplannedSessionFollowsItsLauncherPG(t *testing.T) {
 }
 
 func TestLaunchedSeatsMigration000165(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000165_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000165_")); err != nil {
-		t.Fatalf("migrate pre-000165: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
 	pgExec(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 1, 'Support', 'Answers customers', '{}')`, structure)
@@ -268,7 +262,7 @@ func TestLaunchedSeatsMigration000165(t *testing.T) {
 	action := seed.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth) VALUES ('session_spawn', $1, 'human', 'alice', 1) RETURNING id`, seed.session(seed.claude, "", nil))
 	kept := seed.id(`INSERT INTO seat_holds (crew_id, seat_key, action_id, started_at) VALUES ($1, 'desk', $2, $3) RETURNING id`, crew, action, seed.now)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000165_")); err != nil {
 		t.Fatalf("migrate 000165: %v", err)
 	}
 	body, err := migrations.FS.ReadFile("000165_launched_seats.sql")

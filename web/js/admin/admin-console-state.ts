@@ -1,6 +1,6 @@
 import { $, clear, h, api } from '../core/core.ts';
 import { missedTick } from '../core/core-pure.ts';
-import { admT, functionalRows, healthCards, updateLine } from './admin-console-pure.ts';
+import { admT, functionalRows, healthCards, missingSettings, updateLine } from './admin-console-pure.ts';
 import type { AdmData, AdmSystem, AdmUpdate } from './admin-console-pure.ts';
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.ts';
 import { MIN_USES_FOR_RATE, buildCommandsCardModel, commandsT, sanitizeCommandUsage } from './admin-commands-pure.ts';
@@ -82,10 +82,19 @@ function mount(panel: HTMLElement) {
 
 function drawHealth(zone: HTMLElement, system: AdmSystem) {
   const cards = healthCards(system);
+  const missing = missingSettings(system);
   clear(zone).appendChild(h('div', { class: 'adm-cards' },
     cards.map((c) => h('div', { class: `adm-card${c.tone ? ' ' + c.tone : ''}` },
       h('span', { class: 'adm-card-label', text: c.label }),
       h('span', { class: 'adm-card-value', text: c.value })))));
+  if (missing.length) {
+    zone.appendChild(h('div', { class: 'adm-missing' },
+      h('div', { class: 'adm-missing-title', text: admT('adm.missing_settings_title') }),
+      h('ul', { class: 'adm-missing-list' },
+        missing.map((item) => h('li', { class: 'adm-missing-item' },
+          h('code', { class: 'adm-missing-var', text: item.envVar }),
+          h('span', { text: item.effect }))))));
+  }
 }
 
 function drawUpdate(zone: HTMLElement, update: AdmUpdate|null) {

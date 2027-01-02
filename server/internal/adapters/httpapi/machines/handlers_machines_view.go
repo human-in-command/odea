@@ -126,6 +126,7 @@ func (h *Handler) buildMachineOverviewJSON(
 	}
 	if mine {
 		out.Scopes = declaredScopes(machDecl)
+		out.Linger = declaredLinger(machDecl)
 	}
 	if !mine {
 		owner := mr.OwnerLogin
@@ -142,6 +143,13 @@ func declaredScopes(machDecl *apiv3.Capabilities) *apiv3.MachineScopes {
 		return nil
 	}
 	return machDecl.Scopes
+}
+
+func declaredLinger(machDecl *apiv3.Capabilities) apiv3.LingerState {
+	if machDecl == nil {
+		return ""
+	}
+	return domain.NormalizeLingerState(machDecl.Linger)
 }
 
 func buildMachineInstallationsAndRepos(
@@ -199,6 +207,7 @@ func buildMachineInstallationsAndRepos(
 		}
 		decidedBy, decidedAt := idx.toolDecision(machineID, inst.Tool)
 		available, availableCompat := newerAvailableVersion(inst)
+		installedMajors, selectedMajor, selectedMajorBy, selectedMajorAt := buildInstalledMajorsView(inst)
 		res.instsOut = append(res.instsOut, machineInstallationJSON{
 			ID:                 inst.ID,
 			Tool:               inst.Tool,
@@ -219,6 +228,10 @@ func buildMachineInstallationsAndRepos(
 			UntestedMajor:      inst.UntestedMajor,
 			MajorConfirmedBy:   inst.MajorConfirmedBy,
 			MajorConfirmedAt:   httpx.NullableTimeStr(inst.MajorConfirmedAt),
+			InstalledMajors:    installedMajors,
+			SelectedMajor:      selectedMajor,
+			SelectedMajorBy:    selectedMajorBy,
+			SelectedMajorAt:    selectedMajorAt,
 			AvailableVersion:   available,
 			AvailableCompat:    availableCompat,
 			Update:             toolUpdateView(inst),

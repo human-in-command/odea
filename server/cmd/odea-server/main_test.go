@@ -68,15 +68,22 @@ func TestParseConfig(t *testing.T) {
 
 	t.Run("instance time zone", func(t *testing.T) {
 		t.Parallel()
-		for raw, want := range map[string]string{"": "UTC", " Asia/Tokyo ": "Asia/Tokyo"} {
+		for raw, want := range map[string]struct {
+			zone     string
+			explicit bool
+		}{
+			"":             {zone: "UTC", explicit: false},
+			"UTC":          {zone: "UTC", explicit: true},
+			" Asia/Tokyo ": {zone: "Asia/Tokyo", explicit: true},
+		} {
 			cfg, err := parseConfig(nil, func(k string) string {
 				if k == "ODEA_TIMEZONE" {
 					return raw
 				}
 				return ""
 			})
-			if err != nil || cfg.Location.String() != want {
-				t.Errorf("ODEA_TIMEZONE=%q: got %v, %v, want %s", raw, cfg.Location, err, want)
+			if err != nil || cfg.Location.String() != want.zone || cfg.TimezoneExplicit != want.explicit {
+				t.Errorf("ODEA_TIMEZONE=%q: got (%v, explicit=%v), %v, want (%s, explicit=%v)", raw, cfg.Location, cfg.TimezoneExplicit, err, want.zone, want.explicit)
 			}
 		}
 		for _, bad := range []string{"Europe/Nowhere", "Local"} {

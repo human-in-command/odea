@@ -17,6 +17,7 @@ import (
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -47,7 +48,7 @@ type Agent struct {
 	attachments  string
 
 	vmu     sync.Mutex
-	version versionCache
+	version machine.VersionCache
 
 	readModels    func(bin string) (string, error)
 	mmu           sync.Mutex
@@ -59,7 +60,6 @@ type Agent struct {
 	allowedGlobals []string
 	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
-	gate      mcpconf.CommandGate
 }
 
 func NewAgent(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
@@ -171,7 +171,7 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	}
 	inst := &contract.Installation{Tool: AgentTool, Binary: b}
 	a.vmu.Lock()
-	v := a.version.read(b, func() string { return versionOf(b) })
+	v := a.version.Read(b, func() string { return versionOf(b) })
 	a.vmu.Unlock()
 	if v != "" {
 		inst.Version, inst.SourceVersion = v, "cursor-agent --version"
@@ -253,6 +253,10 @@ func (a *Agent) persist() { a.Persist() }
 func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) }
 func (a *Agent) confArgs() []string         { return turnspine.ConfArgs(&a.Core) }
 
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
+}
+
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -287,7 +291,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	mcpEnv, err := a.prepareMCP(root)
 	if err != nil {
-		return nil, contract.ProjectMCPFailure(root, err)
+		return nil, contract.NewRefusal("project MCP in %s: %v", root, err)
 	}
 	c, d, err := turnspine.DeclareLaunch(&a.Core, job, root, l, strings.TrimSpace(l.Model), "")
 	if err != nil {
@@ -303,7 +307,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	sup = append(sup, [2]string{"ODEA_CURSOR_JOB", job}, [2]string{turnKeyVar, job})
 	sup = append(sup, mcpEnv...)
 	a.tightenCursor()
-	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, a.turnEnv(l.Env, l.Role, sup), ""); err != nil {
+	if _, err := turnspine.LaunchTextTurn(&a.Core, c, argv, root, a.turnEnv(l.Env, l.Role, sup), cleanPrompt(prompt)); err != nil {
 		return nil, err
 	}
 	a.journal("launch %s: turn started in %s (session %d%s)", job, root, c.SpineSID(), launchChoice(turn))

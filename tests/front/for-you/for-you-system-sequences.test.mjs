@@ -3,15 +3,21 @@ import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 import { ptState } from '../../../web/js/for-you/for-you-shared.ts';
 
+let activeTimers = null;
+
 function test(name, fn) {
   return nodeTest(name, async (t) => {
     const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
     const prevFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
     const savedCallbacks = { ...ptState.callbacks };
     globalThis.addEventListener ??= () => {};
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    activeTimers = t.mock.timers;
     try {
       return await fn(t);
     } finally {
+      activeTimers = null;
+      t.mock.timers.reset();
       for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
       Object.assign(ptState.callbacks, savedCallbacks);
       if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
@@ -61,7 +67,8 @@ function environment() {
   window.dispatchEvent = () => true;
   document.body ??= env.dom.makeEl('body');
   const restore = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    activeTimers.tick(150);
+    await settle();
     env.restore();
   };
   return { dom: env.dom, restore };
@@ -132,6 +139,28 @@ test('"Seen" on an information card records it and moves on', async () => {
   } finally { await restore(); }
 });
 
+test('"Seen" on a launch refusal card posts to its seen route and keeps the secondary screen link when tied to a thread', async () => {
+  const { dom, restore } = environment();
+  try {
+    const item = {
+      id: 42, kind: 'hibernate_wake', machine: 'workstation', machine_id: 10,
+      session: { id: 5, code: 'ab12c', name: 'Analyst' }, reason: 'All tools refused.',
+      tried_tools: ['claude-code'], occurred_at: '2027-01-02T10:00:00Z',
+      thread_id: 40, thread_subject: 'Ops', project_name: 'Odea',
+      color_slot: 1, color_hex: null, spaces: [], all_spaces: false,
+    };
+    const card = await show(dom, 'launch_refusals', item);
+    const secondaryLink = card.card().querySelector('.pt-sys-seen a');
+    assert.ok(secondaryLink, 'secondary screen link is shown when thread_id is set');
+    assert.equal(secondaryLink.getAttribute('href'), '/sessions');
+    press(card.card().querySelector('.pt-sys-seen button'));
+    await settle();
+    assert.deepEqual(card.posted, [{ path: '/api/v3/ui/launch-refusals/42/seen', body: {} }]);
+    assert.ok(card.ptState.sysSettled.has('sys-launch_refusal-42'));
+    assert.equal(card.refreshed.length, 1);
+  } finally { await restore(); }
+});
+
 test('an approved gateway keeps its link and code on the card until "Done"', async () => {
   const { dom, restore } = environment();
   try {
@@ -149,5 +178,66 @@ test('an approved gateway keeps its link and code on the card until "Done"', asy
     press(done);
     await settle();
     assert.equal(card.moves.length, 1);
+  } finally { await restore(); }
+});
+
+test('a plan read late completes the card in place, its answers untouched', async () => {
+  const { dom, restore } = environment();
+  try {
+    const request = { id: 9, gesture: 'replace', structure_name: 'Support', reason: 'Opening', crews: [{ id: 1, name: 'Shop' }],
+      held_seats: [], open_threads: [], sessions_before: 1, sessions_after: 1, created_at: '2026-01-01T10:00:00Z',
+      before: { structure_id: 5, version: 1 },
+      comparison: { effect: '', ready: [], changes: [{ object: 'seat', key: 'dev', kind: 'removed' }] } };
+    const shown = await show(dom, 'structure_requests', request);
+    const card = shown.card();
+    const answer = shown.send();
+    card.dataset.height = '480';
+    assert.doesNotMatch(card.textContent, /Developer/);
+    request.plans = { before: { plan: { seats: [{ key: 'dev', name: 'Developer' }], threads: [], templates: [] }, documents: {} } };
+    shown.pane.show(shown.main, shown.zone, shown.row);
+    assert.equal(shown.card(), card);
+    assert.equal(shown.send(), answer);
+    assert.equal(card.dataset.frozen, '480');
+    assert.match(card.textContent, /Developer/);
+    assert.equal(card.dataset.partial, undefined);
+  } finally { await restore(); }
+});
+
+test('two reads with an unreadable repository keep the same card element', async () => {
+  const { dom, restore } = environment();
+  try {
+    const { attachStructurePlans } = await import('../../../web/js/for-you/for-you-structure-plans.ts');
+    const makeRequest = () => ({ id: 10, gesture: 'install', structure_name: 'Support', reason: 'Opening', crews: [],
+      held_seats: [], open_threads: [], sessions_before: 0, sessions_after: 1, created_at: '2026-01-01T10:00:00Z',
+      setup: { name: 'Shop', repository_id: 99, mode: 'block' }, after: { structure_id: 6, version: 1 },
+      comparison: { effect: '', ready: [], changes: [] } });
+    const first = makeRequest();
+    const shown = await show(dom, 'structure_requests', first);
+    globalThis.fetch = async (path) => {
+      const body = String(path).includes('/projects')
+        ? { items: [] }
+        : { structure: { name: 'Support', purpose: '', plan: { seats: [], threads: [], templates: [] } }, documents: {} };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    const card = shown.card();
+    assert.doesNotMatch(card.textContent, /could not be read|pas pu être lu/);
+    attachStructurePlans([first], () => shown.pane.show(shown.main, shown.zone, shown.row));
+    await settle();
+    assert.equal(shown.card(), card);
+    assert.match(card.textContent, /could not be read|pas pu être lu/);
+    const details = card.querySelector('.pt-sys-details');
+    details.open = true;
+
+    const second = makeRequest();
+    attachStructurePlans([second], () => shown.pane.show(shown.main, shown.zone, shown.row));
+    shown.ptState.data = { questions: [], structure_requests: [second] };
+    shown.pane.show(shown.main, shown.zone, shown.row);
+    assert.equal(shown.card(), card);
+    assert.equal(card.querySelector('.pt-sys-details'), details);
+    assert.equal(details.open, true);
+    await settle();
+    assert.equal(shown.card(), card);
+    assert.equal(card.querySelector('.pt-sys-details'), details);
+    assert.equal(details.open, true);
   } finally { await restore(); }
 });

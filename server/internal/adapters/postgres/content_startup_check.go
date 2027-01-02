@@ -152,8 +152,11 @@ func threadProbeSpec(table string, cols ...string) contentProbeSpec {
 }
 
 var contentProbeSpecs = map[string]contentProbeSpec{
-	"crews":              ownerTextProbeSpec(crewTexts),
-	"structure_versions": ownerTextProbeSpec(structureVersionTexts),
+	"crew_agreements":          ownerTextProbeSpec(crewAgreementTexts),
+	"crews":                    ownerTextProbeSpec(crewTexts),
+	"structure_change_answers": ownerTextProbeSpec(structureAnswerTexts),
+	"structure_changes":        ownerTextProbeSpec(structureChangeTexts),
+	"structure_versions":       ownerTextProbeSpec(structureVersionTexts),
 	"project_command_sets": {
 		fromSQL:     "project_command_sets",
 		scopeKind:   domain.ContentScopeOwner,
@@ -216,6 +219,7 @@ var contentProbeSpecs = map[string]contentProbeSpec{
 		scopeIDExpr: handoffOwnerUserIDSQL("h"),
 		cols:        []contentProbeColumn{{column: "handoff_note"}, {column: "reason"}, {column: "parameters", isJSONB: true, hasClearKeys: true}},
 	},
+	"launch_refusals":       ownerTextProbeSpec(launchRefusalTexts),
 	"mandate_transfers":     threadProbeSpec("mandate_transfers", "line"),
 	"messages":              threadProbeSpec("messages", "content"),
 	"pending_agent_invites": threadProbeSpec("pending_agent_invites", "reason"),

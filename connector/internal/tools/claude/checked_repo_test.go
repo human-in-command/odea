@@ -15,6 +15,7 @@ import (
 
 // Claude Code only spawns, and only receives a directory's trust, in a repository ticked in Odea.
 func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
+	noApprovalPause(t)
 	d := t.TempDir()
 	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
@@ -32,7 +33,7 @@ func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 	}
 	c := New(machine.LocalePath(), nil, nil)
 	c.offService = nil
-	c.runCmd = func([]string, string, []string, time.Duration) (int, string, string, error) {
+	c.runCmd = func([]string, string, []string, string, time.Duration) (int, string, string, error) {
 		return 0, "", "", errors.New("aucune CLI dans l'essai")
 	}
 	c.gitRoot = func(x string) string {

@@ -11,16 +11,13 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestAutoHandoffNoticesMigration000103(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000103_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000103_")); err != nil {
-		t.Fatalf("migrate pre-000103: %v", err)
-	}
 
 	now := time.Date(2026, 12, 27, 2, 0, 0, 0, time.UTC)
 	var userID, machineID, agentID, sess1, sess2 int64
@@ -108,12 +105,12 @@ func TestAutoHandoffNoticesMigration000103(t *testing.T) {
 	if _, err := repo.EnqueueAutoHandoff(ctx, sess2, userID, now); err != nil {
 		t.Fatalf("EnqueueAutoHandoff: %v", err)
 	}
-	if err := repo.DequeueAutoHandoff(ctx, sess2); err != nil {
-		t.Fatalf("DequeueAutoHandoff on deposited note: %v", err)
+	if err := repo.DequeueAutoHandoffsBatch(ctx, []int64{sess2}); err != nil {
+		t.Fatalf("DequeueAutoHandoffsBatch on deposited note: %v", err)
 	}
 	qEntries, err := repo.ListAutoHandoffQueueByOwner(ctx, userID)
 	if err != nil || len(qEntries) != 1 || qEntries[0].SessionID != sess2 {
-		t.Fatalf("deposited note must remain queued on DequeueAutoHandoff, got (%+v, %v)", qEntries, err)
+		t.Fatalf("deposited note must remain queued on DequeueAutoHandoffsBatch, got (%+v, %v)", qEntries, err)
 	}
 	lastAt, err := repo.GetOwnerLastAutoHandoffAt(ctx, userID)
 	if err != nil || lastAt != nil {
@@ -144,8 +141,8 @@ func TestAutoHandoffNoticesMigration000103(t *testing.T) {
 	if err != nil || lastAtAfter == nil || !lastAtAfter.Equal(launchAt) {
 		t.Fatalf("GetOwnerLastAutoHandoffAt after launch = (%v, %v), want %v", lastAtAfter, err, launchAt)
 	}
-	if err := repo.DequeueAutoHandoff(ctx, sess2); err != nil {
-		t.Fatalf("DequeueAutoHandoff after launch: %v", err)
+	if err := repo.DequeueAutoHandoffsBatch(ctx, []int64{sess2}); err != nil {
+		t.Fatalf("DequeueAutoHandoffsBatch after launch: %v", err)
 	}
 	qAfter, err := repo.ListAutoHandoffQueueByOwner(ctx, userID)
 	if err != nil || len(qAfter) != 0 {

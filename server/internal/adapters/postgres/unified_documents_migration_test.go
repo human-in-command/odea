@@ -3,49 +3,19 @@ package postgres_test
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
 	"reflect"
-	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
-	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
-func pre000007MigrationsFS(t *testing.T) fs.FS {
-	t.Helper()
-	entries, err := fs.ReadDir(migrations.FS, ".")
-	if err != nil {
-		t.Fatalf("read embedded migrations: %v", err)
-	}
-	mem := fstest.MapFS{}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".sql") {
-			continue
-		}
-		if e.Name() >= "000007_" {
-			continue
-		}
-		data, err := fs.ReadFile(migrations.FS, e.Name())
-		if err != nil {
-			t.Fatalf("read migration %s: %v", e.Name(), err)
-		}
-		mem[e.Name()] = &fstest.MapFile{Data: data}
-	}
-	return mem
-}
-
 func TestUnifiedDocumentsMigration000007(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000007_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, pre000007MigrationsFS(t)); err != nil {
-		t.Fatalf("migrate pre-000007: %v", err)
-	}
 
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	filedAt := now.Add(30 * time.Minute)

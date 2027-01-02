@@ -64,7 +64,7 @@ func (f *fakeEngine) Call(_ context.Context, method string, params any) (json.Ra
 		_ = json.Unmarshal(rawParams, &cp)
 		id := f.key
 		if id == "" {
-			id = cp.Workspace.WorkspacePath
+			id = "sess-" + shortHash(cp.Workspace.WorkspacePath)
 		}
 		var resp sessionCreateResult
 		resp.Session.SessionID = id

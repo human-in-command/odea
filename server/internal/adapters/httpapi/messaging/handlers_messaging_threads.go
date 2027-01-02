@@ -1,6 +1,7 @@
 package messaging
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -202,6 +203,7 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 		DocIDs:       body.DocIDs,
 		DocReadOnly:  body.DocReadOnly || body.ReadOnly,
 		WithoutMe:    body.WithoutMe,
+		Template:     body.Template,
 	})
 }
 
@@ -228,7 +230,7 @@ func (h *Handler) createThread(writer http.ResponseWriter, request *http.Request
 		return
 	}
 	resp := h.threadToJSONForViewer(request.Context(), detail, actor.UserID)
-	if hint := DetectVolatileGoalHint(detail.Goal); hint != "" {
+	if hint := cmp.Or(detail.OpeningHint, DetectVolatileGoalHint(detail.Goal)); hint != "" {
 		resp.Hint = &hint
 	}
 	httpx.WriteJSON(writer, http.StatusCreated, resp)
@@ -414,7 +416,7 @@ func (h *Handler) handleUIInviteParticipant(writer http.ResponseWriter, request 
 	if body.History != nil {
 		history = *body.History
 	}
-	h.inviteParticipant(writer, request, strings.TrimSpace(body.Agent), history, strings.TrimSpace(body.Reason))
+	h.inviteParticipant(writer, request, strings.TrimSpace(body.Agent), history, "")
 }
 
 func (h *Handler) inviteParticipant(writer http.ResponseWriter, request *http.Request, ref string, history bool, reason string) {
@@ -459,6 +461,7 @@ func (h *Handler) inviteParticipant(writer http.ResponseWriter, request *http.Re
 			ThreadID:          threadID,
 			ExpiresAt:         res.OfflineExpiresAt.UTC().Format(time.RFC3339),
 			Warning:           h.inviteOfflineWarning(request.Context(), actor, res),
+			WarningCodes:      res.WarningCodes,
 			Thread:            h.threadToJSONForViewer(request.Context(), res.Thread, actor.UserID),
 		})
 		return
@@ -480,6 +483,9 @@ func (h *Handler) inviteParticipant(writer http.ResponseWriter, request *http.Re
 	}
 	if res.Warning != "" {
 		out.Warning = res.Warning
+	}
+	if len(res.WarningCodes) > 0 {
+		out.WarningCodes = res.WarningCodes
 	}
 	httpx.WriteJSON(writer, status, out)
 }

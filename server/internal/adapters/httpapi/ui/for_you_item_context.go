@@ -113,6 +113,12 @@ func forYouItemSlots(sections *forYouSections) []forYouItemSlot {
 		c := &sections.handoffs[i]
 		out = append(out, forYouItemSlot{&c.ForYouItemContext, forYouItemRefs{SessionID: c.SessionID, ActionID: c.actionID}})
 	}
+	for i := range sections.launchRefusals {
+		c := &sections.launchRefusals[i]
+		out = append(out, forYouItemSlot{&c.ForYouItemContext, forYouItemRefs{
+			SessionID: c.sessionID, ActionID: c.actionID, ThreadID: c.threadID, ThreadSubject: c.threadSubject, RepoName: c.Repo,
+		}})
+	}
 	for i := range sections.compactions {
 		c := &sections.compactions[i]
 		out = append(out, forYouItemSlot{&c.ForYouItemContext, forYouItemRefs{SessionID: c.session, ActionID: c.ID}})

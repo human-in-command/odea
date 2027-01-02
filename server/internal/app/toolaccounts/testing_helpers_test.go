@@ -139,6 +139,10 @@ func (r *lot1aOrchRepo) ListOpenSessionsForArbitration(context.Context, int64) (
 	return nil, nil
 }
 
+func (r *lot1aOrchRepo) CountOpenSessionsByAccount(context.Context, int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
+}
+
 func (r *lot1aOrchRepo) UpsertToolAccount(_ context.Context, acc domain.ToolAccount) (domain.ToolAccount, error) {
 	return acc, nil
 }

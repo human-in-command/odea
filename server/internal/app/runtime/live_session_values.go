@@ -4,13 +4,15 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // liveSessionValues reads back what is stored for the sessions a tick accepted.
+// presences holds the in-memory presence map loaded (and merged) by the batch;
+// it may be nil when the presence store is absent or unreadable.
 // A failed read returns nil: the event then has no list, and the screens reread.
-func (s *Service) liveSessionValues(ctx context.Context, acks []ConnectorSessionAck, now time.Time) []domain.LiveSessionValue {
+func (s *Service) liveSessionValues(ctx context.Context, acks []ConnectorSessionAck, presences map[int64]ports.SessionPresence, now time.Time) []domain.LiveSessionValue {
 	ids := make([]int64, 0, len(acks))
 	for _, a := range acks {
 		if a.Taken {
@@ -27,7 +29,6 @@ func (s *Service) liveSessionValues(ctx context.Context, acks []ConnectorSession
 		}
 		return nil
 	}
-	presences := shared.SessionPresences(ctx, s.ephemeral, ids)
 	out := make([]domain.LiveSessionValue, 0, len(measures))
 	for _, m := range measures {
 		var inTurn *bool

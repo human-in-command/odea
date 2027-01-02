@@ -54,8 +54,8 @@
 | **Project** | `repository` | Projet | A code directory on a machine, where an agent works. The interface and the agent commands say "project" (`odea projects`, `/api/v3/projects`); the code, the stored data and the JSON fields keep `repository`. | `web-app`. |
 | **Agent** | `agent` | Agent | The durable identity of one tool on one repository of one machine. Its owner is the machine's owner. | `web-app-claude`. |
 | **Session** | `session` | Session | A live conversation of an agent, with a number, a code and a role. An agent can have several. | Session no. 123, "Checkout architect". |
-| **Lineage** (word of the code, defined in [ADR 0005](../adr/0005-one-session-code-across-handoffs.md)) | `session_lineage` | Lignée | What a person calls "the session": it owns the code and goes on from one relay to the next. Screens and commands say "session". | `#k7m2p`, before and after its handoff. |
-| **Relay** (word of the code, defined in [ADR 0005](../adr/0005-one-session-code-across-handoffs.md)) | `relay` | Relais | One run of one tool inside a lineage: today's `sessions` row, with its number, account and usage. Screens and commands say "session". | Session no. 123, then no. 131 after a handoff. |
+| **Lineage** (word of the code) | `session_lineage` | Lignée | What a person calls "the session": it owns the code and goes on from one relay to the next. Screens and commands say "session". A code is never given to another lineage; every relay of a lineage carries it, so the session number, not the code, identifies a relay. | `#k7m2p`, before and after its handoff. |
+| **Relay** (word of the code) | `relay` | Relais | One run of one tool inside a lineage: today's `sessions` row, with its number, account and usage. Screens and commands say "session". | Session no. 123, then no. 131 after a handoff. |
 | **Role** | `role` | Rôle | The name of a session's mission. | "Checkout architect". |
 | **Spawn** | `launch` | Lancement | Starting a session on a machine from Odea. Only the machine's owner, or someone they granted that right, can do it. | "New ZCode session on `web-app`." |
 
@@ -89,11 +89,11 @@
 
 ### Structures (optional)
 
-A structure is not an **organization** (its members are people) nor a **team** (people who share threads): it is made of seats held by the sessions of one person. It gives no access. Decision: [ADR 0006](../adr/0006-structures-shared-plan.md).
+A structure is not an **organization** (its members are people) nor a **team** (people who share threads): it is made of seats held by the sessions of one person. It gives no access.
 
 | Term | Name in code | French term | Definition | Example |
 |---|---|---|---|---|
-| **Structure** | `structure` | Structure | A shared plan of seats and threads, with numbered versions. Several crews may follow it. It belongs to one user. | "Support", with three seats. |
+| **Structure** | `structure` | Structure | A shared plan of seats and threads, with numbered versions. Several crews may follow it. It belongs to one user, who may archive it once no crew follows it: nothing is erased, and it can be restored. | "Support", with three seats. |
 | **Plan** | `StructurePlan` | Plan | What a version of a structure says: seats, standing threads, thread templates and their constraints. It names no session and can be copied as text. | Version 4 of "Support". |
 | **Crew** | `crew` | Équipe d'agents | One group of sessions at work under a structure, with its own holders and threads. Not a **team**, which is made of people. | "Support" at work for one shop. |
 | **Seat** | `seat` | Poste | A responsibility in a structure that outlives the sessions, held by zero to N of them. Not a paid licence: that is a **tool account**. Not a **role**: a role belongs to one session. | "Legal review", held by two sessions. |

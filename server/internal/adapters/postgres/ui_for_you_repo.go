@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,7 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, now time.Time, inc
 		PendingEnrollments: make([]domain.Enrollment, 0),
 		ProjectAlerts:      make([]uiports.UIProjectAlert, 0),
 		UnseenHandoffs:     make([]uiports.UIUnseenHandoff, 0),
+		LaunchRefusals:     make([]domain.LaunchRefusal, 0),
 		Drifts:             make([]uiports.UIProjectDrift, 0),
 	}
 
@@ -155,6 +157,8 @@ func (r *UIRepo) appendForYouMainRow(
 		})
 	case "handoff":
 		return false, r.appendForYouMainHandoff(row, userID, now, out)
+	case "launch_refusal":
+		return false, r.appendForYouMainLaunchRefusal(row, userID, out)
 	case "alert":
 		out.ProjectAlerts = append(out.ProjectAlerts, uiports.UIProjectAlert{
 			ID:             row.id1,
@@ -275,6 +279,19 @@ func (r *UIRepo) appendForYouMainHandoff(row forYouMainScanRow, userID int64, no
 	if err != nil {
 		return fmt.Errorf("open handoff %d reason: %w", row.id1, err)
 	}
+	var triedTools []string
+	if len(row.j1) > 0 {
+		plainParams, err := r.crypto.openHandoffJSON(userID, row.tk1, row.j1)
+		if err != nil {
+			return fmt.Errorf("open handoff %d parameters: %w", row.id1, err)
+		}
+		triedTools = domain.TriedToolsOfParams(plainParams)
+	}
+	var machineID *int64
+	if row.id4 > 0 {
+		mid := row.id4
+		machineID = &mid
+	}
 	item := uiports.UIUnseenHandoff{
 		ID:                    row.id1,
 		SessionID:             row.id2,
@@ -293,6 +310,9 @@ func (r *UIRepo) appendForYouMainHandoff(row forYouMainScanRow, userID int64, no
 		SuccessorWorked:       row.b4,
 		ActionID:              row.id3,
 		AbandonCause:          derefText(row.s5),
+		Machine:               derefText(row.s10),
+		MachineID:             machineID,
+		TriedTools:            triedTools,
 	}
 	item.Meta = &uiports.UIForYouHandoffMetaRow{
 		Requester:   derefText(row.s6),
@@ -319,6 +339,50 @@ func (r *UIRepo) appendForYouMainHandoff(row forYouMainScanRow, userID int64, no
 	}
 	item.Silent = dec.Silent
 	out.UnseenHandoffs = append(out.UnseenHandoffs, item)
+	return nil
+}
+
+func (r *UIRepo) appendForYouMainLaunchRefusal(row forYouMainScanRow, userID int64, out *uiports.UIForYouData) error {
+	plainReason, err := r.crypto.readContentText(domain.OwnerContentScope("launch_refusals", "reason", userID), row.tk1, derefText(row.s7))
+	if err != nil {
+		return fmt.Errorf("open launch refusal %d reason: %w", row.id1, err)
+	}
+	item := domain.LaunchRefusal{
+		ID:          row.id1,
+		OwnerUserID: userID,
+		Kind:        domain.LaunchRefusalKind(derefText(row.s1)),
+		MachineID:   row.id2,
+		MachineName: derefText(row.s2),
+		HandoffID:   row.opt1,
+		Repo:        derefText(row.s5),
+		ReasonCode:  derefText(row.s6),
+		Reason:      plainReason,
+		TriedTools:  row.arr1,
+		OccurredAt:  derefTime(row.ts1),
+	}
+	if row.id3 > 0 {
+		sid := row.id3
+		item.SessionID = &sid
+		item.SessionCode = derefText(row.s3)
+		item.SessionName = derefText(row.s4)
+	}
+	if row.id4 > 0 {
+		aid := row.id4
+		item.ActionID = &aid
+	}
+	if rawTID := strings.TrimSpace(derefText(row.s8)); rawTID != "" {
+		if tid, parseErr := strconv.ParseInt(rawTID, 10, 64); parseErr == nil && tid > 0 {
+			item.ThreadID = &tid
+			if rawSubj := derefText(row.s9); rawSubj != "" {
+				subj, subjErr := r.crypto.readThreadText(tid, "subject", row.s10, rawSubj)
+				if subjErr != nil {
+					return fmt.Errorf("open launch refusal %d thread %d subject: %w", row.id1, tid, subjErr)
+				}
+				item.ThreadSubject = subj
+			}
+		}
+	}
+	out.LaunchRefusals = append(out.LaunchRefusals, item)
 	return nil
 }
 
@@ -500,9 +564,14 @@ const forYouUnseenHandoffsQuery = `
 		       COALESCE(NULLIF(h.requester_name, ''), h.requester_handle, '') AS requester,
 		       COALESCE(NULLIF(s.role, ''), s.code, '') AS previous_name,
 		       COALESCE(succ.code, '') AS successor_code,
-		       COALESCE(NULLIF(succ.role, ''), succ.code, '') AS successor_name
+		       COALESCE(NULLIF(succ.role, ''), succ.code, '') AS successor_name,
+		       COALESCE(m.id, 0) AS machine_id,
+		       COALESCE(m.name, '') AS machine_name,
+		       h.parameters
 		FROM handoffs h
 		JOIN sessions s ON s.id = h.session_id
+		LEFT JOIN agents a ON a.id = s.agent_id
+		LEFT JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions succ ON succ.id = h.successor_session_id
 		WHERE h.owner_user_id = $1
 		  AND h.seen_at IS NULL

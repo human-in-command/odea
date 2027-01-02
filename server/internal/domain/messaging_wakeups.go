@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,7 +18,7 @@ type Wakeup struct {
 	FirstFireAt        time.Time
 	IntervalSeconds    *int
 	Days               string
-	EndsAt             time.Time
+	EndsAt             *time.Time
 	NextFireAt         *time.Time
 	FireCount          int
 	LastFiredAt        *time.Time
@@ -37,6 +38,16 @@ type Wakeup struct {
 	State              string
 	EndReason          string
 	FinishedAt         *time.Time
+	TargetCrewID       *int64
+	TargetSeats        []SeatKey
+	TargetLineageID    *int64
+	PausedAt           *time.Time
+	PausedBySeat       SeatKey
+	MissedDueAt        *time.Time
+}
+
+func (w Wakeup) IsPaused() bool {
+	return w.PausedAt != nil
 }
 
 func (w Wakeup) SetByHandle() string {
@@ -72,6 +83,56 @@ func ValidateWakeupBody(raw string) (string, *Refusal) {
 		)
 	}
 	return body, nil
+}
+
+func ValidateWakeupTargets(rawSeats []string, self bool) ([]SeatKey, bool, *Refusal) {
+	var seats []SeatKey
+	for _, raw := range rawSeats {
+		key := SeatKey(strings.TrimSpace(raw))
+		if key == "" {
+			return nil, false, InvalidInput(
+				apiv3.CodeInvalidField,
+				"Seat key in 'seats' cannot be empty.",
+				"Provide valid seat keys from the crew's plan.",
+				apiv3.FieldProblem{Name: "seats", Problem: "must not contain an empty seat key"},
+			)
+		}
+		if !slices.Contains(seats, key) {
+			seats = append(seats, key)
+		}
+	}
+	if len(seats) > 0 && self {
+		return nil, false, InvalidInput(
+			apiv3.CodeInvalidField,
+			"Specify either 'seats' or 'self', not both.",
+			"Target either one or more seats, or only yourself.",
+			apiv3.FieldProblem{Name: "self", Problem: "cannot be combined with 'seats'"},
+		)
+	}
+	return seats, self, nil
+}
+
+func ValidateWakeupSeatsInThreadPlan(seats []SeatKey, origin CrewThreadOrigin, plan StructurePlan) *Refusal {
+	allowed := plan.ThreadParticipatingSeats(origin)
+	allowedNames := make([]string, len(allowed))
+	for i, s := range allowed {
+		allowedNames[i] = string(s)
+	}
+	whatToDo := "Omit 'seats'; no seat participates in this thread."
+	if len(allowedNames) > 0 {
+		whatToDo = fmt.Sprintf("Choose from the seats participating in this thread: %s.", strings.Join(allowedNames, ", "))
+	}
+	for _, key := range seats {
+		if !slices.Contains(allowed, key) {
+			return InvalidInput(
+				apiv3.CodeInvalidField,
+				fmt.Sprintf("Seat %q does not participate in this thread.", key),
+				whatToDo,
+				apiv3.FieldProblem{Name: "seats", Problem: fmt.Sprintf("seat %q does not participate in this thread", key)},
+			)
+		}
+	}
+	return nil
 }
 
 type WakeupScheduleSpec struct {

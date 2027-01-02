@@ -1,7 +1,6 @@
 package opencode
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,16 +25,24 @@ var (
 var discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_REPO", "ODEA_ROLE", "ODEA_OPENCODE_", "OPENCODE_SERVER_"}
 
-// Where OpenCode is installed in user space: `~/.local/bin/opencode`, and
-// `~/.opencode/bin/opencode` for the official script.
+// Where OpenCode is installed in user space: `~/.local/bin/opencode` and
+// `~/.opencode/bin/opencode`, plus `opencode2` installed by `@opencode/cli`.
 func agentCandidates(goos, home string) []string {
 	if home == "" {
 		return nil
 	}
 	if goos == "windows" {
-		return []string{filepath.Join(home, ".opencode", "bin", "opencode.exe")}
+		return []string{
+			filepath.Join(home, ".opencode", "bin", "opencode.exe"),
+			filepath.Join(home, ".opencode", "bin", "opencode2.exe"),
+		}
 	}
-	return []string{filepath.Join(home, ".local", "bin", "opencode"), filepath.Join(home, ".opencode", "bin", "opencode")}
+	return []string{
+		filepath.Join(home, ".local", "bin", "opencode"),
+		filepath.Join(home, ".opencode", "bin", "opencode"),
+		filepath.Join(home, ".local", "bin", "opencode2"),
+		filepath.Join(home, ".opencode", "bin", "opencode2"),
+	}
 }
 
 // Welcome sheet, rules and brief reach OpenCode as a user's message; nobody reads
@@ -89,25 +96,6 @@ func quotaReport(c *conversation, rateLimited bool, errMessage string, now time.
 
 // OpenRouter's daily free quota comes back at UTC midnight.
 func NextUTCMidnight(now time.Time) time.Time { return turnspine.NextUTCMidnight(now) }
-
-type versionCache struct {
-	binary  string
-	modTime time.Time
-	readOne time.Time
-	version string
-}
-
-func (v *versionCache) read(binary string, read func() string) string {
-	st, err := os.Stat(binary)
-	if err != nil {
-		return ""
-	}
-	if v.binary == binary && v.modTime.Equal(st.ModTime()) && time.Since(v.readOne) < time.Hour {
-		return v.version
-	}
-	v.binary, v.modTime, v.readOne, v.version = binary, st.ModTime(), time.Now(), read()
-	return v.version
-}
 
 func versionOf(binary string) string {
 	cmd, end := machine.CommandWithTimeout(20*time.Second, binary, "--version")

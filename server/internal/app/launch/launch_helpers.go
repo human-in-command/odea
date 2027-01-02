@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -89,6 +89,9 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 	}
 	usableInstallations := domain.InstallationsForProject(snap.unsuspended, snap.ownerAccounts, project)
 	if sel.InstallationID == nil && prepared.rawTool == "" {
+		if approvedPool := domain.FilterInstallationsForProjectApproval(usableInstallations, snap.installations, resolvedRepo, resolvedCWD, snap.choices); len(approvedPool) > 0 {
+			usableInstallations = approvedPool
+		}
 		pool, refused := domain.MajorConfirmedPool(usableInstallations, in.ConfirmUntestedVersion)
 		if refused != nil {
 			ref := domain.UntestedMajorRefusal(*refused, mach.Name)
@@ -199,6 +202,9 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	sel.AccountID = quad.AccountID
 	sel.Model = quad.Model
 	sel.Provider = quad.Provider
+	if resolvedInst := toolaccounts.FindInstallationByIDOrTool(snap.available, sel.InstallationID, sel.Tool); resolvedInst != nil {
+		sel.toolVersionMajor = strings.TrimSpace(resolvedInst.VersionMajor)
+	}
 	confirmMajor, err := s.checkLaunchMajor(ctx, in, rc, mach.Name, snap, sel)
 	if err != nil {
 		return launchFinalized{}, err
@@ -262,121 +268,17 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		return launchFinalized{}, errRef
 	}
 	return launchFinalized{
-		sel:           sel,
-		levelFallback: levelFallback,
-		approvedBy:    approvedBy,
-		warning:       warning,
-		resolvedRepo:  resolvedRepo,
-		resolvedCWD:   resolvedCWD,
-		level:         domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
-		confirmMajor:  confirmMajor,
+		sel:            sel,
+		levelFallback:  levelFallback,
+		approvedBy:     approvedBy,
+		warning:        warning,
+		resolvedRepo:   resolvedRepo,
+		resolvedCWD:    resolvedCWD,
+		level:          domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
+		finalModelRank: finalModelRank,
+		unknownModel:   unknownModel,
+		confirmMajor:   confirmMajor,
 	}, nil
-}
-
-type launchThreadCreation struct {
-	threadID     int64
-	subject      string
-	attachedDocs []domain.AttachedDocSummary
-	docsAttached bool
-}
-
-func (s *Service) launchCreateTargetThread(ctx context.Context, actor domain.Actor, in LaunchSessionInput, ownerUserID, initialThreadID int64) (launchThreadCreation, error) {
-	creation := launchThreadCreation{threadID: initialThreadID}
-	if initialThreadID == 0 && in.NewThread != nil {
-		subject := strings.TrimSpace(in.NewThread.Subject)
-		if subject == "" {
-			subject = "Session launch"
-		}
-		creation.subject = subject
-		var err error
-		if len(in.NewThread.Participants) > 0 && s.messaging != nil {
-			creation.threadID, creation.attachedDocs, err = s.launchCreateThreadWithParticipants(ctx, actor, in, subject)
-		} else {
-			creation.threadID, creation.attachedDocs, err = s.launchCreateThreadDirect(ctx, actor, in, ownerUserID, subject)
-		}
-		if err != nil {
-			return launchThreadCreation{}, err
-		}
-		creation.docsAttached = true
-	}
-	if len(in.DocIDs) > 0 && creation.threadID <= 0 {
-		return launchThreadCreation{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Attaching documents on launch requires a target thread or new_thread.",
-			"Provide thread_id or new_thread alongside doc_ids.",
-			apiv3.FieldProblem{Name: "doc_ids", Problem: "requires a target thread"},
-		)
-	}
-	return creation, nil
-}
-
-func (s *Service) launchCreateThreadWithParticipants(ctx context.Context, actor domain.Actor, in LaunchSessionInput, subject string) (int64, []domain.AttachedDocSummary, error) {
-	created, err := s.messaging.CreateThread(ctx, actor, messagingapp.CreateThreadInput{
-		Subject:      subject,
-		Goal:         in.NewThread.Goal,
-		Participants: in.NewThread.Participants,
-		Access:       in.NewThread.Access,
-		TeamID:       in.NewThread.TeamID,
-		DocIDs:       in.DocIDs,
-		DocReadOnly:  in.DocReadOnly,
-	})
-	if err != nil {
-		return 0, nil, err
-	}
-	var attachedDocs []domain.AttachedDocSummary
-	if len(in.DocIDs) > 0 && s.content != nil {
-		decks, dErr := s.content.ListDecks(ctx, actor, created.ID, false, len(in.DocIDs)+20)
-		if dErr != nil {
-			return 0, nil, dErr
-		}
-		for _, dk := range decks {
-			attachedDocs = append(attachedDocs, domain.AttachedDocSummary{
-				ID:         dk.ID,
-				Title:      dk.Title,
-				AccessMode: domain.DeckAccessMode(domain.EffectiveDeckAccessMode(dk.IsOrigin, dk.AccessMode, dk.OriginHasActiveGateway)),
-			})
-		}
-	}
-	return created.ID, attachedDocs, nil
-}
-
-func (s *Service) launchCreateThreadDirect(ctx context.Context, actor domain.Actor, in LaunchSessionInput, ownerUserID int64, subject string) (int64, []domain.AttachedDocSummary, error) {
-	sub, subRef := domain.ValidateThreadSubject(subject)
-	if subRef != nil {
-		return 0, nil, subRef
-	}
-	goal, goalRef := domain.ValidateThreadGoal(in.NewThread.Goal)
-	if goalRef != nil {
-		return 0, nil, goalRef
-	}
-	access, accRef := domain.ValidateThreadAccess(in.NewThread.Access)
-	if accRef != nil {
-		return 0, nil, accRef
-	}
-	var threadID int64
-	var attachedDocs []domain.AttachedDocSummary
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		tid, docs, txErr := s.launchCreateThreadInTx(txCtx, actor, in, ownerUserID, sub, goal, access)
-		threadID = tid
-		attachedDocs = docs
-		return txErr
-	})
-	if err != nil {
-		return 0, nil, err
-	}
-	return threadID, attachedDocs, nil
-}
-
-func (s *Service) launchCreateThreadInTx(txCtx context.Context, actor domain.Actor, in LaunchSessionInput, ownerUserID int64, sub, goal, access string) (int64, []domain.AttachedDocSummary, error) {
-	tid, txErr := s.stores.Launches.CreateLaunchThread(txCtx, ownerUserID, actor, sub, goal, access, s.clock.Now().UTC())
-	if txErr != nil {
-		return 0, nil, txErr
-	}
-	docs, txErr := s.attachLaunchDocsInTx(txCtx, actor, in, tid)
-	if txErr != nil {
-		return 0, nil, txErr
-	}
-	return tid, docs, nil
 }
 
 type launchCreationInput struct {
@@ -395,6 +297,7 @@ type launchCreationInput struct {
 	resolvedRepo             string
 	resolvedCWD              string
 	originThreadID           int64
+	replacesSessionID        int64
 	approvedBy               int64
 	taskContract             *domain.TaskContract
 	confirmMajor             *domain.Installation
@@ -402,6 +305,7 @@ type launchCreationInput struct {
 	ownerAccounts            []domain.ToolAccount
 	now                      time.Time
 	level                    domain.CognitiveLevel
+	reinforcement            *domain.ReinforcementLaunch
 }
 
 func launchCreationInputFor(ownerUserID int64, actor domain.Actor, in LaunchSessionInput, mach domain.Machine, threadID int64, inTeamThread, docsAttachedDuringCreate bool, attachedDocs []domain.AttachedDocSummary, sel launchSelection, rank int, levelFallback *domain.LevelFallback, warning, resolvedRepo, resolvedCWD string, originThreadID, approvedBy int64, taskContract *domain.TaskContract, newThreadSubject string, ownerAccounts []domain.ToolAccount, now time.Time) launchCreationInput {
@@ -479,15 +383,26 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	if err != nil {
 		return launchCreationResult{}, err
 	}
-	originThread, reqAgentID, reqSessionID, handle := launchActionRequesters(input)
-	if err := s.recordMajorConfirmationInTx(txCtx, input, handle); err != nil {
-		return launchCreationResult{}, err
+	var originThread, reqAgentID, reqSessionID *int64
+	var handle string
+	requesterKind := RequesterKindOf(input.actor)
+	if input.reinforcement != nil {
+		requesterKind = domain.RequesterKindOperator
+		handle = domain.SystemEventActorName
+	} else {
+		originThread, reqAgentID, reqSessionID, handle = launchActionRequesters(input)
+		if err := s.recordMajorConfirmationInTx(txCtx, input, handle); err != nil {
+			return launchCreationResult{}, err
+		}
+		if err := s.observeLaunch(txCtx, input, originThread); err != nil {
+			return launchCreationResult{}, err
+		}
 	}
 	createdAction, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetInstallationID: input.sel.InstallationID,
 		TargetToolAccountID:  input.sel.AccountID,
-		RequesterKind:        RequesterKindOf(input.actor),
+		RequesterKind:        requesterKind,
 		RequesterAgentID:     reqAgentID,
 		RequesterSessionID:   reqSessionID,
 		RequesterHandle:      handle,
@@ -495,6 +410,8 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 		Depth:                1,
 		State:                domain.ActionStateRequested,
 		Parameters:           paramsJSON,
+		ReplacesSessionID:    positiveID(input.replacesSessionID),
+		AgreementID:          positiveID(shared.AgreementOf(txCtx)),
 		RequestedAt:          input.now,
 	})
 	if err != nil {
@@ -510,6 +427,10 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	seat, err := s.reserveLaunchedSeatInTx(txCtx, input, actionID)
 	if err != nil {
 		return launchCreationResult{}, err
+	}
+	if seat != nil && seat.StructureOrigin != nil {
+		createdAction.StructureOrigin = seat.StructureOrigin
+		createdAction.OriginAudience = domain.CrewAudience{OwnerUserID: input.ownerUserID}
 	}
 	return launchCreationResult{action: createdAction, briefMsgIDPtr: briefMsgIDPtr, attachedDocs: attachedDocs, seat: seat}, nil
 }
@@ -536,6 +457,7 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 		MachineID:         &input.mach.ID,
 		Machine:           &input.mach.Name,
 		Tool:              input.sel.Tool,
+		ToolVersionMajor:  input.sel.toolVersionMajor,
 		Model:             &input.sel.Model,
 		Level:             &level,
 		Rank:              &input.rank,

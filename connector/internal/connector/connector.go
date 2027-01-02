@@ -29,6 +29,7 @@ import (
 
 const (
 	RedeclareS = 3600 * time.Second
+	DetectS    = 60 * time.Second
 	WaitS      = 25
 	// Back to 5 minutes: Anthropic's usage API answered 429 at this pace before the server began
 	// granting reading slots, and OpenRouter's day counter needs this cadence. Adjustable by
@@ -116,6 +117,7 @@ type Connector struct {
 	account accountOutage
 
 	ScopeList      func() ([]machine.ScopeFacts, apiv3.ScopesState)
+	LingerRead     func() apiv3.LingerState
 	reportedScopes map[string]bool
 
 	Stop func()
@@ -144,7 +146,6 @@ type Connector struct {
 
 	mu                sync.Mutex
 	choices           Choices
-	commandFolders    map[string]bool
 	machineName       string
 	timezone          string
 	location          *time.Location
@@ -157,6 +158,7 @@ type Connector struct {
 	repos             map[string]repos
 	perimes           map[string][]stale.Finding
 	discoveredAt      time.Time
+	detectedAt        time.Time
 	declaredConsents  map[string]apiv3.LaunchConsentState
 	declaredMCP       map[string]*apiv3.InstallationMCP
 	probes            map[string]bool
@@ -233,9 +235,6 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 		}
 		if p, ok := o.(contract.GlobalMCPPolicy); ok {
 			p.WireAllowedGlobalMCPs(MachineAllowedGlobalMCPs(conf, c.choices))
-		}
-		if p, ok := o.(commandGated); ok {
-			p.WireCommandGate(c.ProjectCommandGate)
 		}
 		if p, ok := o.(contract.StoredLoginQuotaPolicy); ok {
 			p.SetStoredLoginQuota(useClaudeStoredLogin)

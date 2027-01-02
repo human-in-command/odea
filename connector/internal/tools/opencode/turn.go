@@ -1,20 +1,20 @@
 package opencode
 
-// One JSON event per line (measured on 1.19.6): step_start and step_finish frame each model call (tokens in step_finish), then text or error. The session id is on every event.
-// `--auto` approves every permission not explicitly denied: `run` has no screen to answer them. The binary is native on every system, so no shell reads the prompt.
+// One JSON event per line: step_start and step_finish frame each model call (tokens in
+// step_finish), then text or error. The session id is on every event. `--auto` approves
+// every permission not explicitly denied: `run` has no screen to answer them.
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -25,78 +25,11 @@ type Turn struct {
 	Args       []string
 	Model      string
 	Variant    string
-	// Modern (2.x): `run` takes neither `--dir` nor `--variant`: the folder is the
-	// working directory, and the reasoning level is left to the model.
-	Modern  bool
-	PaidKey bool
+	Major      string
+	PaidKey    bool
 }
-
-// An unreadable version counts as 1.x.
-func ModernCLI(version string) bool {
-	n := 0
-	digits := false
-	for _, r := range version {
-		if r < '0' || r > '9' {
-			break
-		}
-		digits = true
-		n = n*10 + int(r-'0')
-		if n > 1000 {
-			break
-		}
-	}
-	return digits && n >= 2
-}
-
-// Found in the machine configuration, these options are not passed a second time.
-var placedOptions = []string{"--format", "--dir", "--auto", "--session", "-s", "--model", "-m", "--variant",
-	"--continue", "-c", "--fork", "--attach", "--interactive", "-i"}
 
 var variantRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,19}$`)
-
-func argsWithoutPlaced(args []string) []string {
-	takesValue := map[string]bool{"--format": true, "--dir": true, "--session": true, "-s": true, "--model": true,
-		"-m": true, "--variant": true, "--attach": true}
-	var out []string
-	for n := 0; n < len(args); n++ {
-		a := args[n]
-		name, _, equal := strings.Cut(a, "=")
-		if slices.Contains(placedOptions, name) {
-			if takesValue[name] && !equal {
-				n++
-			}
-			continue
-		}
-		out = append(out, a)
-	}
-	return out
-}
-
-func turnArgs(t Turn) []string {
-	if t.Modern {
-		a := []string{"run", "--format", "json", "--print-logs", "--log-level", "error", "--auto"}
-		if t.Resumption != "" {
-			a = append(a, "-s", t.Resumption)
-		}
-		if t.Model != "" {
-			a = append(a, "-m", t.Model)
-		}
-		a = append(a, argsWithoutPlaced(t.Args)...)
-		return append(a, cleanPrompt(t.Invite))
-	}
-	a := []string{"run", "--format", "json", "--print-logs", "--log-level", "ERROR", "--dir", t.Folder, "--auto"}
-	if t.Resumption != "" {
-		a = append(a, "--session", t.Resumption)
-	}
-	if t.Model != "" {
-		a = append(a, "--model", t.Model)
-	}
-	if t.Variant != "" {
-		a = append(a, "--variant", t.Variant)
-	}
-	a = append(a, argsWithoutPlaced(t.Args)...)
-	return append(a, cleanPrompt(t.Invite))
-}
 
 func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {
 	if t.Model != "" {
@@ -114,7 +47,14 @@ func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {
 		return nil, fmt.Errorf("prompt of %d %s exceeds limit of %d (%s): never truncated silently",
 			n, promptUnit(goos), max, goos)
 	}
-	return append([]string{bin}, turnArgs(t)...), nil
+	args := driverByMajor(t.Major).RunArgs(driver.TurnSpec{
+		Folder:     t.Folder,
+		Resumption: t.Resumption,
+		Model:      t.Model,
+		Variant:    t.Variant,
+		ExtraArgs:  t.Args,
+	})
+	return append([]string{bin}, args...), nil
 }
 
 type stepTokens struct {
@@ -140,9 +80,8 @@ type event struct {
 	Error *struct {
 		Name string `json:"name"`
 		Data struct {
-			Message         string            `json:"message"`
-			StatusCode      int               `json:"statusCode"`
-			ResponseHeaders map[string]string `json:"responseHeaders"`
+			Message    string `json:"message"`
+			StatusCode int    `json:"statusCode"`
 		} `json:"data"`
 	} `json:"error"`
 }
@@ -164,69 +103,94 @@ type turnUsage struct {
 	WithCacheWrite                                 bool
 }
 
-// Lines that are not events are ignored: a cut first line, a log.
 func ParseOutput(output string) Result {
-	var r Result
-	var text, stepText []string
-	for _, l := range strings.Split(output, "\n") {
-		l = strings.TrimSpace(l)
-		if !strings.HasPrefix(l, "{") {
-			continue
-		}
-		var e event
-		if json.Unmarshal([]byte(l), &e) != nil || e.Type == "" {
-			continue
-		}
-		if r.Session == "" && SessionRe.MatchString(e.SessionID) {
-			r.Session = e.SessionID
-		}
-		switch e.Type {
-		case "step_start":
-			stepText = nil
-		case "text":
-			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				stepText = append(stepText, s)
-				text = stepText
-			}
-		case "odea_text":
-			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				stepText = []string{s}
-				text = stepText
-			}
-		case "step_finish":
-			r.Steps++
-			if t := e.Part.Tokens; t != nil {
-				r.Usage.Input += t.Input
-				r.Usage.Output += t.Output + t.Reasoning
-				r.Usage.CacheRead += t.Cache.Read
-				var cw int64
-				if t.Cache.Write != nil {
-					cw = *t.Cache.Write
-					r.Usage.CacheWrite += cw
-					r.Usage.WithCacheWrite = true
-				}
-				r.Usage.Requests++
-				total := t.Total
-				if total <= 0 {
-					total = t.Input + t.Output + t.Reasoning + t.Cache.Read + cw
-				}
-				if total > 0 {
-					r.Context = total
-				}
-			}
-		case "error":
-			if e.Error != nil {
-				r.ErrMessage = strings.TrimSpace(e.Error.Data.Message)
-				if r.ErrMessage == "" {
-					r.ErrMessage = e.Error.Name
-				}
-				r.ErrStatus = e.Error.Data.StatusCode
-				r.RetryAfter = parseRetryAfterHeaders(e.Error.Data.ResponseHeaders, time.Now())
-			}
-		}
+	return ParseOutputWith(driverByMajor("1"), output)
+}
+
+// Lines that are not events are ignored: a cut first line, a log.
+func ParseOutputWith(drv driver.Driver, output string) Result {
+	if drv == nil {
+		drv = driverByMajor("1")
 	}
-	r.Text = strings.Join(text, "\n")
-	return r
+	var parsed Result
+	var text, stepText []string
+	now := time.Now()
+	for _, rawLine := range strings.Split(output, "\n") {
+		line := strings.TrimSpace(rawLine)
+		if !strings.HasPrefix(line, "{") {
+			continue
+		}
+		var item event
+		if json.Unmarshal([]byte(line), &item) != nil || item.Type == "" {
+			continue
+		}
+		if parsed.Session == "" && SessionRe.MatchString(item.SessionID) {
+			parsed.Session = item.SessionID
+		}
+		text, stepText = applyOutputEvent(&parsed, drv, item, line, now, text, stepText)
+	}
+	parsed.Text = strings.Join(text, "\n")
+	return parsed
+}
+
+func applyOutputEvent(parsed *Result, drv driver.Driver, item event, rawLine string, now time.Time, text, stepText []string) ([]string, []string) {
+	switch item.Type {
+	case "step_start":
+		return text, nil
+	case "text":
+		if trimmed := strings.TrimSpace(item.Part.Text); trimmed != "" {
+			stepText = append(stepText, trimmed)
+			return stepText, stepText
+		}
+	case "odea_text":
+		if trimmed := strings.TrimSpace(item.Part.Text); trimmed != "" {
+			stepText = []string{trimmed}
+			return stepText, stepText
+		}
+	case "step_finish":
+		applyStepFinish(parsed, item.Part.Tokens)
+	case "error":
+		applyErrorEvent(parsed, drv, item, rawLine, now)
+	}
+	return text, stepText
+}
+
+func applyStepFinish(parsed *Result, tokens *stepTokens) {
+	parsed.Steps++
+	if tokens == nil {
+		return
+	}
+	parsed.Usage.Input += tokens.Input
+	parsed.Usage.Output += tokens.Output + tokens.Reasoning
+	parsed.Usage.CacheRead += tokens.Cache.Read
+	var cacheWrite int64
+	if tokens.Cache.Write != nil {
+		cacheWrite = *tokens.Cache.Write
+		parsed.Usage.CacheWrite += cacheWrite
+		parsed.Usage.WithCacheWrite = true
+	}
+	parsed.Usage.Requests++
+	total := tokens.Total
+	if total <= 0 {
+		total = tokens.Input + tokens.Output + tokens.Reasoning + tokens.Cache.Read + cacheWrite
+	}
+	if total > 0 {
+		parsed.Context = total
+	}
+}
+
+func applyErrorEvent(parsed *Result, drv driver.Driver, item event, rawLine string, now time.Time) {
+	if item.Error != nil && item.Error.Name == "StoppedByConnector" {
+		parsed.ErrMessage = strings.TrimSpace(item.Error.Data.Message)
+		parsed.ErrStatus = item.Error.Data.StatusCode
+		parsed.RetryAfter = 0
+		return
+	}
+	if parsedErr, ok := drv.ParseErrorEvent([]byte(rawLine), now); ok {
+		parsed.ErrMessage = parsedErr.Message
+		parsed.ErrStatus = parsedErr.Status
+		parsed.RetryAfter = parsedErr.RetryAfter
+	}
 }
 
 func (r Result) Err() error {
@@ -275,33 +239,32 @@ func (r Result) RetryDelay(failures int) time.Duration {
 	return min(d, 10*time.Minute)
 }
 
-func parseRetryAfterHeaders(headers map[string]string, now time.Time) time.Duration {
-	for k, v := range headers {
-		if strings.EqualFold(strings.TrimSpace(k), "retry-after") {
-			return parseRetryAfterValue(v, now)
-		}
+const shortWaitMax = 5 * time.Minute
+
+var retryInRe = regexp.MustCompile(`(?i)\bretry in ((?:[0-9]+(?:\.[0-9]+)?(?:ms|h|m|s))+)`)
+
+func retryInText(message string) time.Duration {
+	parts := retryInRe.FindStringSubmatch(message)
+	if parts == nil {
+		return 0
 	}
-	return 0
+	delay, err := time.ParseDuration(parts[1])
+	if err != nil || delay < 0 {
+		return 0
+	}
+	return delay
 }
 
-func parseRetryAfterValue(value string, now time.Time) time.Duration {
-	v := strings.TrimSpace(value)
-	if v == "" {
-		return 0
+func isShortWait(delay time.Duration) bool { return delay > 0 && delay <= shortWaitMax }
+
+func (r Result) AnnouncedDelay() time.Duration {
+	if r.RetryAfter > 0 || !r.RateLimited() {
+		return r.RetryAfter
 	}
-	if s, err := strconv.Atoi(v); err == nil {
-		if s > 0 {
-			return time.Duration(s) * time.Second
-		}
-		return 0
-	}
-	if t, err := http.ParseTime(v); err == nil {
-		if d := t.Sub(now); d > 0 {
-			return d
-		}
-	}
-	return 0
+	return retryInText(r.ErrMessage)
 }
+
+func (r Result) ShortWait() bool { return r.RateLimited() && isShortWait(r.AnnouncedDelay()) }
 
 func isBusyModel(s string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkBusy, s)

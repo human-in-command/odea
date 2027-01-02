@@ -14,6 +14,7 @@ import (
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -37,7 +38,7 @@ type Agent struct {
 	sheet func(sid int64, short bool) (string, error)
 
 	vmu     sync.Mutex
-	version versionCache
+	version machine.VersionCache
 
 	readModels    func(bin string) (string, error)
 	mmu           sync.Mutex
@@ -136,7 +137,7 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	}
 	inst := &contract.Installation{Tool: Tool, Binary: b}
 	a.vmu.Lock()
-	v := a.version.read(b, func() string { return versionOf(b) })
+	v := a.version.Read(b, func() string { return versionOf(b) })
 	a.vmu.Unlock()
 	if v != "" {
 		inst.Version, inst.SourceVersion = v, "grok --version"
@@ -220,6 +221,10 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) 
 	return turnspine.TurnEnv(&a.Core, extra, role, allSup...)
 }
 
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
+}
+
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -275,23 +280,16 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if note != "" {
 		a.journal("launch %s: %s (session %d)", job, note, c.SpineSID())
 	}
-	// The prompt goes to a private 0600 file: a command line is readable by
-	// every local user. Deleted with the turn's outputs.
-	promptFile := ""
-	if pf, err := a.writePromptFile(turnspine.TurnUnitName(Tool, job), prompt); err == nil {
-		promptFile = pf
+	promptFile, err := turnspine.LaunchPrompt(&a.Core, c, cleanPrompt(prompt))
+	if err != nil {
+		return nil, err
 	}
-	turn := Turn{Invite: prompt, PromptFile: promptFile, Folder: root, SessionID: c.SessionUUID, Args: args, Model: model}
+	promptFile.Piped = false
+	turn := Turn{Invite: prompt, PromptFile: promptFile.Path, Folder: root, SessionID: c.SessionUUID, Args: args, Model: model}
 	argv, err := GrokCommand(a.Goos, bin, turn)
 	if err != nil {
-		if promptFile != "" {
-			_ = os.Remove(promptFile)
-		}
-		a.Mu.Lock()
-		c.SetSpineTerminated(true)
-		c.SetSpineAwaitsFirst(false)
-		a.Mu.Unlock()
-		a.Persist()
+		promptFile.Remove()
+		turnspine.Abandon(&a.Core, c)
 		return nil, contract.NewRefusal("%v", err)
 	}
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_GROK_JOB", job})

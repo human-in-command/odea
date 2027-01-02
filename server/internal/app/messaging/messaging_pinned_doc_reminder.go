@@ -13,7 +13,7 @@ func (s *Service) postPinnedDocReminder(txCtx context.Context, thread domain.Thr
 	if s.stores.Reminders == nil {
 		return nil
 	}
-	stale, pinned, err := s.stalePinnedDocs(txCtx, thread.ID, now)
+	stale, pinned, err := s.stalePinnedDocs(txCtx, thread.ID, writer, now)
 	if err != nil || pinned == 0 {
 		return nil
 	}
@@ -28,8 +28,8 @@ func (s *Service) postPinnedDocReminder(txCtx context.Context, thread domain.Thr
 	return domain.PinnedDocStaleReminder(thread.ID, stale)
 }
 
-func (s *Service) stalePinnedDocs(ctx context.Context, threadID int64, now time.Time) ([]domain.PinnedDocFreshness, int, error) {
-	docs, err := s.stores.Reminders.ListPinnedDocFreshness(ctx, threadID)
+func (s *Service) stalePinnedDocs(ctx context.Context, threadID int64, reader domain.ConductAuthor, now time.Time) ([]domain.PinnedDocFreshness, int, error) {
+	docs, err := s.stores.Reminders.ListPinnedDocFreshness(ctx, threadID, lineSessionID(reader.AgentID), lineSessionID(reader.SessionID))
 	if err != nil {
 		return nil, 0, err
 	}

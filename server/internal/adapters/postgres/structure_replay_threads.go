@@ -17,7 +17,7 @@ type replayEntryRow struct {
 
 func (reading *structureReplayReading) readOpenings(ctx context.Context) error {
 	rows, err := collectReplay(ctx, reading.db, "openings", `
-		SELECT t.id, t.created_at, t.created_by, COALESCE(t.created_session, 0),
+		SELECT t.id, t.created_at, COALESCE(t.created_by, 0), COALESCE(t.created_session, 0),
 		       COALESCE(named.agent_id, 0), COALESCE(named.session_id, 0)
 		FROM threads t
 		LEFT JOIN LATERAL (
@@ -64,6 +64,10 @@ type replayEventFacts struct {
 	Cause     string `json:"cause"`
 	SessionID int64  `json:"session_id"`
 	Confirmed bool   `json:"confirmed"`
+}
+
+func (facts replayEventFacts) isRequested() bool {
+	return facts.Cause == "" || facts.Cause == string(domain.InviteCauseRequested)
 }
 
 type replayDocumentFacts struct {
@@ -125,7 +129,7 @@ func (reading *structureReplayReading) readThreadEvents(ctx context.Context) err
 
 func (row replayEventRow) asGesture() (domain.RecordedGesture, bool) {
 	gesture := row.gesture
-	isRequested := row.facts.Cause == "" || row.facts.Cause == string(domain.InviteCauseRequested)
+	isRequested := row.facts.isRequested()
 	switch row.event {
 	case domain.MessageEventInvited, domain.MessageEventJoined:
 		gesture.Kind = domain.StructureGestureEnterThread
@@ -171,7 +175,7 @@ func (reading *structureReplayReading) readPresent(ctx context.Context) error {
 
 func (reading *structureReplayReading) readWakeups(ctx context.Context) error {
 	return reading.addGestures(ctx, "wake-ups", `
-		SELECT w.thread_id, w.set_at, w.set_by_agent, COALESCE(w.set_by_session, 0), 0, 0
+		SELECT w.thread_id, w.set_at, COALESCE(w.set_by_agent, 0), COALESCE(w.set_by_session, 0), 0, 0
 		FROM wakeups w
 		WHERE w.thread_id = ANY($1::bigint[]) AND w.set_at < $2
 		ORDER BY w.id

@@ -34,11 +34,11 @@ type Stores struct {
 	DecisionDelegationLookup uiports.DecisionDelegationLookupRepository
 	ThreadPermissions        uiports.UIThreadPermissionsRepository
 	ReconnectStreams         uiports.UIReconnectStreamsRepository
-	SessionCompact           uiports.UISessionCompactRepository
 	ThreadSettings           uiports.UIThreadSettingsRepository
 	RepoColors               uiports.UIRepoColorsRepository
 	Launch                   uiports.UILaunchRepository
 	LaunchConsent            uiports.LaunchConsentRepository
+	LaunchRefusals           uiports.LaunchRefusalRepository
 	Erase                    uiports.UIEraseRepository
 	Invitations              uiports.UIInvitationsRepository
 	OrgAdmin                 uiports.UIOrgAdminRepository
@@ -82,6 +82,8 @@ type Stores struct {
 	OverviewThreadMembers    uiports.UIOverviewThreadMembersRepository
 	OverviewSharing          uiports.UIOverviewSharingRepository
 	OverviewWork             uiports.UIOverviewWorkRepository
+	OverviewCrews            uiports.UIOverviewCrewsRepository
+	SessionOrigins           uiports.SessionOriginRepository
 	Browse                   uiports.UIBrowseRepository
 	TeamVisibility           uiports.UITeamVisibilityRepository
 	Visibility               uiports.UIVisibilityRepository

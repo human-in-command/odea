@@ -6,17 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestBackfillUnboundSessionAccountsMigration000070(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000070_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000070_")); err != nil {
-		t.Fatalf("migrate pre-000070: %v", err)
-	}
 
 	var userID, machineID int64
 	if err := pool.QueryRow(ctx, `
@@ -169,7 +166,7 @@ func TestBackfillUnboundSessionAccountsMigration000070(t *testing.T) {
 		"openrouter/unique-free", "",
 	)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000070_")); err != nil {
 		t.Fatalf("migrate 000070: %v", err)
 	}
 
@@ -214,7 +211,7 @@ func TestBackfillUnboundSessionAccountsMigration000070(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000070_backfill_unbound_session_accounts.sql'`); err != nil {
 		t.Fatalf("forget migration 000070: %v", err)
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000070_")); err != nil {
 		t.Fatalf("rerun 000070: %v", err)
 	}
 	checkAll("rerun")

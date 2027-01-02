@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testpg"
 	"odea/server/internal/testworker"
 )
 
@@ -33,6 +34,13 @@ type pgOutageEphemeral struct {
 
 func (e *pgOutageEphemeral) UpsertPresence(_ context.Context, p ports.SessionPresence, _ time.Duration) error {
 	e.presences[p.SessionID] = p
+	return nil
+}
+
+func (e *pgOutageEphemeral) UpsertPresencesBatch(_ context.Context, presences []ports.SessionPresence, _ time.Duration) error {
+	for _, p := range presences {
+		e.presences[p.SessionID] = p
+	}
 	return nil
 }
 
@@ -78,12 +86,8 @@ func (e *pgOutageEphemeral) GetAndDeleteKV(_ context.Context, key string) ([]byt
 func (e *pgOutageEphemeral) SweepExpired(context.Context) (int64, error) { return 0, nil }
 
 func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	now := time.Date(2026, 12, 29, 16, 0, 0, 0, time.UTC)
 	startedAt := now.Add(-10 * time.Minute)

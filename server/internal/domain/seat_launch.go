@@ -10,19 +10,20 @@ import (
 type SeatLaunch struct {
 	ActionID          int64
 	LauncherSessionID int64
+	OwnerUserID       int64
+	CrewID            int64
 	Seat              SeatKey
-	Level             CognitiveLevel
+	Reinforcement     *ReinforcementLaunch
 }
 
-func (seat Seat) TakesLaunch(launcher SeatKey, level CognitiveLevel) (bool, error) {
+func (seat Seat) TakesLaunch(launcher SeatKey) (bool, error) {
 	switch {
 	case seat.Key == "":
 		return false, ErrSeatNotPlanned
 	case launcher == "" || (seat.Above != launcher && seat.Key != launcher):
 		return false, nil
 	}
-	err := seat.Levels.Admit(SeatPlacement{Level: level})
-	return err == nil, err
+	return true, nil
 }
 
 func SeatLaunchRefusal(seat SeatKey, err error) error {

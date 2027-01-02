@@ -42,6 +42,7 @@ type InstallationItemInput struct {
 	CompatStatus     string
 	VersionMajor     string
 	UntestedMajor    bool
+	InstalledMajors  []InstalledMajorInput
 
 	AvailableVersion   string
 	AvailableCheckedAt string

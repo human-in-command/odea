@@ -37,6 +37,9 @@ type Agent struct {
 	cache    modelsCache
 	apiCache map[string]*modelsCache
 
+	vmu     sync.Mutex
+	version machine.VersionCache
+
 	tmu   sync.Mutex
 	turns map[string]*relayTurn
 
@@ -141,7 +144,10 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 		return nil, nil
 	}
 	inst := &contract.Installation{Tool: Tool, Binary: b}
-	if v := versionOf(b); v != "" {
+	a.vmu.Lock()
+	v := a.version.Read(b, func() string { return versionOf(b) })
+	a.vmu.Unlock()
+	if v != "" {
 		inst.Version, inst.SourceVersion = v, "pi --version"
 	}
 	return inst, nil

@@ -100,3 +100,47 @@ func TestANewVersionOfAnOpenedDocumentIsModified(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestDeckFiledWithoutPanelsMatchesDeckReaderOf(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	filed := now.Add(-2 * time.Hour)
+	olderReady := now.Add(-3 * time.Hour)
+	newerReady := now.Add(-time.Hour)
+	oldClosed := now.Add(-4 * 24 * time.Hour)
+	withChoice := []Block{{ID: 1, Choices: DefaultDeckChoices()}}
+
+	cases := []struct {
+		name string
+		in   DeckReaderInput
+		want bool
+	}{
+		{"filed without news", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", FiledAt: &filed, ReadyAt: &olderReady}, true},
+		{"filed with news depends on panels", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", FiledAt: &filed, News: true}, false},
+		{"filed with newer ready", DeckReaderInput{State: DeckStateReady, Round: 2, Audience: "human", FiledAt: &filed, ReadyAt: &newerReady}, false},
+		{"auto filed", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", ThreadsClosedAt: &oldClosed}, true},
+		{"auto filed with manual filing and news depends on panels", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", FiledAt: &filed, FiledComment: "manual note", News: true, ThreadsClosedAt: &oldClosed}, false},
+		{"first draft in preparation", DeckReaderInput{State: DeckStateDraft, Round: 1, Audience: "human", FiledAt: &filed}, false},
+		{"unfiled", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human"}, false},
+	}
+	for _, tc := range cases {
+		if got := DeckFiledWithoutPanels(tc.in, now); got != tc.want {
+			t.Errorf("%s: DeckFiledWithoutPanels = %v, want %v", tc.name, got, tc.want)
+		}
+		if tc.want {
+			noPanels := DeckReaderOf(tc.in, now)
+			withPanelsIn := tc.in
+			withPanelsIn.Panels = withChoice
+			withPanels := DeckReaderOf(withPanelsIn, now)
+			if noPanels.State != DeckReaderFiled || noPanels != withPanels {
+				t.Errorf("%s: panel independence violated: without=%+v with=%+v", tc.name, noPanels, withPanels)
+			}
+		}
+	}
+	combined := DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", FiledAt: &filed, FiledComment: "manual note", News: true, ThreadsClosedAt: &oldClosed}
+	combinedWithPanels := combined
+	combinedWithPanels.Panels = withChoice
+	if DeckReaderOf(combined, now).Filing == DeckReaderOf(combinedWithPanels, now).Filing {
+		t.Fatal("expected auto-filed deck with manual filing and news to differ on Filing depending on panels")
+	}
+}

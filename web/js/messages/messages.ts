@@ -8,13 +8,14 @@ import { createSummaryFlipStore } from './summary-flip-pure.ts';
 import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.ts';
 import { mermaidKey, mermaidStale } from './mermaid-theme-pure.ts';
 import { openImage } from '../viewer/viewer.ts';
+import { createIndexedMessageMap } from './message-index-pure.ts';
 import { createMessageActions, eraseWindow, menuPoints } from './messages-actions.ts';
 import { createMessageCardRenderer, deliveryEl,
   withdrawnOf } from './messages-card.ts';
 import { authorName, createEventPills } from './messages-events.ts';
 import { createMarkdownEngine } from './messages-markdown.ts';
 import { createMessageStream } from './messages-stream.ts';
-import { adjustScale } from './messages-scale.ts';
+import { adjustScale, scaleWideBlocks } from './messages-scale.ts';
 
 export { adjustScale };
 
@@ -23,7 +24,7 @@ export type RefsResponse = import('../core/refs-pure.ts').RefsResponse;
 export type CardMessage = import('./messages-card.ts').CardMessage;
 export type MessagePage = { items?: ThreadLine[] | null, refs?: RefsResponse | null };
 
-export let msgsById = new Map();
+export let msgsById = createIndexedMessageMap<CardMessage>();
 const resolvedRefs = createRefsStore();
 
 export function rememberRefs(refs: RefsResponse | null | undefined, checkedTexts: string[] = []) {
@@ -377,18 +378,11 @@ function wireLargeDiagram(block: HTMLElement) {
 
 const PHONE = window.matchMedia('(max-width: 640px)');
 const wideBlocksObs: ResizeObserver | null = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entryList) => {
-  for (const e of entryList) {
-    const el = (e.target as HTMLElement);
-    if (!el.isConnected) { wideBlocksObs?.unobserve(el); continue; }
-    if (el.clientWidth <= 0 || el.closest('.doc-body') || el.closest('#view-pourtoi')) continue;
-    if (PHONE.matches) {
-      const target: HTMLElement | SVGElement | null = el.classList.contains('table-wrap') ? el.querySelector('table')
-        : el.classList.contains('mermaid-block') ? el.querySelector('svg') : null;
-      if (target) target.style.zoom = '';
-    } else {
-      adjustScale(el);
-    }
-  }
+  scaleWideBlocks(
+    entryList.map((e) => (e.target as HTMLElement)),
+    PHONE.matches,
+    (el) => wideBlocksObs?.unobserve(el),
+  );
 });
 
 function renderLazyBlocks(root: Element) {
@@ -453,7 +447,7 @@ streamApi = createMessageStream({
 });
 
 export function clearMsgsById(preserveExpanded = false) {
-  msgsById = new Map();
+  msgsById = createIndexedMessageMap<CardMessage>();
   eventPills.resetThreadDocs(preserveExpanded);
 }
 

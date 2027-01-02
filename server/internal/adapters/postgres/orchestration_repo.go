@@ -530,6 +530,43 @@ func (r *OrchestrationRepo) ListOpenSessionsForArbitration(ctx context.Context, 
 	return out, nil
 }
 
+func (r *OrchestrationRepo) CountOpenSessionsByAccount(ctx context.Context, ownerUserID int64) (map[int64]int, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT s.tool_account_id, COUNT(*)::int
+		FROM sessions s
+		JOIN agents a ON a.id = s.agent_id
+		JOIN machines m ON m.id = a.machine_id
+		WHERE m.owner_user_id = $1
+		  AND m.retired_at IS NULL
+		  AND a.agent_type <> 'human'
+		  AND s.ended_at IS NULL
+		  AND s.tool_account_id IS NOT NULL
+		  AND s.tool_account_id > 0
+		GROUP BY s.tool_account_id
+	`, ownerUserID)
+	if err != nil {
+		return nil, fmt.Errorf("count open sessions by account for owner %d: %w", ownerUserID, err)
+	}
+	defer rows.Close()
+
+	counts := make(map[int64]int)
+	for rows.Next() {
+		var (
+			accountID int64
+			count     int
+		)
+		if err := rows.Scan(&accountID, &count); err != nil {
+			return nil, fmt.Errorf("scan open session count by account: %w", err)
+		}
+		counts[accountID] = count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate open session counts by account: %w", err)
+	}
+	return counts, nil
+}
+
 func (r *OrchestrationRepo) GetUserAutoSwitchOnUnavailable(ctx context.Context, userID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var enabled bool

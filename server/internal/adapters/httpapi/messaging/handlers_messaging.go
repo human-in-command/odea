@@ -279,7 +279,13 @@ func (h *Handler) handleListMyRequests(w http.ResponseWriter, r *http.Request) {
 		items = append(items, item)
 	}
 
+	agreements, err := h.waitingAgreements(r.Context(), actor, afterID, beforeID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, myRequestsPayload{
+		Agreements: agreements,
 		Items:      items,
 		Total:      page.Total,
 		HasMore:    page.HasMore,

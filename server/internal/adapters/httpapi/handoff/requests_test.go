@@ -190,6 +190,10 @@ func (r *handoffHTTPStubOrchRepo) ListOpenSessionsForArbitration(context.Context
 	return nil, nil
 }
 
+func (r *handoffHTTPStubOrchRepo) CountOpenSessionsByAccount(context.Context, int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
+}
+
 func (r *handoffHTTPStubOrchRepo) GetUserAutoSwitchOnUnavailable(context.Context, int64) (bool, error) {
 	return false, nil
 }

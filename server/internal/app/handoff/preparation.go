@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
+	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
 	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
@@ -41,11 +43,17 @@ type RequestHandoffInput struct {
 	ToolAccountID    int64
 	// ActorKind is who asks: the refusal of a successor's tool is worded for
 	// them. Empty for the handoffs Odea launches itself.
-	ActorKind domain.ActorKind
+	ActorKind       domain.ActorKind
+	OwnerChose      bool
+	WakeCreditWait  bool
+	HibernationWake bool
+	HasHandoffNote  bool
+	TriedTools      []string
 }
 
 type preparedHandoff struct {
 	Tool              string
+	TargetMajor       string
 	Model             string
 	Reasoning         string
 	Level             string
@@ -58,10 +66,12 @@ type preparedHandoff struct {
 	FallbackCredit    bool
 	// CurrentTool and CurrentModel describe the outgoing session, to tell a
 	// level rise from a continuation.
-	CurrentTool   string
-	CurrentModel  string
-	CurrentEffort string
-	LevelFallback *domain.LevelFallback
+	CurrentTool    string
+	CurrentModel   string
+	CurrentEffort  string
+	LevelFallback  *domain.LevelFallback
+	WaitsForLevels bool
+	WaitCause      domain.HandoffWaitCause
 	// Project carries the data marks of the session's project (#211).
 	Project         handoffProject
 	TargetInstID    *int64
@@ -75,6 +85,9 @@ type preparedHandoff struct {
 	ArbitratedSaturated       bool
 	ArbitratedSaturatedReason string
 	ArbitratedUnavailable     string
+	ArbitratedCreditBlocked   bool
+	SeatBounded               bool
+	TriedTools                []string
 }
 
 // The outgoing session is left running (#121). A read failure refuses too:
@@ -111,6 +124,18 @@ type handoffArbitrationResult struct {
 	saturated       bool
 	unavailable     string
 	saturatedReason string
+	creditBlocked   bool
+}
+
+func (arb handoffArbitrationResult) subscription(kept *domain.ToolAccount) (string, *int64) {
+	if kept != nil {
+		return strings.ToLower(strings.TrimSpace(kept.Provider)), &kept.ID
+	}
+	if arb.accountID > 0 {
+		id := arb.accountID
+		return arb.provider, &id
+	}
+	return arb.provider, nil
 }
 
 func (s *Service) arbitrateHandoffLaunch(
@@ -119,8 +144,10 @@ func (s *Service) arbitrateHandoffLaunch(
 	project handoffProject,
 	reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel string,
 	targetRank, unknownRank int,
+	hibernationWake bool,
 	levelChoices []domain.LevelModelChoice,
 	levelLegacy []domain.UserLevelOverride,
+	triedTools []string,
 ) (handoffArbitrationResult, error) {
 	rankToArbitrate := domain.SuccessorRank(targetRank, inheritedLevel, currentTool, inheritedModel, inheritedReasoning, levelChoices, levelLegacy)
 	if rankToArbitrate == 0 {
@@ -138,7 +165,11 @@ func (s *Service) arbitrateHandoffLaunch(
 	if choicesErr != nil {
 		return handoffArbitrationResult{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
 	}
+	allOnMachine := allInstallations
 	allInstallations = domain.FilterInstallationsForTried(allInstallations, project.closed)
+	if reqTool == "" && len(triedTools) > 0 {
+		allInstallations = domain.FilterInstallationsForTriedTools(allInstallations, triedTools)
+	}
 	_, availableInstallations, _ := toolaccountsapp.FilterAvailableInstallations(allInstallations, choices)
 	installations := availableInstallations
 	if reqTool != "" {
@@ -151,27 +182,23 @@ func (s *Service) arbitrateHandoffLaunch(
 		installations = filtered
 	}
 	installations = domain.InstallationsForProject(installations, project.accounts, project.marks)
+	if hibernationWake {
+		installations = domain.InstallationsForHibernationWake(installations, currentTool, sess.ToolVersionMajor)
+	}
 	installations = domain.WithoutInstallationsAwaitingMajorConfirmation(installations)
 	if len(installations) == 0 {
 		return handoffArbitrationResult{}, nil
 	}
-	var arbChoice *domain.ArbitrationChoice
-	var arbErr error
-	if project.marks.ClientZDR {
-		arbChoice, arbErr = s.accounts.PickForClient(ctx, toolaccountsapp.ClientPick{
-			OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
-			Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
-		})
-	} else if reqTool != "" {
-		arbChoice, arbErr = s.accounts.ArbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
-	} else {
-		arbChoice, arbErr = s.accounts.ArbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
-	}
+	arbChoice, arbErr := s.chooseHandoffArbitration(ctx, sess, project, reqTool, rankToArbitrate, installations, allOnMachine, choices)
 	if arbErr != nil {
 		return handoffArbitrationResult{}, arbErr
 	}
 	if arbChoice == nil {
-		return handoffArbitrationResult{}, nil
+		creditBlocked, cbErr := s.accounts.HasCreditBlockedModel(ctx, sess.OwnerUserID, installations, project.marks)
+		if cbErr != nil {
+			return handoffArbitrationResult{}, cbErr
+		}
+		return handoffArbitrationResult{creditBlocked: creditBlocked}, nil
 	}
 	res := handoffArbitrationResult{
 		tool:            domain.NormalizeToolAlias(arbChoice.Model.Tool),
@@ -192,6 +219,101 @@ func (s *Service) arbitrateHandoffLaunch(
 		res.effort = ""
 	}
 	return res, nil
+}
+
+func (s *Service) chooseHandoffArbitration(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	project handoffProject,
+	reqTool string,
+	rankToArbitrate int,
+	installations []domain.Installation,
+	allOnMachine []domain.Installation,
+	choices []domain.InventoryChoice,
+) (*domain.ArbitrationChoice, error) {
+	if reqTool == "" {
+		approved := domain.FilterInstallationsForProjectApproval(installations, allOnMachine, sess.Repo, sess.CWD, choices)
+		if len(approved) > 0 {
+			choice, err := s.pickHandoffArbitrationChoice(ctx, sess, project, reqTool, rankToArbitrate, approved)
+			if err != nil || choice != nil {
+				return choice, err
+			}
+		}
+		if len(approved) == len(installations) {
+			return nil, nil
+		}
+	}
+	return s.pickHandoffArbitrationChoice(ctx, sess, project, reqTool, rankToArbitrate, installations)
+}
+
+func (s *Service) pickHandoffArbitrationChoice(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	project handoffProject,
+	reqTool string,
+	rankToArbitrate int,
+	installations []domain.Installation,
+) (*domain.ArbitrationChoice, error) {
+	if project.marks.ClientZDR {
+		return s.accounts.PickForClient(ctx, toolaccountsapp.ClientPick{
+			OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
+			Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
+		})
+	}
+	if reqTool != "" {
+		return s.accounts.ArbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
+	}
+	return s.accounts.ArbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
+}
+
+type handoffAdmission struct {
+	project                              handoffProject
+	reqTool, reqModel, targetTool, model string
+	reasoning, provider                  string
+	accountID                            *int64
+	rank                                 int
+	setModel                             func(string)
+}
+
+type admittedHandoff struct {
+	quad             launchapp.QuadrupletResolution
+	targetMajor      string
+	model, reasoning string
+}
+
+func (s *Service) admitHandoffSetup(ctx context.Context, sess domain.SessionDetail, input RequestHandoffInput, asked handoffAdmission) (admittedHandoff, error) {
+	project, targetTool := asked.project, asked.targetTool
+	finalModel, finalReasoning, provider, accountID, err := s.applyHandoffZDRChoice(
+		ctx, sess.OwnerUserID, asked.rank, project, asked.reqModel, targetTool, asked.model, asked.reasoning, asked.provider, asked.accountID, asked.setModel,
+	)
+	if err != nil {
+		return admittedHandoff{}, err
+	}
+	if err := s.checkHandoffToolNotSuspended(ctx, sess, targetTool); err != nil {
+		return admittedHandoff{}, err
+	}
+	if ref := domain.CheckProjectTool(project.marks, targetTool, project.machine, project.accounts); ref != nil {
+		return admittedHandoff{}, ref
+	}
+	quad, targetMajor, err := s.prepareHandoffQuadruplet(ctx, input, sess, asked.reqTool, asked.reqModel, targetTool, finalModel, provider, accountID, project)
+	if err != nil {
+		return admittedHandoff{}, err
+	}
+	if quad.Refusal != nil {
+		return admittedHandoff{}, quad.Refusal
+	}
+	if quad.Model != "" && quad.Model != finalModel {
+		finalModel = quad.Model
+		finalReasoning = domain.ReconcileModelEffort(finalModel, finalReasoning)
+		asked.setModel(finalModel)
+	}
+	if err := s.checkHandoffNotExhausted(ctx, sess, input, targetTool, finalModel, quad.AccountID); err != nil {
+		return admittedHandoff{}, err
+	}
+	if ref := domain.CheckProjectModel(project.marks, targetTool, finalModel, project.machine, project.accounts); ref != nil {
+		return admittedHandoff{}, ref
+	}
+	return admittedHandoff{quad: quad, targetMajor: targetMajor, model: finalModel, reasoning: finalReasoning}, nil
 }
 
 func (s *Service) prepareHandoffLaunch(
@@ -225,15 +347,25 @@ func (s *Service) prepareHandoffLaunch(
 		return preparedHandoff{}, err
 	}
 
+	setup := handoffAsked{tool: currentTool, model: inheritedModel, effort: inheritedReasoning, level: inheritedLevel, rank: targetRank,
+		reqTool: reqTool, reqModel: reqModel, reqReasoning: reqReasoning, choices: levelChoices, legacy: levelLegacy}
+	ctx, bounded := s.boundHandoff(ctx, sess, in.OwnerChose, setup)
+	if bounded.moved() {
+		targetRank = domain.RankOfCognitiveLevel(bounded.to)
+		reqModel, reqReasoning, reqLevel, kept, inheritedLevel = "", "", "", nil, string(bounded.to)
+	}
 	// A model already resolved (the delayed launch of a handoff) is not arbitrated again.
 	var arb handoffArbitrationResult
+	waiting := handoffWait{bounded: bounded, setup: setup, isChosen: reqModel != "" || kept != nil,
+		prep: preparedHandoff{Tool: currentTool, Model: inheritedModel, Reasoning: inheritedReasoning, CurrentTool: currentTool,
+			CurrentModel: inheritedModel, CurrentEffort: inheritedReasoning, Depth: depth, Project: project}}
 	if sess.OwnerUserID > 0 && reqModel == "" && kept == nil {
 		arb, err = s.arbitrateHandoffLaunch(
 			ctx, sess, project, reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel,
-			targetRank, in.UnknownRank, levelChoices, levelLegacy,
+			targetRank, in.UnknownRank, in.HibernationWake, levelChoices, levelLegacy, in.TriedTools,
 		)
 		if err != nil {
-			return preparedHandoff{}, err
+			return waiting.insteadOf(err)
 		}
 	}
 
@@ -246,50 +378,33 @@ func (s *Service) prepareHandoffLaunch(
 		}
 		choice.Model = &m
 	}
-	arbitratedProvider := arb.provider
-	var arbitratedAccountID *int64
-	if arb.accountID > 0 {
-		id := arb.accountID
-		arbitratedAccountID = &id
-	}
-	if kept != nil {
-		arbitratedProvider = strings.ToLower(strings.TrimSpace(kept.Provider))
-		arbitratedAccountID = &kept.ID
-	}
-	finalModel, finalReasoning, arbitratedProvider, arbitratedAccountID, err = s.applyHandoffZDRChoice(
-		ctx, sess.OwnerUserID, targetRank, project, reqModel, targetTool, finalModel, finalReasoning, arbitratedProvider, arbitratedAccountID, setChoiceModel,
-	)
+	waiting.isChosen = waiting.isChosen || arb.arbitrated
+	waiting.prep.Tool, waiting.prep.Model, waiting.prep.Reasoning, waiting.prep.Choice = targetTool, finalModel, finalReasoning, choice
+	arbitratedProvider, arbitratedAccountID := arb.subscription(kept)
+	admitted, err := s.admitHandoffSetup(ctx, sess, in, handoffAdmission{project: project, reqTool: reqTool, reqModel: reqModel, targetTool: targetTool,
+		model: finalModel, reasoning: finalReasoning, provider: arbitratedProvider, accountID: arbitratedAccountID, rank: targetRank, setModel: setChoiceModel})
 	if err != nil {
-		return preparedHandoff{}, err
+		if in.WakeCreditWait && !arb.arbitrated && arb.creditBlocked && !errors.Is(err, domain.ErrUnavailable) {
+			if waiting.bounded.isUnread {
+				return waiting.insteadOf(err)
+			}
+			var refusal *domain.Refusal
+			if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeInvalidField {
+				return preparedHandoff{
+					ArbitratedCreditBlocked: true,
+					SeatBounded:             bounded.levels.IsBounded(),
+					Project:                 project,
+				}, nil
+			}
+		}
+		return waiting.insteadOf(err)
 	}
-	if err := s.checkHandoffToolNotSuspended(ctx, sess, targetTool); err != nil {
-		return preparedHandoff{}, err
-	}
-	if ref := domain.CheckProjectTool(project.marks, targetTool, project.machine, project.accounts); ref != nil {
-		return preparedHandoff{}, ref
-	}
-	quad, qErr := s.prepareHandoffQuadruplet(ctx, in.ActorKind, sess, reqTool, reqModel, targetTool, finalModel, arbitratedProvider, arbitratedAccountID, project)
-	if qErr != nil {
-		return preparedHandoff{}, qErr
-	}
-	if quad.Refusal != nil {
-		return preparedHandoff{}, quad.Refusal
-	}
-	if quad.Model != "" && quad.Model != finalModel {
-		finalModel = quad.Model
-		finalReasoning = domain.ReconcileModelEffort(finalModel, finalReasoning)
-		setChoiceModel(finalModel)
-	}
-	if err := s.checkHandoffNotExhausted(ctx, sess, in, targetTool, finalModel, quad.AccountID); err != nil {
-		return preparedHandoff{}, err
-	}
-	if ref := domain.CheckProjectModel(project.marks, targetTool, finalModel, project.machine, project.accounts); ref != nil {
-		return preparedHandoff{}, ref
-	}
+	quad, finalModel, finalReasoning := admitted.quad, admitted.model, admitted.reasoning
 	var levelFallback *domain.LevelFallback
 	if targetRank > 0 {
 		levelFallback, choice = buildHandoffLevelFallback(targetRank, targetTool, finalModel, finalReasoning, reqReasoning, levelChoices, levelLegacy, arb.levelReason, choice)
 	}
+	levelFallback, outsideLevels := bounded.check(targetTool, finalModel, finalReasoning, setup, levelFallback)
 	cacheAccounts, err := s.handoffCacheAccounts(ctx, sess, project)
 	if err != nil {
 		return preparedHandoff{}, err
@@ -299,7 +414,7 @@ func (s *Service) prepareHandoffLaunch(
 		return preparedHandoff{}, cacheRef
 	}
 	return preparedHandoff{
-		Tool: targetTool, Model: finalModel, Reasoning: finalReasoning,
+		Tool: targetTool, TargetMajor: admitted.targetMajor, Model: finalModel, Reasoning: finalReasoning,
 		Level:             handoffLevelKept(reqLevel, reqModel, reqReasoning, inheritedLevel),
 		Isolation:         domain.IsolationForSuccessor(previous.Isolation, targetTool, toolChanged),
 		PromptCacheTTL:    string(cache.TTL),
@@ -311,7 +426,8 @@ func (s *Service) prepareHandoffLaunch(
 		FallbackCredit: strings.TrimSpace(in.HandoffNote) != "" && strings.EqualFold(strings.TrimSpace(in.TriggerKind), "auto"),
 		Arbitrated:     arb.arbitrated, ArbitratedSaturated: arb.saturated,
 		ArbitratedUnavailable: arb.unavailable, ArbitratedSaturatedReason: arb.saturatedReason,
-	}, nil
+		ArbitratedCreditBlocked: arb.creditBlocked, SeatBounded: bounded.levels.IsBounded(),
+	}, outsideLevels
 }
 
 type oldSessionEnd struct {
@@ -355,7 +471,7 @@ func (s *Service) finishOldSession(
 
 	if end.spawnAct != nil {
 		if gentle {
-			if wait, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, oldSess.ID); wait {
+			if wait, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, oldSess.ID); domain.HandoffSoftEndShouldWait(wait, handoff.WaitEndsAt, now) {
 				_ = s.stores.Handoffs.SetHandoffPendingEnd(ctx, handoff.ID, now)
 				return
 			}
@@ -414,21 +530,42 @@ func (s *Service) finishOldSession(
 	})
 }
 
-// FinishHandoffIfIdle finishes a predecessor session awaiting gentle end once
-// it becomes idle or once the 5-minute soft-end wait expires.
-func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (bool, error) {
-	if s.sessions == nil {
-		return false, nil
+// FinishHandoffsIfIdle finishes predecessor sessions awaiting gentle end once
+// they become idle or once the 5-minute soft-end wait expires.
+func (s *Service) FinishHandoffsIfIdle(ctx context.Context, sessionIDs []int64) (int, error) {
+	if s.sessions == nil || len(sessionIDs) == 0 {
+		return 0, nil
 	}
-	pending, err := s.stores.HandoffReturns.GetPendingEndHandoffBySession(ctx, sessionID)
+	pendingBySession, err := s.stores.HandoffReturns.GetPendingEndHandoffsBySessions(ctx, sessionIDs)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return false, nil
-		}
-		return false, err
+		return 0, err
 	}
+	if len(pendingBySession) == 0 {
+		return 0, nil
+	}
+	matchedIDs := make([]int64, 0, len(pendingBySession))
+	for sid := range pendingBySession {
+		matchedIDs = append(matchedIDs, sid)
+	}
+	slices.Sort(matchedIDs)
 	now := s.clock.Now().UTC()
-	inTurn, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, sessionID)
+	finished := 0
+	var errs []error
+	for _, sid := range matchedIDs {
+		done, ferr := s.finishPendingEndHandoff(ctx, pendingBySession[sid], now)
+		if ferr != nil {
+			errs = append(errs, ferr)
+			continue
+		}
+		if done {
+			finished++
+		}
+	}
+	return finished, errors.Join(errs...)
+}
+
+func (s *Service) finishPendingEndHandoff(ctx context.Context, pending domain.Handoff, now time.Time) (bool, error) {
+	inTurn, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, pending.SessionID)
 	if domain.HandoffSoftEndShouldWait(inTurn, pending.WaitEndsAt, now) {
 		return false, nil
 	}
@@ -459,81 +596,4 @@ func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (boo
 	}
 	s.finishOldSession(ctx, pending, oldSess, end, succLabel, false, now)
 	return true, nil
-}
-
-func (s *Service) GetHandoffReturnStatus(ctx context.Context, handoffID int64, delayMin float64) (*domain.HandoffReturnStatus, error) {
-	h, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
-	if err != nil {
-		return nil, err
-	}
-	retAt, err := s.stores.HandoffReturns.GetHandoffReturnTimestamp(ctx, handoffID)
-	if err != nil {
-		return nil, err
-	}
-	return domain.EvaluateHandoffReturn(h, retAt, s.clock.Now().UTC(), delayMin), nil
-}
-
-// One query for all the done handoffs, not one per handoff (#1435).
-func (s *Service) ListHandoffReturnStatuses(ctx context.Context, handoffs []domain.Handoff, delayMin float64) (map[int64]*domain.HandoffReturnStatus, error) {
-	ids := make([]int64, 0, len(handoffs))
-	for _, h := range handoffs {
-		if h.State == domain.HandoffStateDone {
-			ids = append(ids, h.ID)
-		}
-	}
-	out := make(map[int64]*domain.HandoffReturnStatus, len(ids))
-	if len(ids) == 0 {
-		return out, nil
-	}
-	returns, err := s.stores.HandoffReturns.ListHandoffReturnTimestamps(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	now := s.clock.Now().UTC()
-	for _, h := range handoffs {
-		if h.State != domain.HandoffStateDone {
-			continue
-		}
-		var retAt *time.Time
-		if at, ok := returns[h.ID]; ok {
-			retAt = &at
-		}
-		out[h.ID] = domain.EvaluateHandoffReturn(h, retAt, now, delayMin)
-	}
-	return out, nil
-}
-
-func (s *Service) ListSilentHandoffs(ctx context.Context, ownerUserID int64, delayMin float64) ([]domain.Handoff, error) {
-	if delayMin <= 0 {
-		delayMin = domain.HandoffDefaultReturnDelayMins
-	}
-	cutoff := s.clock.Now().UTC().Add(-time.Duration(delayMin * float64(time.Minute)))
-	return s.stores.HandoffReturns.ListSilentDoneHandoffsByOwner(ctx, ownerUserID, cutoff)
-}
-
-func (s *Service) handoffReturnCooldown(ctx context.Context, sessionID int64, triggerContext, triggerThreshold *int) (domain.HandoffReturnCooldownDecision, error) {
-	if s.stores.HandoffReturns == nil {
-		return domain.HandoffReturnCooldownDecision{}, nil
-	}
-	ret, err := s.stores.HandoffReturns.GetSuccessorRecentReturn(ctx, sessionID)
-	if err != nil {
-		return domain.HandoffReturnCooldownDecision{}, err
-	}
-	return domain.EvaluateHandoffReturnCooldown(domain.HandoffReturnCooldownInput{
-		ReturnedAt:       ret.ReturnedAt,
-		DoneAt:           ret.DoneAt,
-		MinContextUsed:   ret.MinContextUsed,
-		TriggerContext:   triggerContext,
-		TriggerThreshold: triggerThreshold,
-		Now:              s.clock.Now().UTC(),
-	}), nil
-}
-
-// The 30-minute AFTER_RETURN cooldown stops handoffs from looping right after a takeover.
-func (s *Service) IsHandoffReturnCooldownActive(ctx context.Context, sessionID int64) (bool, error) {
-	dec, err := s.handoffReturnCooldown(ctx, sessionID, nil, nil)
-	if err != nil {
-		return false, err
-	}
-	return dec.Active, nil
 }

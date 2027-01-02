@@ -13,8 +13,7 @@ export type Question = Parameters<typeof ptQuestion>[0] & {thread_id: number, re
   options?: unknown[]|null};
 
 function setQuestionsThread(f: TrackedThread) {
-  // ptState.data is typed null until For You is typed.
-  const data = ((ptState.data as unknown) as {all_questions?: Question[], questions?: Question[]}|null);
+  const data = ptState.data;
   const zones = new Map(($$('.pt-q-thread', f.box) as HTMLElement[]).map((zone) => [Number(zone.dataset.rid), zone]));
   const attending = ($$('.msg.attend', f.box) as HTMLElement[]);
   const requests = ($$('.msg.request', f.box) as HTMLElement[]);

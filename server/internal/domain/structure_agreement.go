@@ -16,7 +16,7 @@ func (situation CrewSituation) needAgreement(requester CrewMember, ground Struct
 	return StructureAnswer{
 		Verdict: StructureVerdictAgreement, Reason: StructureReasonNotForeseen, Ground: ground, Approver: approver,
 		Why:      why,
-		WhatToDo: fmt.Sprintf("Ask for the agreement of %s. Odea makes the gesture once it is given.", approver.describe()),
+		WhatToDo: fmt.Sprintf("Odea asks %s. Do not do it again: Odea does it once it is agreed, and tells you the answer.", approver.describe()),
 	}
 }
 
@@ -42,10 +42,19 @@ func (situation CrewSituation) approver(requester CrewMember, scope agreementSco
 }
 
 func (situation CrewSituation) canAgree(seat SeatKey, requester CrewMember) bool {
-	return slices.ContainsFunc(situation.Sessions, func(session CrewSession) bool {
+	return len(situation.ableToAgree(seat, requester)) > 0
+}
+
+func (situation CrewSituation) ableToAgree(seat SeatKey, requester CrewMember) []int64 {
+	var lineages []int64
+	for _, session := range situation.Sessions {
 		launchedByRequester := requester.Lineage != 0 && session.LaunchedBy == requester.Lineage
-		return session.Seat == seat && session.CanAnswer && !launchedByRequester
-	})
+		isRequester := session.Lineage == requester.Lineage || seat == situation.baseSeat(requester)
+		if seat != "" && session.Seat == seat && session.CanAnswer && !launchedByRequester && !isRequester {
+			lineages = append(lineages, session.Lineage)
+		}
+	}
+	return lineages
 }
 
 func withoutEmptySeats(seats []SeatKey) []SeatKey {

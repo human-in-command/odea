@@ -37,7 +37,9 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		           FROM tool_account_allowances al
 		           WHERE al.tool_account_id = ta.id
 		       ), '[]'::json) AS allowances,
-		       (SELECT choices FROM user_tool_choices) AS tool_choices,
+		       CASE WHEN ROW_NUMBER() OVER (ORDER BY ta.provider ASC, ta.label ASC, ta.id ASC) = 1
+		            THEN (SELECT choices FROM user_tool_choices)
+		       END AS tool_choices,
 		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, ''),
 		       COALESCE(ta.credential_fingerprint, ''), ta.credential_updated_at,
 		       (SELECT json_build_object('State', e.state, 'Failure', COALESCE(e.failure, ''),
@@ -46,7 +48,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		        JOIN machines em ON em.id = e.machine_id
 		        WHERE e.tool_account_id = ta.id AND e.change = 'entrust_key'
 		        ORDER BY e.id DESC LIMIT 1) AS key_entrustment,
-		       `+accountReadingsSQL+`
+		       `+accountKeyTermsSQL+`
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -67,6 +69,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 	defer rows.Close()
 
 	accounts := make([]uiports.UIQuotaAccountRow, 0)
+	var sharedToolChoices map[string][]domain.InventoryChoice
 	for rows.Next() {
 		var (
 			row                        uiports.UIQuotaAccountRow
@@ -82,7 +85,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 			&zdrState, &supervisedState, &allowancesJSON, &toolChoicesJSON,
 			&row.AccessMode, &row.CredentialCustody, &row.CredentialState,
 			&row.CredentialFingerprint, &row.CredentialUpdatedAt, &entrustmentJSON,
-			&row.ShareRead, &row.Shareless, &row.UnusedCredit, &row.AtZero,
+			&row.UnusedCredit, &row.AtZero,
 			&row.CreditPerMonthUSD, &row.CreditRenewsOn,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
@@ -90,9 +93,12 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		if row.Allowances, err = decodeAccountAllowances(allowancesJSON); err != nil {
 			return nil, fmt.Errorf("tool account %d: %w", row.ID, err)
 		}
-		if row.ToolChoices, err = decodeAccountToolChoices(toolChoicesJSON); err != nil {
-			return nil, fmt.Errorf("tool account %d: %w", row.ID, err)
+		if sharedToolChoices == nil && len(toolChoicesJSON) > 0 {
+			if sharedToolChoices, err = decodeAccountToolChoices(toolChoicesJSON); err != nil {
+				return nil, fmt.Errorf("tool account %d: %w", row.ID, err)
+			}
 		}
+		row.ToolChoices = sharedToolChoices
 		if entrustmentJSON != nil {
 			if err := json.Unmarshal(entrustmentJSON, &row.KeyEntrustment); err != nil {
 				return nil, fmt.Errorf("tool account %d: decode key entrustment: %w", row.ID, err)

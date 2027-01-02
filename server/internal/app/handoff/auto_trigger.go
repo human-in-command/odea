@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	runtimeapp "odea/server/internal/app/runtime"
@@ -41,33 +42,127 @@ func (s *Service) autoSuccessorConfigForQueue(ctx context.Context, ownerID int64
 	return cfg, nil
 }
 
-func (s *Service) MaybeTriggerAutoHandoff(ctx context.Context, actor domain.Actor, it runtimeapp.ConnectorSessionMetricInput, nature, mState string, autoCfg domain.UserAutoSuccessorConfig, now time.Time) bool {
-	eval := domain.EvaluateAutoHandoffTrigger(domain.AutoHandoffTriggerInput{
+func hasDuplicateAutoHandoffIDs(items []runtimeapp.AutoHandoffMetricItem) bool {
+	seen := make(map[int64]struct{}, len(items))
+	for _, item := range items {
+		if _, dup := seen[item.Input.SessionID]; dup {
+			return true
+		}
+		seen[item.Input.SessionID] = struct{}{}
+	}
+	return false
+}
+
+func evaluateAutoHandoffMetric(item runtimeapp.AutoHandoffMetricItem, autoCfg domain.UserAutoSuccessorConfig) domain.AutoHandoffTriggerEval {
+	return domain.EvaluateAutoHandoffTrigger(domain.AutoHandoffTriggerInput{
 		Enabled:         autoCfg.Enabled,
 		GlobalThreshold: autoCfg.Threshold,
-		ContextUsed:     it.ContextUsed,
-		ContextMax:      it.ContextMax,
-		Nature:          nature,
-		MetricState:     mState,
-		InTurn:          it.InTurn != nil && *it.InTurn,
+		ContextUsed:     item.Input.ContextUsed,
+		ContextMax:      item.Input.ContextMax,
+		Nature:          item.Nature,
+		MetricState:     item.State,
+		InTurn:          item.Input.InTurn != nil && *item.Input.InTurn,
 	})
+}
+
+func (s *Service) MaybeTriggerAutoHandoffs(
+	ctx context.Context,
+	actor domain.Actor,
+	items []runtimeapp.AutoHandoffMetricItem,
+	autoCfg domain.UserAutoSuccessorConfig,
+	now time.Time,
+) []bool {
+	triggered := make([]bool, len(items))
+	if len(items) == 0 {
+		return triggered
+	}
+	if hasDuplicateAutoHandoffIDs(items) {
+		for i, item := range items {
+			triggered[i] = s.maybeTriggerSingleAutoHandoff(ctx, actor, item, autoCfg, now)
+		}
+		return triggered
+	}
+	evals := make([]domain.AutoHandoffTriggerEval, len(items))
+	var dequeueIDs, clearNoticeIDs []int64
+	for i, item := range items {
+		eval := evaluateAutoHandoffMetric(item, autoCfg)
+		evals[i] = eval
+		if eval.Eligible {
+			continue
+		}
+		if eval.SkipReason == "under_threshold" || eval.SkipReason == "disabled" {
+			dequeueIDs = append(dequeueIDs, item.Input.SessionID)
+		}
+		if eval.SkipReason == "under_threshold" || eval.SkipReason == "disabled" || eval.SkipReason == "no_threshold" {
+			clearNoticeIDs = append(clearNoticeIDs, item.Input.SessionID)
+		}
+	}
+	s.cleanupIneligibleAutoHandoffs(ctx, dequeueIDs, clearNoticeIDs)
+	for i, item := range items {
+		eval := evals[i]
+		if !eval.Eligible {
+			if eval.SkipReason == "in_turn" && item.Input.ContextUsed != nil {
+				s.handleInTurnAutoHandoffNotice(ctx, item.Input, eval, now)
+			}
+			continue
+		}
+		triggered[i] = s.triggerEligibleAutoHandoff(ctx, actor, item.Input, eval, now)
+	}
+	return triggered
+}
+
+func (s *Service) cleanupIneligibleAutoHandoffs(ctx context.Context, dequeueIDs, clearNoticeIDs []int64) {
+	if s.stores.AutoHandoffQueue != nil && len(dequeueIDs) > 0 {
+		slices.Sort(dequeueIDs)
+		if err := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, dequeueIDs); err != nil {
+			s.deferredLogger().Warn("dequeue ineligible auto handoffs failed",
+				slog.Int("sessions", len(dequeueIDs)), slog.String("error", err.Error()))
+		}
+	}
+	if s.stores.AutoHandoffNotices != nil && s.stores.HandoffRelay != nil && s.sessions != nil && len(clearNoticeIDs) > 0 {
+		slices.Sort(clearNoticeIDs)
+		if err := s.stores.AutoHandoffNotices.ClearAutoHandoffNoticesBatch(ctx, clearNoticeIDs); err != nil {
+			s.deferredLogger().Warn("clear auto handoff notices failed",
+				slog.Int("sessions", len(clearNoticeIDs)), slog.String("error", err.Error()))
+		}
+	}
+}
+
+func (s *Service) maybeTriggerSingleAutoHandoff(
+	ctx context.Context,
+	actor domain.Actor,
+	item runtimeapp.AutoHandoffMetricItem,
+	autoCfg domain.UserAutoSuccessorConfig,
+	now time.Time,
+) bool {
+	eval := evaluateAutoHandoffMetric(item, autoCfg)
 	if !eval.Eligible {
 		if s.stores.AutoHandoffQueue != nil && (eval.SkipReason == "under_threshold" || eval.SkipReason == "disabled") {
-			if err := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, it.SessionID); err != nil {
+			if err := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, []int64{item.Input.SessionID}); err != nil {
 				s.deferredLogger().Warn("dequeue ineligible auto handoff failed",
-					slog.Int64("session_id", it.SessionID), slog.String("reason", eval.SkipReason), slog.String("error", err.Error()))
+					slog.Int64("session_id", item.Input.SessionID), slog.String("reason", eval.SkipReason), slog.String("error", err.Error()))
 			}
 		}
-		s.handleInTurnAutoHandoffNotice(ctx, it, eval, now)
+		s.handleInTurnAutoHandoffNotice(ctx, item.Input, eval, now)
 		return false
 	}
+	return s.triggerEligibleAutoHandoff(ctx, actor, item.Input, eval, now)
+}
+
+func (s *Service) triggerEligibleAutoHandoff(
+	ctx context.Context,
+	actor domain.Actor,
+	it runtimeapp.ConnectorSessionMetricInput,
+	eval domain.AutoHandoffTriggerEval,
+	now time.Time,
+) bool {
 	guard, gErr := s.stores.HandoffRelay.GetSessionAutoHandoffGuard(ctx, it.SessionID)
 	if gErr != nil {
 		return false
 	}
 	if s.autoHandoffSessionBlocked(ctx, it.SessionID, guard, now) {
 		if s.stores.AutoHandoffQueue != nil {
-			if err := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, it.SessionID); err != nil {
+			if err := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, []int64{it.SessionID}); err != nil {
 				s.deferredLogger().Warn("dequeue blocked auto handoff failed",
 					slog.Int64("session_id", it.SessionID), slog.String("error", err.Error()))
 			}

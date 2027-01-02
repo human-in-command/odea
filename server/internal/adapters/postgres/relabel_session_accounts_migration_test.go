@@ -5,17 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestRelabelSessionAccountsMigration000055(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000055_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000055_")); err != nil {
-		t.Fatalf("migrate pre-000055: %v", err)
-	}
 
 	var userID, machineID, opencodeAgentID, claudeAgentID int64
 	if err := pool.QueryRow(ctx, `
@@ -156,7 +153,7 @@ func TestRelabelSessionAccountsMigration000055(t *testing.T) {
 		"claude-sonnet-5-5", "",
 	)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000055_")); err != nil {
 		t.Fatalf("migrate 000055: %v", err)
 	}
 
@@ -192,7 +189,7 @@ func TestRelabelSessionAccountsMigration000055(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000055_relabel_session_accounts.sql'`); err != nil {
 		t.Fatalf("forget migration 000055: %v", err)
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000055_")); err != nil {
 		t.Fatalf("rerun 000055: %v", err)
 	}
 	assertAccount("rerun local", sessLocal, actLocal, localAccID)

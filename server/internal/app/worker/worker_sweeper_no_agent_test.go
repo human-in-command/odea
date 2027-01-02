@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,11 @@ import (
 type noAgentWorkerRepo struct {
 	threads   []workerports.ThreadPresence
 	closed    []int64
+	endings   map[int64]domain.ThreadEnding
+	unread    int64
+	climbed   [][2]int64
+	told      []int64
+	toldLines []string
 	stopped   []string
 	wakeups   []domain.CancelledWakeup
 	lines     []string
@@ -30,6 +36,33 @@ func (r *noAgentWorkerRepo) ListThreadPresenceFacts(_ context.Context, only int6
 		}
 	}
 	return nil, nil
+}
+
+func (r *noAgentWorkerRepo) FindThreadEnding(_ context.Context, id int64) (domain.ThreadEnding, bool, error) {
+	if id == r.unread {
+		return domain.ThreadEnding{}, false, errors.New("the plan does not decrypt")
+	}
+	ending, found := r.endings[id]
+	return ending, found, nil
+}
+
+func (r *noAgentWorkerRepo) MarkQuietThreadTold(_ context.Context, id int64, _ time.Time) (bool, error) {
+	ending := r.endings[id]
+	isFirst := !ending.IsTold
+	ending.IsTold = true
+	r.endings[id] = ending
+	return isFirst, nil
+}
+
+func (r *noAgentWorkerRepo) EnterForRequest(_ context.Context, threadID, sessionID int64, _ time.Time) error {
+	r.climbed = append(r.climbed, [2]int64{threadID, sessionID})
+	return nil
+}
+
+func (r *noAgentWorkerRepo) TellSession(_ context.Context, sessionID int64, line string, _ time.Time) error {
+	r.toldLines = append(r.toldLines, line)
+	r.told = append(r.told, sessionID)
+	return nil
 }
 
 func (r *noAgentWorkerRepo) CloseThreadNoAgent(_ context.Context, id int64, _ time.Time) (bool, error) {
@@ -70,7 +103,7 @@ func TestSweepThreadsWithoutAgentClosesAndNamesCancelledWakeups(t *testing.T) {
 	}
 	svc := &Service{
 		tx:     stubTxManager{},
-		stores: Stores{AgentlessThreads: repo, ThreadOutputs: repo},
+		stores: Stores{AgentlessThreads: repo, ThreadEndings: repo, ThreadOutputs: repo},
 		cfg:    Config{NoAgentCloseAfter: domain.NoAgentCloseAfter},
 	}
 	n, evs, err := svc.sweepThreadsWithoutAgent(context.Background(), now)

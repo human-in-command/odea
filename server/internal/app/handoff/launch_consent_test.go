@@ -20,7 +20,7 @@ func TestHandoffRefusesAToolAwaitingConsent(t *testing.T) {
 	sess := domain.SessionDetail{MachineID: 10, MachineName: "workstation", OwnerUserID: 1}
 	// An agent reads that only the owner can give the consent.
 	for kind, want := range map[domain.ActorKind]error{domain.ActorOperator: domain.ErrConflict, domain.ActorSession: domain.ErrForbidden} {
-		quad, err := svc.prepareHandoffQuadruplet(context.Background(), kind, sess, "", "", "claude-code", "", "", nil, handoffProject{})
+		quad, _, err := svc.prepareHandoffQuadruplet(context.Background(), RequestHandoffInput{ActorKind: kind}, sess, "", "", "claude-code", "", "", nil, handoffProject{})
 		if err != nil {
 			t.Fatal(err)
 		}

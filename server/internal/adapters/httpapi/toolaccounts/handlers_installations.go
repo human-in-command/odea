@@ -71,14 +71,19 @@ type connectorInstallationsBody struct {
 	System                 map[string]json.RawMessage `json:"system" api:"null"`
 	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps" api:"null"`
 	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"null"`
+	Linger                 *apiv3.LingerState         `json:"linger" api:"null"`
 	Installations          []rawInstallation          `json:"installations" api:"required,max=20"`
 }
 
 // machineDeclaration is nil when the body says nothing about the machine itself.
 func machineDeclaration(body connectorInstallationsBody, localAllowedGlobalMCPs *[]string, now time.Time) *toolaccountsapp.MachineDeclaration {
 	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
+	var linger apiv3.LingerState
+	if body.Linger != nil {
+		linger = domain.NormalizeLingerState(*body.Linger)
+	}
 	if !hasContract && len(body.Connector) == 0 && len(body.Machine) == 0 && len(body.Roots) == 0 &&
-		len(body.Inventory) == 0 && len(body.System) == 0 && localAllowedGlobalMCPs == nil && body.Scopes == nil {
+		len(body.Inventory) == 0 && len(body.System) == 0 && localAllowedGlobalMCPs == nil && body.Scopes == nil && linger == "" {
 		return nil
 	}
 	var contractRaw json.RawMessage
@@ -93,6 +98,7 @@ func machineDeclaration(body connectorInstallationsBody, localAllowedGlobalMCPs 
 		Inventory:              body.Inventory,
 		LocalAllowedGlobalMCPs: localAllowedGlobalMCPs,
 		Scopes:                 domain.NormalizeMachineScopes(body.Scopes),
+		Linger:                 linger,
 	}
 	mergeMachineDeclarationCaps(&machCaps, body.Machine)
 	capsBytes, _ := json.Marshal(machCaps)
@@ -136,6 +142,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		if err == nil {
 			caps, err = withAcceptedAccess(caps, it.AcceptedAccess)
 		}
+		if err == nil {
+			caps, err = withPermissionEffect(caps, it.PermissionEffect)
+		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
@@ -161,6 +170,7 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			CompatStatus:     it.CompatStatus,
 			VersionMajor:     it.VersionMajor,
 			UntestedMajor:    it.UntestedMajor,
+			InstalledMajors:  installedMajorInputs(it.InstalledMajors),
 
 			AvailableVersion:   it.AvailableVersion,
 			AvailableCheckedAt: it.AvailableCheckedAt,
@@ -182,6 +192,36 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorInstallationsResponse{Installations: out, Items: out})
 }
 
+type rawInstalledMajor struct {
+	_                struct{} `api:"name=InstalledMajorIn"`
+	Major            string   `json:"major" api:"required,min=1,max=20"`
+	Version          string   `json:"version" api:"required,min=1,max=40"`
+	TestedMinVersion string   `json:"tested_min_version" api:"null"`
+	TestedMaxVersion string   `json:"tested_max_version" api:"null"`
+	CompatStatus     string   `json:"compat_status" api:"null"`
+	UntestedMajor    bool     `json:"untested_major" api:"default=false"`
+	IsDefault        bool     `json:"is_default" api:"default=false"`
+}
+
+func installedMajorInputs(raw []rawInstalledMajor) []toolaccountsapp.InstalledMajorInput {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make([]toolaccountsapp.InstalledMajorInput, 0, len(raw))
+	for _, m := range raw {
+		out = append(out, toolaccountsapp.InstalledMajorInput{
+			Major:            m.Major,
+			Version:          m.Version,
+			TestedMinVersion: m.TestedMinVersion,
+			TestedMaxVersion: m.TestedMaxVersion,
+			CompatStatus:     m.CompatStatus,
+			UntestedMajor:    m.UntestedMajor,
+			IsDefault:        m.IsDefault,
+		})
+	}
+	return out
+}
+
 type rawInstallation struct {
 	_                  struct{}                     `api:"name=agora__v3__machines__InstallationIn,title=InstallationIn"`
 	Tool               string                       `json:"tool" api:"required,max=40,min=1"`
@@ -199,6 +239,7 @@ type rawInstallation struct {
 	Subscription       string                       `json:"subscription" api:"null"`
 	Repositories       []json.RawMessage            `json:"repositories" api:"max=500,items=string|@repositoryShape"`
 	Permission         string                       `json:"permission" api:"null,max=40"`
+	PermissionEffect   apiv3.PermissionEffect       `json:"permission_effect" api:"null"`
 	Stale              []json.RawMessage            `json:"stale" api:"max=50,items=@staleShape"`
 	Gaps               []json.RawMessage            `json:"gaps" api:"max=10,items=@gapShape"`
 	TestedMinVersion   string                       `json:"tested_min_version" api:"null"`
@@ -206,6 +247,7 @@ type rawInstallation struct {
 	CompatStatus       string                       `json:"compat_status" api:"null"`
 	VersionMajor       string                       `json:"version_major" api:"null,max=20"`
 	UntestedMajor      bool                         `json:"untested_major" api:"default=false"`
+	InstalledMajors    []rawInstalledMajor          `json:"installed_majors" api:"null"`
 	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"null"`
 	ParallelAccounts   *bool                        `json:"parallel_accounts"`
 	AcceptedAccess     *[]apiv3.AcceptedAccess      `json:"accepted_access" api:"items=@acceptedAccessShape,null"`

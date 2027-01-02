@@ -130,6 +130,11 @@ func (h *Handler) handleUIForYou(writer http.ResponseWriter, req *http.Request) 
 			unapprovedRepos = repos
 			unread.Add(reposUnread...)
 		}
+		if h.deps.LoadForYouStructureRequests != nil {
+			requests, requestsUnread := h.deps.LoadForYouStructureRequests(r.Context(), actor.UserID)
+			payload.StructureRequests = requests
+			unread.Add(requestsUnread...)
+		}
 		payload.Unread = unread.List()
 		timer.Mark("unapproved_repos")
 		payload.UnapprovedRepositories = unapprovedRepos
@@ -165,6 +170,7 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 	return domain.ForYouBadgeCounts{
 		SessionEnds:            sessionEnds,
 		SecretApprovals:        len(payload.SecretApprovals),
+		Agreements:             len(payload.Agreements),
 		SubscriptionRequests:   subscriptionRequests,
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,
@@ -182,7 +188,9 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 		PendingAgentInvites:    len(payload.PendingAgentInvites),
 		GatewayProposals:       len(payload.GatewayProposals),
 		LaunchConsents:         len(payload.LaunchConsents),
+		LaunchRefusals:         len(payload.LaunchRefusals),
 		UnapprovedRepositories: len(payload.UnapprovedRepositories),
+		StructureRequests:      len(payload.StructureRequests),
 	}
 }
 
@@ -218,6 +226,7 @@ func (h *Handler) handleUIOverview(writer http.ResponseWriter, req *http.Request
 		}
 		unread := uiapp.NewUnreadParts(h.deps.Logger)
 		unread.Add(payload.Unread...)
+		h.addOverviewCrews(r.Context(), actor, &payload, unread)
 		var teamVisible map[int64]bool
 		if contextMode != domain.SpaceKeyAll {
 			var teamsUnread []apiv3.UnreadPart

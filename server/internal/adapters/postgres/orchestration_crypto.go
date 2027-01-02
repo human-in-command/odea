@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -238,7 +237,8 @@ func actionSelectColumns(alias string) string {
 	return p + `id, ` + p + `type, ` + p + `target_session_id, ` + p + `target_installation_id, ` + p + `target_tool_account_id,
 		` + p + `requester_kind, ` + p + `requester_agent_id, ` + p + `requester_session_id, ` + p + `requester_handle,
 		` + p + `origin_thread_id, ` + p + `parent_action_id, ` + p + `depth, ` + p + `state, ` + p + `parameters, ` + p + `result,
-		` + p + `result_session_id, ` + p + `requested_at, ` + p + `finished_at, ` + p + `content_key_id, ` + actionOwnerUserIDSQL(alias)
+		` + p + `result_session_id, ` + p + `requested_at, ` + p + `finished_at, ` + p + `replaces_session_id,
+		` + p + `content_key_id, ` + actionOwnerUserIDSQL(alias)
 }
 
 func (c contentCrypto) scanActionRow(row rowScanner) (domain.Action, error) {
@@ -251,7 +251,7 @@ func (c contentCrypto) scanActionRow(row rowScanner) (domain.Action, error) {
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt, &keyID, &ownerUserID,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt, &out.ReplacesSessionID, &keyID, &ownerUserID,
 	); err != nil {
 		return domain.Action{}, err
 	}
@@ -276,18 +276,22 @@ func handoffSelectColumns(alias string) string {
 		` + p + `end_action_id, ` + p + `reason, ` + p + `requested_at, ` + p + `due_at, ` + p + `deposited_at, ` + p + `done_at,
 		` + p + `abandoned_at, ` + p + `seen_at, ` + p + `trigger_kind, ` + p + `trigger_context, ` + p + `trigger_threshold,
 		` + p + `wait_ends_at, ` + p + `note_signal_bc_id, ` + p + `note_signal_acked_at, ` + p + `note_reminded_at,
+		` + p + `wait_cause, ` + p + `waiting_since,
+		` + p + `wake_wait_cause, ` + p + `wake_waiting_since, ` + p + `wake_thread_id,
 		` + p + `content_key_id, ` + handoffOwnerUserIDSQL(alias)
 }
 
 func (c contentCrypto) scanHandoffRow(row rowScanner) (domain.Handoff, error) {
 	var (
-		out         domain.Handoff
-		reqName     *string
-		note        *string
-		endMode     *string
-		reason      *string
-		keyID       *string
-		ownerUserID int64
+		out           domain.Handoff
+		reqName       *string
+		note          *string
+		endMode       *string
+		reason        *string
+		waitCause     *string
+		wakeWaitCause *string
+		keyID         *string
+		ownerUserID   int64
 	)
 	if err := row.Scan(
 		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
@@ -296,9 +300,17 @@ func (c contentCrypto) scanHandoffRow(row rowScanner) (domain.Handoff, error) {
 		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
 		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
 		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
+		&waitCause, &out.WaitingSince,
+		&wakeWaitCause, &out.WakeWaitingSince, &out.WakeThreadID,
 		&keyID, &ownerUserID,
 	); err != nil {
 		return domain.Handoff{}, err
+	}
+	if waitCause != nil {
+		out.WaitCause = domain.HandoffWaitCause(*waitCause)
+	}
+	if wakeWaitCause != nil {
+		out.WakeWaitCause = domain.WakeWaitCause(*wakeWaitCause)
 	}
 	var err error
 	if note, err = c.openHandoffOptText(ownerUserID, "handoff_note", keyID, note); err != nil {
@@ -422,60 +434,6 @@ func (c contentCrypto) lockHandoffsForUpdate(ctx context.Context, querier Querie
 	return list, rows.Err()
 }
 
-func silentlyCancelPendingHandoffNotesTx(
-	ctx context.Context,
-	pool *pgxpool.Pool,
-	crypto contentCrypto,
-	sessionID int64,
-	cause domain.HandoffAbandonCause,
-	reason string,
-	now time.Time,
-) (int64, error) {
-	trimmed := strings.TrimSpace(reason)
-	if trimmed == "" {
-		trimmed = "session ended"
-	}
-	trimmed = domain.TruncateRunes(trimmed, 500)
-	var affected int64
-	err := withinTxIfNeeded(ctx, pool, func(txCtx context.Context) error {
-		q := QuerierFromContext(txCtx, pool)
-		locked, err := crypto.lockHandoffsForUpdate(txCtx, q,
-			`h.session_id = $1 AND h.state = 'handoff_note' AND h.successor_session_id IS NULL`, sessionID)
-		if err != nil {
-			return err
-		}
-		for _, row := range locked {
-			nextReason := row.reason
-			if nextReason == nil {
-				rCopy := trimmed
-				nextReason = &rCopy
-			}
-			sealed, err := crypto.sealHandoffFields(row.ownerUserID, row.keyID, row.handoffNote, nextReason, row.parameters)
-			if err != nil {
-				return err
-			}
-			if _, err := q.Exec(txCtx, `
-				UPDATE handoffs
-				SET state = 'abandoned',
-				    due_at = NULL,
-				    abandoned_at = COALESCE(abandoned_at, $2),
-				    seen_at = COALESCE(seen_at, $2),
-				    handoff_note = $3,
-				    reason = $4,
-				    parameters = $5,
-				    content_key_id = $6,
-				    abandon_cause = COALESCE(abandon_cause, $7)
-				WHERE id = $1
-			`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)); err != nil {
-				return err
-			}
-			affected++
-		}
-		return freeEndedSeats(txCtx, q, now, sessionID)
-	})
-	return affected, err
-}
-
 func abandonHandoffTx(
 	ctx context.Context,
 	pool *pgxpool.Pool,
@@ -509,6 +467,8 @@ func abandonHandoffTx(
 			    content_key_id = $5,
 			    abandoned_at = $6,
 			    due_at = NULL,
+			    wait_cause = NULL,
+			    waiting_since = NULL,
 			    abandon_cause = $7
 			WHERE id = $1
 		`, row.id, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, now, string(cause)); err != nil {
@@ -516,7 +476,10 @@ func abandonHandoffTx(
 		}
 		matched = row
 		found = true
-		return freeEndedSeats(txCtx, q, now, row.sessionID)
+		if err := freeEndedSeats(txCtx, &CrewRepo{pool: pool, crypto: crypto}, now, row.sessionID); err != nil {
+			return err
+		}
+		return cleanupEndedSessionAfterHandoffEndTx(txCtx, pool, crypto, row.sessionID, now)
 	})
 	return matched, found, err
 }

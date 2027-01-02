@@ -8,16 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestPinnedDocumentReviewMigration000137(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000137_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000137_")); err != nil {
-		t.Fatalf("migrate pre-000137: %v", err)
-	}
 
 	var userID, machineID, agentID, threadID int64
 	seed := func(dest *int64, query string, args ...any) {
@@ -93,7 +90,7 @@ func TestPinnedDocumentReviewMigration000137(t *testing.T) {
 		t.Fatalf("re-run 000137: %v", err)
 	}
 
-	docs, err := postgres.NewMessagingRepo(pool).ListPinnedDocFreshness(ctx, threadID)
+	docs, err := postgres.NewMessagingRepo(pool).ListPinnedDocFreshness(ctx, threadID, 0, 0)
 	if err != nil || len(docs) != 3 {
 		t.Fatalf("ListPinnedDocFreshness = %+v, err=%v", docs, err)
 	}

@@ -18,15 +18,22 @@ func (s *Service) TerminateSession(ctx context.Context, actor domain.Actor, sess
 }
 
 func (s *Service) TerminateHibernatedSession(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.Action, error) {
-	return s.terminate(ctx, actor, sessionID, reason, apiv3.SessionEndStopRequested, true)
+	return s.terminate(ctx, actor, sessionID, terminationAsk{reason: reason, endReason: apiv3.SessionEndStopRequested, isOnlyAsleep: true})
 }
 
 func (s *Service) TerminateSessionWithReason(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason) (domain.Action, error) {
-	return s.terminate(ctx, actor, sessionID, reason, endReason, false)
+	return s.terminate(ctx, actor, sessionID, terminationAsk{reason: reason, endReason: endReason})
 }
 
-func (s *Service) terminate(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason, onlyAsleep bool) (domain.Action, error) {
-	created, wake, err := s.recordTermination(ctx, actor, sessionID, reason, endReason, onlyAsleep)
+type terminationAsk struct {
+	reason       string
+	endReason    apiv3.SessionEndReason
+	isOnlyAsleep bool
+	isByOdea     bool
+}
+
+func (s *Service) terminate(ctx context.Context, actor domain.Actor, sessionID int64, ask terminationAsk) (domain.Action, error) {
+	created, wake, err := s.recordTermination(ctx, actor, sessionID, ask)
 	if err != nil {
 		return domain.Action{}, err
 	}
@@ -34,13 +41,14 @@ func (s *Service) terminate(ctx context.Context, actor domain.Actor, sessionID i
 	return created, nil
 }
 
-func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason, onlyAsleep bool) (domain.Action, terminationWake, error) {
+func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, sessionID int64, ask terminationAsk) (domain.Action, terminationWake, error) {
+	reason, endReason := ask.reason, ask.endReason
 	var none terminationWake
 	if !endReason.IsWritten() {
 		return domain.Action{}, none, fmt.Errorf("terminate session %d: invalid end_reason %q", sessionID, endReason)
 	}
-	sess, sleeping, err := s.loadTerminableSession(ctx, actor, sessionID)
-	if onlyAsleep && !sleeping && (err == nil || endedRefusal(err)) {
+	sess, sleeping, survivingHandoff, err := s.loadTerminableSession(ctx, actor, sessionID)
+	if ask.isOnlyAsleep && !sleeping && (err == nil || endedRefusal(err)) {
 		return domain.Action{}, none, domain.Conflict(
 			apiv3.CodeSessionNotHibernated,
 			fmt.Sprintf("Session %d is no longer hibernated.", sessionID),
@@ -55,6 +63,9 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 	termCtx, err := s.terminationContextFor(ctx, actor, sess)
 	if err != nil {
 		return domain.Action{}, none, err
+	}
+	if ask.isByOdea {
+		termCtx.requesterKind, termCtx.handle = domain.RequesterKindOperator, domain.SystemEventActorName
 	}
 	actorLineage, launchRequesterIDs, err := s.terminationLineageRequesters(ctx, actor, sess, termCtx.spawnAct)
 	if err != nil {
@@ -71,7 +82,7 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 			SessionID:          sess.ID,
 			Reason:             reason,
 			CancelReason:       sleepCancelReason(termCtx.handle, reason),
-			RequesterKind:      RequesterKindOf(actor),
+			RequesterKind:      termCtx.requesterKind,
 			RequesterAgentID:   termCtx.reqAgentID,
 			RequesterSessionID: termCtx.reqSessionID,
 			RequesterHandle:    termCtx.handle,
@@ -89,6 +100,10 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 			)
 		}
 		return created, none, nil
+	}
+	if survivingHandoff {
+		closed, _, endErr := s.endSurvivingHandoffSession(ctx, sess, reason, endReason, now, termCtx)
+		return closed, none, endErr
 	}
 	dead, err := s.isDeadSessionForTermination(ctx, sess, now)
 	if err != nil {
@@ -112,9 +127,9 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 // loadTerminableSession reads the session a caller wants to end, and says whether
 // it is only asleep. A session that went to sleep in a warm hibernation is stored
 // as ended, but nothing runs for it: ending it cancels the sleep (#1000).
-func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor, sessionID int64) (domain.SessionDetail, bool, error) {
+func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor, sessionID int64) (domain.SessionDetail, bool, bool, error) {
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		return domain.SessionDetail{}, false, domain.Forbidden(
+		return domain.SessionDetail{}, false, false, domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"External gateways cannot terminate sessions.",
 			"Authenticate as a session, machine, or operator.",
@@ -123,18 +138,18 @@ func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor,
 	sess, err := s.sessions.GetSessionByID(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.SessionDetail{}, false, domain.NotFound(
+			return domain.SessionDetail{}, false, false, domain.NotFound(
 				apiv3.CodeUnknownSession,
 				fmt.Sprintf("Session %d was not found.", sessionID),
 				"Verify the session identifier.",
 			)
 		}
-		return domain.SessionDetail{}, false, err
+		return domain.SessionDetail{}, false, false, err
 	}
 	if !domain.CanPerformSessionAction(domain.SessionActionStop, domain.SessionActionRelation{
 		Owner: sess.OwnerUserID == actor.UserID,
 	}) {
-		return domain.SessionDetail{}, false, domain.Forbidden(
+		return domain.SessionDetail{}, false, false, domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"You cannot terminate a session belonging to another owner.",
 			"Target a session within your own workspace.",
@@ -143,18 +158,27 @@ func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor,
 	if sess.EndedAt != nil {
 		hibernated, hErr := s.stores.WarmHibernateCancel.HibernatedHandoffExists(ctx, sessionID)
 		if hErr != nil {
-			return domain.SessionDetail{}, false, hErr
+			return domain.SessionDetail{}, false, false, hErr
 		}
-		if !domain.SessionIsSleeping(sess.EndedAt, hibernated) {
-			return domain.SessionDetail{}, false, domain.Conflict(
-				apiv3.CodeSessionEnded,
-				fmt.Sprintf("Session %d has already ended.", sessionID),
-				"No termination action is needed.",
-			)
+		if domain.SessionIsSleeping(sess.EndedAt, hibernated) {
+			return sess, true, false, nil
 		}
-		return sess, true, nil
+		if domain.HandoffSurvivesSessionEnd(sess.EndReason) {
+			deposited, dErr := s.stores.WarmHibernateCancel.DepositedHandoffExists(ctx, sessionID)
+			if dErr != nil {
+				return domain.SessionDetail{}, false, false, dErr
+			}
+			if deposited {
+				return sess, false, true, nil
+			}
+		}
+		return domain.SessionDetail{}, false, false, domain.Conflict(
+			apiv3.CodeSessionEnded,
+			fmt.Sprintf("Session %d has already ended.", sessionID),
+			"No termination action is needed.",
+		)
 	}
-	return sess, false, nil
+	return sess, false, false, nil
 }
 
 func endedRefusal(err error) bool {
@@ -169,10 +193,11 @@ type terminationContext struct {
 	reqAgentID     *int64
 	reqSessionID   *int64
 	handle         string
+	requesterKind  domain.RequesterKind
 }
 
 func (s *Service) terminationContextFor(ctx context.Context, actor domain.Actor, sess domain.SessionDetail) (terminationContext, error) {
-	var termCtx terminationContext
+	termCtx := terminationContext{requesterKind: RequesterKindOf(actor)}
 	spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
 	if spawnErr != nil && !errors.Is(spawnErr, domain.ErrNotFound) {
 		return termCtx, spawnErr
@@ -317,7 +342,7 @@ func (s *Service) closeDeadSessionInTx(txCtx context.Context, actor domain.Actor
 	created, txErr := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:               domain.ActionTypeSessionTerminate,
 		TargetSessionID:    &sid,
-		RequesterKind:      RequesterKindOf(actor),
+		RequesterKind:      termCtx.requesterKind,
 		RequesterAgentID:   termCtx.reqAgentID,
 		RequesterSessionID: termCtx.reqSessionID,
 		RequesterHandle:    termCtx.handle,
@@ -525,7 +550,7 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 	created, txErr := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:               domain.ActionTypeSessionTerminate,
 		TargetSessionID:    &sid,
-		RequesterKind:      RequesterKindOf(actor),
+		RequesterKind:      termCtx.requesterKind,
 		RequesterAgentID:   termCtx.reqAgentID,
 		RequesterSessionID: termCtx.reqSessionID,
 		RequesterHandle:    termCtx.handle,

@@ -93,9 +93,3 @@ type permissionAnswerBody struct {
 	Reason      string   `json:"reason" api:"null,max=2000"`
 	InputSHA256 string   `json:"input_sha256" api:"required,max=64"`
 }
-
-type startReconnectBody struct {
-	MachineID int64  `json:"machine_id"`
-	ID        string `json:"id"`
-	Tool      string `json:"tool"`
-}

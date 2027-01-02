@@ -1,11 +1,13 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -39,6 +41,31 @@ func NewEphemeralStore(pool *pgxpool.Pool, clock ports.Clock) *EphemeralStore {
 	}
 }
 
+const ephemeralPresenceColumnsSQL = `
+	session_id, last_seen_at, last_pulse_at, pulse_state,
+	waiting_until, last_read_at, presence, presence_note,
+	presence_at, in_turn, activity_state, activity_detail,
+	activity_since, activity_at, last_busy_at, expires_at, activity_background`
+
+const ephemeralPresenceOnConflictSQL = `
+ON CONFLICT (session_id) DO UPDATE SET
+	last_seen_at        = EXCLUDED.last_seen_at,
+	last_pulse_at       = EXCLUDED.last_pulse_at,
+	pulse_state         = EXCLUDED.pulse_state,
+	waiting_until       = EXCLUDED.waiting_until,
+	last_read_at        = EXCLUDED.last_read_at,
+	presence            = EXCLUDED.presence,
+	presence_note       = EXCLUDED.presence_note,
+	presence_at         = EXCLUDED.presence_at,
+	in_turn             = EXCLUDED.in_turn,
+	activity_state      = EXCLUDED.activity_state,
+	activity_detail     = EXCLUDED.activity_detail,
+	activity_since      = EXCLUDED.activity_since,
+	activity_at         = EXCLUDED.activity_at,
+	last_busy_at        = GREATEST(ephemeral_session_presence.last_busy_at, EXCLUDED.last_busy_at),
+	expires_at          = EXCLUDED.expires_at,
+	activity_background = EXCLUDED.activity_background`
+
 func (s *EphemeralStore) UpsertPresence(ctx context.Context, p ports.SessionPresence, ttl time.Duration) error {
 	if ttl <= 0 {
 		return fmt.Errorf("postgres ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
@@ -50,35 +77,13 @@ func (s *EphemeralStore) UpsertPresence(ctx context.Context, p ports.SessionPres
 	}
 	expiresAt := now.Add(ttl)
 
-	const q = `
-INSERT INTO ephemeral_session_presence (
-	session_id, last_seen_at, last_pulse_at, pulse_state,
-	waiting_until, last_read_at, presence, presence_note,
-	presence_at, in_turn, activity_state, activity_detail,
-	activity_since, activity_at, last_busy_at, expires_at, activity_background
-) VALUES (
+	const q = `INSERT INTO ephemeral_session_presence (` + ephemeralPresenceColumnsSQL + `)
+VALUES (
 	$1, $2, $3, $4,
 	$5, $6, $7, $8,
 	$9, $10, $11, $12,
 	$13, $14, $15, $16, $17
-)
-ON CONFLICT (session_id) DO UPDATE SET
-	last_seen_at    = EXCLUDED.last_seen_at,
-	last_pulse_at   = EXCLUDED.last_pulse_at,
-	pulse_state     = EXCLUDED.pulse_state,
-	waiting_until   = EXCLUDED.waiting_until,
-	last_read_at    = EXCLUDED.last_read_at,
-	presence        = EXCLUDED.presence,
-	presence_note   = EXCLUDED.presence_note,
-	presence_at     = EXCLUDED.presence_at,
-	in_turn         = EXCLUDED.in_turn,
-	activity_state  = EXCLUDED.activity_state,
-	activity_detail = EXCLUDED.activity_detail,
-	activity_since  = EXCLUDED.activity_since,
-	activity_at     = EXCLUDED.activity_at,
-	last_busy_at    = GREATEST(ephemeral_session_presence.last_busy_at, EXCLUDED.last_busy_at),
-	expires_at      = EXCLUDED.expires_at,
-	activity_background = EXCLUDED.activity_background`
+)` + ephemeralPresenceOnConflictSQL
 
 	_, err := s.pool.Exec(ctx, q,
 		p.SessionID,
@@ -101,6 +106,96 @@ ON CONFLICT (session_id) DO UPDATE SET
 	)
 	if err != nil {
 		return fmt.Errorf("postgres ephemeral: upsert presence %d: %w", p.SessionID, err)
+	}
+	return nil
+}
+
+func hasDuplicatePresenceIDs(presences []ports.SessionPresence) bool {
+	seen := make(map[int64]struct{}, len(presences))
+	for _, p := range presences {
+		if _, dup := seen[p.SessionID]; dup {
+			return true
+		}
+		seen[p.SessionID] = struct{}{}
+	}
+	return false
+}
+
+func (s *EphemeralStore) UpsertPresencesBatch(ctx context.Context, presences []ports.SessionPresence, ttl time.Duration) error {
+	if ttl <= 0 {
+		return fmt.Errorf("postgres ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
+	}
+	if len(presences) == 0 {
+		return nil
+	}
+	if hasDuplicatePresenceIDs(presences) {
+		for _, p := range presences {
+			if err := s.UpsertPresence(ctx, p, ttl); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	// Fixed lock order so concurrent batches cannot deadlock on conflict rows.
+	sorted := slices.Clone(presences)
+	slices.SortFunc(sorted, func(a, b ports.SessionPresence) int { return cmp.Compare(a.SessionID, b.SessionID) })
+	now := s.clock.Now().UTC()
+	expiresAt := now.Add(ttl)
+	count := len(sorted)
+	ids := make([]int64, count)
+	lastSeen := make([]time.Time, count)
+	lastPulse := make([]*time.Time, count)
+	pulseState := make([]*string, count)
+	waitingUntil := make([]*time.Time, count)
+	lastRead := make([]*time.Time, count)
+	presence := make([]*string, count)
+	presenceNote := make([]*string, count)
+	presenceAt := make([]*time.Time, count)
+	inTurn := make([]*bool, count)
+	actState := make([]*string, count)
+	actDetail := make([]*string, count)
+	actSince := make([]*time.Time, count)
+	actAt := make([]*time.Time, count)
+	lastBusy := make([]*time.Time, count)
+	exp := make([]time.Time, count)
+	actBg := make([]bool, count)
+	for i, pres := range sorted {
+		seen := pres.LastSeenAt
+		if seen.IsZero() {
+			seen = now
+		}
+		ids[i] = pres.SessionID
+		lastSeen[i] = seen.UTC()
+		lastPulse[i] = utcTimePtr(pres.LastPulseAt)
+		pulseState[i] = nullableString(pres.PulseState)
+		waitingUntil[i] = utcTimePtr(pres.WaitingUntil)
+		lastRead[i] = utcTimePtr(pres.LastReadAt)
+		presence[i] = nullableString(pres.Presence)
+		presenceNote[i] = nullableString(pres.PresenceNote)
+		presenceAt[i] = utcTimePtr(pres.PresenceAt)
+		inTurn[i] = pres.InTurn
+		actState[i] = nullableString(pres.ActivityState)
+		actDetail[i] = nullableString(pres.ActivityDetail)
+		actSince[i] = utcTimePtr(pres.ActivitySince)
+		actAt[i] = utcTimePtr(pres.ActivityAt)
+		lastBusy[i] = utcTimePtr(pres.LastBusyAt)
+		exp[i] = expiresAt
+		actBg[i] = pres.ActivityBackground
+	}
+	const query = `INSERT INTO ephemeral_session_presence (` + ephemeralPresenceColumnsSQL + `)
+SELECT * FROM unnest(
+	$1::bigint[], $2::timestamptz[], $3::timestamptz[], $4::text[],
+	$5::timestamptz[], $6::timestamptz[], $7::text[], $8::text[],
+	$9::timestamptz[], $10::boolean[], $11::text[], $12::text[],
+	$13::timestamptz[], $14::timestamptz[], $15::timestamptz[], $16::timestamptz[], $17::boolean[]
+)` + ephemeralPresenceOnConflictSQL
+	if _, err := s.pool.Exec(ctx, query,
+		ids, lastSeen, lastPulse, pulseState,
+		waitingUntil, lastRead, presence, presenceNote,
+		presenceAt, inTurn, actState, actDetail,
+		actSince, actAt, lastBusy, exp, actBg,
+	); err != nil {
+		return fmt.Errorf("postgres ephemeral: batch upsert presences (%d sessions): %w", count, err)
 	}
 	return nil
 }

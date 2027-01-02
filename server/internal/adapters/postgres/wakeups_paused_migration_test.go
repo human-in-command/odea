@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestWakeupsPausedMigration000046(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000046_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000046_")); err != nil {
-		t.Fatalf("migrate pre-000046: %v", err)
-	}
 	var userA, userB int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email)

@@ -13,7 +13,6 @@ const (
 	npmPackage       = "opencode-ai"
 	nextMajorPackage = "@opencode/cli"
 	nextMajorURL     = "https://opencode.ai/v2/docs"
-	untriedMajor     = "updating OpenCode 2 has not been tried yet: update it with OpenCode itself"
 )
 
 type updater struct {
@@ -33,8 +32,8 @@ func (u updater) readCondition(inst *contract.Installation) string {
 	if inst == nil {
 		return toolupdate.NotInstalled
 	}
-	if ModernCLI(inst.Version) {
-		return untriedMajor
+	if reason := driverFor(inst.Version).UpdateUnavailableReason(); reason != "" {
+		return reason
 	}
 	return u.locate(inst).ReadCondition()
 }

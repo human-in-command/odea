@@ -1,6 +1,7 @@
 package machine
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,8 @@ import (
 
 	"odea/connector/internal/config"
 )
+
+var ErrNoServiceManager = errors.New("no service manager: systemctl not found")
 
 var timestampFormat = func() string { return time.Now().Format("20060102-150405") }
 

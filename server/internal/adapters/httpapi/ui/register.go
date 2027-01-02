@@ -168,8 +168,9 @@ type Deps struct {
 	PasskeyRPID         string
 	PublicURL           string
 
-	UI          *uiapp.Service
-	ToolUpdates toolUpdateRequester
+	UI           *uiapp.Service
+	ToolUpdates  toolUpdateRequester
+	ActiveMajors activeMajorSetter
 	// ChangeSessionRole sets a session's role through the session rule.
 	ChangeSessionRole func(ctx context.Context, actor domain.Actor, sessionID int64, role string) (code, sessionRole string, err error)
 	Ephemeral         ports.PresenceStore
@@ -190,8 +191,10 @@ type Deps struct {
 	ListStaticStylesheets            func() []string
 	ListStaticModules                func() []string
 	LoadForYouUnapprovedRepositories func(ctx context.Context, ownerUserID int64) ([]httpx.ForYouUnapprovedRepoJSON, []apiv3.UnreadPart)
+	LoadForYouStructureRequests      func(ctx context.Context, ownerUserID int64) ([]httpx.ForYouStructureRequestJSON, []apiv3.UnreadPart)
 	ListSessionTakeovers             func(ctx context.Context, userID int64, codes []string) ([]domain.SessionTakeover, error)
 	ListSessionShades                func(ctx context.Context, userID int64, codes []string) (map[string]int, error)
+	ListWaitingAgreements            func(ctx context.Context, actor domain.Actor) ([]domain.WaitingAgreement, error)
 	LoadForYouProjectAlerts          func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON
 	ComputeThreadsWorkingState       func(ctx context.Context, userID int64, threadIDs []int64, includeAllOpen bool) map[int64]httpx.ThreadWorkingState
 	GetOwnerAccountUsageSummary      func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary

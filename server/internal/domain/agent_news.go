@@ -74,6 +74,12 @@ var agentNews = []AgentNews{
 	{57, "odea doc take / release <thread> <n>.<panel>: when several agents write one document, each takes the panels it writes (newer connector). odea doc add <thread> <n> --title \"Costs\" --to-write announces a panel to write; an edit keeps its title; --confirm takes over a panel someone else writes."},
 	{58, "odea doc ready is refused (draft_in_progress, nothing changes) while a panel is still to write or being written (newer connector): take, write or release it, or deliver with odea doc ready <thread> <n> --confirm. Delivery by another agent while the owner's session is alive carries a warning."},
 	{59, "A session that hands over now passes its code on: several sessions may share a code, only the number is unique. Keep a number where you need one session; ending a session by a shared code gets 409 session_ambiguous."},
+	{60, "odea structure (newer connector) lists your owner's structures; odea structure <n> shows its seats, holders, threads and crews. With a fact that calls for it, propose a change: odea structure edit, or odea crew for a team at work. Read odea help structure-text first."},
+	{61, "A change that takes something from a held seat of your crew now waits until that seat is ready. When it is yours, Odea tells you what goes: finish what is in progress, then run odea crew ready <crew> (newer connector)."},
+	{62, "Under a structure set to block, what it forbids is refused with the reason. What it does not foresee waits: Odea asks the seat above, does it once agreed and tells you: do not repeat it. odea agreement lists what waits for you; odea agreement <n> yes / no --reason \"...\" answers (newer connector)."},
+	{63, "odea open \"<subject>\" --with crew:<n>/<seat> now opens a thread with a seat of a crew: Odea picks who holds it. Give this address alone and invite the others afterwards. odea projects, odea who-handles and odea pulse list the open seats of your account (newer connector)."},
+	{64, "odea wake now accepts --seat <key> (repeatable) to wake only holders of chosen seats in a crew, or --self to wake only this session, or the one that takes over from it (newer connector)."},
+	{65, "odea request <thread> --to crew:<n>/<seat> now asks a seat held in that thread: Odea picks one of its sessions, the one with the fewest open requests. In a standing thread of a crew, a request or a message to nobody goes to one session of each seat; the others read it at their next wake-up."},
 }
 
 func AgentNewsCatalog() []AgentNews {

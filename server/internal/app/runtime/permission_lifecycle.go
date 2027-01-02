@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -36,24 +37,144 @@ type closedPermissionRequest struct {
 	State     string
 }
 
-// It runs inside the caller's transaction. changed reports a card created, completed or closed.
-// created, completed or closed.
-func (s *Service) followPermissionWait(
+// The sessions that may create a card are locked first, in ascending id order, so two batches never
+// lock rows in opposite orders; the answers keep the order in which the sessions were reported.
+func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, work []*connectorActivityWork, now time.Time) ([]closedPermissionRequest, []int64, error) {
+	lockIDs, waitIDs, reqIDs, hasDup := collectPermissionWorkIDs(work)
+	if len(waitIDs) == 0 {
+		return nil, nil, nil
+	}
+	if len(lockIDs) > 0 {
+		if err := s.stores.PermissionWaits.LockSessionRows(txCtx, lockIDs); err != nil {
+			return nil, nil, err
+		}
+	}
+	var (
+		openWaitsBySession map[int64][]domain.OpenPermissionWait
+		openReqsBySession  map[int64][]domain.PermissionRequest
+		err                error
+	)
+	if !hasDup {
+		openWaitsBySession, err = s.stores.PermissionWaits.ListOpenPermissionWaitsBatch(txCtx, waitIDs)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(reqIDs) > 0 {
+			openReqsBySession, err = s.stores.PermissionLifecycle.ListOpenPermissionRequestsBatch(txCtx, reqIDs)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	var closedReqs []closedPermissionRequest
+	var changedIDs []int64
+	for _, w := range work {
+		if w == nil || w.normState == "" {
+			continue
+		}
+		openWaits, openReqs, loadErr := s.permissionSnapshotForWork(txCtx, w, hasDup, openWaitsBySession, openReqsBySession)
+		if loadErr != nil {
+			return nil, nil, loadErr
+		}
+		perm := connectorActivityPermissionBlock(w)
+		closed, changed, txErr := s.followPermissionWaitLoaded(txCtx, w.it.SessionID, w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, perm, openWaits, openReqs, now)
+		if txErr != nil {
+			return nil, nil, txErr
+		}
+		closedReqs = append(closedReqs, closed...)
+		if changed || len(closed) > 0 {
+			changedIDs = append(changedIDs, w.it.SessionID)
+		}
+	}
+	return closedReqs, changedIDs, nil
+}
+
+func collectPermissionWorkIDs(work []*connectorActivityWork) (lockIDs, waitIDs, reqIDs []int64, hasDup bool) {
+	locked := make(map[int64]bool, len(work))
+	seenWait := make(map[int64]bool, len(work))
+	seenReq := make(map[int64]bool, len(work))
+	for _, w := range work {
+		if w == nil || w.normState == "" {
+			continue
+		}
+		id := w.it.SessionID
+		if seenWait[id] {
+			hasDup = true
+		} else {
+			seenWait[id] = true
+			waitIDs = append(waitIDs, id)
+		}
+		if !locked[id] && connectorActivityPermissionKey(w) != "" {
+			locked[id] = true
+			lockIDs = append(lockIDs, id)
+		}
+		if (w.normState == "working" || w.normState == "idle") && w.it.Since != nil && !seenReq[id] {
+			seenReq[id] = true
+			reqIDs = append(reqIDs, id)
+		}
+	}
+	sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
+	return lockIDs, waitIDs, reqIDs, hasDup
+}
+
+func (s *Service) permissionSnapshotForWork(
+	txCtx context.Context,
+	item *connectorActivityWork,
+	sequential bool,
+	openWaitsBySession map[int64][]domain.OpenPermissionWait,
+	openReqsBySession map[int64][]domain.PermissionRequest,
+) ([]domain.OpenPermissionWait, []domain.PermissionRequest, error) {
+	if !sequential {
+		return openWaitsBySession[item.it.SessionID], openReqsBySession[item.it.SessionID], nil
+	}
+	waitsMap, err := s.stores.PermissionWaits.ListOpenPermissionWaitsBatch(txCtx, []int64{item.it.SessionID})
+	if err != nil {
+		return nil, nil, err
+	}
+	var reqs []domain.PermissionRequest
+	if (item.normState == "working" || item.normState == "idle") && item.it.Since != nil {
+		reqsMap, reqErr := s.stores.PermissionLifecycle.ListOpenPermissionRequestsBatch(txCtx, []int64{item.it.SessionID})
+		if reqErr != nil {
+			return nil, nil, reqErr
+		}
+		reqs = reqsMap[item.it.SessionID]
+	}
+	return waitsMap[item.it.SessionID], reqs, nil
+}
+
+func connectorActivityPermissionBlock(w *connectorActivityWork) *domain.PermissionBlock {
+	if w.it.Permission == nil {
+		return nil
+	}
+	return domain.NewPermissionBlock(w.it.Permission.Tool, w.it.Permission.Description)
+}
+
+// Same key as syncPermissionWaitCards: only a report with a key may create a card and needs its
+// session row locked.
+func connectorActivityPermissionKey(w *connectorActivityWork) string {
+	return domain.PermissionBlockKey(w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, connectorActivityPermissionBlock(w))
+}
+
+// It runs inside the caller's transaction using the preloaded open waits and
+// permission requests. changed reports a card created, completed or closed.
+func (s *Service) followPermissionWaitLoaded(
 	ctx context.Context,
 	sessionID int64,
 	state, detail string,
 	since *time.Time,
 	perm *domain.PermissionBlock,
+	openWaits []domain.OpenPermissionWait,
+	openReqs []domain.PermissionRequest,
 	now time.Time,
 ) (closed []closedPermissionRequest, changed bool, err error) {
-	changed, err = s.syncPermissionWaitCards(ctx, sessionID, state, detail, since, perm, now)
+	changed, err = s.syncPermissionWaitCards(ctx, sessionID, state, detail, since, perm, openWaits, now)
 	if err != nil {
 		return nil, false, err
 	}
 	if (state != "working" && state != "idle") || since == nil {
 		return nil, changed, nil
 	}
-	closed, err = s.closeAnsweredPermissionRequests(ctx, sessionID, since, now)
+	closed, err = s.closeAnsweredPermissionRequests(ctx, openReqs, since, now)
 	return closed, changed, err
 }
 
@@ -63,16 +184,13 @@ func (s *Service) syncPermissionWaitCards(
 	state, detail string,
 	since *time.Time,
 	perm *domain.PermissionBlock,
+	open []domain.OpenPermissionWait,
 	now time.Time,
 ) (changed bool, err error) {
 	// Only a report that may create a card needs to be serialized: the
 	// caller locks those session rows, in ascending id order, before
 	// following the batch (see followConnectorActivityPermissionsInTx).
 	key := domain.PermissionBlockKey(state, detail, since, perm)
-	open, err := s.stores.PermissionWaits.ListOpenPermissionWaits(ctx, sessionID)
-	if err != nil {
-		return false, err
-	}
 	existing := false
 	if key != "" {
 		existing, err = s.stores.PermissionWaits.PermissionWaitExistsForKey(ctx, sessionID, key)
@@ -114,14 +232,10 @@ func (s *Service) syncPermissionWaitCards(
 
 func (s *Service) closeAnsweredPermissionRequests(
 	ctx context.Context,
-	sessionID int64,
+	reqs []domain.PermissionRequest,
 	since *time.Time,
 	now time.Time,
 ) ([]closedPermissionRequest, error) {
-	reqs, err := s.stores.PermissionLifecycle.ListOpenPermissionRequestsForSession(ctx, sessionID)
-	if err != nil {
-		return nil, err
-	}
 	var closedRequests []closedPermissionRequest
 	for _, pr := range reqs {
 		// Only a known non-waiting state that started after the request

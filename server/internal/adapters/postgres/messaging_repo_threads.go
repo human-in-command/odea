@@ -71,7 +71,7 @@ func (r *MessagingRepo) CreateThread(ctx context.Context, t domain.Thread) (doma
 		)
 		OVERRIDING SYSTEM VALUE
 		VALUES (
-			$1, $2, $3, $4, $5, $6,
+			$1, $2, $3, NULLIF($4::bigint, 0), $5, $6,
 			$7, $6, $8, $9, $10, $11,
 			$12, $13, $14, $15, $16,
 			$17, $18, $19, $20,
@@ -150,6 +150,7 @@ const threadListScopeWhere = `
 					  AND tp.session_id IS NOT NULL
 					  AND COALESCE(mb.role, 'member') <> 'guest'
 				)
+				OR ` + crewOwnerSeesTeamThreadSQL + `
 				OR ($3::bigint > 0 AND EXISTS (
 					SELECT 1
 					FROM thread_participants tp

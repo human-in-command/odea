@@ -3,17 +3,17 @@ package opencode
 import (
 	"encoding/json"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 	"odea/connector/internal/turnwatch"
 )
 
 // `opencode run` waits for hours, silently, when a free limit or a model is gone;
-// its log says so at once (--print-logs sends it to the error output).
+// each major driver extracts refusals from the stream where that major writes them.
 
 // The safety net when the log says nothing.
 const turnSilenceMax = 15 * time.Minute
@@ -32,27 +32,32 @@ func turnSilent(written int64, age time.Duration) bool {
 	return written == 0 && age >= turnSilenceMax
 }
 
-// An exhausted plan or a withdrawn model dooms the turn; a rate limit may pass by
-// itself. A busy upstream is left to OpenCode's own retries, and so are the small
-// model's side calls.
 func refusalLine(line string) (string, turnwatch.Verdict) {
-	if !strings.Contains(line, "level=ERROR") || !strings.Contains(line, `message="stream error"`) ||
-		strings.Contains(line, "small=true") {
+	return refusalLineWith(driverByMajor("1"), line)
+}
+
+func refusalLineWith(drv driver.Driver, line string) (string, turnwatch.Verdict) {
+	if drv == nil {
+		drv = driverByMajor("1")
+	}
+	quoted, ok := drv.ExtractRefusal(line)
+	if !ok {
 		return "", turnwatch.Ignore
 	}
-	_, quoted, found := strings.Cut(line, "error.error=")
-	if !found {
-		return "", turnwatch.Ignore
-	}
-	if v, err := strconv.QuotedPrefix(quoted); err == nil {
-		quoted, _ = strconv.Unquote(v)
-	}
+	return classifyRefusal(quoted)
+}
+
+// An exhausted plan or a withdrawn model dooms the turn; a rate limit may pass by
+// itself. A busy upstream is left to OpenCode's own retries.
+func classifyRefusal(quoted string) (string, turnwatch.Verdict) {
 	s := strings.ToLower(quoted)
 	switch {
 	case isBusyModel(s):
 		return "", turnwatch.Ignore
-	case endpointGone(s) || OutOfCreditSign(s) && planExhausted(s):
+	case endpointGone(s) || OutOfCreditSign(s) && planExhausted(s) && !isShortWait(retryInText(s)):
 		return summary(quoted, "refused"), turnwatch.Stop
+	case OutOfCreditSign(s) && isShortWait(retryInText(s)):
+		return "the provider asks to retry in " + retryInText(s).String(), turnwatch.Refused
 	case OutOfCreditSign(s):
 		return summary(quoted, "refused"), turnwatch.Refused
 	}
@@ -65,8 +70,8 @@ func planExhausted(s string) bool {
 }
 
 // The shared classifier stays strict (a bare "not found" may be a file): here, in a
-// stream-error line, a ": not found" suffix is the withdrawn model. stopEvent
-// writes "model does not exist" for the classifier to read.
+// refusal line, a ": not found" suffix is the withdrawn model. stopEvent writes
+// "model does not exist" for the classifier to read.
 func endpointGone(lower string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkModelGone, lower) || contract.ModelGone(lower)
 }
@@ -106,12 +111,22 @@ func stopEvent(message string) string {
 func (a *Agent) watchTurn(c *conversation, ev *persistedTurn) {
 	a.Mu.Lock()
 	since := c.SpineTurnSince()
+	major := c.Major
 	a.Mu.Unlock()
 	start, err := time.Parse(time.RFC3339Nano, since)
 	if ev.PID <= 0 || ev.Output == "" || err != nil {
 		return
 	}
-	log := turnwatch.Watch{Path: ev.Errors, Match: refusalLine}
+	drv := driverByMajor(major)
+	watchPath := ev.Errors
+	watchStdout := drv.RefusalSource() == driver.RefusalStdout
+	if watchStdout {
+		watchPath = ev.Output
+	}
+	log := turnwatch.Watch{
+		Path:  watchPath,
+		Match: func(line string) (string, turnwatch.Verdict) { return refusalLineWith(drv, line) },
+	}
 	for {
 		a.Mu.Lock()
 		current, turn, finished := c.SpinePersisted() == ev, c.SpineTurn(), c.SpineTerminated()
@@ -125,7 +140,18 @@ func (a *Agent) watchTurn(c *conversation, ev *persistedTurn) {
 		if statErr == nil {
 			written = st.Size()
 		}
-		if reason, stop := log.Next(written, time.Now()); stop {
+		progress := written
+		if watchStdout {
+			// Retries append JSON lines to stdout, so finished steps measure real progress.
+			a.Mu.Lock()
+			if c.Counted != nil {
+				progress = int64(c.Counted.Steps)
+			} else {
+				progress = 0
+			}
+			a.Mu.Unlock()
+		}
+		if reason, stop := log.Next(progress, time.Now()); stop {
 			a.stopTurn(c, ev, turn, reason)
 			return
 		}

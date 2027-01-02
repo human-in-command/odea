@@ -12,17 +12,15 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestTwoAdministratorsSuspendingEachOtherKeepOne(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	repo := postgres.NewAuthRepo(pool)
 	factor, err := shared.HashPersonalCode("the admin code")
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestAPIAccountStartsManualAndKeepsTheOwnerChoice(t *testing.T) {
@@ -55,12 +56,9 @@ func TestAPIAccountStartsManualAndKeepsTheOwnerChoice(t *testing.T) {
 }
 
 func TestAPIAccountsManualMigration000136(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000136_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000136_")); err != nil {
-		t.Fatalf("migrate pre-000136: %v", err)
-	}
 	userID := pgSeedOne(t, ctx, pool, `
 		INSERT INTO users (login, display_name, email)
 		VALUES ('api-upgrade', 'API Upgrade', 'api-upgrade@example.test') RETURNING id
@@ -81,7 +79,7 @@ func TestAPIAccountsManualMigration000136(t *testing.T) {
 		t.Fatalf("seed choice: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000136_")); err != nil {
 		t.Fatalf("migrate 000136: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000136_api_accounts_manual_by_default.sql")

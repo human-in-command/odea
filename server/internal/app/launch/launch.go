@@ -14,9 +14,10 @@ import (
 
 type launchSelection struct {
 	domain.LaunchTarget
-	effort      string
-	levelReason string
-	promptCache domain.PromptCacheSelection
+	effort           string
+	levelReason      string
+	promptCache      domain.PromptCacheSelection
+	toolVersionMajor string
 }
 
 type launchRefusalContext struct {
@@ -37,7 +38,7 @@ func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalConte
 	s.notifySpawnRefusal(ctx, rc.notifyTarget, rc.originThreadID, rc.role, rc.machineName, sel.Tool, sel.Model, ref.Why, refusalReasonCode(ref), ref.LaunchDetails())
 }
 
-func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
+func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
 	prepared, err := s.launchPrepareActor(ctx, actor, in)
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)
@@ -64,6 +65,13 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
+	replacedID, takeoverRef, takeoverErr := s.checkPausedRole(ctx, actor, in)
+	if takeoverErr != nil {
+		return LaunchSessionResult{}, domain.ReadFailed(takeoverErr)
+	}
+	if takeoverRef != nil {
+		return LaunchSessionResult{}, takeoverRef
+	}
 	rc := launchRefusalContext{
 		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
 		originThreadID: prepared.originThreadID,
@@ -85,12 +93,16 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
 		return LaunchSessionResult{}, err
 	}
-	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID)
+	if err := s.checkOwnerSeat(ctx, actor, in); err != nil {
+		return LaunchSessionResult{}, err
+	}
+	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID, finalized.level)
 	if err != nil {
 		return LaunchSessionResult{}, err
 	}
 	now := s.clock.Now().UTC()
 	input := launchCreationInputFor(actor.UserID, actor, in, mach, creation.threadID, inTeamThread, creation.docsAttached, creation.attachedDocs, sel, rank, finalized.levelFallback, finalized.warning, finalized.resolvedRepo, finalized.resolvedCWD, prepared.originThreadID, finalized.approvedBy, prepared.taskContract, creation.subject, snap.ownerAccounts, now)
+	input.replacesSessionID = replacedID
 	input.level = finalized.level
 	input.confirmMajor = finalized.confirmMajor
 	result, err := s.persistLaunchAction(ctx, input)
@@ -109,7 +121,7 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 		}
 	}
 	return LaunchSessionResult{
-		Action:         result.action,
+		Action:         result.action.WithOriginFor(actor),
 		ThreadID:       creation.threadID,
 		BriefMessageID: result.briefMsgIDPtr,
 		ChosenTool:     sel.Tool,
@@ -131,6 +143,7 @@ type launchPrepared struct {
 	rawTool        string
 	normalizedTool string
 	sel            launchSelection
+	triedTools     []string
 }
 
 // launchPlan is a launch's final selection, before any write: the machine, the
@@ -168,6 +181,11 @@ func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		snap.declared = domain.FilterInstallationsForTried(snap.declared, exclude)
 		snap.available = domain.FilterInstallationsForTried(snap.available, exclude)
 		snap.unsuspended = domain.FilterInstallationsForTried(snap.unsuspended, exclude)
+	}
+	if len(prepared.triedTools) > 0 {
+		snap.declared = domain.FilterInstallationsForTriedTools(snap.declared, prepared.triedTools)
+		snap.available = domain.FilterInstallationsForTriedTools(snap.available, prepared.triedTools)
+		snap.unsuspended = domain.FilterInstallationsForTriedTools(snap.unsuspended, prepared.triedTools)
 	}
 	if sel.AccountID != nil && *sel.AccountID > 0 {
 		var err error

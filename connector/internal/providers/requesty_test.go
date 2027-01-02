@@ -71,7 +71,7 @@ func TestRequestyDetection(t *testing.T) {
 		keyPath := writeRequestyHomeFile(t, home, filepath.Join("secrets", "requesty.key"), requestyTestSecret+"\n")
 		cfg := `{
   // Requesty (Free)
-  "provider": {"requesty": {"options": {"apiKey": "{file:` + keyPath + `}"}, "whitelist": ["google/gemma-4-31b-it"]}}
+  "provider": {"requesty": {"options": {"apiKey": "{file:` + jsonEscape(keyPath) + `}"}, "whitelist": ["google/gemma-4-31b-it"]}}
 }`
 		writeRequestyHomeFile(t, home, filepath.Join(".config", "opencode", "opencode.jsonc"), cfg)
 		p := &Requesty{home: home, dataHome: filepath.Join(home, "xdg")}

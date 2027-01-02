@@ -36,6 +36,10 @@ export type Right = { bar: Bar, key: string, count: number | null, vars: Record<
 export const SESSION_ROWS = 3;
 export const BAR_SEGMENTS = 12;
 export const APPROVE_ALL_FROM = 4;
+export const SEARCH_FROM = 8;
+export const LINGER_ENABLE_COMMAND = 'loginctl enable-linger "$USER"';
+
+export const lingerInactive = (host: { linger?: string | null } | null | undefined): boolean => !!host && host.linger === 'inactive';
 
 const byText = (a: unknown, b: unknown): number => compareText(a, b, { sensitivity: 'base' });
 const projectKey = (name: string | null | undefined): string => String(name || '').trim().toLowerCase().replaceAll('-', '_');
@@ -164,4 +168,30 @@ export function emphasisParts(text: string): { text: string, strong: boolean }[]
 export function updateOf(tools: { tool?: string, version?: string | null, available_version?: string | null }[]): { tool: string, version: string } | null {
   const found = tools.find((tool) => !!tool.tool && !!tool.available_version && tool.available_version !== tool.version);
   return found ? { tool: String(found.tool), version: String(found.available_version) } : null;
+}
+
+export type ListedProject = { key?: string | null, name?: string | null, checked?: boolean, ignored?: boolean, missing?: boolean, launch_state?: string };
+
+const projectRank = (repo: ListedProject): number => (repo.checked ? 0 : repo.launch_state === 'to_approve' ? 1 : 2);
+
+export function listedProjects<T extends ListedProject>(repos: T[], kept: string[] | undefined): T[] {
+  const place = (repo: T) => {
+    const at = kept ? kept.indexOf(String(repo.key)) : -1;
+    return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+  };
+  return repos.filter((repo) => (repo.checked || !repo.ignored) && (repo.checked || !repo.missing))
+    .sort((a, b) => place(a) - place(b) || projectRank(a) - projectRank(b) || byText(a.name, b.name));
+}
+
+export function toggledRight(open: Record<string, string>, id: string | number, kind: string): Record<string, string> {
+  const rest = Object.fromEntries(Object.entries(open).filter(([machine]) => machine !== String(id)));
+  return open[String(id)] === kind ? rest : { ...rest, [String(id)]: kind };
+}
+
+export const openedPath = (id: string | number): string => `/machines/m/${encodeURIComponent(String(id))}`;
+
+export function openedTarget(segments: string[] | null | undefined): { machine: string } | null {
+  const [head, id] = segments || [];
+  if (head !== 'm' || !id) return null;
+  try { return { machine: decodeURIComponent(id) }; } catch (e) { return null; }
 }

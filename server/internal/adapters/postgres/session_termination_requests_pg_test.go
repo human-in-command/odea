@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
@@ -184,16 +185,13 @@ func assertTerminationRefusal(t *testing.T, err error, want apiv3.RefusalCode) {
 }
 
 func TestSessionTerminationRequestsMigration000135(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000135_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000135_")); err != nil {
-		t.Fatalf("migrate pre-000135: %v", err)
-	}
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
 	seed := seedTermination(t, ctx, pool, now)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000135_")); err != nil {
 		t.Fatalf("migrate 000135: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000135_session_termination_requests.sql")

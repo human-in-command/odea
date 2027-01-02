@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"odea/connector/internal/machine"
@@ -142,9 +143,13 @@ func (z *ZCode) cutRelay(folder string, pid int, start string) {
 	killGroupOf(pid)
 }
 
+var relayUnitCounter int64
+
 func relayUnit(folder string) string {
+	n := atomic.AddInt64(&relayUnitCounter, 1)
 	return machine.UnitName(scopePrefix + shortHash(folder) + "-" +
-		strconv.FormatInt(time.Now().UnixNano(), 36))
+		strconv.FormatInt(time.Now().UnixNano(), 36) + "-" +
+		strconv.FormatInt(n, 36))
 }
 
 // Any kind of path counts: a Unix socket is not a regular file.

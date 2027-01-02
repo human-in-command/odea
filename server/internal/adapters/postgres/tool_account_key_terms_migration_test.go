@@ -10,17 +10,15 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	toolaccountsports "odea/server/internal/ports/toolaccounts"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestToolAccountKeyTermsMigration000152(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000152_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000152_")); err != nil {
-		t.Fatalf("migrate pre-000152: %v", err)
-	}
 	seed := seedAccessOwner(t, ctx, pool)
 	keyID := seedAccount(t, ctx, pool, seed.ownerID, "anthropic", domain.AccountTypeAPI, "anthropic:api:0011")
 	ghostID := seedAccount(t, ctx, pool, seed.ownerID, "anthropic", domain.AccountTypeAPI, "anthropic:api:0022")

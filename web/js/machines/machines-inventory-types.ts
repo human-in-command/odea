@@ -2,6 +2,7 @@
 import type { MachineRow } from './machine-connect-pure.ts';
 import type { RepoIn, RootIn } from './machines-repos-pure.ts';
 import type { Consent, ConsentRequest } from './launch-consent-pure.ts';
+import type { PermissionDeclaration } from './machines-tool-version-pure.ts';
 import type { RawMCP } from './machines-mcp-pure.ts';
 import type { Apiv3MachineScopes, Apiv3ToolUpdateProgress } from '../../../tests/front/types/api.generated.js';
 
@@ -32,6 +33,7 @@ export type ToolIn = {
   tool_account_id?: string | number | null,
   credential_missing?: boolean,
   launch_consent?: Consent | null,
+  declaration?: PermissionDeclaration | null,
   consent_request?: ConsentRequest | null,
   capabilities?: Record<string, CapabilityIn> | null,
   mcp?: RawMCP | null,
@@ -64,7 +66,8 @@ export type InvMachine = MachineRow & {
   owner?: string,
   unread?: string[] | null,
   tool_accounts?: Array<string | number> | null,
-  scopes?: Apiv3MachineScopes
+  scopes?: Apiv3MachineScopes,
+  linger?: 'active' | 'inactive' | 'not_applicable',
 };
 
 export {};

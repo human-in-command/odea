@@ -51,6 +51,11 @@ func (s *Service) RunWarmHibernateTick(ctx context.Context) (int, error) {
 				triggered++
 			}
 		}
+		if woken, wakeErr := s.warmHibernate.RetryWaitingHibernatedHandoffs(lockCtx); wakeErr != nil {
+			s.logger.Warn("retry waiting hibernated handoffs failed", slog.String("error", wakeErr.Error()))
+		} else {
+			triggered += woken
+		}
 		return nil
 	})
 	if err != nil || !acquired {

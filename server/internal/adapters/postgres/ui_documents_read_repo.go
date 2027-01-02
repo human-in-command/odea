@@ -2,11 +2,14 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
+	"odea/server/internal/reqcache"
 )
 
 var _ contentports.UIDocumentsReadRepository = (*ContentRepo)(nil)
@@ -44,8 +47,21 @@ const handedDeckSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft'
 
 const agentDraftExcludedSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1 AND d.audience = 'agents')`
 
+const deckHasPotentialNewsSQL = `(
+	EXISTS (SELECT 1 FROM blocks b WHERE b.deck_id = d.id AND b.id > COALESCE(dr.max_block_id, 0))
+	OR EXISTS (SELECT 1 FROM block_versions v JOIN blocks b ON b.id = v.block_id WHERE b.deck_id = d.id AND v.id > COALESCE(dr.max_version_id, 0) AND v.operation <> 'add')
+	OR EXISTS (SELECT 1 FROM block_remarks r WHERE r.deck_id = d.id AND r.id > COALESCE(dr.max_remark_id, 0))
+)`
+
+const deckHasBlockChoicesSQL = `EXISTS (
+	SELECT 1 FROM blocks b
+	WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section'
+	  AND ((b.content_key_id IS NOT NULL AND b.choices IS NOT NULL)
+	    OR (b.content_key_id IS NULL AND jsonb_typeof(b.choices) = 'array' AND jsonb_array_length(b.choices) > 0))
+)`
+
 // Each filter only skips rows the For you judge always drops, so the judge's result does not change.
-// Filed decks are not filtered out, since they can come back; nor is an unanswered deck the person took out of them.
+// Filed decks stay eligible whenever a newer ready_at or unseen news can bring them back.
 func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 	switch scope {
 	case domain.DeckInboxScopeAll, domain.DeckInboxScopeReader:
@@ -58,7 +74,19 @@ func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 			handedDeckSQL,
 			"(COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'" +
 				" OR (dr.filed_at IS NULL AND dr.dismissed_at IS NOT NULL" +
-				" AND d.answered_round IS DISTINCT FROM COALESCE(d.round, 1)))",
+				" AND (d.reviewed_at IS NULL OR dr.dismissed_at >= d.reviewed_at)" +
+				" AND d.answered_round IS DISTINCT FROM COALESCE(d.round, 1)" +
+				" AND t.state = 'open'))",
+			"(COALESCE(d.nature, 'read') <> 'decide' OR COALESCE(NULLIF(d.state, ''), 'published') = 'draft' OR t.state = 'open')",
+			"(dr.filed_at IS NULL" +
+				" OR (COALESCE(NULLIF(d.state, ''), 'published') = 'ready' AND d.ready_at IS NOT NULL AND d.ready_at > dr.filed_at)" +
+				" OR (COALESCE(NULLIF(d.state, ''), 'published') <> 'draft' AND " + deckHasPotentialNewsSQL + "))",
+			"(COALESCE(d.nature, 'read') = 'decide'" +
+				" OR COALESCE(NULLIF(d.state, ''), 'published') = 'draft'" +
+				" OR dr.opened_at IS NULL" +
+				" OR (d.ready_at IS NOT NULL AND dr.opened_at < d.ready_at)" +
+				" OR " + deckHasPotentialNewsSQL +
+				" OR " + deckHasBlockChoicesSQL + ")",
 		}, nil
 	}
 	return nil, fmt.Errorf("unknown deck inbox scope %q", scope)
@@ -278,7 +306,10 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := r.deckRows(ctx, deckFactPreviewBlock, 0, deckIDs, deckPreviewSQL("$1"), deckIDs)
+	if facts := reqcache.DeckInboxFrom(ctx); facts != nil && facts.Loaded && deckFactsCover(facts, deckIDs) {
+		return r.listDeckPreviewBlocksFromCache(facts, deckIDs)
+	}
+	rows, err := r.queryDeckRows(ctx, deckPreviewSQL("$1"), deckIDs)
 	if err != nil {
 		return nil, fmt.Errorf("query deck previews: %w", err)
 	}
@@ -308,6 +339,93 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 		return nil, fmt.Errorf("iterate deck preview blocks: %w", err)
 	}
 	return out, nil
+}
+
+func (r *ContentRepo) listDeckPreviewBlocksFromCache(facts *reqcache.DeckInboxFacts, deckIDs []int64) ([]contentports.DeckPreviewBlockRow, error) {
+	ordered := slices.Clone(deckIDs)
+	slices.Sort(ordered)
+	ordered = slices.Compact(ordered)
+	var missing []int64
+	for _, id := range ordered {
+		if _, ok := facts.PreviewBlocks[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) > 0 {
+		if err := r.cachePreviewBlocksFromTurnRows(facts, missing); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]contentports.DeckPreviewBlockRow, 0)
+	for _, id := range ordered {
+		out = append(out, facts.PreviewBlocks[id]...)
+	}
+	return out, nil
+}
+
+func (r *ContentRepo) cachePreviewBlocksFromTurnRows(facts *reqcache.DeckInboxFacts, missing []int64) error {
+	rows, ok := loadedDeckRows(facts, deckFactTurnBlocks, turnColDeckID, missing)
+	if !ok {
+		return fmt.Errorf("deck inbox cache missing turn blocks for previews")
+	}
+	previewByDeck := make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
+	for _, id := range missing {
+		previewByDeck[id] = nil
+	}
+	for _, raw := range rows.rows {
+		row, err := r.decodePreviewFromTurnRaw(raw)
+		if err != nil {
+			return err
+		}
+		previewByDeck[row.DeckID] = append(previewByDeck[row.DeckID], row)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if facts.PreviewBlocks == nil {
+		facts.PreviewBlocks = make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
+	}
+	for _, id := range missing {
+		facts.PreviewBlocks[id] = previewByDeck[id]
+	}
+	return nil
+}
+
+func (r *ContentRepo) decodePreviewFromTurnRaw(raw []json.RawMessage) (contentports.DeckPreviewBlockRow, error) {
+	var (
+		row           contentports.DeckPreviewBlockRow
+		blockThreadID int64
+		rawContent    *string
+		blockKeyID    *string
+	)
+	pairs := []struct {
+		col int
+		dst any
+	}{
+		{turnColDeckID, &row.DeckID},
+		{turnColThreadID, &blockThreadID},
+		{turnColType, &row.BlockType},
+		{turnColContent, &rawContent},
+		{turnColBlockKeyID, &blockKeyID},
+		{turnColAttachmentID, &row.AttachmentID},
+		{turnColAttThreadID, &row.AttachmentThreadID},
+		{turnColAttName, &row.AttachmentName},
+		{turnColAttType, &row.AttachmentContentType},
+		{turnColAttKeyID, &row.AttachmentContentKeyID},
+	}
+	for _, p := range pairs {
+		if err := scanJSONColumn(raw[p.col], p.dst); err != nil {
+			return row, fmt.Errorf("decode cached preview col %d: %w", p.col, err)
+		}
+	}
+	if row.BlockType == "text" && rawContent != nil {
+		plain, err := r.crypto.openText("blocks", "content", blockThreadID, blockKeyID, *rawContent)
+		if err != nil {
+			return row, fmt.Errorf("decrypt deck %d preview content: %w", row.DeckID, err)
+		}
+		row.Content = domain.TruncateRunes(plain, 2048)
+	}
+	return row, nil
 }
 
 func (r *ContentRepo) ListAttachmentParentDecks(ctx context.Context, attachmentIDs []int64) (map[int64]contentports.AttachmentDeckInfo, error) {

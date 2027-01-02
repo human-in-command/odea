@@ -408,8 +408,8 @@ func TestCreditFailoverRule(t *testing.T) {
 				if params["folder"] != "/srv/repo" {
 					t.Errorf("folder = %v, want /srv/repo", params["folder"])
 				}
-				if _, has := params["repository"]; has {
-					t.Errorf("repository must be omitted when folder is set, got %v", params)
+				if params["repository"] != "repo" {
+					t.Errorf("repository = %v, want repo beside the folder", params["repository"])
 				}
 				if params[domain.HandoffParamCreditSwitch] != true {
 					t.Errorf("the launch must be marked as a credit switch, got %v", params)

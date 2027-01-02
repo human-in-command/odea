@@ -5,7 +5,7 @@ import { loadDocuments } from '../documents/documents.ts';
 import { goalCardSig } from './goal-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { isHidden, visibilityLine, whoLabel } from './one-to-one-thread-pure.ts';
-import { peopleCard } from '../participants/participants.ts';
+import { structureChip } from '../structures/structure-sign.ts';
 import { panelGateway } from './thread-gateway.ts';
 import { actionsMenu, backButton, closePanel, closingBanner, goalPanel, joinChip,
   openToTeamPanel, panelAccess, renamePanel, reopenPanel, windowPanel } from './thread-panels.ts';
@@ -85,6 +85,7 @@ export function fillHead(col: HTMLElement, t: ThreadDetail, rail: RailElement, a
       threadTagsHead(t, { skipScope: true }),
       h('span', { class: 'thread-essence', text: threadEssence(t) }),
       rail.__jumpDocs),
+    structureChip(t),
     steps,
     isHidden(t) ? h('p', { class: 'thread-vis' },
       h('span', { text: visibilityLine(t) }),
@@ -107,7 +108,7 @@ export function fillRail(rail: RailElement, t: ThreadDetail, { openTeam, goalEdi
   rail.appendChild(railIdent(t, rail, openTeam));
   const goal = goalCard(t, goalEdit ? goalEdit.button : null);
   if (goal) { goal.dataset.sig = goalCardSig(t); rail.appendChild(goal); }
-  rail.appendChild(peopleCard(t));
+  rail.appendChild(h('div', { class: 'thread-people' }));
   const decReg = decisionsBlock(t);
   rail.appendChild(h('div', { class: 'card thread-tracking' },
     cardWakeups(t), decReg, threadFacts(t)));

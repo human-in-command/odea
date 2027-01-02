@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestAuditLogDetailColumnsMigration000148(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000148_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000148_")); err != nil {
-		t.Fatalf("migrate pre-000148: %v", err)
-	}
 	insert := func(details string) {
 		t.Helper()
 		if _, err := pool.Exec(ctx, `
@@ -29,7 +27,7 @@ func TestAuditLogDetailColumnsMigration000148(t *testing.T) {
 	insert(`{"login":"alice","name":"Ops","team_id":7,"organization_id":3}`)
 	insert(`{"team_id":"7","organization_id":1.5}`)
 	insert(`{"team_id":null,"organization_id":99999999999999999999}`)
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000148_")); err != nil {
 		t.Fatalf("migrate 000148: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000148_audit_log_detail_columns.sql")

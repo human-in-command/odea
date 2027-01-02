@@ -163,17 +163,28 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 		); err != nil {
 			return nil, fmt.Errorf("scan overview thread last3: %w", err)
 		}
-		if row.Summary, err = r.crypto.openMessageOptString(row.ThreadID, "summary", contentKeyID, summary); err != nil {
+		if row.Summary, row.Excerpt, err = r.decodeOverviewLast3Text(row.ThreadID, contentKeyID, summary, content); err != nil {
 			return nil, err
 		}
-		if content, err = r.crypto.openMessageText(row.ThreadID, "content", contentKeyID, content); err != nil {
-			return nil, err
-		}
-		row.Excerpt = domain.TruncateRunes(content, 160)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate overview thread last3: %w", err)
 	}
 	return out, nil
+}
+
+func (r *UIRepo) decodeOverviewLast3Text(threadID int64, contentKeyID, summary *string, content string) (string, string, error) {
+	plainSummary, err := r.crypto.openMessageOptString(threadID, "summary", contentKeyID, summary)
+	if err != nil {
+		return "", "", err
+	}
+	if plainSummary != "" {
+		return plainSummary, "", nil
+	}
+	plainContent, err := r.crypto.openMessageText(threadID, "content", contentKeyID, content)
+	if err != nil {
+		return "", "", err
+	}
+	return "", domain.TruncateRunes(plainContent, 160), nil
 }

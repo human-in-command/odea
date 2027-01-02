@@ -53,7 +53,6 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("POST /api/v3/enroll/token", h.handleEnrollToken)
 	mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/approve", h.handleApproveEnrollment)
 	mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/deny", h.handleDenyEnrollment)
-	mux.HandleFunc("POST /api/v3/ui/enroll/{user_code}/approve", h.handleApproveEnrollment)
 
 	mux.HandleFunc("POST /api/v3/enroll/installation", h.handleEnrollInstallation)
 	mux.HandleFunc("POST /api/v3/enroll/installation/verify", h.handleVerifyEnrollInstallation)
@@ -66,11 +65,6 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("GET /api/v3/ui/machines", h.handleListUIMachines)
 	mux.HandleFunc("GET /api/v3/admin/machines", h.handleListAdminMachines)
 	mux.HandleFunc("POST /api/v3/projects/propose", h.handleProposeRepository)
-
-	mux.HandleFunc("POST /api/v3/connector/project-commands", h.handleReportProjectCommands)
-	mux.HandleFunc("GET /api/v3/ui/machines/{id}/project-commands", h.handleListProjectCommands)
-	mux.HandleFunc("POST /api/v3/ui/machines/project-commands/approve", h.handleApproveProjectCommands)
-	mux.HandleFunc("POST /api/v3/ui/machines/project-commands/withdraw", h.handleWithdrawProjectCommands)
 
 	return h
 }

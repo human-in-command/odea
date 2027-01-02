@@ -51,7 +51,7 @@ func (s *Service) depositInTurnNoticeHandoffNote(
 		if pErr != nil {
 			return pErr
 		}
-		if !paceWaits && !queuedAhead {
+		if !paceWaits && !queuedAhead && !prepData.prep.WaitsForLevels {
 			launched = true
 			var lErr error
 			outHandoff, outAction, stageLines, lErr = s.launchInTurnNoticeImmediateTx(lockCtx, actor, sess, notice, prepData, trimmed, now)
@@ -84,6 +84,7 @@ func (s *Service) depositInTurnNoticeHandoffNote(
 			return domain.Handoff{}, domain.Action{}, err
 		}
 	}
+	outHandoff.WaitsForLevels = prepData.prep.WaitsForLevels
 	s.publishHandoffStageLines(ctx, outHandoff.ID, stageLines, now)
 	if launched {
 		if s.ephemeral != nil {
@@ -113,15 +114,21 @@ func (s *Service) prepareInTurnNoticeDeposit(
 		TriggerKind: domain.HandoffTriggerAuto,
 		ActorKind:   actor.Kind,
 	})
+	if errors.Is(err, domain.ErrOutsideLevels) {
+		prep.WaitsForLevels, prep.WaitCause, err = true, domain.HandoffWaitCauseOf(err), nil
+	}
 	if err != nil {
 		return inTurnNoticeDepositPrep{}, err
 	}
-	consent, err := s.handoffSetupRefusal(ctx, actor.Kind, sess, prep.Tool)
+	targetMajor, consent, err := s.handoffSetupRefusal(ctx, actor.Kind, sess, prep.Tool)
 	if err != nil {
 		return inTurnNoticeDepositPrep{}, err
 	}
 	if consent != nil {
 		return inTurnNoticeDepositPrep{}, depositRefusal(consent, actor.Kind)
+	}
+	if prep.TargetMajor == "" {
+		prep.TargetMajor = targetMajor
 	}
 	handoffParams, err := s.buildRequestHandoffParams(ctx, sess, prep, RequestHandoffInput{TriggerKind: domain.HandoffTriggerAuto}, 0)
 	if err != nil {
@@ -218,6 +225,11 @@ func (s *Service) createInTurnNoticeHandoffTx(
 	ctxUsed := notice.ContextUsed
 	thresh := notice.EffectiveThreshold
 	ownerID := sess.OwnerUserID
+	var waitingSince *time.Time
+	if prepData.prep.WaitsForLevels && prepData.prep.WaitCause.Valid() {
+		ws := now
+		waitingSince = &ws
+	}
 	created, err := s.stores.HandoffCore.CreateHandoff(txCtx, domain.Handoff{
 		SessionID:          sess.ID,
 		AgentID:            sess.AgentID,
@@ -236,6 +248,8 @@ func (s *Service) createInTurnNoticeHandoffTx(
 		TriggerKind:        domain.HandoffTriggerAuto,
 		TriggerContext:     &ctxUsed,
 		TriggerThreshold:   &thresh,
+		WaitCause:          prepData.prep.WaitCause,
+		WaitingSince:       waitingSince,
 	})
 	if err != nil {
 		var ref *domain.Refusal
@@ -316,7 +330,7 @@ func (s *Service) launchInTurnNoticeImmediateTx(
 			return err
 		}
 		if s.stores.AutoHandoffQueue != nil {
-			return s.stores.AutoHandoffQueue.DequeueAutoHandoff(txCtx, sess.ID)
+			return s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(txCtx, []int64{sess.ID})
 		}
 		return nil
 	})

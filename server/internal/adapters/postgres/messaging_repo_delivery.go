@@ -125,6 +125,10 @@ func (r *MessagingRepo) ListUnreceivedMessages(ctx context.Context, sessionID, a
 		  AND m.archived_at IS NULL
 		  AND (m.author_session IS NULL OR m.author_session <> $1)
 		  AND (m.author_agent IS NULL OR m.author_agent <> $5 OR m.created_at >= $6)
+		  AND ($4 = 0 OR NOT EXISTS (
+		      SELECT 1 FROM thread_participants quiet
+		      WHERE quiet.thread_id = $2 AND quiet.session_id = $1 AND NOT quiet.woken_by_all
+		  ))
 	`
 	var total int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) `+whereClause,

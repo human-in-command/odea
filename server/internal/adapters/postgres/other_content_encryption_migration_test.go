@@ -36,13 +36,9 @@ var otherContentEncryptionTables000121 = []string{
 }
 
 func TestOtherContentEncryptionMigration000121(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000121_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000121_")); err != nil {
-		t.Fatalf("migrate pre-000121: %v", err)
-	}
 
 	now := time.Date(2026, 12, 29, 1, 0, 0, 0, time.UTC)
 	userID := pgSeedOne(t, ctx, pool, `

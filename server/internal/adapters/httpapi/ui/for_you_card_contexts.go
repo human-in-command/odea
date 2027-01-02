@@ -135,6 +135,11 @@ func forYouSpacedThreadIDs(sections *forYouSections) []int64 {
 	for _, jr := range sections.joinRequests {
 		add(jr.ThreadOrZero())
 	}
+	for _, lr := range sections.launchRefusals {
+		if lr.sessionID == 0 {
+			add(lr.threadID)
+		}
+	}
 	return mapKeysInt64(ids)
 }
 
@@ -151,6 +156,11 @@ func (h *Handler) applyForYouThreadSpaces(ctx context.Context, userID int64, sec
 	httpx.ApplyThreadSpaces(sections.documents, contexts)
 	httpx.ApplyThreadSpaces(sections.decks, contexts)
 	httpx.ApplyThreadSpaces(sections.joinRequests, contexts)
+	for i := range sections.launchRefusals {
+		if sections.launchRefusals[i].sessionID == 0 && sections.launchRefusals[i].threadID > 0 {
+			sections.launchRefusals[i].SetSpaces(contexts[sections.launchRefusals[i].threadID].Spaces)
+		}
+	}
 	if len(sections.decks) > 0 || len(sections.documents) > 0 {
 		repoSlots, repoColors, err := h.loadRepoColorSlots(ctx, userID)
 		sections.unread.Read(ctx, apiv3.UnreadPartRepoColors, err)
@@ -178,6 +188,9 @@ func forYouSpacedSessionIDs(sections *forYouSections) []int64 {
 	for _, p := range sections.permissions {
 		add(p.SpacedSessionID())
 	}
+	for _, lr := range sections.launchRefusals {
+		add(lr.sessionID)
+	}
 	return mapKeysInt64(ids)
 }
 
@@ -196,6 +209,11 @@ func (h *Handler) applyForYouSessionSpaces(ctx context.Context, userID int64, se
 	httpx.ApplySessionSpaces(sections.compactions, spaces)
 	for i := range sections.permissions {
 		sections.permissions[i].SetSpaces(spaces[sections.permissions[i].SpacedSessionID()])
+	}
+	for i := range sections.launchRefusals {
+		if sections.launchRefusals[i].sessionID > 0 {
+			sections.launchRefusals[i].SetSpaces(spaces[sections.launchRefusals[i].sessionID])
+		}
 	}
 }
 

@@ -375,23 +375,19 @@ function roofs(
   return out;
 }
 
-function sayState(el: SizedEl, n: CircuitNameNode) {
-  const name = nameSpanOf(el);
-  const sign = (graph as unknown as CircuitNameGraph).circuitLife?.motions.get(n.id)?.sign;
-  if (name && sign) {
-    const label = tp(`net.sign_${sign}`);
-    if (name.dataset.sign !== label) name.dataset.sign = label;
-  }
-}
-
 interface PreparedLabel {
   isMe: boolean;
   near: boolean;
   humanPolicy: ReturnType<typeof circuitHumanPolicy> | null;
   kind: Parameters<typeof circuitNamed>[0]['kind'];
+  circuitKind: string;
+  hovered: boolean;
+  wasHovered: boolean;
+  signLabel: string | null;
+  willMutateSize: boolean;
 }
 
-function prepareLabels(
+function planPreparedLabels(
   g: CircuitNameGraph,
   pending: PendingCircuitLabel[],
   towerStates: Map<string, TowerState>,
@@ -403,13 +399,6 @@ function prepareLabels(
     if (!n) continue;
     const hovered = p.key === hover;
     const wasHovered = p.el.classList.contains('hovered');
-    if (wasHovered !== hovered) p.el.classList.toggle('hovered', hovered);
-    if (hovered && !wasHovered && n.sess && p.el.dataset.sig) {
-      sessionTag(p.el, n.sess as unknown as Parameters<typeof sessionTag>[1]);
-      p.el.__nameEl = undefined;
-    }
-    if (p.el.dataset.tie !== undefined) delete p.el.dataset.tie;
-    if (p.el.style.overflow !== 'hidden') p.el.style.overflow = 'hidden';
     const near = !!g.nbrs?.has(p.key);
     const isMe = !!p.hum && (meId ? p.key === meId : !n.invite && !n.teammate);
     const humanPolicy = p.hum ? circuitHumanPolicy({
@@ -418,18 +407,45 @@ function prepareLabels(
     }) : null;
     const towerState = p.hum ? undefined : towerStates.get(p.key);
     let kind: Parameters<typeof circuitNamed>[0]['kind'];
+    let signLabel: string | null = null;
     if (p.hum) kind = 'human';
     else if (towerState) {
       kind = towerState === 'working' ? 'working' : n.__head && n.__rank! > 0 ? 'lead' : towerState;
-      sayState(p.el, n);
+      const sign = g.circuitLife?.motions.get(n.id)?.sign;
+      if (sign) signLabel = tp(`net.sign_${sign}`);
     } else {
       kind = g.circuitGoldIds?.has(p.key) ? 'human' : 'thread';
     }
     const circuitKind = humanPolicy ? humanPolicy.datasetCircuit : kind;
-    if (p.el.dataset.circuit !== circuitKind) p.el.dataset.circuit = circuitKind;
-    prepared.set(p.key, { isMe, near, humanPolicy, kind });
+    const willMutateSize = wasHovered !== hovered
+      || p.el.dataset.circuit !== circuitKind
+      || (hovered && signLabel !== null && nameSpanOf(p.el)?.dataset.sign !== signLabel);
+    prepared.set(p.key, { isMe, near, humanPolicy, kind, circuitKind, hovered, wasHovered, signLabel, willMutateSize });
   }
   return prepared;
+}
+
+function applyPreparedLabels(
+  g: CircuitNameGraph,
+  pending: PendingCircuitLabel[],
+  prepared: Map<string, PreparedLabel>,
+) {
+  for (const p of pending) {
+    const n = g.nodes.get(p.key), prep = prepared.get(p.key);
+    if (!n || !prep) continue;
+    if (prep.wasHovered !== prep.hovered) p.el.classList.toggle('hovered', prep.hovered);
+    if (prep.hovered && !prep.wasHovered && n.sess && p.el.dataset.sig) {
+      sessionTag(p.el, n.sess as unknown as Parameters<typeof sessionTag>[1]);
+      p.el.__nameEl = undefined;
+    }
+    if (p.el.dataset.tie !== undefined) delete p.el.dataset.tie;
+    if (p.el.style.overflow !== 'hidden') p.el.style.overflow = 'hidden';
+    if (prep.signLabel !== null) {
+      const name = nameSpanOf(p.el);
+      if (name && name.dataset.sign !== prep.signLabel) name.dataset.sign = prep.signLabel;
+    }
+    if (p.el.dataset.circuit !== prep.circuitKind) p.el.dataset.circuit = prep.circuitKind;
+  }
 }
 
 export function resolveCircuitNames(
@@ -452,8 +468,17 @@ export function resolveCircuitNames(
     if (!t.hasSess || !Number.isFinite(t.x) || !t.visible) continue;
     towerStates.set(t.id, t.lit ? 'working' : t.sceneState === 'hibernated' || t.sessState === 'hibernated' ? 'hibernated' : 'rest');
   }
-  const prepared = prepareLabels(g, pending, towerStates, { width, hover: hoverKey, chosen, meId });
-  const sizes = new Map(pending.map((p) => [p.key, sizeOf(p.el)]));
+  const prepared = planPreparedLabels(g, pending, towerStates, { width, hover: hoverKey, chosen, meId });
+  const sizes = new Map<string, { w: number; h: number }>();
+  for (const p of pending) {
+    const prep = prepared.get(p.key);
+    if (!prep || prep.willMutateSize) continue;
+    sizes.set(p.key, sizeOf(p.el));
+  }
+  applyPreparedLabels(g, pending, prepared);
+  for (const p of pending) {
+    if (!sizes.has(p.key) && prepared.has(p.key)) sizes.set(p.key, sizeOf(p.el));
+  }
   const towers = roofs(g, { width, height, top, light }, (key) => sizes.get(key)?.h || 16, towerStates);
   const cam = g.G.camera(), tan = Math.tan(cam.fov * Math.PI / 360), at = new g.V.THREE.Vector3();
   const names = [], humans = [];

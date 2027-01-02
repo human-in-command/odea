@@ -11,6 +11,8 @@ import { groupEventSeries, seriesInlineLabel, seriesSummaryText } from '../event
 import { payload } from '../events/events-shared-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { messageRenderSig } from './message-diff-pure.ts';
+import { buildMessageIndex, getMessageIndex, hasDocumentFilesFor } from './message-index-pure.ts';
+import type { MessageStreamIndex } from './message-index-pure.ts';
 import { getCurrentUser } from '../shell/state.ts';
 import { redrawHeld } from './question-hold.ts';
 
@@ -70,7 +72,9 @@ function pillStatusKey(docState: DocState | null | undefined) {
   return `actif:${docState.nature || ''}:${docState.label || ''}`;
 }
 
-function aLineFilesFor(deps: PillDeps, m: ThreadLine) {
+function aLineFilesFor(deps: PillDeps, m: ThreadLine, index?: MessageStreamIndex | null) {
+  const idx = index || getMessageIndex(deps.getMsgsById());
+  if (idx) return hasDocumentFilesFor(idx, m);
   const d = payload(m);
   if (!d || !d.deck || d.files) return false;
   for (const x of deps.getMsgsById().values()) {
@@ -83,12 +87,12 @@ function aLineFilesFor(deps: PillDeps, m: ThreadLine) {
   return false;
 }
 
-function pillDocumentState(deps: PillDeps, m: ThreadLine | null | undefined): DocState | null {
+function pillDocumentState(deps: PillDeps, m: ThreadLine | null | undefined, index?: MessageStreamIndex | null): DocState | null {
   if (!m || m.event !== 'document') return null;
   const docs = deps.state.threadDocs;
   const base = (docs.tid === m.thread_id && docs.index)
     ? threadLineDocumentStatus(m, docs.index) : null;
-  const tracking = aLineFilesFor(deps, m);
+  const tracking = aLineFilesFor(deps, m, index);
   if (!tracking) return base;
   return base ? { ...base, filesFollowed: true } : { settled: false, filesFollowed: true };
 }
@@ -436,6 +440,7 @@ function refreshPillsDocuments(deps: PillDeps, tid: number, lines: ThreadDocLine
   if (deps.state.threadDocs.tid === tid && deps.state.threadDocs.sig === sig) return;
   deps.state.threadDocs = { tid, index: indexThreadDocuments(lines), sig };
   const msgsById = deps.getMsgsById();
+  const docIndex = getMessageIndex(msgsById) || buildMessageIndex(msgsById);
   for (const el of $$('.messages .msg-sys.evt-document')) {
     if (el.isConnected === false) continue;
     const mid = Number(el.dataset.mid);
@@ -445,7 +450,7 @@ function refreshPillsDocuments(deps: PillDeps, tid: number, lines: ThreadDocLine
     const members = fusIds.map((id: number) => msgsById.get(id)).filter((x: ThreadLine | undefined): x is ThreadLine => Boolean(x));
     const docStatus = members
       .filter((x: ThreadLine) => x.event === 'document')
-      .map((x: ThreadLine) => pillStatusKey(pillDocumentState(deps, x)))
+      .map((x: ThreadLine) => pillStatusKey(pillDocumentState(deps, x, docIndex)))
       .join(',');
     if ((el.dataset.docStatut || '') === docStatus) continue;
     if (members.length) replaceWithAdjacentMerge(deps, el, members);

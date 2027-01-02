@@ -61,15 +61,16 @@ func (s *Service) AttachDeclaredSession(
 }
 
 type spawnAttachParams struct {
-	ThreadID       int64           `json:"thread_id"`
-	Role           string          `json:"role"`
-	HandoffID      int64           `json:"handoff_id"`
-	BriefMessageID int64           `json:"brief_message_id"`
-	ApprovedBy     int64           `json:"approved_by"`
-	Because        string          `json:"because"`
-	TeamThread     bool            `json:"team_thread"`
-	TaskContract   json.RawMessage `json:"task_contract"`
-	PromptCacheTTL string          `json:"prompt_cache_ttl"`
+	ThreadID         int64           `json:"thread_id"`
+	Role             string          `json:"role"`
+	HandoffID        int64           `json:"handoff_id"`
+	BriefMessageID   int64           `json:"brief_message_id"`
+	ApprovedBy       int64           `json:"approved_by"`
+	Because          string          `json:"because"`
+	TeamThread       bool            `json:"team_thread"`
+	TaskContract     json.RawMessage `json:"task_contract"`
+	PromptCacheTTL   string          `json:"prompt_cache_ttl"`
+	ToolVersionMajor string          `json:"tool_version_major"`
 }
 
 func parseSpawnAttachParams(act domain.Action) (spawnAttachParams, int64, int64) {
@@ -101,6 +102,8 @@ type spawnAttachResult struct {
 	handoffCompleted   bool
 	code               string
 	completedHandoffID int64
+	replacedThreadID   int64
+	replacedMsgID      int64
 	transferredThreads []domain.HandoffTransferredThread
 }
 
@@ -169,6 +172,11 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 		sess.Code = relay.Code
 	}
 	result.code = sess.Code
+	result.replacedThreadID = threadID
+	result.replacedMsgID, txErr = s.sayReplacedInTx(txCtx, act, sess, threadID, now)
+	if txErr != nil {
+		return result, txErr
+	}
 	spawnRole := strings.TrimSpace(params.Role)
 	if !result.handoffCompleted && sess.Role == "" && spawnRole != "" && !strings.ContainsAny(spawnRole, "\r\n") && len([]rune(spawnRole)) <= 60 && s.sessions != nil {
 		if _, txErr = s.stores.SessionMetadata.PatchSession(txCtx, sess.ID, &spawnRole, false, now); txErr != nil {
@@ -185,6 +193,11 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 			return result, txErr
 		}
 	}
+	if major := strings.TrimSpace(params.ToolVersionMajor); major != "" && s.sessions != nil && s.stores.SessionMetadata != nil {
+		if txErr = s.stores.SessionMetadata.SetSessionToolVersionMajor(txCtx, sess.ID, act.TargetInstallationID, major); txErr != nil {
+			return result, txErr
+		}
+	}
 	// Only a session launched into a team thread, or its liaison, joins it here: a
 	// handoff has moved the threads of the predecessor above.
 	result.threadID, result.joined, result.joinMsgID, txErr = s.joinSpawnedSessionThreadInTx(
@@ -193,7 +206,7 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	if txErr != nil {
 		return result, txErr
 	}
-	return result, nil
+	return result, s.enterSeatThreadsInTx(txCtx, sess, now)
 }
 
 func (s *Service) joinSpawnedSessionThreadInTx(
@@ -293,6 +306,10 @@ func (s *Service) publishSpawnAttachNotifications(ctx context.Context, act domai
 		s.publishThreadParticipantJoined(ctx, result.threadID, domain.LiveParticipantJoined(joined), now)
 	}
 	s.publishTransferredThreadJoins(ctx, act, sess, result, now)
+	if result.replacedMsgID > 0 {
+		said := domain.LiveMessageCreated{ThreadID: result.replacedThreadID, MessageID: result.replacedMsgID, Event: "invited"}
+		s.messaging.PublishThreadScreensEvent(ctx, result.replacedThreadID, said, now)
+	}
 }
 
 func (s *Service) publishSessionJoined(ctx context.Context, sess domain.SessionDetail, joined domain.LiveSessionJoined, now time.Time) {
@@ -462,22 +479,11 @@ func resolveLaunchRepository(
 	targetInstID *int64,
 	choices []domain.InventoryChoice,
 ) (string, string) {
-	trimmed := strings.TrimSpace(rawRepo)
-	if trimmed == "" {
-		return "", ""
+	repo, repoPath, matched := resolveDeclaredLaunchRepository(rawRepo, installations, targetInstID, choices)
+	if matched {
+		return repo, repoPath
 	}
-	ordered := orderedDeclaredRepos(installations, targetInstID)
-	if name, ok := matchDeclaredRepoByName(ordered, trimmed); ok {
-		return name, ""
-	}
-	if name, repoPath, ok := matchDeclaredRepoByPath(ordered, trimmed); ok {
-		return name, repoPath
-	}
-	confirmedPaths := confirmedRepositoryPaths(choices)
-	if repoPath, ok := matchConfirmedRepoPath(confirmedPaths, trimmed); ok {
-		return "", repoPath
-	}
-	return trimmed, ""
+	return strings.TrimSpace(rawRepo), ""
 }
 
 // orderedDeclaredRepos collects declared repositories, prioritizing the

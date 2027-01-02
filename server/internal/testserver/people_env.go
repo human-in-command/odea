@@ -64,7 +64,7 @@ func NewWave4CEnv(t *testing.T) *testhttp.Wave4cEnv {
 		Installed:          machRepo,
 		InstallationTokens: machRepo,
 	}, clk)
-	machSvc := newTestMachineService(pool, machRepo)
+	machSvc := newTestMachineService(tx, machRepo)
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-wave4c")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)

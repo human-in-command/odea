@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -264,7 +263,7 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 
 	createGW := func(threadID int64, name string) (int64, string) {
 		t.Helper()
-		resp, body, raw := doReq(router, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways", threadID), map[string]any{
+		resp, body, raw := doReq(router, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadID), map[string]any{
 			"name":            name,
 			"duration_hours":  24,
 			"include_history": true,
@@ -708,17 +707,9 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 
 		uploadAttachment := func(headers map[string]string) (*http.Response, map[string]any, []byte) {
 			t.Helper()
-			var buf bytes.Buffer
-			mw := multipart.NewWriter(&buf)
-			part, err := mw.CreateFormFile("file", "notes.txt")
-			if err != nil {
-				t.Fatalf("create form file: %v", err)
-			}
-			_, _ = part.Write([]byte("confidential attachment"))
-			_ = mw.Close()
-			req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("https://odea.test/api/v3/ui/threads/%d/attachments", privateThreadID), &buf)
+			req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("https://odea.test/api/v3/ui/threads/%d/attachments?name=notes.txt", privateThreadID), strings.NewReader("confidential attachment"))
 			req.RemoteAddr = "127.0.0.1:1234"
-			req.Header.Set("Content-Type", mw.FormDataContentType())
+			req.Header.Set("Content-Type", "text/plain")
 			for k, v := range headers {
 				req.Header.Set(k, v)
 			}

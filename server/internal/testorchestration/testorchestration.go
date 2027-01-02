@@ -40,6 +40,7 @@ func Stores(repo *postgres.OrchestrationRepo) launchapp.Stores {
 		ThreadZDR:           repo,
 		Relief:              repo,
 		Seats:               repo,
+		LaunchRefusals:      repo,
 	}
 }
 
@@ -109,6 +110,10 @@ func HandoffStores(repo *postgres.OrchestrationRepo) handoffapp.Stores {
 		HandoffReminders:   repo,
 		AutoHandoffNotices: repo,
 		WarmHibernate:      repo,
+		WakeWaits:          repo,
+		LaunchFallback:     repo,
+		LaunchRefusals:     repo,
+		Sleeping:           repo,
 		Launches:           repo,
 		Actions:            repo,
 		Installations:      repo,
@@ -137,6 +142,7 @@ func NewHandoff(
 	}
 	handoffs := handoffapp.NewService(tx, HandoffStores(repo), sessionStore, messaging, bus, clk, launches)
 	launches.SetHandoffs(handoffs)
+	launches.ToolAccounts().SetHibernatedWakeRetrier(handoffs)
 	return handoffs
 }
 

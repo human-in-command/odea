@@ -9,6 +9,7 @@
 /* 16 px prevents iOS Safari zoom on focus. */
 .lock-code { font-size: 16px; letter-spacing: 1px; }
 .lock-msg { min-height: 20px; font-size: 13px; color: var(--muted); text-align: center; }
+.lock-hint { font-size: 13px; color: var(--muted); }
 .lock-msg.err { color: var(--bad); }
 .lock-go { width: 100%; max-width: 280px; min-height: 44px; }
 .lock-passkey { margin-bottom: 2px; }

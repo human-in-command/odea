@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -371,22 +372,37 @@ func (s *Service) maybeWakeCreditResumed(
 }
 
 func (s *Service) wakeCreditResumed(ctx context.Context, ownerUserID int64, now time.Time) {
-	if s.bus == nil || s.machines == nil {
-		return
-	}
-	machines, err := s.machines.ListMachines(ctx, ownerUserID, false)
-	if err != nil {
-		return
-	}
-	// The payload holds a constant: it cannot fail to encode.
-	ev, _ := ports.NewEvent(domain.LiveCreditResumed{Reason: "credit_resumed"}, "", now)
-	for _, m := range machines {
-		if m.ID <= 0 || m.RetiredAt != nil {
-			continue
+	if s.bus != nil && s.machines != nil {
+		machines, err := s.machines.ListMachines(ctx, ownerUserID, false)
+		if err == nil {
+			// The payload holds a constant: it cannot fail to encode.
+			ev, _ := ports.NewEvent(domain.LiveCreditResumed{Reason: "credit_resumed"}, "", now)
+			for _, m := range machines {
+				if m.ID <= 0 || m.RetiredAt != nil {
+					continue
+				}
+				ch := shared.MachineDeliveryChannel(m.ID)
+				ev.Channel = ch
+				_ = s.bus.Publish(ctx, ch, ev)
+			}
 		}
-		ch := shared.MachineDeliveryChannel(m.ID)
-		ev.Channel = ch
-		_ = s.bus.Publish(ctx, ch, ev)
+	}
+	s.NotifyCreditAvailable(ctx, ownerUserID)
+}
+
+func (s *Service) NotifyCreditAvailable(ctx context.Context, ownerUserID int64) {
+	if s == nil || s.hibernatedWakes == nil || ownerUserID <= 0 {
+		return
+	}
+	if _, err := s.hibernatedWakes.RetryWaitingHibernatedHandoffsForOwner(ctx, ownerUserID); err != nil {
+		logger := s.logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.Warn("retry waiting hibernated handoffs on credit return failed",
+			slog.Int64("owner_user_id", ownerUserID),
+			slog.String("error", err.Error()),
+		)
 	}
 }
 

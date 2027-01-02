@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -173,7 +175,7 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 			res = ReplaceDocumentResult{Document: cur, Unchanged: true}
 			return nil
 		}
-		updated, err := s.writeDocumentVersion(txCtx, cur, threadID, title, content, in.Pinned, agentID, sessID, actor.Handle(), now)
+		updated, err := s.writeDocumentVersion(txCtx, cur, threadID, title, content, in.Pinned, actor, now)
 		if err != nil {
 			return err
 		}
@@ -189,12 +191,12 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 		return nil
 	})
 	if err != nil {
-		return ReplaceDocumentResult{}, err
+		return ReplaceDocumentResult{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return res, nil
 }
 
-func (s *Service) writeDocumentVersion(ctx context.Context, cur domain.Document, threadID int64, title, content string, pinned *bool, agentID, sessionID int64, label string, now time.Time) (domain.Document, error) {
+func (s *Service) writeDocumentVersion(ctx context.Context, cur domain.Document, threadID int64, title, content string, pinned *bool, actor domain.Actor, now time.Time) (domain.Document, error) {
 	opened := false
 	if cur.DeckID != nil && (title != cur.Title || content != cur.Content) {
 		v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, *cur.DeckID)
@@ -208,11 +210,14 @@ func (s *Service) writeDocumentVersion(ctx context.Context, cur domain.Document,
 			}
 		}
 	}
-	updated, err := s.stores.Documents.UpdateDocumentVersion(ctx, threadID, cur.ID, title, content, pinned, agentID, &sessionID, label, now)
+	updated, err := s.stores.Documents.UpdateDocumentVersion(ctx, threadID, cur.ID, title, content, pinned, actor.AgentID, &actor.SessionID, actor.Handle(), now)
 	if err != nil || !opened {
 		return updated, err
 	}
-	return updated, s.stores.DeckLifecycle.RedeliverDeck(ctx, *cur.DeckID, agentID, &sessionID, now)
+	if err := s.stores.DeckLifecycle.RedeliverDeck(ctx, *cur.DeckID, actor.AgentID, &actor.SessionID, now); err != nil {
+		return domain.Document{}, err
+	}
+	return updated, s.observeRedelivery(ctx, actor, threadID, *cur.DeckID)
 }
 
 func (s *Service) replaceDocumentCurrent(ctx context.Context, actor domain.Actor, threadID, docID int64, in ReplaceDocumentInput) (domain.Document, error) {
@@ -263,7 +268,15 @@ func (s *Service) ListDocuments(ctx context.Context, actor domain.Actor, threadI
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
 	}
-	return s.stores.Documents.ListDocuments(ctx, threadID, includeArchived, clampLimit(limit))
+	docs, err := s.stores.Documents.ListDocuments(ctx, threadID, includeArchived, clampLimit(limit))
+	if err != nil {
+		return nil, err
+	}
+	hidden, err := s.hiddenItems(ctx, actor, threadID, domain.ThreadItemDocument, documentIDsOf(docs))
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(docs, func(doc domain.Document) bool { return isHiddenItem(hidden, doc.ID) }), nil
 }
 
 func (s *Service) GetDocument(ctx context.Context, actor domain.Actor, threadID, docID int64) (domain.Document, error) {

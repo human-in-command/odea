@@ -583,16 +583,16 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 	}
 
 	// Still in turn within 5m: the handoff is not finished.
-	finished, err := handoffSvc.FinishHandoffIfIdle(ctx, sessAID)
-	if err != nil || finished {
-		t.Fatalf("FinishHandoffIfIdle while in-turn = (%v, %v), want (false, nil)", finished, err)
+	finished, err := handoffSvc.FinishHandoffsIfIdle(ctx, []int64{sessAID})
+	if err != nil || finished != 0 {
+		t.Fatalf("FinishHandoffsIfIdle while in-turn = (%d, %v), want (0, nil)", finished, err)
 	}
 
 	inTurnFalse := false
 	eph.presences[sessAID] = ports.SessionPresence{SessionID: sessAID, InTurn: &inTurnFalse}
-	finished, err = handoffSvc.FinishHandoffIfIdle(ctx, sessAID)
-	if err != nil || !finished {
-		t.Fatalf("FinishHandoffIfIdle once idle = (%v, %v), want (true, nil)", finished, err)
+	finished, err = handoffSvc.FinishHandoffsIfIdle(ctx, []int64{sessAID})
+	if err != nil || finished != 1 {
+		t.Fatalf("FinishHandoffsIfIdle once idle = (%d, %v), want (1, nil)", finished, err)
 	}
 	hEnded, _ := orchRepo.GetHandoffByID(ctx, hGood.ID)
 	if hEnded.EndMode != domain.HandoffEndTerminated || hEnded.EndActionID == nil {

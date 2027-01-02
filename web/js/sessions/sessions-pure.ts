@@ -20,6 +20,26 @@ export type OverviewSession = {repo?: string|null, color_slot?: number|null, col
 export type OverviewThread = UiOverviewThread;
 export type ThreadRef = {id: number, subject?: string|null};
 export type ThreadGroup = {fil: ThreadRef|null, recents: number, sessions: SessionLine[]};
+export type IndexedOverviewThread = {thread: OverviewThread, lastActivity: number};
+export type SessionsRenderSignatureInput = {
+  data: unknown;
+  overviewWindow: {threads?: unknown, sessions?: unknown}|null|undefined;
+  ended: boolean;
+  endedPage: number;
+  view: string;
+  sortBy: string;
+  search: string;
+  stateShown: string;
+  focused: number|null;
+  pathMachine: string|null;
+  selected: Iterable<number>;
+  requested: Iterable<number>;
+  stripId: number;
+  phone: boolean;
+  lang: string;
+  restTexts?: Array<[number, string|null]>;
+  dayKey?: string;
+};
 
 export function displayName(roleName: string|null|undefined, code: string|null|undefined, repo: string|null|undefined): string|null {
   if (roleName) return roleName;
@@ -85,30 +105,46 @@ export function shownState(s: SessionLine|null|undefined): string {
 
 const threadsOf = (s: SessionLine|null|undefined) => ((s && s.threads && s.threads.open) || []).filter((f) => f.participating);
 
+export function indexOverviewThreads(threadList: OverviewThread[]|null|undefined): Map<number, IndexedOverviewThread> {
+  const byId: Map<number, IndexedOverviewThread> = new Map();
+  for (const thread of threadList || []) {
+    byId.set(thread.id, { thread, lastActivity: Date.parse(thread.last_activity_at || '') || 0 });
+  }
+  return byId;
+}
+
+export function resolveSessionThread(
+  s: SessionLine|null|undefined,
+  threadIndex: Map<number, IndexedOverviewThread>,
+): ThreadRef|null {
+  const threads = threadsOf(s);
+  let chosen: ThreadRef|null = null;
+  let key: [number, number, number]|null = null;
+  for (const f of threads) {
+    const entry = threadIndex.get(f.id);
+    if (!entry) continue;
+    const t = entry.thread;
+    const pair = (t.sessions || []).find((x) => (x.session_id ? x.session_id === s?.id : x.code === s?.code));
+    const k: [number, number, number] = [pair ? pair.recent || 0 : 0, t.recent || 0, entry.lastActivity];
+    if (!key || k[0] > key[0] || (k[0] === key[0] && (k[1] > key[1] || (k[1] === key[1] && k[2] > key[2])))) {
+      key = k;
+      chosen = f;
+    }
+  }
+  return chosen || threads[0] || null;
+}
+
 export function groupByThread(sessions: SessionLine[]|null|undefined, threadList: OverviewThread[]|null|undefined): ThreadGroup[] {
-  const byId: Map<number, OverviewThread> = new Map();
-  for (const t of threadList || []) byId.set(t.id, t);
+  const byId = indexOverviewThreads(threadList);
   const groups: Map<number|null, ThreadGroup & {lastActivity: number}> = new Map();
   for (const s of sessions || []) {
-    const threads = threadsOf(s);
-    let chosen: ThreadRef|null = null;
-    let key: number[]|null = null;
-    for (const f of threads) {
-      const t = byId.get(f.id);
-      if (!t) continue;
-      const pair = (t.sessions || []).find((x) => (x.session_id ? x.session_id === s.id : x.code === s.code));
-      const k = [pair ? pair.recent || 0 : 0, t.recent || 0, Date.parse(t.last_activity_at || '') || 0];
-      if (!key || k[0] > key[0] || (k[0] === key[0] && (k[1] > key[1] || (k[1] === key[1] && k[2] > key[2])))) {
-        key = k; chosen = f;
-      }
-    }
-    if (!chosen) chosen = threads[0] || null;
+    const chosen = resolveSessionThread(s, byId);
     const id = chosen ? chosen.id : null;
     let group = groups.get(id);
     if (!group) {
-      const t = id != null ? byId.get(id) : null;
+      const entry = id != null ? byId.get(id) : null;
       group = { fil: chosen ? { id: chosen.id, subject: chosen.subject } : null,
-        recents: t ? t.recent || 0 : 0, lastActivity: t ? Date.parse(t.last_activity_at || '') || 0 : 0, sessions: [] };
+        recents: entry ? entry.thread.recent || 0 : 0, lastActivity: entry ? entry.lastActivity : 0, sessions: [] };
       groups.set(id, group);
     }
     group.sessions.push(s);
@@ -116,6 +152,31 @@ export function groupByThread(sessions: SessionLine[]|null|undefined, threadList
   return [...groups.values()]
     .sort((a, b) => Number(a.fil === null) - Number(b.fil === null) || b.recents - a.recents || b.lastActivity - a.lastActivity)
     .map(({ fil: thread, recents: recentOnes, sessions: l }) => ({ fil: thread, recents: recentOnes, sessions: l }));
+}
+
+export function sessionsRenderSignature(input: SessionsRenderSignatureInput): string {
+  const selectedIds = [...input.selected].sort((a, b) => a - b);
+  const requestedIds = [...input.requested].sort((a, b) => a - b);
+  return JSON.stringify({
+    data: input.data,
+    overviewThreads: input.overviewWindow?.threads ?? null,
+    overviewSessions: input.overviewWindow?.sessions ?? null,
+    ended: input.ended,
+    endedPage: input.endedPage,
+    view: input.view,
+    sortBy: input.sortBy,
+    search: input.search,
+    stateShown: input.stateShown,
+    focused: input.focused,
+    pathMachine: input.pathMachine,
+    selected: selectedIds,
+    requested: requestedIds,
+    stripId: input.stripId,
+    phone: input.phone,
+    lang: input.lang,
+    restTexts: input.restTexts ?? null,
+    dayKey: input.dayKey ?? null,
+  });
 }
 
 const flat = (t: unknown): string => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

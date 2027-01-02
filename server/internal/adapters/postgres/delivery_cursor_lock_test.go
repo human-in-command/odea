@@ -10,16 +10,14 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 // Guards #2188: an open cursor advance must not block the rows naming its session, or a reaction can deadlock with a batch of acknowledgements.
 // A short lock_timeout turns a wait into an error.
 func TestDeliveryCursorLockLetsASessionBeNamed(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	sessions := postgres.NewSessionRepo(pool)
 	orch := postgres.NewOrchestrationRepo(pool)

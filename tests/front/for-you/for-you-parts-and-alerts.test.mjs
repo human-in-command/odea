@@ -66,6 +66,25 @@ cas('a gauge below the threshold changes nothing; above it, the top part changes
   assert.notEqual(P.forYouParts(sur, new Set()).top, a.top);
 });
 
+cas('a new launch refusal changes the top part, not the threads part', () => {
+  const a = P.forYouParts(base(), new Set());
+  const d = {
+    ...base(),
+    launch_refusals: [{ id: 11, kind: 'auto_launch', machine: 'desk', machine_id: 1, session: null, reason: 'Refused', occurred_at: '2027-01-02T10:00:00Z' }],
+  };
+  const b = P.forYouParts(d, new Set());
+  assert.notEqual(b.top, a.top);
+  assert.equal(b.threads, a.threads);
+});
+
+cas('screenData propagates launch_refusals and defaults to an empty array', () => {
+  const refusal = { id: 11, kind: 'hibernate_wake', machine: 'desk', machine_id: 1, session: null, reason: 'Refused', occurred_at: '2027-01-02T10:00:00Z' };
+  const withRefusal = P.screenData({ badge: 1, launch_refusals: [refusal] }, [], []);
+  assert.deepEqual(withRefusal.launch_refusals, [refusal]);
+  const empty = P.screenData({ badge: 0, launch_refusals: null }, [], []);
+  assert.deepEqual(empty.launch_refusals, []);
+});
+
 cas('missing data yields two empty parts without error', () => {
   const v = P.forYouParts(null, null);
   assert.equal(typeof v.top, 'string');

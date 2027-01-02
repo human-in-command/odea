@@ -129,84 +129,112 @@ func (s *EphemeralStore) lockKey(name string) string {
 	return s.prefix + "lock:" + name
 }
 
+func presenceHashArgs(pres ports.SessionPresence, ttlMs string, now time.Time) []string {
+	lastSeen := pres.LastSeenAt
+	if lastSeen.IsZero() {
+		lastSeen = now
+	}
+	args := []string{
+		ttlMs,
+		"session_id", strconv.FormatInt(pres.SessionID, 10),
+		"last_seen_at", lastSeen.UTC().Format(time.RFC3339Nano),
+	}
+	if pres.LastPulseAt != nil {
+		args = append(args, "last_pulse_at", pres.LastPulseAt.UTC().Format(time.RFC3339Nano))
+	}
+	if pres.PulseState != "" {
+		args = append(args, "pulse_state", pres.PulseState)
+	}
+	if pres.WaitingUntil != nil {
+		args = append(args, "waiting_until", pres.WaitingUntil.UTC().Format(time.RFC3339Nano))
+	}
+	if pres.LastReadAt != nil {
+		args = append(args, "last_read_at", pres.LastReadAt.UTC().Format(time.RFC3339Nano))
+	}
+	if pres.Presence != "" {
+		args = append(args, "presence", pres.Presence)
+	}
+	if pres.PresenceNote != "" {
+		args = append(args, "presence_note", pres.PresenceNote)
+	}
+	if pres.PresenceAt != nil {
+		args = append(args, "presence_at", pres.PresenceAt.UTC().Format(time.RFC3339Nano))
+	}
+	if pres.InTurn != nil {
+		args = append(args, "in_turn", strconv.FormatBool(*pres.InTurn))
+	}
+	if pres.ActivityState != "" {
+		args = append(args, "activity_state", pres.ActivityState)
+	}
+	if pres.ActivityDetail != "" {
+		args = append(args, "activity_detail", pres.ActivityDetail)
+	}
+	if pres.ActivityBackground {
+		args = append(args, "activity_background", strconv.FormatBool(true))
+	}
+	if pres.ActivitySince != nil {
+		args = append(args, "activity_since", pres.ActivitySince.UTC().Format(time.RFC3339Nano))
+	}
+	if pres.ActivityAt != nil {
+		args = append(args, "activity_at", pres.ActivityAt.UTC().Format(time.RFC3339Nano))
+	}
+	if pres.LastBusyAt != nil {
+		args = append(args, "last_busy_at", pres.LastBusyAt.UTC().Format(time.RFC3339Nano))
+	}
+	return args
+}
+
 // UpsertPresence stores volatile session presence in a Valkey hash with a sliding TTL.
-func (s *EphemeralStore) UpsertPresence(ctx context.Context, p ports.SessionPresence, ttl time.Duration) error {
+func (s *EphemeralStore) UpsertPresence(ctx context.Context, pres ports.SessionPresence, ttl time.Duration) error {
 	if ttl <= 0 {
 		return fmt.Errorf("valkey ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
 	}
-	lastSeen := p.LastSeenAt
-	if lastSeen.IsZero() {
-		lastSeen = s.clock.Now().UTC()
+	args := presenceHashArgs(pres, strconv.FormatInt(ttlMilliseconds(ttl), 10), s.clock.Now().UTC())
+	if err := replaceHashScript.Exec(ctx, s.client, []string{s.presenceKey(pres.SessionID)}, args).Error(); err != nil {
+		return fmt.Errorf("valkey ephemeral: upsert presence %d: %w", pres.SessionID, err)
 	}
+	return nil
+}
 
-	args := []string{
-		strconv.FormatInt(ttlMilliseconds(ttl), 10),
-		"session_id", strconv.FormatInt(p.SessionID, 10),
-		"last_seen_at", lastSeen.UTC().Format(time.RFC3339Nano),
+func (s *EphemeralStore) UpsertPresencesBatch(ctx context.Context, presences []ports.SessionPresence, ttl time.Duration) error {
+	if ttl <= 0 {
+		return fmt.Errorf("valkey ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
 	}
-	if p.LastPulseAt != nil {
-		args = append(args, "last_pulse_at", p.LastPulseAt.UTC().Format(time.RFC3339Nano))
+	if len(presences) == 0 {
+		return nil
 	}
-	if p.PulseState != "" {
-		args = append(args, "pulse_state", p.PulseState)
+	now := s.clock.Now().UTC()
+	ttlMs := strconv.FormatInt(ttlMilliseconds(ttl), 10)
+	multi := make([]vk.LuaExec, len(presences))
+	for i, pres := range presences {
+		multi[i] = vk.LuaExec{
+			Keys: []string{s.presenceKey(pres.SessionID)},
+			Args: presenceHashArgs(pres, ttlMs, now),
+		}
 	}
-	if p.WaitingUntil != nil {
-		args = append(args, "waiting_until", p.WaitingUntil.UTC().Format(time.RFC3339Nano))
-	}
-	if p.LastReadAt != nil {
-		args = append(args, "last_read_at", p.LastReadAt.UTC().Format(time.RFC3339Nano))
-	}
-	if p.Presence != "" {
-		args = append(args, "presence", p.Presence)
-	}
-	if p.PresenceNote != "" {
-		args = append(args, "presence_note", p.PresenceNote)
-	}
-	if p.PresenceAt != nil {
-		args = append(args, "presence_at", p.PresenceAt.UTC().Format(time.RFC3339Nano))
-	}
-	if p.InTurn != nil {
-		args = append(args, "in_turn", strconv.FormatBool(*p.InTurn))
-	}
-	if p.ActivityState != "" {
-		args = append(args, "activity_state", p.ActivityState)
-	}
-	if p.ActivityDetail != "" {
-		args = append(args, "activity_detail", p.ActivityDetail)
-	}
-	if p.ActivityBackground {
-		args = append(args, "activity_background", strconv.FormatBool(true))
-	}
-	if p.ActivitySince != nil {
-		args = append(args, "activity_since", p.ActivitySince.UTC().Format(time.RFC3339Nano))
-	}
-	if p.ActivityAt != nil {
-		args = append(args, "activity_at", p.ActivityAt.UTC().Format(time.RFC3339Nano))
-	}
-	if p.LastBusyAt != nil {
-		args = append(args, "last_busy_at", p.LastBusyAt.UTC().Format(time.RFC3339Nano))
-	}
-
-	if err := replaceHashScript.Exec(ctx, s.client, []string{s.presenceKey(p.SessionID)}, args).Error(); err != nil {
-		return fmt.Errorf("valkey ephemeral: upsert presence %d: %w", p.SessionID, err)
+	resps := replaceHashScript.ExecMulti(ctx, s.client, multi...)
+	for i, resp := range resps {
+		if err := resp.Error(); err != nil {
+			return fmt.Errorf("valkey ephemeral: upsert presence %d: %w", presences[i].SessionID, err)
+		}
 	}
 	return nil
 }
 
 // GetPresence retrieves the live presence hash for sessionID, or (nil, nil) if absent.
 func (s *EphemeralStore) GetPresence(ctx context.Context, sessionID int64) (*ports.SessionPresence, error) {
-	m, err := s.client.Do(ctx, s.client.B().Hgetall().Key(s.presenceKey(sessionID)).Build()).AsStrMap()
+	fields, err := s.client.Do(ctx, s.client.B().Hgetall().Key(s.presenceKey(sessionID)).Build()).AsStrMap()
 	if err != nil {
 		return nil, fmt.Errorf("valkey ephemeral: get presence %d: %w", sessionID, err)
 	}
-	if len(m) == 0 {
+	if len(fields) == 0 {
 		return nil, nil
 	}
-	p, err := decodePresenceHash(sessionID, m)
+	pres, err := decodePresenceHash(sessionID, fields)
 	if err != nil {
 		return nil, fmt.Errorf("valkey ephemeral: decode presence %d: %w", sessionID, err)
 	}
-	return &p, nil
+	return &pres, nil
 }
 
 // GetPresences fetches multiple session presence hashes in a single pipelined round-trip.

@@ -55,12 +55,15 @@ func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Contex
 	return n, nil
 }
 
+const sessionHandedOverSQL = `EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'done' AND h.successor_session_id IS NOT NULL)`
+
 func (r *OrchestrationRepo) SetHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
 		UPDATE handoffs
 		SET end_mode = $2,
-		    end_action_id = $3
+		    end_action_id = $3,
+		    wait_ends_at = NULL
 		WHERE id = $1
 	`, handoffID, endMode, endActionID)
 	if err != nil {
@@ -73,7 +76,7 @@ func (r *OrchestrationRepo) SetHandoffPendingEnd(ctx context.Context, handoffID 
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
 		UPDATE handoffs
-		SET wait_ends_at = $2
+		SET wait_ends_at = COALESCE(wait_ends_at, $2)
 		WHERE id = $1 AND state = 'done' AND end_mode IS NULL
 	`, handoffID, since)
 	if err != nil {
@@ -100,25 +103,33 @@ func (r *OrchestrationRepo) TakePendingHandoffEnd(ctx context.Context, handoffID
 	return tag.RowsAffected() == 1, nil
 }
 
-func (r *OrchestrationRepo) GetPendingEndHandoffBySession(ctx context.Context, sessionID int64) (domain.Handoff, error) {
+func (r *OrchestrationRepo) GetPendingEndHandoffsBySessions(ctx context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error) {
+	out := make(map[int64]domain.Handoff, len(sessionIDs))
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
 	q := QuerierFromContext(ctx, r.pool)
-	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
-		SELECT `+handoffSelectColumns("")+`
+	rows, err := q.Query(ctx, `
+		SELECT DISTINCT ON (session_id) `+handoffSelectColumns("")+`
 		FROM handoffs
-		WHERE session_id = $1
+		WHERE session_id = ANY($1::bigint[])
 		  AND state = 'done'
 		  AND end_mode IS NULL
 		  AND wait_ends_at IS NOT NULL
-		ORDER BY id DESC
-		LIMIT 1
-	`, sessionID))
+		ORDER BY session_id ASC, id DESC
+	`, sessionIDs)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Handoff{}, domain.ErrNotFound
-		}
-		return domain.Handoff{}, fmt.Errorf("get pending end handoff for session %d: %w", sessionID, err)
+		return nil, fmt.Errorf("get pending end handoffs (%d sessions): %w", len(sessionIDs), err)
 	}
-	return out, nil
+	defer rows.Close()
+	for rows.Next() {
+		h, err := r.crypto.scanHandoffRow(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan pending end handoff: %w", err)
+		}
+		out[h.SessionID] = h
+	}
+	return out, rows.Err()
 }
 
 func (r *OrchestrationRepo) GetHandoffReturnTimestamp(ctx context.Context, handoffID int64) (*time.Time, error) {
@@ -335,7 +346,7 @@ func aliveSpawnedSessionsQuery() string {
 		leaves(origin, sid) AS (
 			SELECT c.origin, s.id
 			FROM chain c JOIN sessions s ON s.id = c.sid
-			WHERE (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'))
+			WHERE (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND (h.state = 'hibernated' OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL))))
 			  AND s.id NOT IN (SELECT sid FROM lineage)
 		)
 		SELECT a.id, COALESCE(s.id, 0) AS session_id,

@@ -6,6 +6,16 @@ func RemainderReadable(acc ToolAccount, shareRead, shareless bool) bool {
 	return shareRead || !shareless && declaresQuotaReading(acc.Capabilities)
 }
 
+func QuotaWindowReportsShare(source string, hasUtilization, hasReset bool) (shareRead, shareless bool) {
+	if source == "out_of_credit" || source == "backoff" {
+		return false, false
+	}
+	if hasUtilization {
+		return true, false
+	}
+	return false, hasReset
+}
+
 func PausesOnRefusal(acc ToolAccount) bool {
 	properties := standingProperties(acc)
 	return properties.RunsOn != RunsOnMachine && (properties.Price == PriceFree || acc.RemainderUnreadable)

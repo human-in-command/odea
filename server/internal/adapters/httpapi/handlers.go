@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	toolaccountshttp "odea/server/internal/adapters/httpapi/toolaccounts"
-	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
@@ -25,6 +23,7 @@ import (
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
+	structuresapp "odea/server/internal/app/structures"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -70,6 +69,8 @@ type Dependencies struct {
 	Incidents        *incidentsapp.Service
 	Memory           *memoryapp.Service
 	MemorySearch     *memoryapp.Search
+	Structures       *structuresapp.Service
+	Agreements       *structuresapp.AgreementDesk
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)
@@ -88,6 +89,8 @@ type Dependencies struct {
 	PasskeyRPID         string
 	PasskeyOrigin       string
 	PublicURL           string // public address handed to guests; same option as PasskeyOrigin
+	SecretKeyState      domain.ContentKeyState
+	TimezoneExplicit    bool
 }
 
 const healthWriteProbeTTL = 60 * time.Second
@@ -318,6 +321,7 @@ func (rt *Router) registerMessagingRoutes() {
 		LookupActionActor:       rt.lookupDeckActor,
 		EnsureHumanAgent:        rt.ensureHumanAgent,
 		RequireUIOperator:       rt.requireUIOperator,
+		ListWaitingAgreements:   rt.deps.Agreements.ListWaitingAgreements,
 	})
 }
 
@@ -393,6 +397,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		StaticAssetVersion:    rt.staticAssetVersion,
 		ListStaticStylesheets: rt.listStaticStylesheets,
 		ListStaticModules:     rt.listStaticModules,
+		ListWaitingAgreements: rt.deps.Agreements.ListWaitingAgreements,
 		LoadForYouProjectAlerts: func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 			var lookup projectshttp.UIForYouAlertsLookup
 			if rt.deps.UI != nil {
@@ -413,9 +418,18 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	rt.wireUIOrchestrationDeps(&d)
 	if rt.deps.Machines != nil {
 		d.ToolUpdates = rt.deps.Machines
+		d.ActiveMajors = rt.deps.Machines
 	}
 	if rt.machinesHandler != nil {
 		d.LoadForYouUnapprovedRepositories = rt.machinesHandler.LoadForYouUnapprovedRepositories
+	}
+	if rt.structuresHandler != nil {
+		d.LoadForYouStructureRequests = func(ctx context.Context, ownerUserID int64) ([]httpx.ForYouStructureRequestJSON, []apiv3.UnreadPart) {
+			cards, err := rt.structuresHandler.LoadForYouStructureRequests(ctx, ownerUserID)
+			unread := shared.NewUnreadParts(rt.deps.Logger)
+			unread.Read(ctx, apiv3.UnreadPartStructureRequests, err)
+			return cards, unread.List()
+		}
 	}
 	if rt.messagingHandler != nil {
 		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
@@ -471,11 +485,12 @@ func (rt *Router) registerObjectActionRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
 	rt.mux.HandleFunc("GET /api/v3/ui/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
 
+	rt.mux.HandleFunc("POST /api/v3/threads/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+	rt.mux.HandleFunc("PATCH /api/v3/threads/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}", rt.messagingHandler.HandleRenameThread)
 		rt.mux.HandleFunc("PUT "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
-		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
-		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal/confirm", rt.messagingHandler.HandleConfirmThreadGoal)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/decisions", rt.messagingHandler.HandleCreateDecision)
 
@@ -559,26 +574,5 @@ func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Reque
 		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
 		return
 	}
-	rt.mux.ServeHTTP(writer, request)
-}
-
-func (rt *Router) toolAccounts() *toolaccountsapp.Service {
-	if rt.deps.Launches == nil {
-		return nil
-	}
-	return rt.deps.Launches.ToolAccounts()
-}
-
-func (rt *Router) registerToolAccountRoutes() {
-	toolaccountshttp.Register(rt.mux, toolaccountshttp.Deps{
-		Clock:                   rt.deps.Clock,
-		Logger:                  rt.deps.Logger,
-		DBReady:                 rt.deps.DBReady,
-		Location:                rt.deps.Location,
-		ToolAccounts:            rt.toolAccounts(),
-		Reads:                   rt.reads(),
-		LoadSessionSpaces:       rt.loadSessionSpaces,
-		PublishedPublicKey:      rt.publishedPublicKey,
-		ServedVersionForMachine: rt.servedVersionForMachine,
-	})
+	rt.contentHandler.ServeThreadItem(rt.mux, writer, request)
 }

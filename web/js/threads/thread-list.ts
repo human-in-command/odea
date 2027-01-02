@@ -145,7 +145,7 @@ function redrawThreadListSpaces() {
   if (!list.state.items.length) return;
   const column = $('#thread-list');
   const box = column && $('.fsecs', column);
-  if (box) keepScroll(column, () => drawSections(box, list.state.items));
+  if (box) keepScroll(column, () => drawSections(box, visibleThreads()));
 }
 addEventListener('odea:spaces-loaded', redrawThreadListSpaces);
 addEventListener('odea:lang', redrawThreadListSpaces);
@@ -234,10 +234,10 @@ function paintList(column: HTMLElement) {
   if (!existingBox) column.appendChild(box);
   if (!list.state.complete) column.insertBefore(h('div', { class: 'faint', text: tp('fl.truncated') }), box);
   if (line) column.insertBefore(line, column.firstChild);
-  drawSections(box, list.state.items);
+  drawSections(box, kept);
 }
 
-function drawSections(box: HTMLElement, items: ThreadRow[]) {
+function drawSections(box: HTMLElement, filteredItems: ThreadRow[]) {
   const lang = currentAppLanguage();
   const prevHeaders: Map<string, HTMLElement> = new Map();
   const prevRows: Map<string, HTMLElement> = new Map();
@@ -246,11 +246,20 @@ function drawSections(box: HTMLElement, items: ThreadRow[]) {
     if (el.classList.contains('fsec') && el.dataset.sec) prevHeaders.set(el.dataset.sec, el);
     else if (el.classList.contains('thread-item') && el.dataset.id) prevRows.set(el.dataset.id, el);
   }
+  const unreadById = new Map<number, boolean>();
+  const isThreadUnread = (t: ThreadRow): boolean => {
+    const cached = unreadById.get(t.id);
+    if (cached !== undefined) return cached;
+    const value = unreadThread(t.id, t);
+    unreadById.set(t.id, value);
+    return value;
+  };
   const desired: HTMLElement[] = [];
-  for (const s of shownSections(items, { search: list.state.search, nowMs: Date.now(), nameOf: participantStrings,
+  for (const s of shownSections(filteredItems, { search: list.state.search, nowMs: Date.now(), nameOf: participantStrings,
     takesPart: (t) => iTakePart((t as ThreadRow)),
-    isUnread: (t) => unreadThread((t as ThreadRow).id, t),
-    folded: (section) => foldedSection(section, 'fils') })) {
+    isUnread: (t) => isThreadUnread(t as ThreadRow),
+    folded: (section) => foldedSection(section, 'fils'),
+    filtered: true })) {
     const { folded } = s;
     const secSig = sectionHeaderRenderSig(s, folded, lang);
     const oldHead = prevHeaders.get(s.key);
@@ -266,7 +275,7 @@ function drawSections(box: HTMLElement, items: ThreadRow[]) {
     if (folded) continue;
     for (const raw of fileUnderAnnouncement(s.items)) {
       const t = (raw as ListedThread);
-      const rendered = threadRowState(t, lang);
+      const rendered = threadRowState(t, lang, isThreadUnread(t));
       const oldRow = prevRows.get(String(t.id));
       if (oldRow && oldRow.dataset.sig === rendered.sig) {
         oldRow.classList.toggle('sel', t.id === threadId);
@@ -350,19 +359,16 @@ function threadDiamond(t: ThreadRow, state: 'actif' | 'pause' | 'eteint') {
       + ` · ${tp('net.last_msg_ago', { ago: ago(t.last_activity_at) })}` });
 }
 
-function threadRowState(t: ListedThread, lang: string) {
+function threadRowState(t: ListedThread, lang: string, isUnread: boolean) {
   const spaceBadge = spaceBadgeView(t, 'thread-list', currentSpaces());
-  // activity/ types threadId from null until that folder is typed.
-  const threadKeyId = ((t.id as unknown) as null);
-  const isWorking = threadHasWorking(t.participants, threadKeyId, !!t.has_working_agent);
+  const isWorking = threadHasWorking(t.participants, t.id, !!t.has_working_agent);
   const bgInfo = threadBackgroundJobInfo(t);
   const liveBg = threadBackgroundJobState(t.id);
-  const isBgJob = !isWorking && threadHasBackgroundJob(t.participants, threadKeyId, bgInfo.active);
+  const isBgJob = !isWorking && threadHasBackgroundJob(t.participants, t.id, bgInfo.active);
   const bgLabel = (liveBg ? backgroundJobLabel(liveBg) : bgInfo.label) || tp('act.thread_bg_job');
   const diamondState = threadDiamondState(t, threadThresholds);
   const ageText = t.state === 'open' ? ago(t.last_activity_at).replace(/^il y a | ago$/, '')
     : tp(t.state === 'archived' ? 'core.thread_archived' : 'core.thread_closed');
-  const isUnread = unreadThread(t.id, t);
   const takesPart = iTakePart(t);
   const sig = threadItemRenderSig(t, {
     selected: t.id === threadId,

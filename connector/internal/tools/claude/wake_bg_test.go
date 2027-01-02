@@ -15,6 +15,7 @@ import (
 type cliCall struct {
 	cmd    []string
 	folder string
+	text   string
 }
 
 type simulatedCLI struct {
@@ -23,9 +24,9 @@ type simulatedCLI struct {
 	response func(cmd []string) (int, string)
 }
 
-func (s *simulatedCLI) execute(cmd []string, folder string, _ []string, _ time.Duration) (int, string, string, error) {
+func (s *simulatedCLI) execute(cmd []string, folder string, _ []string, input string, _ time.Duration) (int, string, string, error) {
 	s.mu.Lock()
-	s.calls = append(s.calls, cliCall{append([]string(nil), cmd...), folder})
+	s.calls = append(s.calls, cliCall{append([]string(nil), cmd...), folder, readText(input)})
 	f := s.response
 	s.mu.Unlock()
 	if f == nil {
@@ -33,6 +34,12 @@ func (s *simulatedCLI) execute(cmd []string, folder string, _ []string, _ time.D
 	}
 	code, out := f(cmd)
 	return code, out, "", nil
+}
+
+func (s *simulatedCLI) lastText() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls[len(s.calls)-1].text
 }
 
 func (s *simulatedCLI) lines() []string {
@@ -83,7 +90,7 @@ func bgBench(t *testing.T) (*bench, *simulatedCLI, string) {
 		c := withoutScope(cmd)
 		if len(c) > 2 && c[1] == "--bg" {
 			f, _ := os.OpenFile(transcript, os.O_APPEND|os.O_WRONLY, 0o600)
-			fmt.Fprintf(f, "{\"type\":\"user\",\"content\":%q}\n", c[len(c)-1])
+			fmt.Fprintf(f, "{\"type\":\"user\",\"content\":%q}\n", cli.lastText())
 			f.Close()
 			return 0, "backgrounded · " + bgJob + "\n"
 		}
@@ -95,22 +102,22 @@ func bgBench(t *testing.T) (*bench, *simulatedCLI, string) {
 }
 
 func TestBgResumeCommand(t *testing.T) {
-	c := BgResumeCommand("/x/claude", bgKey, "acceptEdits", "Expert Odea", "claude-opus-5-5", "", "aucune", "", "msg")
-	want := "/x/claude --bg --resume " + bgKey + " --permission-mode acceptEdits -n Expert Odea --model claude-opus-5-5 " + withoutIsolation + " msg"
+	c := BgResumeCommand("/x/claude", bgKey, "acceptEdits", "Expert Odea", "claude-opus-5-5", "", "aucune", "")
+	want := "/x/claude --bg --resume " + bgKey + " --permission-mode acceptEdits -n Expert Odea --model claude-opus-5-5 " + withoutIsolation
 	if strings.Join(c, " ") != want {
 		t.Errorf("reprise en arrière-plan : %q", c)
 	}
-	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "aucune", "", "msg"); strings.Join(c, " ") !=
-		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n "+withoutIsolation+" msg" {
+	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "aucune", ""); strings.Join(c, " ") !=
+		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n "+withoutIsolation {
 		t.Errorf("sans modèle : %q", c)
 	}
-	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "high", "aucune", "", "msg"); strings.Join(c, " ") !=
-		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n --effort high "+withoutIsolation+" msg" {
+	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "high", "aucune", ""); strings.Join(c, " ") !=
+		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n --effort high "+withoutIsolation {
 		t.Errorf("avec effort : %q", c)
 	}
 	// Without `--settings`, a resumed session falls back to the write refusal (measured, CLI 2.1.319).
-	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "worktree", "", "msg"); strings.Join(c, " ") !=
-		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n msg" {
+	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "worktree", ""); strings.Join(c, " ") !=
+		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n" {
 		t.Errorf("isolée : aucun réglage au réveil : %q", c)
 	}
 }
@@ -287,7 +294,7 @@ func stoppedJob(t *testing.T, b *bench, cli *simulatedCLI, transcript string, rm
 				return 0, "backgrounded · 8cc57ca5\n"
 			}
 			f, _ := os.OpenFile(transcript, os.O_APPEND|os.O_WRONLY, 0o600)
-			fmt.Fprintf(f, "{\"type\":\"user\",\"content\":%q}\n", c[len(c)-1])
+			fmt.Fprintf(f, "{\"type\":\"user\",\"content\":%q}\n", cli.lastText())
 			f.Close()
 			return 0, "backgrounded · " + bgJob + "\n"
 		}
@@ -365,6 +372,7 @@ func TestWakeLiveConversationNeverRm(t *testing.T) {
 }
 
 func TestLaunchOutsideService(t *testing.T) {
+	noApprovalPause(t)
 	b := newBench(t)
 	trialCheckedRepo(b.c)
 	cli := &simulatedCLI{}

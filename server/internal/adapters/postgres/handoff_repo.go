@@ -42,10 +42,10 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		if err := continueSessionLineage(txCtx, querier, domain.LineageCauseHandoff, predecessorSessionID, successorSessionID); err != nil {
 			return err
 		}
-		if err := freeEndedSeats(txCtx, querier, now, predecessorSessionID, successorSessionID); err != nil {
+		if err := freeEndedSeats(txCtx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, predecessorSessionID, successorSessionID); err != nil {
 			return err
 		}
-		return returnLineageToSeat(txCtx, querier, r.crypto, successorSessionID, now)
+		return returnLineageToSeat(txCtx, r.pool, querier, r.crypto, successorSessionID, now)
 	}); err != nil {
 		return false, nil, err
 	}
@@ -75,6 +75,9 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		}
 		transferred = append(transferred, transferredThread)
 	}
+	if err := rewindToHeldMessages(ctx, q, successorSessionID, now); err != nil {
+		return false, nil, err
+	}
 	if err := transferHandoffRequestStatuses(ctx, q, predAgentID, predecessorSessionID, successorAgentID, successorSessionID); err != nil {
 		return false, nil, err
 	}
@@ -86,7 +89,10 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	if err != nil {
 		return false, nil, err
 	}
-	if err := freeSeatOfLiaison(ctx, q, &successorSessionID, now); err != nil {
+	if err := freeSeatOfLiaison(ctx, q, r.crypto, &successorSessionID, now); err != nil {
+		return false, nil, err
+	}
+	if err := takeSeat(ctx, q, r.crypto, successorSessionID, now); err != nil {
 		return false, nil, err
 	}
 	return true, transferred, nil
@@ -129,6 +135,8 @@ func completeHandoffTransition(ctx context.Context, pool *pgxpool.Pool, crypto c
 			    successor_session_id = $2,
 			    done_at = $3,
 			    due_at = NULL,
+			    wait_cause = NULL,
+			    waiting_since = NULL,
 			    handoff_note = $4,
 			    reason = $5,
 			    parameters = $6,
@@ -186,7 +194,7 @@ func listPredecessorOpenThreads(ctx context.Context, q Querier, handoffID, prede
 		SELECT DISTINCT ON (tp.thread_id)
 		       tp.thread_id, tp.role, t.owner_user_id, t.team_id,
 		       COALESCE(tp.reads_from, 0) AS reads_from,
-		       t.created_by, t.created_session,
+		       COALESCE(t.created_by, 0), t.created_session,
 		       t.mandate_holder, t.mandate_session,
 		       EXISTS (
 		           SELECT 1 FROM thread_participants other
@@ -274,11 +282,14 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 	}
 	insTag, err := q.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-		VALUES ($1, $2, $3, $4, $5, NULL, $6)
+		VALUES ($1, $2, $3, $4, `+enteredAtSQL("$5", "$1")+`, NULL, $6)
 		ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
 	`, ot.threadID, successorAgentID, successorSessionID, succRole, now, ot.readsFrom)
 	if err != nil {
 		return domain.HandoffTransferredThread{}, fmt.Errorf("transfer thread %d to successor %d: %w", ot.threadID, successorSessionID, err)
+	}
+	if err := keepQuietParticipation(ctx, q, ot.threadID, predecessorSessionID, successorSessionID); err != nil {
+		return domain.HandoffTransferredThread{}, err
 	}
 	if rights.TransferCreator {
 		if _, err := q.Exec(ctx, `
