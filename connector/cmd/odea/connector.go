@@ -128,6 +128,7 @@ func runStateDetect(m contract.Machine, o connectorOptions, output io.Writer) in
 		}
 		c := connector.New(conf, strings.TrimSpace(string(raw)), m, journal)
 		c.ScopeList = machine.ListScopes
+		c.LingerRead = machine.ReadLinger
 		d, err := connector.DetectionWithAgora(c)
 		if err != nil {
 			_, _ = fmt.Fprintf(output, "refusal odea: %v\n", err)
@@ -138,6 +139,7 @@ func runStateDetect(m contract.Machine, o connectorOptions, output io.Writer) in
 	}
 	c := connector.New(conf, "", m, journal)
 	c.ScopeList = machine.ListScopes
+	c.LingerRead = machine.ReadLinger
 	det := connector.LocalDetection(c)
 	var d any = det
 	if o.measureLocal {
@@ -193,6 +195,7 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	reparerBinaires(m, path, conf, log)
 	c = connector.New(conf, token, m, log)
 	c.ScopeList = machine.ListScopes
+	c.LingerRead = machine.ReadLinger
 	if c.URL == "" {
 		log("missing Odea address: set \"url\" in ~/.odea/config.json or ODEA_URL")
 		return nil, nil, nil, state.Paths{}, log, grammar.USAGE, false, nil

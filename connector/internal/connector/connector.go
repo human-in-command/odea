@@ -117,6 +117,7 @@ type Connector struct {
 	account accountOutage
 
 	ScopeList      func() ([]machine.ScopeFacts, apiv3.ScopesState)
+	LingerRead     func() apiv3.LingerState
 	reportedScopes map[string]bool
 
 	Stop func()
@@ -145,7 +146,6 @@ type Connector struct {
 
 	mu                sync.Mutex
 	choices           Choices
-	commandFolders    map[string]bool
 	machineName       string
 	timezone          string
 	location          *time.Location
@@ -235,9 +235,6 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 		}
 		if p, ok := o.(contract.GlobalMCPPolicy); ok {
 			p.WireAllowedGlobalMCPs(MachineAllowedGlobalMCPs(conf, c.choices))
-		}
-		if p, ok := o.(commandGated); ok {
-			p.WireCommandGate(c.ProjectCommandGate)
 		}
 		if p, ok := o.(contract.StoredLoginQuotaPolicy); ok {
 			p.SetStoredLoginQuota(useClaudeStoredLogin)

@@ -72,7 +72,15 @@ func (o *endWritersOrchStub) HibernatedHandoffExists(_ context.Context, _ int64)
 	return o.hibernated, nil
 }
 
+func (o *endWritersOrchStub) DepositedHandoffExists(_ context.Context, _ int64) (bool, error) {
+	return false, nil
+}
+
 func (o *endWritersOrchStub) AbandonHibernatedHandoff(_ context.Context, _ int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
+	return o.abandonMoved, nil
+}
+
+func (o *endWritersOrchStub) AbandonDepositedHandoff(_ context.Context, _ int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
 	return o.abandonMoved, nil
 }
 

@@ -42,8 +42,9 @@ type RequestHandoffInput struct {
 	ToolAccountID    int64
 	// ActorKind is who asks: the refusal of a successor's tool is worded for
 	// them. Empty for the handoffs Odea launches itself.
-	ActorKind  domain.ActorKind
-	OwnerChose bool
+	ActorKind      domain.ActorKind
+	OwnerChose     bool
+	WakeCreditWait bool
 }
 
 type preparedHandoff struct {
@@ -65,6 +66,7 @@ type preparedHandoff struct {
 	CurrentEffort  string
 	LevelFallback  *domain.LevelFallback
 	WaitsForLevels bool
+	WaitCause      domain.HandoffWaitCause
 	// Project carries the data marks of the session's project (#211).
 	Project         handoffProject
 	TargetInstID    *int64
@@ -78,6 +80,8 @@ type preparedHandoff struct {
 	ArbitratedSaturated       bool
 	ArbitratedSaturatedReason string
 	ArbitratedUnavailable     string
+	ArbitratedCreditBlocked   bool
+	SeatBounded               bool
 }
 
 // The outgoing session is left running (#121). A read failure refuses too:
@@ -114,6 +118,7 @@ type handoffArbitrationResult struct {
 	saturated       bool
 	unavailable     string
 	saturatedReason string
+	creditBlocked   bool
 }
 
 func (arb handoffArbitrationResult) subscription(kept *domain.ToolAccount) (string, *int64) {
@@ -185,7 +190,11 @@ func (s *Service) arbitrateHandoffLaunch(
 		return handoffArbitrationResult{}, arbErr
 	}
 	if arbChoice == nil {
-		return handoffArbitrationResult{}, nil
+		creditBlocked, cbErr := s.accounts.HasCreditBlockedModel(ctx, sess.OwnerUserID, installations, project.marks)
+		if cbErr != nil {
+			return handoffArbitrationResult{}, cbErr
+		}
+		return handoffArbitrationResult{creditBlocked: creditBlocked}, nil
 	}
 	res := handoffArbitrationResult{
 		tool:            domain.NormalizeToolAlias(arbChoice.Model.Tool),
@@ -325,6 +334,19 @@ func (s *Service) prepareHandoffLaunch(
 	admitted, err := s.admitHandoffSetup(ctx, sess, in, handoffAdmission{project: project, reqTool: reqTool, reqModel: reqModel, targetTool: targetTool,
 		model: finalModel, reasoning: finalReasoning, provider: arbitratedProvider, accountID: arbitratedAccountID, rank: targetRank, setModel: setChoiceModel})
 	if err != nil {
+		if in.WakeCreditWait && !arb.arbitrated && arb.creditBlocked && !errors.Is(err, domain.ErrUnavailable) {
+			if waiting.bounded.isUnread {
+				return waiting.insteadOf(err)
+			}
+			var refusal *domain.Refusal
+			if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeInvalidField {
+				return preparedHandoff{
+					ArbitratedCreditBlocked: true,
+					SeatBounded:             bounded.levels.IsBounded(),
+					Project:                 project,
+				}, nil
+			}
+		}
 		return waiting.insteadOf(err)
 	}
 	quad, finalModel, finalReasoning := admitted.quad, admitted.model, admitted.reasoning
@@ -354,6 +376,7 @@ func (s *Service) prepareHandoffLaunch(
 		FallbackCredit: strings.TrimSpace(in.HandoffNote) != "" && strings.EqualFold(strings.TrimSpace(in.TriggerKind), "auto"),
 		Arbitrated:     arb.arbitrated, ArbitratedSaturated: arb.saturated,
 		ArbitratedUnavailable: arb.unavailable, ArbitratedSaturatedReason: arb.saturatedReason,
+		ArbitratedCreditBlocked: arb.creditBlocked, SeatBounded: bounded.levels.IsBounded(),
 	}, outsideLevels
 }
 
@@ -398,7 +421,7 @@ func (s *Service) finishOldSession(
 
 	if end.spawnAct != nil {
 		if gentle {
-			if wait, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, oldSess.ID); wait {
+			if wait, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, oldSess.ID); domain.HandoffSoftEndShouldWait(wait, handoff.WaitEndsAt, now) {
 				_ = s.stores.Handoffs.SetHandoffPendingEnd(ctx, handoff.ID, now)
 				return
 			}
@@ -502,81 +525,4 @@ func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (boo
 	}
 	s.finishOldSession(ctx, pending, oldSess, end, succLabel, false, now)
 	return true, nil
-}
-
-func (s *Service) GetHandoffReturnStatus(ctx context.Context, handoffID int64, delayMin float64) (*domain.HandoffReturnStatus, error) {
-	h, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
-	if err != nil {
-		return nil, err
-	}
-	retAt, err := s.stores.HandoffReturns.GetHandoffReturnTimestamp(ctx, handoffID)
-	if err != nil {
-		return nil, err
-	}
-	return domain.EvaluateHandoffReturn(h, retAt, s.clock.Now().UTC(), delayMin), nil
-}
-
-// One query for all the done handoffs, not one per handoff (#1435).
-func (s *Service) ListHandoffReturnStatuses(ctx context.Context, handoffs []domain.Handoff, delayMin float64) (map[int64]*domain.HandoffReturnStatus, error) {
-	ids := make([]int64, 0, len(handoffs))
-	for _, h := range handoffs {
-		if h.State == domain.HandoffStateDone {
-			ids = append(ids, h.ID)
-		}
-	}
-	out := make(map[int64]*domain.HandoffReturnStatus, len(ids))
-	if len(ids) == 0 {
-		return out, nil
-	}
-	returns, err := s.stores.HandoffReturns.ListHandoffReturnTimestamps(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	now := s.clock.Now().UTC()
-	for _, h := range handoffs {
-		if h.State != domain.HandoffStateDone {
-			continue
-		}
-		var retAt *time.Time
-		if at, ok := returns[h.ID]; ok {
-			retAt = &at
-		}
-		out[h.ID] = domain.EvaluateHandoffReturn(h, retAt, now, delayMin)
-	}
-	return out, nil
-}
-
-func (s *Service) ListSilentHandoffs(ctx context.Context, ownerUserID int64, delayMin float64) ([]domain.Handoff, error) {
-	if delayMin <= 0 {
-		delayMin = domain.HandoffDefaultReturnDelayMins
-	}
-	cutoff := s.clock.Now().UTC().Add(-time.Duration(delayMin * float64(time.Minute)))
-	return s.stores.HandoffReturns.ListSilentDoneHandoffsByOwner(ctx, ownerUserID, cutoff)
-}
-
-func (s *Service) handoffReturnCooldown(ctx context.Context, sessionID int64, triggerContext, triggerThreshold *int) (domain.HandoffReturnCooldownDecision, error) {
-	if s.stores.HandoffReturns == nil {
-		return domain.HandoffReturnCooldownDecision{}, nil
-	}
-	ret, err := s.stores.HandoffReturns.GetSuccessorRecentReturn(ctx, sessionID)
-	if err != nil {
-		return domain.HandoffReturnCooldownDecision{}, err
-	}
-	return domain.EvaluateHandoffReturnCooldown(domain.HandoffReturnCooldownInput{
-		ReturnedAt:       ret.ReturnedAt,
-		DoneAt:           ret.DoneAt,
-		MinContextUsed:   ret.MinContextUsed,
-		TriggerContext:   triggerContext,
-		TriggerThreshold: triggerThreshold,
-		Now:              s.clock.Now().UTC(),
-	}), nil
-}
-
-// The 30-minute AFTER_RETURN cooldown stops handoffs from looping right after a takeover.
-func (s *Service) IsHandoffReturnCooldownActive(ctx context.Context, sessionID int64) (bool, error) {
-	dec, err := s.handoffReturnCooldown(ctx, sessionID, nil, nil)
-	if err != nil {
-		return false, err
-	}
-	return dec.Active, nil
 }

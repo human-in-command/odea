@@ -108,6 +108,9 @@ func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now 
 		SetBySession:       httpx.NullableStrPtr(setBySess),
 		SetOn:              rw.SetAt.UTC().Format(time.RFC3339Nano),
 		State:              domain.WakeupState(rw.State),
+		Paused:             rw.PausedAt != nil,
+		PausedAt:           httpx.NullableTimeStr(rw.PausedAt),
+		MissedDueAt:        httpx.NullableTimeStr(rw.MissedDueAt),
 		ThreadID:           rw.ThreadID,
 		Times:              rw.FireCount,
 	}

@@ -92,12 +92,13 @@ type Actor struct {
 	MachineIsInterface bool
 	LaunchesElsewhere  bool
 
-	SessionID   int64
-	SessionCode string
-	AgentID     int64
-	AgentName   string
-	AgentType   string
-	Repo        string
+	SessionID         int64
+	SessionCode       string
+	SessionHandedOver bool
+	AgentID           int64
+	AgentName         string
+	AgentType         string
+	Repo              string
 
 	GatewayID       int64
 	GatewayThreadID int64
@@ -281,8 +282,10 @@ type SessionDetail struct {
 	MachineName string
 	OwnerUserID int64
 	Hibernated  bool
+	HandedOver  bool
 
 	ToolVersionMajor string
+	StructureOrigin  *StructureOrigin
 }
 
 func (s SessionDetail) Handle() string {

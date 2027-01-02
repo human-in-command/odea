@@ -107,6 +107,7 @@ func (store *threadStore) ListPlanWakeups(_ context.Context, threadID int64) ([]
 		out = append(out, domain.PlanWakeupRecord{
 			ID: wakeup.ID, Body: wakeup.Body, FirstFireAt: wakeup.FirstFireAt, IntervalSeconds: wakeup.IntervalSeconds,
 			Days: wakeup.Days, NextFireAt: wakeup.NextFireAt, Seats: wakeup.TargetSeats, State: domain.WakeupState(wakeup.State),
+			PausedAt: wakeup.PausedAt, PausedBySeat: wakeup.PausedBySeat,
 		})
 	}
 	return out, nil

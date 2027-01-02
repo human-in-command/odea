@@ -19,6 +19,11 @@
 .adm-release.ok { color: var(--live); }
 .adm-release.warn { color: var(--warn); }
 .adm-release a { color: var(--accent); }
+.adm-missing { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.adm-missing-title { margin: 0 0 6px; font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--warn); }
+.adm-missing-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.adm-missing-item { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 12.5px; color: var(--muted); }
+.adm-missing-var { font: 600 12px var(--mono); color: var(--text); }
 .adm-controls { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
 .adm-search { flex: 1 1 200px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 13px var(--sans); }

@@ -57,6 +57,13 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list quotas for owner %d: %w", sess.OwnerUserID, err))
 	}
 	if ref := domain.CheckExplicitAccountLaunch(acc, sess.MachineName, tool, model, quotas, s.clock.Now().UTC()); ref != nil {
+		if ref.Code == apiv3.CodeAccountExhausted {
+			opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
+			if appErr := s.checkHandoffRepositoryApproved(ctx, opActor, sess, tool); appErr != nil {
+				return preparedHandoff{}, true, appErr
+			}
+			return preparedHandoff{}, true, &domain.WakeWaitError{Cause: domain.WakeWaitNoCredit, Detail: ref.Why, Err: ref}
+		}
 		return preparedHandoff{}, true, fmt.Errorf("%s: %w", ref.Why, domain.ErrConflict)
 	}
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)

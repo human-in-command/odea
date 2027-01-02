@@ -12,7 +12,8 @@ const (
 	// So they fire once without creating a simultaneous burst.
 	WakeupResumeOneShotStagger = 10 * time.Second
 
-	WakeupEndReasonEndedDuringPause = "ended_during_pause"
+	WakeupEndReasonEndedDuringPause  = "ended_during_pause"
+	WakeupEndReasonMissedDuringPause = "missed_during_pause"
 )
 
 type PausedWakeup struct {
@@ -27,15 +28,17 @@ type PausedWakeup struct {
 type WakeupResumeActionKind string
 
 const (
-	WakeupResumeReschedule WakeupResumeActionKind = "reschedule"
-	WakeupResumeStop       WakeupResumeActionKind = "stop"
+	WakeupResumeReschedule   WakeupResumeActionKind = "reschedule"
+	WakeupResumeStop         WakeupResumeActionKind = "stop"
+	WakeupResumeReportMissed WakeupResumeActionKind = "report_missed"
 )
 
 type WakeupResumeAction struct {
-	ID         int64
-	Kind       WakeupResumeActionKind
-	NextFireAt *time.Time
-	EndReason  string
+	ID          int64
+	Kind        WakeupResumeActionKind
+	NextFireAt  *time.Time
+	MissedDueAt *time.Time
+	EndReason   string
 }
 
 func ComputeNextWakeupFire(
@@ -136,6 +139,49 @@ func PlanWakeupsResume(overdue []PausedWakeup, now time.Time, loc *time.Location
 		})
 	}
 	return actions
+}
+
+func PlanPausedWakeupsResume(overdue []PausedWakeup, now time.Time, loc *time.Location) []WakeupResumeAction {
+	if len(overdue) == 0 {
+		return nil
+	}
+	nowUTC := now.UTC()
+	actions := make([]WakeupResumeAction, 0, len(overdue))
+	for _, w := range overdue {
+		if w.NextFireAt.UTC().After(nowUTC) {
+			continue
+		}
+		isRecurring := (w.IntervalSeconds != nil && *w.IntervalSeconds > 0) || strings.TrimSpace(w.Days) != ""
+		if isRecurring {
+			next := ComputeNextWakeupFire(w.FirstFireAt, w.IntervalSeconds, w.Days, w.EndsAt, nowUTC, loc)
+			if next == nil {
+				actions = append(actions, WakeupResumeAction{
+					ID:        w.ID,
+					Kind:      WakeupResumeStop,
+					EndReason: WakeupEndReasonEndedDuringPause,
+				})
+				continue
+			}
+			actions = append(actions, WakeupResumeAction{
+				ID:         w.ID,
+				Kind:       WakeupResumeReschedule,
+				NextFireAt: next,
+			})
+			continue
+		}
+		due := w.NextFireAt.UTC()
+		actions = append(actions, WakeupResumeAction{
+			ID:          w.ID,
+			Kind:        WakeupResumeReportMissed,
+			MissedDueAt: &due,
+			EndReason:   WakeupEndReasonMissedDuringPause,
+		})
+	}
+	return actions
+}
+
+func WakeupMissedDuringPauseContent(number int, dueAt time.Time, body string) string {
+	return "Wake-up #" + strconv.Itoa(number) + " was missed during pause (was due " + dueAt.UTC().Format(time.RFC3339) + "): " + strings.TrimSpace(body)
 }
 
 func parseWakeupDayNumbers(csv string) map[int]bool {

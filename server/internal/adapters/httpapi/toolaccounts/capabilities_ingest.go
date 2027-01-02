@@ -146,6 +146,7 @@ type machineDeclarationCaps struct {
 	Present                json.RawMessage            `json:"present,omitempty"`
 	Roots                  []json.RawMessage          `json:"roots,omitempty"`
 	Scopes                 *apiv3.MachineScopes       `json:"scopes,omitempty"`
+	Linger                 apiv3.LingerState          `json:"linger,omitempty"`
 }
 
 func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[string]json.RawMessage) {

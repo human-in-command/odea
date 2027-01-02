@@ -212,12 +212,14 @@ func (s *Service) ConsumeMaxLevelApproval(ctx context.Context, actor domain.Acto
 }
 
 type launchFinalized struct {
-	sel           launchSelection
-	levelFallback *domain.LevelFallback
-	approvedBy    int64
-	warning       string
-	resolvedRepo  string
-	resolvedCWD   string
-	level         domain.CognitiveLevel
-	confirmMajor  *domain.Installation
+	sel            launchSelection
+	levelFallback  *domain.LevelFallback
+	approvedBy     int64
+	warning        string
+	resolvedRepo   string
+	resolvedCWD    string
+	level          domain.CognitiveLevel
+	finalModelRank int
+	unknownModel   string
+	confirmMajor   *domain.Installation
 }

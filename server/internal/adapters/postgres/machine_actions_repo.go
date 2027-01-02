@@ -56,8 +56,18 @@ func revokeMachineTokensAndSessions(ctx context.Context, q Querier, crews *CrewR
 	if err := expirePendingEntryRequestsForMachine(ctx, q, machineID, now); err != nil {
 		return 0, err
 	}
+	cancelledSessions, err := cancelMachineHandoffNotesTx(ctx, crews.pool, crews.crypto, machineID, "machine revoked", now)
+	if err != nil {
+		return 0, err
+	}
 	if err := freeEndedSeatsOfMachine(ctx, crews, machineID, now); err != nil {
 		return 0, err
+	}
+	sessionRepo := &SessionRepo{pool: crews.pool, crypto: crews.crypto}
+	for _, cancelledSessionID := range cancelledSessions {
+		if err := sessionRepo.cleanupEndedSessionThreads(ctx, cancelledSessionID, apiv3.SessionEndTokenRevoked, now); err != nil {
+			return 0, err
+		}
 	}
 	return sessTag.RowsAffected(), nil
 }

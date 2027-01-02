@@ -45,10 +45,7 @@ Two rules of the screens are rules of the data:
 - **What leaves the machine is bounded**: machine load is numbers only, no process name, path or command line; a value that cannot be read is absent, never zero; a failure cause sent to the server is cut to one line and stripped of tokens, paths and addresses.
 - **What a turn leaves running is stopped only when the session ends for good**, not at a handoff or a hibernation, and only by its recorded name, never by a prefix.
 
-**MCP servers** of a project are passed to the launched tool without their credentials entering Git, logs, errors or generated files. Two controls are the owner's:
-
-- **Helper commands of a project MCP file**, for the tools Odea feeds from it, run only once the machine owner approved the exact set of commands; any change drops the approval. If the server cannot be asked, nothing runs.
-- **Global MCP audit** is opt-in, per machine. Once on, an active global server that is not allowed refuses the launch, as does a file that cannot be read. Only server names are stored. Turning the audit on, allowing a server, and removing the decision that turns the audit off are confirmed.
+**MCP servers** of a project (including any `headersHelper` commands and project skills) are covered by approving the project on the machine and are passed to the launched tool without their credentials entering Git, logs, errors or generated files. **Global MCP audit** is opt-in, per machine: once on, an active global server that is not allowed refuses the launch, as does a file that cannot be read; only server names are stored, and turning the audit on, allowing a server, or removing the decision that turns the audit off are confirmed.
 
 ### 1.4 Deployment Profiles
 

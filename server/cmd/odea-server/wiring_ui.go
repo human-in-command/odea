@@ -70,6 +70,7 @@ func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
 		OverviewSharing:          repos.ui,
 		OverviewWork:             repos.ui,
 		OverviewCrews:            repos.ui,
+		SessionOrigins:           repos.crews,
 		Browse:                   repos.ui,
 		TeamVisibility:           repos.ui,
 		Visibility:               repos.ui,

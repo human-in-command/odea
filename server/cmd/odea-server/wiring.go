@@ -270,7 +270,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		st.secretKeys.FormerKeyIDs(),
 	)
 	enrollSvc := newEnrollmentService(clk, repos.txMgr, repos.auth, repos.machine)
-	machineSvc := newMachinesService(logger, repos.txMgr, repos.machine)
+	machineSvc := newMachinesService(logger, repos.machine)
 	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.sessionSecrets, repos.orchestration, repos.observations, st.ephemeral)
 	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
@@ -292,6 +292,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
+	sessionSvc.SetLaunchOrigins(repos.crews)
 	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
 	gestures.SetCrewThreads(repos.crews)
 	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
@@ -498,9 +499,12 @@ func newHTTPDependencies(
 	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
 	structures.SetLocation(cfg.Location)
 	structures.SetSessionStopper(svcs.launches)
+	structures.SetCrewPauses(repos.crews, cfg.Location)
 	worker.svc.SetCrewChangeRunner(structures)
 	follower := structuresapp.NewSeatFollower(repos.crews, repos.observations, svcs.agreements, st.eventBus, clk)
 	follower.SetSleeperWaker(repos.crews, svcs.handoffs)
+	follower.SetReinforcer(repos.crews, repos.crews, repos.crews, svcs.launches, svcs.launches)
+	follower.SetCrewPause(repos.txMgr, repos.crews, svcs.toolAccounts, cfg.Location)
 	worker.svc.SetSeatWaitFollower(follower)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
@@ -544,6 +548,8 @@ func newHTTPDependencies(
 		PasskeyRPID:       cfg.PasskeyRPID,
 		PasskeyOrigin:     cfg.PublicURL,
 		PublicURL:         cfg.PublicURL,
+		SecretKeyState:    domain.ContentKeyStateOf(cfg.SecretKeyHex),
+		TimezoneExplicit:  cfg.TimezoneExplicit,
 		StaticDir:         cfg.StaticDir,
 		BinariesDir:       cfg.BinariesDir,
 		ThumbnailCacheDir: cfg.ThumbnailCacheDir,

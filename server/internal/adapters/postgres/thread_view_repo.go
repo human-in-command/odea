@@ -113,6 +113,7 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 			       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at, w.fire_count,
 			       w.last_fired_at, w.last_delivered_count, w.set_at, w.end_reason, w.finished_at,
 			       w.target_seats, (w.target_lineage_id IS NOT NULL),
+			       w.paused_at, w.missed_due_at,
 			       COALESCE(a.id, 0),
 			       COALESCE(a.name, ''),
 			       COALESCE(m.name, ''),
@@ -144,6 +145,7 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 			&row.IntervalSec, &row.Days, &row.EndsAt, &row.NextAt, &row.FireCount,
 			&row.LastAt, &row.LastDeliveredCount, &row.SetAt, &row.EndReason, &row.FinishedAt,
 			&targetSeats, &row.TargetSelf,
+			&row.PausedAt, &row.MissedDueAt,
 			&row.SetByAgentID, &row.SetByName, &row.SetByMachine, &row.SetByType, &row.SetByOwnerID, &row.SetByOwnerName, &row.SetBySess,
 		); err != nil {
 			continue

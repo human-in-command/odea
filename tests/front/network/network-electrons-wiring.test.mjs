@@ -108,6 +108,6 @@ test('the glow breathes', () => {
   seat('b');
   read([message(101, 'a')]);
   const width = (lights) => Math.max(...lights[0].geometry.attributes.position.array);
-  const seen = [frame(TRIP), frame(ELECTRONS.battementMs / 4), frame(ELECTRONS.battementMs / 4)].map(width);
+  const seen = [TRIP, ELECTRONS.battementMs / 4, ELECTRONS.battementMs / 4].map((ms) => width(frame(ms)));
   assert.ok(new Set(seen).size > 1);
 });

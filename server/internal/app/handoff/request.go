@@ -202,7 +202,7 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 		prep, prepErr = s.prepareHandoffLaunch(ctx, sess, in)
 		prep.LaunchChoice = domain.HandoffLaunchChoice(handoffNamesExplicitChoice(in))
 		if errors.Is(prepErr, domain.ErrOutsideLevels) {
-			prep.WaitsForLevels, prepErr = true, nil
+			prep.WaitsForLevels, prep.WaitCause, prepErr = true, domain.HandoffWaitCauseOf(prepErr), nil
 		}
 		if prepErr != nil {
 			ownerID := sess.OwnerUserID
@@ -347,6 +347,11 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 		if err := s.observeRequestedSetup(txCtx, actor, c); err != nil {
 			return err
 		}
+		var waitingSince *time.Time
+		if c.prep.WaitsForLevels && c.prep.WaitCause.Valid() {
+			ws := c.now
+			waitingSince = &ws
+		}
 		h, txErr := s.stores.HandoffCore.CreateHandoff(txCtx, domain.Handoff{
 			SessionID:          c.sess.ID,
 			AgentID:            c.sess.AgentID,
@@ -363,6 +368,8 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			TriggerKind:        c.trigger,
 			TriggerContext:     c.in.TriggerContext,
 			TriggerThreshold:   c.in.TriggerThreshold,
+			WaitCause:          c.prep.WaitCause,
+			WaitingSince:       waitingSince,
 		})
 		if txErr != nil {
 			var ref *domain.Refusal
@@ -389,7 +396,7 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			return txErr
 		}
 		if note := strings.TrimSpace(c.in.HandoffNote); note != "" && c.prep.WaitsForLevels {
-			kept, lines, err := s.keepWaitingNoteTx(txCtx, c.sess, h.ID, note, c.now)
+			kept, lines, err := s.keepWaitingNoteTx(txCtx, c.sess, h.ID, note, c.prep.WaitCause, c.now)
 			created, stageLines = kept, lines
 			created.WaitsForLevels = true
 			return err
@@ -480,11 +487,11 @@ func (s *Service) notifyRequestedHandoffNote(txCtx context.Context, c requestHan
 	sid := c.sess.ID
 	var reqLine string
 	if c.trigger == domain.HandoffTriggerHibernate {
-		reqLine = domain.HandoffHibernateLineRequest(float64(c.delayMin))
+		reqLine = domain.HandoffHibernateLineRequest(c.sess.Code, c.sess.Role, float64(c.delayMin))
 	} else if c.trigger == domain.HandoffTriggerAuto && c.in.TriggerContext != nil && c.in.TriggerThreshold != nil {
-		reqLine = domain.HandoffAutoLineRequest(*c.in.TriggerContext, *c.in.TriggerThreshold, float64(c.delayMin))
+		reqLine = domain.HandoffAutoLineRequest(c.sess.Code, c.sess.Role, *c.in.TriggerContext, *c.in.TriggerThreshold, float64(c.delayMin))
 	} else {
-		reqLine = domain.HandoffLineRequest(c.handle, float64(c.delayMin))
+		reqLine = domain.HandoffLineRequest(c.sess.Code, c.sess.Role, c.handle, float64(c.delayMin))
 	}
 	signalBCID, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, c.sess.AgentID, &sid, domain.BreadcrumbKindSignal, reqLine, c.now)
 	if bErr != nil {

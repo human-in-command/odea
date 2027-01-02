@@ -101,6 +101,7 @@ var undeliveredBreadcrumbsSQL = `
 		LEFT JOIN machines fm ON fm.id = fa.machine_id
 		LEFT JOIN users fu ON fu.id = COALESCE(fa.user_id, fm.owner_user_id)
 		WHERE ` + breadcrumbUnreceivedSQL("$1", "$2", "$3") + `
+		  AND (NOT $5::boolean OR b.to_session = $2)
 		ORDER BY b.id ASC
 		LIMIT $4
 	`
@@ -231,7 +232,7 @@ func (r *OrchestrationRepo) fetchUndeliveredBreadcrumbs(
 	afterBCID int64,
 	limit int,
 ) ([]domain.DeliveryItem, error) {
-	bcRows, err := q.Query(ctx, undeliveredBreadcrumbsSQL, st.AgentID, st.SessionID, afterBCID, limit)
+	bcRows, err := q.Query(ctx, undeliveredBreadcrumbsSQL, st.AgentID, st.SessionID, afterBCID, limit, st.HandedOver)
 	if err != nil {
 		return nil, fmt.Errorf("fetch undelivered breadcrumbs for session %d: %w", st.SessionID, err)
 	}

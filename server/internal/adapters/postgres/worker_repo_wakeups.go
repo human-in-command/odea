@@ -54,7 +54,9 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 		LEFT JOIN users u ON u.id = `+wakeupOwnerUserIDSQL+`
 		WHERE w.state = 'active'
 		  AND w.next_fire_at <= $1
+		  AND w.paused_at IS NULL
 		  AND NOT COALESCE(u.wakeups_paused, FALSE)
+		  AND NOT `+wakeupBlockedByPausedCrewSQL("w")+`
 		ORDER BY w.next_fire_at ASC, w.id ASC
 		LIMIT $2
 		FOR UPDATE OF w SKIP LOCKED
@@ -129,7 +131,7 @@ func resolveSelfWakeupRecipients(ctx context.Context, querier Querier, threadID,
 		  AND s.lineage_id = $2
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')
+		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND `+handoffAwaitsSuccessorSQL("h")+`
 		  ))
 		ORDER BY s.id ASC
 	`, threadID, lineageID)
@@ -151,10 +153,11 @@ func resolveSeatWakeupRecipients(ctx context.Context, querier Querier, threadID,
 		  AND h.ended_at IS NULL
 		  AND a.agent_type <> 'human'
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
+		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND ` + handoffAwaitsSuccessorSQL("hf") + `
 		  ))
 		ORDER BY s.id ASC, h.seat_key ASC
 	`
+	args := []any{threadID, crewID, seatNames}
 	if standing {
 		query = `
 			SELECT DISTINCT ON (h.seat_key) h.seat_key, s.id, COALESCE(s.lineage_id, 0)
@@ -169,12 +172,18 @@ func resolveSeatWakeupRecipients(ctx context.Context, querier Querier, threadID,
 			  AND h.ended_at IS NULL
 			  AND a.agent_type <> 'human'
 			  AND (s.ended_at IS NULL OR EXISTS (
-			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
+			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND ` + handoffAwaitsSuccessorSQL("hf") + `
 			  ))
-			ORDER BY h.seat_key, h.started_at ASC, h.id ASC
+			ORDER BY h.seat_key,
+			         (h.stops_since IS NOT NULL OR ` + sessionIsStoppingSQL("l", "$4") + `) ASC,
+			         ` + sessionIsAwaySQL("l") + ` ASC,
+			         (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = l.id) ASC,
+			         h.started_at ASC,
+			         h.id ASC
 		`
+		args = append(args, domain.ActionTypeSessionTerminate)
 	}
-	rows, err := querier.Query(ctx, query, threadID, crewID, seatNames)
+	rows, err := querier.Query(ctx, query, args...)
 	if err != nil {
 		return workerports.WakeupRecipients{}, fmt.Errorf("resolve seat wakeup recipients: %w", err)
 	}
@@ -221,9 +230,14 @@ func resolveStandingCrewWakeupRecipients(ctx context.Context, querier Querier, t
 			  AND h.ended_at IS NULL
 			  AND a.agent_type <> 'human'
 			  AND (s.ended_at IS NULL OR EXISTS (
-			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
+			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND `+handoffAwaitsSuccessorSQL("hf")+`
 			  ))
-			ORDER BY h.seat_key, h.started_at ASC, h.id ASC
+			ORDER BY h.seat_key,
+			         (h.stops_since IS NOT NULL OR `+sessionIsStoppingSQL("l", "$3")+`) ASC,
+			         `+sessionIsAwaySQL("l")+` ASC,
+			         (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = l.id) ASC,
+			         h.started_at ASC,
+			         h.id ASC
 		) seated
 		UNION
 		SELECT s.id, COALESCE(s.lineage_id, 0)
@@ -234,14 +248,14 @@ func resolveStandingCrewWakeupRecipients(ctx context.Context, querier Querier, t
 		  AND a.agent_type <> 'human'
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
+		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND `+handoffAwaitsSuccessorSQL("hf")+`
 		  ))
 		  AND NOT EXISTS (
 		      SELECT 1 FROM seat_holds h
 		      WHERE h.lineage_id = s.lineage_id AND h.crew_id = $2 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
 		  )
 		ORDER BY id ASC
-	`, threadID, standingCrewID)
+	`, threadID, standingCrewID, domain.ActionTypeSessionTerminate)
 	return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
 }
 
@@ -255,7 +269,7 @@ func resolveThreadWakeupRecipients(ctx context.Context, querier Querier, threadI
 		  AND a.agent_type <> 'human'
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')
+		      SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND `+handoffAwaitsSuccessorSQL("h")+`
 		  ))
 		ORDER BY s.id ASC
 	`, threadID)

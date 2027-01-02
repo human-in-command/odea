@@ -24,7 +24,7 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		  COALESCE((
 		    SELECT json_agg(json_build_object(
 		             'live', (s.ended_at IS NULL OR EXISTS (
-		                       SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated')),
+		                       SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND (h.state = 'hibernated' OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL)))),
 		             'ended_at', s.ended_at))
 		    FROM sessions s
 		    WHERE s.id IN (

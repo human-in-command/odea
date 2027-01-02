@@ -40,6 +40,7 @@ export const EVENT_DISPLAY_LEVEL: Record<EventName, LevelRule> = {
   closed: 'quiet',
   closed_cold: 'foreground',
   closed_no_agent: 'foreground',
+  crew_paused: 'foreground',
   document: (_d, docState, m) => (classifyEvent(m, docState) ? 'foreground' : 'grouped'),
   document_remark: 'grouped',
   end_done: 'grouped',

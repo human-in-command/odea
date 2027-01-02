@@ -127,7 +127,7 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 				return err
 			}
 		}
-		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
+		if err := s.addPostAuthorParticipant(txCtx, actor, th, author, part, in.AuthorParticipant, now); err != nil {
 			return err
 		}
 		threadOwnerID = th.OwnerUserID
@@ -203,9 +203,12 @@ func (s *Service) keptPostConduct(txCtx context.Context, actor domain.Actor, th 
 }
 
 // Must run before the message audience is computed. An existing participation is kept as is.
-func (s *Service) addPostAuthorParticipant(txCtx context.Context, thread domain.Thread, author resolvedActorIdentity, add bool, now time.Time) error {
+func (s *Service) addPostAuthorParticipant(txCtx context.Context, actor domain.Actor, thread domain.Thread, author resolvedActorIdentity, present *domain.ThreadParticipant, add bool, now time.Time) error {
 	if !add {
 		return nil
+	}
+	if _, superseded, err := s.supersededThreadParticipant(txCtx, actor, thread.ID, present); err != nil || superseded {
+		return err
 	}
 	_, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  thread.ID,
@@ -354,7 +357,7 @@ func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Acto
 		recipients, err := s.resolveQuestionPostRecipient(txCtx, th, in, now, loader)
 		return domain.MessageKindRequest, recipients, nil, err
 	}
-	recipients, err := s.resolveAllPostRecipients(txCtx, th, author, loader)
+	recipients, err := s.resolveAllPostRecipients(txCtx, th, author, in, loader)
 	return domain.MessageKindRequest, recipients, nil, err
 }
 
@@ -379,10 +382,17 @@ func (l *lazyPostParts) load(txCtx context.Context) ([]domain.ThreadParticipant,
 }
 
 func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, []domain.SessionRedirect, error) {
+	lockedCrews, err := s.lockAddressedCrews(txCtx, actor, author, in.RequestRecipients)
+	if err != nil {
+		return nil, nil, err
+	}
 	recipients := make([]resolvedTarget, 0, len(in.RequestRecipients))
 	seen := make(map[string]struct{}, len(in.RequestRecipients))
 	for _, raw := range in.RequestRecipients {
-		t, err := s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
+		t, isSeat, err := s.resolveSeatRecipient(txCtx, in, raw, lockedCrews, loader)
+		if !isSeat {
+			t, err = s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -544,9 +554,12 @@ func (s *Service) resolveQuestionPostRecipient(txCtx context.Context, th domain.
 	}}, nil
 }
 
-func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, loader *lazyPostParts) ([]resolvedTarget, error) {
+func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, input PostMessageInput, loader *lazyPostParts) ([]resolvedTarget, error) {
 	parts, err := loader.load(txCtx)
 	if err != nil {
+		return nil, err
+	}
+	if parts, err = s.spareSeatColleagues(txCtx, th.ID, author, input, parts); err != nil {
 		return nil, err
 	}
 	parts, isOwnerLeftOut := s.leaveOwnerOut(txCtx, th.ID, author.agentID, parts)

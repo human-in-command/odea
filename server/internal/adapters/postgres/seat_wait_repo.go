@@ -19,6 +19,15 @@ const keptBySeatWaitSQL = `EXISTS (
 			WHERE kept.request_status_id = rs.id
 		)`
 
+func openSeatWaitSQL(extraJoin, extraCond string) string {
+	return `EXISTS (
+		       SELECT 1 FROM seat_waits wait
+		       JOIN request_statuses rs ON rs.id = wait.request_status_id AND rs.left_at IS NULL` + extraJoin + `
+		       JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
+		       JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
+		       WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL AND ` + openRequestRowSQL("m", "rs") + extraCond + `)`
+}
+
 func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]domain.FollowedCrew, error) {
 	var crews []domain.FollowedCrew
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
@@ -30,16 +39,27 @@ func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]domain.FollowedCrew
 		SELECT c.id, st.owner_user_id, c.removed_at IS NOT NULL
 		FROM crews c JOIN structures st ON st.id = c.structure_id
 		WHERE (c.removed_at IS NULL
-		  AND (EXISTS (SELECT 1 FROM seat_holds held WHERE held.crew_id = c.id AND held.ended_at IS NULL)
-		       OR EXISTS (SELECT 1 FROM seat_waits wait WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL)
+		  AND (EXISTS (
+		           SELECT 1 FROM seat_holds held
+		           LEFT JOIN session_lineages lin ON lin.id = held.lineage_id
+		           LEFT JOIN sessions s ON s.id = lin.current_session_id
+		           WHERE held.crew_id = c.id AND held.ended_at IS NULL
+		             AND (held.lineage_id IS NULL
+		                  OR s.ended_at IS NULL
+		                  OR EXISTS (
+		                      SELECT 1 FROM handoffs h
+		                      WHERE h.session_id = s.id
+		                        AND (h.state IN ('hibernated', 'launch')
+		                             OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL))
+		                  ))
+		       )
+		       OR (c.mode = 'block' AND (
+		           c.paused_at IS NOT NULL
+		           OR EXISTS (SELECT 1 FROM crew_seat_absences abs WHERE abs.crew_id = c.id AND NOT abs.pause_lifted)
+		       ))
+		       OR `+openSeatWaitSQL("", "")+`
 		       OR EXISTS (SELECT 1 FROM crew_agreements asked WHERE asked.crew_id = c.id AND asked.state = 'pending' AND asked.approver_seat_key IS NOT NULL)))
-		   OR (c.removed_at IS NOT NULL AND EXISTS (
-		       SELECT 1 FROM seat_waits wait
-		       JOIN request_statuses rs ON rs.id = wait.request_status_id AND rs.left_at IS NULL
-		       JOIN sessions hs ON hs.id = rs.session_id
-		       JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
-		       JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
-		       WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL AND `+openRequestRowSQL("m", "rs")+` AND `+goneSessionSQL("hs")+`))
+		   OR (c.removed_at IS NOT NULL AND `+openSeatWaitSQL("\n\t\t       JOIN sessions hs ON hs.id = rs.session_id", " AND "+goneSessionSQL("hs"))+`)
 		ORDER BY c.id
 	`); err != nil {
 		return nil, fmt.Errorf("list the crews whose requests are followed: %w", err)
@@ -71,7 +91,7 @@ var awaitedRequestsSQL = `
 	SELECT rs.id, m.id, m.thread_id, m.created_at, rs.started_at, rs.eta_minutes,
 	       COALESCE(CASE WHEN held.stops_since IS NOT NULL THEN held.counts_for_key END, wait.seat_key, held.seat_key, held.counts_for_key, ''),
 	       COALESCE(wait.asked_at, GREATEST(m.created_at, held.started_at), m.created_at),
-	       wait.reminded_at, COALESCE(wait.has_announced, FALSE) OR rs.eta_minutes IS NOT NULL, COALESCE(wait.left_seats, '{}'),
+	       wait.reminded_at, COALESCE(wait.has_announced, FALSE) OR rs.eta_minutes IS NOT NULL, COALESCE(wait.is_at_requester, FALSE), COALESCE(wait.left_seats, '{}'),
 	       held.stops_since IS NOT NULL, held.id IS NULL AND ` + goneSessionSQL("hs") + `,
 	       EXISTS (
 	           SELECT 1 FROM crew_threads linked
@@ -147,7 +167,7 @@ func scanAwaitedRequest(rows pgx.Rows) (domain.AwaitedRequest, error) {
 	var announced *int
 	columns := []any{
 		&request.StatusID, &request.Request.MessageID, &request.Request.ThreadID, &request.Request.PostedAt, &startedAt, &announced,
-		&seat, &request.Wait.AskedAt, &remindedAt, &request.Wait.HasAnnounced, &left, &request.IsStopping, &request.IsHolderGone,
+		&seat, &request.Wait.AskedAt, &remindedAt, &request.Wait.HasAnnounced, &request.Wait.IsAtRequester, &left, &request.IsStopping, &request.IsHolderGone,
 		&request.Past.IsBeforeLink, &approved, &request.Past.ReaderLineages,
 	}
 	columns = append(append(columns, holder.columns()...), &request.HolderPause.IsWaiting, &holderResumed)
@@ -210,12 +230,13 @@ func (r *CrewRepo) markSeatWake(ctx context.Context, statusID int64, wakes bool)
 
 func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, wait domain.SeatWait) error {
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
-		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, reminded_at, has_announced, left_seats)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, reminded_at, has_announced, is_at_requester, left_seats)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL
 		DO UPDATE SET crew_id = EXCLUDED.crew_id, seat_key = EXCLUDED.seat_key, asked_at = EXCLUDED.asked_at,
-		              reminded_at = EXCLUDED.reminded_at, has_announced = EXCLUDED.has_announced, left_seats = EXCLUDED.left_seats
-	`, crewID, statusID, nonEmptyStringPtr(string(wait.Seat)), wait.AskedAt, timeOrNull(wait.RemindedAt), wait.HasAnnounced, seatTexts(wait.LeftSeats)); err != nil {
+		              reminded_at = EXCLUDED.reminded_at, has_announced = EXCLUDED.has_announced,
+		              is_at_requester = EXCLUDED.is_at_requester, left_seats = EXCLUDED.left_seats
+	`, crewID, statusID, nonEmptyStringPtr(string(wait.Seat)), wait.AskedAt, timeOrNull(wait.RemindedAt), wait.HasAnnounced, wait.IsAtRequester, seatTexts(wait.LeftSeats)); err != nil {
 		return fmt.Errorf("keep since when crew %d waits for request status %d: %w", crewID, statusID, err)
 	}
 	return nil

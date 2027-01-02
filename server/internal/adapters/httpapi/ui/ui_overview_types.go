@@ -131,6 +131,7 @@ type OverviewSession struct {
 	Recent            int                         `json:"recent"`
 	Threads           []overviewSessionThread     `json:"threads"`
 	StructureSeat     *apiv3.ThreadStructureSeat  `json:"structure_seat,omitempty"`
+	StructureOrigin   *apiv3.StructureOrigin      `json:"structure_origin,omitempty"`
 	HandedOff         int                         `json:"handed_off"`
 	Chain             string                      `json:"chain"`
 	HandoffCodes      []string                    `json:"handoff_codes"`

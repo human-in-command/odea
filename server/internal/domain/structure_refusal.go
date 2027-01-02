@@ -56,9 +56,12 @@ func (situation CrewSituation) refusePaused(requester CrewMember) StructureAnswe
 	if requester.Party == PlanPartyOutside {
 		return refuseGesture(StructureReasonCrewPaused, StructureGround{}, "Nothing new can start here now.", outsideWaits)
 	}
+	why := "The crew is paused. Nothing new starts."
+	if seats := situation.pausingSeats(); len(seats) > 0 {
+		why = fmt.Sprintf("The crew is paused until an agent at the right level holds %s. Nothing new starts.", quotedSeats(seats))
+	}
 	return refuseGesture(StructureReasonCrewPaused, StructureGround{},
-		fmt.Sprintf("The crew is paused until an agent at the right level holds %s. Nothing new starts.",
-			quotedSeats(situation.pausingSeats())),
+		why,
 		fmt.Sprintf("Finish, reply, close or hand off what is in progress. If this cannot wait, tell %s.",
 			situation.tellAbove(requester).describe()))
 }

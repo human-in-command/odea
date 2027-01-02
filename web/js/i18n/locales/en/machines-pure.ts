@@ -287,8 +287,6 @@ export const TEXTS: Record<string, string> = {
   'machines.card_enroll_check': 'Approve only if your machine shows the same code. If you did not start anything, refuse.',
   'machines.card_open': 'Open',
   'machines.card_open_aria': 'Open {machine}',
-  'machines.commands_wants': 'wants to run here:',
-  'machines.kind_short_command': 'command',
   'machines.card_waits': 'waits for your answer',
   'machines.card_elsewhere_label': 'Its agents may launch on your other machines',
   'machines.card_accept_new': 'Accept new projects',

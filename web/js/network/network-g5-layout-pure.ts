@@ -8,7 +8,7 @@ import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5
 import { g5CircleOf, g5SessionPositions, setGuests } from './network-g5-islands-pure.ts';
 import { G5, NO_REPOSITORY, cmp, extentOf, floorHeights, straddle, threadFloor } from './network-g5-measures-pure.ts';
 import type { Entry, Glide, Island, Measures, PlacedThread, SeatedSession, Session, Settings } from './network-g5-measures-pure.ts';
-import { normKey } from './network-g5-perimeter-pure.ts';
+import { lentTeamOf, normKey } from './network-g5-perimeter-pure.ts';
 import { heldCircle } from './network-g5-rim-pure.ts';
 import { g5Perimeter } from './network-g5-sharing-pure.ts';
 import { g5Model } from './network-g5-window-pure.ts';
@@ -149,6 +149,17 @@ function standingGrounds(m: Model): Map<string, Ground> {
 const standing = (m: Model, grounds: Map<string, Ground>) => [...m.byRepository.keys()].some((repo) => grounds.has(repo));
 
 export const wantsWholePlan = (m: Model) => !standing(m, standingGrounds(m));
+
+export function hasStandingSeat(entry: Entry, seats?: Map<string, Ground>): boolean {
+  if (!seats || !seats.size) return false;
+  const b2Active = Boolean(entry && entry.sharing);
+  for (const s of entry.sessions || []) {
+    if (b2Active && (s.isMine === false || lentTeamOf(s, entry.sharing, true) != null)) continue;
+    const ground = seats.get(s.repo || NO_REPOSITORY);
+    if (ground?.seats.has(s.chain || s.id)) return true;
+  }
+  return false;
+}
 
 function placeOf(m: Model, grounds: Map<string, Ground>) {
   const by = new Map(m.sessions.map((n) => [n.id, n]));

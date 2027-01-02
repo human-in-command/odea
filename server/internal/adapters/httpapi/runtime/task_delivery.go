@@ -35,7 +35,7 @@ func (h *handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 		Message:   httpx.MessageToJSON(res.Message, actor),
 	}
 	if res.Termination.ID > 0 {
-		term := httpx.ActionToJSON(res.Termination)
+		term := httpx.ActionToJSONFor(actor, res.Termination)
 		resp.Termination = &term
 		termID := res.Termination.ID
 		resp.TerminationActionID = &termID

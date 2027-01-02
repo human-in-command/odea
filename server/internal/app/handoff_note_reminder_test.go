@@ -1,8 +1,11 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -26,9 +29,20 @@ type reminderFakeRepo struct {
 	mu               sync.Mutex
 	handoff          domain.Handoff
 	delivery         domain.DeliverySessionState
+	session          domain.SessionDetail
+	sessionErr       error
 	breadcrumbs      []string
 	nextBreadcrumbID int64
 	recordedSignalBC int64
+}
+
+func (r *reminderFakeRepo) GetSessionByID(_ context.Context, _ int64) (domain.SessionDetail, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.sessionErr != nil {
+		return domain.SessionDetail{}, r.sessionErr
+	}
+	return r.session, nil
 }
 
 func (r *reminderFakeRepo) GetActiveHandoffBySession(_ context.Context, _ int64) (domain.Handoff, error) {
@@ -148,6 +162,9 @@ func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemera
 		delivery: domain.DeliverySessionState{
 			SessionID: 77, AgentID: 5, MachineID: 7, Deliverer: "connector",
 		},
+		session: domain.SessionDetail{
+			ID: 77, Code: "z62xh", Role: "Dev #1803",
+		},
 	}
 	eph := &reminderFakeEphemeral{presence: &ports.SessionPresence{
 		SessionID: 77, InTurn: boolPtr(false), ActivityState: "idle",
@@ -160,7 +177,7 @@ func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemera
 		HandoffRelay:     repo,
 		HandoffReminders: repo,
 		Delivery:         repo,
-	}, nil, nil, bus, clk, nil)
+	}, repo, nil, bus, clk, nil)
 	svc.SetEphemeralStore(eph)
 	return repo, eph, bus, clk, svc
 }
@@ -177,7 +194,7 @@ func TestMaybeSendHandoffNoteReminder_TurnEndAfterMixedLot(t *testing.T) {
 	if !sent {
 		t.Fatal("expected the single reminder to be sent at turn end")
 	}
-	if len(repo.breadcrumbs) != 1 || !strings.HasPrefix(repo.breadcrumbs[0], "Handoff reminder:") ||
+	if len(repo.breadcrumbs) != 1 || !strings.HasPrefix(repo.breadcrumbs[0], "z62xh (Dev #1803): handoff note requested, you write it. Handoff reminder:") ||
 		!strings.Contains(repo.breadcrumbs[0], "odea handoff-note") {
 		t.Fatalf("breadcrumbs = %v, want one autonomous reminder line", repo.breadcrumbs)
 	}
@@ -197,6 +214,29 @@ func TestMaybeSendHandoffNoteReminder_TurnEndAfterMixedLot(t *testing.T) {
 	sent, err = svc.MaybeSendHandoffNoteReminder(context.Background(), 77)
 	if err != nil || sent || len(repo.breadcrumbs) != 1 {
 		t.Fatalf("second evaluation = (%v, %v), breadcrumbs=%v; want (false, nil) and still 1", sent, err, repo.breadcrumbs)
+	}
+}
+
+func TestMaybeSendHandoffNoteReminder_SessionReadErrorLogsAndOmitsAddressee(t *testing.T) {
+	ackedAt := reminderTestAckedAt
+	now := ackedAt.Add(20 * time.Second)
+	repo, _, _, _, svc := newReminderFixture(now)
+	repo.sessionErr = errors.New("session store unavailable")
+	var logs bytes.Buffer
+	svc.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+
+	sent, err := svc.MaybeSendHandoffNoteReminder(context.Background(), 77)
+	if err != nil {
+		t.Fatalf("MaybeSendHandoffNoteReminder: %v", err)
+	}
+	if !sent {
+		t.Fatal("expected reminder to still be sent when session lookup fails")
+	}
+	if len(repo.breadcrumbs) != 1 || !strings.HasPrefix(repo.breadcrumbs[0], "Handoff reminder:") {
+		t.Fatalf("breadcrumbs = %v, want reminder without empty addressee prefix", repo.breadcrumbs)
+	}
+	if !strings.Contains(logs.String(), "read session for handoff note reminder failed") {
+		t.Fatalf("logs = %q, want warning about session read failure", logs.String())
 	}
 }
 
@@ -387,7 +427,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	var reminderBCs int
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM breadcrumbs
-		WHERE to_session = $1 AND line LIKE 'Handoff reminder:%'
+		WHERE to_session = $1 AND line LIKE '%Handoff reminder:%'
 	`, sessAID).Scan(&reminderBCs); err != nil {
 		t.Fatalf("count reminder breadcrumbs: %v", err)
 	}

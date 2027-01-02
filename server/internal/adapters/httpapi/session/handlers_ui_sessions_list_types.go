@@ -129,6 +129,7 @@ type uiSessionItem struct {
 	HotEffort           bool                      `json:"hot_effort"`
 	RequestedEffort     *uiSessionActionRef       `json:"requested_effort"`
 	Origin              uiSessionOrigin           `json:"origin"`
+	StructureOrigin     *apiv3.StructureOrigin    `json:"structure_origin,omitempty"`
 	Threads             uiSessionThreads          `json:"threads"`
 	NoOpenThread        bool                      `json:"no_open_thread"`
 	LastActivity        uiSessionLastActivity     `json:"last_activity"`

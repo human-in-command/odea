@@ -50,7 +50,7 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 	handoffParams := readHandoffParameters(handoff.Parameters)
 	prep, err := s.rescueHandoffSetup(ctx, sess, handoff, handoffParams)
 	if errors.Is(err, domain.ErrOutsideLevels) {
-		s.signalLongWait(ctx, sess, handoff, now)
+		s.signalLongWait(ctx, sess, handoff, domain.HandoffWaitCauseOf(err), now)
 	}
 	if err != nil {
 		return false, err

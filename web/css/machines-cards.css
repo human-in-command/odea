@@ -50,8 +50,7 @@
 .mcard-decision-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
 .mcard-kept { flex-basis: 100%; }
 .mcard-decision > .mb-msg { grid-column: 1 / -1; padding: 0; }
-.mcard-decision > .mb-msg:empty, .mcard-decisions > .mb-msg:empty, .mcard-commands:empty { display: none; }
-.mcard-code { grid-column: 1 / -1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font-size: 12.5px; line-height: 1.45; color: var(--text-strong); }
+.mcard-decision > .mb-msg:empty, .mcard-decisions > .mb-msg:empty { display: none; }
 .mcard-consent .lc-block { margin-top: 0; }
 .mcard-approve-all { display: flex; justify-content: flex-end; padding: 7px 0; border-top: 1px solid var(--line); }
 

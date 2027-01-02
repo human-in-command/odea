@@ -6,7 +6,7 @@ import (
 )
 
 func TestWarmHibernateLabelsSayAutomatic(t *testing.T) {
-	request := HandoffHibernateLineRequest(5)
+	request := HandoffHibernateLineRequest("code", "role", 5)
 	if !strings.Contains(request, "Automatic warm hibernation") || strings.Contains(request, "requested by") {
 		t.Fatalf("hibernate request line must say the hibernation is automatic, got %q", request)
 	}

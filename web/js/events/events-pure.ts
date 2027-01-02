@@ -45,7 +45,7 @@ const isHandoffTakeover = (m: ThreadLine | null | undefined): boolean => {
   const d = payload(m);
   const stage = d.handoff?.stage;
   return d.cause === 'handoff' && stage !== 'launch_requested' && stage !== 'note_deposited'
-    && stage !== 'successor_waiting' && stage !== 'successor_cancelled';
+    && stage !== 'wake_waiting' && stage !== 'successor_waiting' && stage !== 'successor_cancelled';
 };
 const withdrawalBySystem = (m: ThreadLine | null | undefined): boolean =>
   !!m && m.event === 'removed' && removedBySystem(payload(m));

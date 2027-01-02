@@ -1870,33 +1870,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/connector/project-commands:
-    post:
-      operationId: post_connector_project_commands
-      summary: Report the helper commands of project MCP files and read their approval
-      tags:
-        - clients
-      security:
-        - MachineToken: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ProjectCommandsReport'
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Apiv3ProjectCommandsVerdicts'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/reconnect:
     get:
       operationId: get_connector_reconnect
@@ -2543,6 +2516,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/pause:
+    post:
+      operationId: post_crews_crew_id_pause
+      summary: Pause a crew without changing its structure
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/crews/{crew_id}/ready:
     post:
       operationId: post_crews_crew_id_ready
@@ -2640,6 +2643,42 @@ paths:
               $ref: '#/components/schemas/AgentReplaceCrewBody'
       responses:
         '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/crews/{crew_id}/resume:
+    post:
+      operationId: post_crews_crew_id_resume
+      summary: Resume a manually paused crew
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeCrewBody'
+      responses:
+        '200':
           description: Successful response
           content:
             application/json:
@@ -3153,6 +3192,7 @@ paths:
     get:
       operationId: get_machines
       summary: Get machines
+      description: Returns visible machines for the caller; scopes and linger are served on the caller's own machines only.
       tags:
         - agents
       security:
@@ -9823,6 +9863,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/wakeups/{number}/pause:
+    post:
+      operationId: post_threads_thread_id_wakeups_number_pause
+      summary: Pause a wake-up in a thread
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Number
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3PauseWakeupResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/wakeups/{number}/resume:
+    post:
+      operationId: post_threads_thread_id_wakeups_number_resume
+      summary: Resume a paused wake-up in a thread
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Number
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3PauseWakeupResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/tool-accounts/{account_id}/key-entrustments:
     post:
       operationId: post_tool_accounts_account_id_key_entrustments
@@ -10212,6 +10322,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/pause:
+    post:
+      operationId: post_ui_crews_crew_id_pause
+      summary: Pause a crew without changing its structure (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/crews/{crew_id}/remove:
     post:
       operationId: post_ui_crews_crew_id_remove
@@ -10265,6 +10402,39 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReplaceCrewBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/resume:
+    post:
+      operationId: post_ui_crews_crew_id_resume
+      summary: Resume a paused crew or lift its automatic pause (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeCrewBody'
       responses:
         '200':
           description: Successful response
@@ -12154,88 +12324,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiMachineLaunchesElsewhereResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/machines/project-commands/approve:
-    post:
-      operationId: post_ui_machines_project_commands_approve
-      summary: Approve the helper commands of a project on a machine (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ProjectCommandsDecisionIn'
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MachinesProjectCommandsDecidedJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/machines/project-commands/withdraw:
-    post:
-      operationId: post_ui_machines_project_commands_withdraw
-      summary: Withdraw the approval of the helper commands of a project (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ProjectCommandsDecisionIn'
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MachinesProjectCommandsDecidedJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/machines/{id}/project-commands:
-    get:
-      operationId: get_ui_machines_id_project_commands
-      summary: List the helper commands of the projects of an owned machine (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Id
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MachinesProjectCommandsJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -19294,6 +19382,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/threads/{thread_id}/wakeups/{number}/pause:
+    post:
+      operationId: post_ui_threads_thread_id_wakeups_number_pause
+      summary: Pause a wake-up in a thread (UI)
+      tags:
+        - interface
+      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/wakeups/{number}/pause
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Number
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3PauseWakeupResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/threads/{thread_id}/wakeups/{number}/resume:
+    post:
+      operationId: post_ui_threads_thread_id_wakeups_number_resume
+      summary: Resume a paused wake-up in a thread (UI)
+      tags:
+        - interface
+      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/wakeups/{number}/resume
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Number
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3PauseWakeupResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts:
     get:
       operationId: get_ui_tool_accounts
@@ -21762,6 +21922,15 @@ components:
             - $ref: '#/components/schemas/MachineScopes'
             - type: 'null'
           title: Scopes
+        linger:
+          anyOf:
+            - type: string
+              enum:
+                - active
+                - inactive
+                - not_applicable
+            - type: 'null'
+          title: Linger
       additionalProperties: false
       type: object
       required:
@@ -25314,69 +25483,6 @@ components:
           title: Credential Fingerprint
       type: object
       title: TurnSuccessIn
-    ProjectCommand:
-      properties:
-        server:
-          type: string
-          title: Server
-        command:
-          type: string
-          title: Command
-        url:
-          type: string
-          title: Url
-      additionalProperties: false
-      type: object
-      title: ProjectCommand
-    ProjectCommandsDecisionIn:
-      properties:
-        machine_id:
-          type: integer
-          minimum: 1
-          title: Machine Id
-        folder:
-          type: string
-          maxLength: 4096
-          minLength: 1
-          title: Folder
-        fingerprint:
-          type: string
-          maxLength: 64
-          minLength: 1
-          title: Fingerprint
-      additionalProperties: false
-      type: object
-      required:
-        - machine_id
-        - folder
-        - fingerprint
-      title: ProjectCommandsDecisionIn
-    ProjectCommandsEntry:
-      properties:
-        project:
-          type: string
-          title: Project
-        folder:
-          type: string
-          title: Folder
-        commands:
-          items:
-            $ref: '#/components/schemas/ProjectCommand'
-          type: array
-          title: Commands
-      additionalProperties: false
-      type: object
-      title: ProjectCommandsEntry
-    ProjectCommandsReport:
-      properties:
-        projects:
-          items:
-            $ref: '#/components/schemas/ProjectCommandsEntry'
-          type: array
-          title: Projects
-      additionalProperties: false
-      type: object
-      title: ProjectCommandsReport
     CommandUsageBody:
       properties:
         totals:
@@ -26932,6 +27038,14 @@ components:
       additionalProperties: false
       type: object
       title: AgentCrewReadyBody
+    ResumeCrewBody:
+      properties:
+        lift_absence:
+          type: boolean
+          title: Lift Absence
+      additionalProperties: false
+      type: object
+      title: ResumeCrewBody
     LinkThreadBody:
       properties:
         thread_id:
@@ -27164,6 +27278,8 @@ components:
             - in_progress
             - rejected
             - requested
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         target_installation_id:
           type:
             - integer
@@ -32919,6 +33035,12 @@ components:
           type: integer
         launches_elsewhere:
           type: boolean
+        linger:
+          type: string
+          enum:
+            - active
+            - inactive
+            - not_applicable
         load:
           $ref: '#/components/schemas/Apiv3MachineLoad'
         machine:
@@ -32952,7 +33074,7 @@ components:
           items:
             type: string
         scopes:
-          description: 'Scopes: the systemd scopes no living session owns, on the caller''s own machines only.'
+          description: Scopes (unowned systemd scopes) and Linger (user systemd linger) are served on the caller's own machines only.
           $ref: '#/components/schemas/Apiv3MachineScopes'
         sessions:
           type:
@@ -34750,6 +34872,15 @@ components:
           type:
             - string
             - 'null'
+    Apiv3PauseWakeupResponse:
+      type: object
+      required:
+        - wakeup
+      properties:
+        missed_report_message_id:
+          type: integer
+        wakeup:
+          $ref: '#/components/schemas/Apiv3Wakeup'
     Apiv3PendingDeliveredResponse:
       type: object
       required:
@@ -35032,47 +35163,6 @@ components:
           type: integer
         slot:
           type: integer
-    Apiv3ProjectCommand:
-      type: object
-      required:
-        - command
-        - server
-        - url
-      properties:
-        command:
-          type: string
-        server:
-          type: string
-        url:
-          type: string
-    Apiv3ProjectCommandsVerdict:
-      type: object
-      required:
-        - fingerprint
-        - folder
-        - state
-      properties:
-        fingerprint:
-          type: string
-        folder:
-          type: string
-        state:
-          type: string
-          enum:
-            - approved
-            - changed
-            - pending
-    Apiv3ProjectCommandsVerdicts:
-      type: object
-      required:
-        - verdicts
-      properties:
-        verdicts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3ProjectCommandsVerdict'
     Apiv3ProjectListResponse:
       type: object
       required:
@@ -37088,6 +37178,8 @@ components:
             - 'null'
         started_at:
           type: string
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         task_contract: {description: Carries the requester's free-form output_schema JSONB.}
         wake_mode:
           type: string
@@ -39330,6 +39422,8 @@ components:
           type: integer
         max_times:
           type: integer
+        missed_due_at:
+          type: string
         next_at:
           type:
             - string
@@ -39340,6 +39434,10 @@ components:
             - 'null'
         number:
           type: integer
+        paused:
+          type: boolean
+        paused_at:
+          type: string
         seats:
           type: array
           items:
@@ -41445,6 +41543,8 @@ components:
           type: integer
         max_times:
           type: integer
+        missed_due_at:
+          type: string
         next_at:
           type:
             - string
@@ -41459,6 +41559,10 @@ components:
             - 'null'
         number:
           type: integer
+        paused:
+          type: boolean
+        paused_at:
+          type: string
         seats:
           type: array
           items:
@@ -42508,6 +42612,15 @@ components:
           type: string
         db_ok:
           type: boolean
+        missing_settings:
+          type: array
+          items:
+            type: string
+            enum:
+              - passkey_rp_id
+              - public_url
+              - secret_key
+              - timezone
         pending_enrollments:
           type: integer
         unknown_migrations:
@@ -45770,6 +45883,23 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainCrewHeldSeat'
+    DomainCrewPausedEvent:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - seats
+      properties:
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     DomainDocumentEvent:
       type: object
       required:
@@ -46174,6 +46304,11 @@ components:
           type: string
         trigger:
           type: string
+        wait_cause:
+          type: string
+          enum:
+            - no_credit
+            - seat_levels
     DomainInviteApprovedEvent:
       type: object
       required:
@@ -47634,6 +47769,7 @@ components:
         - $ref: '#/components/schemas/DomainClosedColdEvent'
         - $ref: '#/components/schemas/DomainClosedEvent'
         - $ref: '#/components/schemas/DomainClosedNoAgentEvent'
+        - $ref: '#/components/schemas/DomainCrewPausedEvent'
         - $ref: '#/components/schemas/DomainDocumentEvent'
         - $ref: '#/components/schemas/DomainDocumentRemarkEvent'
         - $ref: '#/components/schemas/DomainEndDoneEvent'
@@ -48295,56 +48431,6 @@ components:
           type:
             - string
             - 'null'
-    MachinesProjectCommandSetJSON:
-      type: object
-      required:
-        - approved_at
-        - commands
-        - fingerprint
-        - folder
-        - project
-        - state
-      properties:
-        approved_at:
-          type:
-            - string
-            - 'null'
-        commands:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3ProjectCommand'
-        fingerprint:
-          type: string
-        folder:
-          type: string
-        project:
-          type: string
-        state:
-          type: string
-          enum:
-            - approved
-            - changed
-            - pending
-    MachinesProjectCommandsDecidedJSON:
-      type: object
-      required:
-        - ok
-      properties:
-        ok:
-          type: boolean
-    MachinesProjectCommandsJSON:
-      type: object
-      required:
-        - projects
-      properties:
-        projects:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesProjectCommandSetJSON'
     MessagingMessageDetailResponse:
       type: object
       required:
@@ -48430,6 +48516,7 @@ components:
             - closed
             - closed_cold
             - closed_no_agent
+            - crew_paused
             - document
             - document_remark
             - effort
@@ -48647,6 +48734,7 @@ components:
             - closed
             - closed_cold
             - closed_no_agent
+            - crew_paused
             - document
             - document_remark
             - effort
@@ -51147,6 +51235,8 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         takeover_of:
           anyOf:
             - $ref: '#/components/schemas/SessionUiSessionTakeoverOf'
@@ -52076,6 +52166,18 @@ components:
             - observe
         name:
           type: string
+        paused:
+          type: boolean
+        paused_at:
+          type: string
+        paused_by_seat:
+          type: string
+        paused_manually:
+          type: boolean
+        pausing_seats:
+          type: array
+          items:
+            type: string
         repository_id:
           type: integer
         version:
@@ -52218,6 +52320,18 @@ components:
           type: string
         own_seat:
           type: string
+        paused:
+          type: boolean
+        paused_at:
+          type: string
+        paused_by_seat:
+          type: string
+        paused_manually:
+          type: boolean
+        pausing_seats:
+          type: array
+          items:
+            type: string
         repository_id:
           type: integer
         seats_under:
@@ -52382,7 +52496,9 @@ components:
           type: string
           enum:
             - agreement_late
+            - crew_paused
             - gesture_repeated
+            - handoff_waiting
             - request_late
             - seat_empty
             - seat_overloaded
@@ -52395,6 +52511,7 @@ components:
             - answer_agreement
             - change_structure
             - launch_session
+            - lift_pause
             - open_thread
             - place_session
         seat:
@@ -52405,6 +52522,11 @@ components:
           type: integer
         thread_subject:
           type: string
+        wait_cause:
+          type: string
+          enum:
+            - levels_unread
+            - no_model
     StructuresFigureLineJSON:
       type: object
       required:
@@ -52503,6 +52625,18 @@ components:
             - observe
         name:
           type: string
+        paused:
+          type: boolean
+        paused_at:
+          type: string
+        paused_by_seat:
+          type: string
+        paused_manually:
+          type: boolean
+        pausing_seats:
+          type: array
+          items:
+            type: string
         repository_id:
           type: integer
         seated:
@@ -59268,6 +59402,8 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         structure_seat:
           $ref: '#/components/schemas/Apiv3ThreadStructureSeat'
         threads:

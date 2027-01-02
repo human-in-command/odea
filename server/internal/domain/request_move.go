@@ -10,7 +10,7 @@ type RequestMove struct {
 }
 
 func (move RequestMove) Receiver() RequestReceiver {
-	wait, requester := move.Request.waitIn(move.Work.CrewID), move.Request.Requester.memberOf(move.Work.CrewID)
+	wait, requester := move.Request.waitIn(), move.Request.Requester.memberOf(move.Work.CrewID)
 	situation := move.Work.Situation.readableFor(move.Request.Past)
 	if move.Cause == RequestMoveUnanswered {
 		return situation.ReceiverAbove(wait, requester, move.Open)
@@ -68,7 +68,7 @@ func (move RequestMove) baseSeat() SeatKey {
 		return held
 	}
 	seat := move.Request.Wait.Seat
-	if last := len(move.Request.Wait.LeftSeats) - 1; last >= 0 && move.Request.isAtRequester(move.Work.CrewID) {
+	if last := len(move.Request.Wait.LeftSeats) - 1; last >= 0 && move.Request.Wait.IsAtRequester {
 		seat = move.Request.Wait.LeftSeats[last]
 	}
 	return seat
@@ -121,6 +121,7 @@ func (move RequestMove) WaitWithoutReceiver() SeatWait {
 	wait := move.Request.Wait
 	wait.LeftSeats = slices.Clone(wait.LeftSeats)
 	wait.Seat = move.baseSeat()
+	wait.IsAtRequester = false
 	if move.Cause == RequestMoveSessionEnded {
 		if approved := move.waitingSeat(); approved != "" {
 			wait.Seat = approved

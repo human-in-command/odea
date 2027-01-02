@@ -370,12 +370,13 @@ func (s *Service) attachResolvedSession(ctx context.Context, creds authports.Aut
 		return domain.Actor{}, err
 	}
 	// Best-effort debounced last_seen_at refresh so active sessions do not silently expire.
-	if s.shouldTouchSession(sessDetail.ID, sessDetail.LastSeenAt, now) {
+	if !sessDetail.HandedOver && s.shouldTouchSession(sessDetail.ID, sessDetail.LastSeenAt, now) {
 		_ = s.stores.SessionsLookup.TouchSession(ctx, sessDetail.ID, now)
 	}
 	actor.Kind = domain.ActorSession
 	actor.SessionID = sessDetail.ID
 	actor.SessionCode = sessDetail.Code
+	actor.SessionHandedOver = sessDetail.HandedOver
 	actor.AgentID = sessDetail.AgentID
 	actor.AgentName = sessDetail.AgentName
 	actor.AgentType = sessDetail.AgentType

@@ -86,7 +86,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	initialMCP, err := a.prepareACPMCP(root)
 	if err != nil {
-		return nil, contract.ProjectMCPFailure(root, err)
+		return nil, contract.NewRefusal("project MCP in %s: %v", root, err)
 	}
 	c, d, err := a.declareLaunch(declare, job, root, l)
 	if err != nil {

@@ -532,11 +532,5 @@ func HandoffReturnCooldownActive(returnedAt, doneAt *time.Time, now time.Time) b
 }
 
 func HandoffSoftEndShouldWait(inTurn bool, pendingSince *time.Time, now time.Time) bool {
-	if !inTurn {
-		return false
-	}
-	if pendingSince == nil || pendingSince.IsZero() {
-		return true
-	}
-	return now.Before(pendingSince.Add(HandoffSoftEndMax))
+	return HandoffSoftEndShouldWaitFor(inTurn, pendingSince, HandoffSoftEndMax, now)
 }

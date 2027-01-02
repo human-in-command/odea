@@ -130,8 +130,8 @@ func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass
 
 func restartSeatWaits(ctx context.Context, querier Querier, messageIDs []int64, pass domain.SeatRequestPass, now time.Time) error {
 	if _, err := querier.Exec(ctx, `
-		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, has_announced, left_seats, wakes_holder)
-		SELECT receiving.crew_id, rs.id, receiving.seat_key, $4::timestamptz, rs.eta_minutes IS NOT NULL,
+		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, has_announced, is_at_requester, left_seats, wakes_holder)
+		SELECT receiving.crew_id, rs.id, receiving.seat_key, $4::timestamptz, rs.eta_minutes IS NOT NULL, FALSE,
 		       array_remove(ARRAY[NULLIF(leaving.seat_key, receiving.seat_key)], NULL), TRUE
 		FROM request_statuses rs
 		JOIN messages m ON m.id = rs.message_id
@@ -142,7 +142,8 @@ func restartSeatWaits(ctx context.Context, querier Querier, messageIDs []int64, 
 		WHERE rs.message_id = ANY($1::bigint[]) AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`
 		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL
 		DO UPDATE SET crew_id = EXCLUDED.crew_id, seat_key = EXCLUDED.seat_key, asked_at = EXCLUDED.asked_at, reminded_at = NULL, wakes_holder = TRUE,
-		              has_announced = seat_waits.has_announced OR EXCLUDED.has_announced, left_seats = seat_waits.left_seats || EXCLUDED.left_seats
+		              has_announced = seat_waits.has_announced OR EXCLUDED.has_announced, is_at_requester = FALSE,
+		              left_seats = seat_waits.left_seats || EXCLUDED.left_seats
 	`, messageIDs, pass.FromSessions, pass.ToSession, now); err != nil {
 		return fmt.Errorf("count again the time of the requests passed to session %d: %w", pass.ToSession, err)
 	}
@@ -170,10 +171,39 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 		       OR EXISTS (SELECT 1 FROM thread_participants already
 		                  WHERE already.thread_id = t.id AND already.agent_id = holder.agent_id
 		                    AND (already.session_id IS NULL OR already.session_id = holder.id))
-		       OR (t.scope = 'team' AND EXISTS (SELECT 1 FROM crew_threads ct
-		                  JOIN structures st ON st.id = ct.structure_id AND st.owner_user_id = $4
+		       OR (t.scope = 'team' AND t.team_id IS NOT NULL AND t.state = 'open' AND EXISTS (
+		                  SELECT 1 FROM crew_threads ct
+		                  JOIN crews c ON c.id = ct.crew_id AND c.removed_at IS NULL
+		                  JOIN structures st ON st.id = c.structure_id AND st.owner_user_id = $4
 		                  JOIN seat_holds h ON h.crew_id = ct.crew_id AND h.lineage_id = holder.lineage_id AND h.ended_at IS NULL
-		                  WHERE ct.thread_id = t.id AND ct.plan_object = 'template')))
+		                  WHERE ct.thread_id = t.id AND ct.plan_object = 'template'
+		                    AND EXISTS (
+		                        SELECT 1 FROM team_members tm
+		                        JOIN teams team ON team.id = tm.team_id
+		                        LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+		                        WHERE tm.team_id = t.team_id AND tm.user_id = st.owner_user_id
+		                          AND COALESCE(mb.role, 'member') <> 'guest'
+		                    )
+		                    AND EXISTS (
+		                        SELECT 1 FROM request_statuses rs
+		                        JOIN sessions sender ON sender.id = rs.session_id
+		                        WHERE rs.message_id = m.id AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`
+		                          AND (EXISTS (
+		                                   SELECT 1 FROM thread_agent_grants grant_row
+		                                   WHERE grant_row.thread_id = t.id
+		                                     AND grant_row.agent_id = sender.agent_id
+		                                     AND grant_row.revoked_at IS NULL
+		                               )
+		                               OR EXISTS (
+		                                   SELECT 1 FROM availabilities av
+		                                   WHERE av.agent_id = sender.agent_id
+		                                     AND av.team_id = t.team_id
+		                                     AND av.liaison_session_id = sender.id
+		                                     AND av.revoked_at IS NULL
+		                                     AND (av.expires_at IS NULL OR av.expires_at > now())
+		                               ))
+		                    )
+		              )))
 		ORDER BY m.id
 	`, pass.MessageIDs, pass.FromSessions, pass.ToSession, pass.OwnerUserID); err != nil {
 		return nil, fmt.Errorf("list the requests that session %d may take over: %w", pass.ToSession, err)
@@ -199,7 +229,7 @@ func enterForRequests(ctx context.Context, querier Querier, crypto contentCrypto
 		return err
 	}, `
 		WITH entrant AS (
-			SELECT s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code AS address
+			SELECT s.id, s.agent_id, s.lineage_id, a.name || '@' || m.name || '#' || s.code AS address
 			FROM sessions s JOIN agents a ON a.id = s.agent_id JOIN machines m ON m.id = a.machine_id
 			WHERE s.id = $1
 		), asked AS (
@@ -215,11 +245,20 @@ func enterForRequests(ctx context.Context, querier Querier, crypto contentCrypto
 			RETURNING thread_id, reads_from
 		), granted AS (
 			INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at)
-			SELECT t.id, entrant.agent_id, st.owner_user_id, $3::timestamptz
+			SELECT DISTINCT t.id, entrant.agent_id, st.owner_user_id, $3::timestamptz
 			FROM entered CROSS JOIN entrant
-			JOIN threads t ON t.id = entered.thread_id AND t.scope = 'team'
-			JOIN crew_threads ct ON ct.thread_id = t.id
-			JOIN structures st ON st.id = ct.structure_id
+			JOIN threads t ON t.id = entered.thread_id AND t.scope = 'team' AND t.team_id IS NOT NULL
+			JOIN crew_threads ct ON ct.thread_id = t.id AND ct.plan_object = 'template'
+			JOIN crews c ON c.id = ct.crew_id AND c.removed_at IS NULL
+			JOIN structures st ON st.id = c.structure_id
+			JOIN seat_holds h ON h.crew_id = ct.crew_id AND h.lineage_id = entrant.lineage_id AND h.ended_at IS NULL
+			WHERE EXISTS (
+				SELECT 1 FROM team_members tm
+				JOIN teams team ON team.id = tm.team_id
+				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+				WHERE tm.team_id = t.team_id AND tm.user_id = st.owner_user_id
+				  AND COALESCE(mb.role, 'member') <> 'guest'
+			)
 			ON CONFLICT (thread_id, agent_id) WHERE revoked_at IS NULL DO NOTHING
 		)
 		SELECT entered.thread_id, entered.reads_from, t.owner_user_id, t.team_id, entrant.address

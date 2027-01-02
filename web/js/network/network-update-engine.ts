@@ -1,6 +1,6 @@
 
 import { fadeInPlace } from './network-birth.ts';
-import { decide, volumeUpTo } from './network-pure.ts';
+import { countAddedNodes, decide, rebuildFingerprint, volumeUpTo } from './network-pure.ts';
 import { followNew, setArrival } from './network-arrival.ts';
 import { frameView } from './network-frame.ts';
 import { graph } from './network-graph.ts';
@@ -64,9 +64,11 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
   const { ov } = R;
   const { nodes, links, sig, lkeys } = B;
   const { contextChanged, resetLayout } = C;
-  // Reheat only on topology change so volume/color refreshes never shake existing positions.
-  const fingerprint = sig.sort().join('|');
-  const nodesSig = nodes.map((n) => n.id).sort().join('|');
+  // Reheat only on topology change; Circuit draws links outside ForceGraph3D so link-only edits skip rebuilds.
+  const nodesOnly = !!rendered().g5;
+  const nodeIds = nodes.map((n) => n.id);
+  const nodesSig = [...nodeIds].sort().join('|');
+  const fingerprint = rebuildFingerprint({ sig, nodesSig, nodesOnly });
   // Defer rebuild mid-drag without consuming nodesSig or periodChanged.
   const d = decide(g.decision, { signature: fingerprint, nodesSig, glissement: !!g.dragging,
     framed: !!g.framed, periodChanged: resetLayout });
@@ -75,16 +77,18 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
   g.dernierOv = ov;
   if (d.reconstruire) {
     g.sig = fingerprint;
-    const discreet = !d.period && g.framed && !!g.idsConnus && !rendered().g5;
+    const discreet = !d.period && g.framed && !!g.idsConnus && !nodesOnly;
     if (discreet) setArrival(nodes, links);
     g.lkeysConnus = new Set(lkeys);
+    const placed = countAddedNodes(g.idsConnus, nodeIds);
     followNew(nodes);
     const t0 = redrawNowMs();
     g.G.graphData({ nodes, links });
     recordNetworkRedraw({
       step: 'graph_rebuild',
       cause: activeRedrawCause((d.period || contextChanged || resetLayout) ? 'filter_or_period' : 'live_overview'),
-      moved: nodes.length,
+      moved: 0,
+      placed,
       nodes: nodes.length,
       durationMs: redrawNowMs() - t0,
     });
@@ -103,6 +107,8 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
     if (d.recadrer && !discreet && !contextChanged && d.period) {
       withRedrawCause('filter_or_period', () => frameView(false, 400));
     }
+  } else if (!g.dragging) {
+    g.lkeysConnus = new Set(lkeys);
   }
   return d;
 }

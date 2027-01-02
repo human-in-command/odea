@@ -190,7 +190,15 @@ func (c *Connector) DeclarationBody() *DeclarationBodyPayload {
 
 		LocalAllowedGlobalMCPs: c.localAllowedGlobalMCPs(),
 		Scopes:                 c.ownerlessScopes(),
+		Linger:                 c.lingerState(),
 	}
+}
+
+func (c *Connector) lingerState() apiv3.LingerState {
+	if c.LingerRead == nil {
+		return ""
+	}
+	return c.LingerRead()
 }
 
 // Nil when config.json has no `allowed_global_mcps` key. A name Odea would refuse is left out
@@ -293,7 +301,6 @@ func (c *Connector) Declare() error {
 	}
 	c.noteDeclaredConsents(body)
 	c.noteDeclaredMCP(body)
-	c.declareProjectCommands()
 	l, ignored := decodeDeclaredInstallations(raw)
 	if len(l) == 0 {
 		c.Journal("declare: no tool")

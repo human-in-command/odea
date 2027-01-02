@@ -126,6 +126,7 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 		return false, err
 	}
 	if replaced {
+		s.clearWakeWait(ctx, handoffID)
 		return false, nil
 	}
 
@@ -158,6 +159,9 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 		return nil
 	})
 	if err != nil {
+		if cause, waiting := domain.WakeWaitCauseOf(err); waiting {
+			s.recordWakeWaiting(ctx, sleeping, predecessor, cause, wakeThreadID, now)
+		}
 		return false, err
 	}
 	if !woken {
@@ -243,19 +247,41 @@ func (s *Service) wakeSetup(
 		UnknownRank:    domain.StandardRank,
 		SetupByOdea:    !handoffParams.RequesterNamed,
 		OwnerChose:     handoffParams.ownerChose(claimed),
+		WakeCreditWait: true,
 	})
 	if err != nil {
 		return preparedHandoff{}, err
 	}
+	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
 	if sess.OwnerUserID > 0 {
 		if !prep.Arbitrated {
+			if prep.ArbitratedCreditBlocked {
+				if prep.Tool != "" {
+					if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
+						return preparedHandoff{}, err
+					}
+				}
+				return preparedHandoff{}, &domain.WakeWaitError{
+					Cause:  wakeWaitCauseForSeat(prep.SeatBounded),
+					Detail: fmt.Sprintf("no model available for session %d at level %s: subscriptions are paused on credit", sess.ID, wakeLevel),
+				}
+			}
 			return preparedHandoff{}, fmt.Errorf("no model available for session %d at level %s: %w", sess.ID, wakeLevel, domain.ErrConflict)
 		}
 		if prep.ArbitratedSaturated {
-			if prep.ArbitratedSaturatedReason != "" {
-				return preparedHandoff{}, fmt.Errorf("nothing available for session %d at level %s: %s: %w", sess.ID, wakeLevel, prep.ArbitratedSaturatedReason, domain.ErrConflict)
+			if prep.Tool != "" {
+				if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
+					return preparedHandoff{}, err
+				}
 			}
-			return preparedHandoff{}, fmt.Errorf("all subscriptions for session %d at level %s are out of credit: %w", sess.ID, wakeLevel, domain.ErrConflict)
+			detail := fmt.Sprintf("all subscriptions for session %d at level %s are out of credit", sess.ID, wakeLevel)
+			if prep.ArbitratedSaturatedReason != "" {
+				detail = fmt.Sprintf("nothing available for session %d at level %s: %s", sess.ID, wakeLevel, prep.ArbitratedSaturatedReason)
+			}
+			return preparedHandoff{}, &domain.WakeWaitError{
+				Cause:  wakeWaitCauseForSeat(prep.SeatBounded),
+				Detail: detail,
+			}
 		}
 	}
 	isLowered, err := s.departBelowMax(ctx, sess, claimed, handoffParams, &prep)
@@ -283,7 +309,6 @@ func (s *Service) wakeSetup(
 	if err := s.checkHandoffToolNotSuspended(ctx, sess, prep.Tool); err != nil {
 		return preparedHandoff{}, err
 	}
-	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
 	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
 		return preparedHandoff{}, err
 	}

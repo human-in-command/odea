@@ -323,7 +323,10 @@ func (r *OrchestrationRepo) ClaimHibernatedHandoffForLaunch(
 	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
 		UPDATE handoffs
 		SET state = 'launch',
-		    due_at = $2
+		    due_at = $2,
+		    wake_wait_cause = NULL,
+		    wake_waiting_since = NULL,
+		    wake_thread_id = NULL
 		WHERE id = $1 AND state = 'hibernated'
 		RETURNING `+handoffSelectColumns("")+`
 	`, handoffID, dueAt))
@@ -523,6 +526,15 @@ func (r *OrchestrationRepo) HibernatedHandoffExists(ctx context.Context, session
 	return exists, nil
 }
 
+func (r *OrchestrationRepo) DepositedHandoffExists(ctx context.Context, sessionID int64) (bool, error) {
+	return hasSurvivingDepositedHandoff(ctx, QuerierFromContext(ctx, r.pool), sessionID)
+}
+
+func (r *OrchestrationRepo) AbandonDepositedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
+	affected, err := abandonDepositedHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, cause, reason, now)
+	return affected > 0, err
+}
+
 // Only a row still hibernated moves: a wake-up that claimed it first is never undone.
 // A false result means the caller must refuse the gesture.
 func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
@@ -557,7 +569,10 @@ func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessio
 				    reason = $4,
 				    parameters = $5,
 				    content_key_id = $6,
-				    abandon_cause = $7
+				    abandon_cause = $7,
+				    wake_wait_cause = NULL,
+				    wake_waiting_since = NULL,
+				    wake_thread_id = NULL
 				WHERE id = $1
 			`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)); err != nil {
 				return err

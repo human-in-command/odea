@@ -271,6 +271,10 @@ func AuthMiddleware(
 				))
 				return
 			}
+			if refusal := domain.CheckHandedOverSessionRoute(actor, r.Method, r.URL.Path); refusal != nil {
+				WriteError(w, r, logger, refusal)
+				return
+			}
 
 			ctx := context.WithValue(r.Context(), ActorContextKey{}, actor)
 			next.ServeHTTP(w, r.WithContext(ctx))
