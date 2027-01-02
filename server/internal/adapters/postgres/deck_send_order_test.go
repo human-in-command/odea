@@ -11,15 +11,13 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testhttp"
+	"odea/server/internal/testpg"
 )
 
 func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
@@ -121,12 +119,9 @@ func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
 }
 
 func TestDeliveringAnOpenVersionAgainKeepsItOpen(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
@@ -186,12 +181,9 @@ func TestDeliveringAnOpenVersionAgainKeepsItOpen(t *testing.T) {
 }
 
 func TestFilingAndADeliveryAtTheSameMomentNeverFileTheNewVersion(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
@@ -265,12 +257,9 @@ func TestFilingAndADeliveryAtTheSameMomentNeverFileTheNewVersion(t *testing.T) {
 }
 
 func TestAMoveWaitingForAFirstVisitOpensTheNextVersion(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()

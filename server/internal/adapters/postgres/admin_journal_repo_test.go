@@ -10,15 +10,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/testpg"
 )
 
 func TestJournalHoldsOneEntryPerAdministrationAction(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	auth, ui, machines := postgres.NewAuthRepo(pool), postgres.NewUIRepo(pool), postgres.NewMachineRepo(pool)
 	now := time.Now().UTC()
 	must := func(err error) {

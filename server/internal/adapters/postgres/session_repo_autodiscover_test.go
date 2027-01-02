@@ -11,15 +11,12 @@ import (
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 )
 
 func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
