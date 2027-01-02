@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	toolaccountshttp "odea/server/internal/adapters/httpapi/toolaccounts"
-	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
@@ -577,25 +575,4 @@ func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 	rt.contentHandler.ServeThreadItem(rt.mux, writer, request)
-}
-
-func (rt *Router) toolAccounts() *toolaccountsapp.Service {
-	if rt.deps.Launches == nil {
-		return nil
-	}
-	return rt.deps.Launches.ToolAccounts()
-}
-
-func (rt *Router) registerToolAccountRoutes() {
-	toolaccountshttp.Register(rt.mux, toolaccountshttp.Deps{
-		Clock:                   rt.deps.Clock,
-		Logger:                  rt.deps.Logger,
-		DBReady:                 rt.deps.DBReady,
-		Location:                rt.deps.Location,
-		ToolAccounts:            rt.toolAccounts(),
-		Reads:                   rt.reads(),
-		LoadSessionSpaces:       rt.loadSessionSpaces,
-		PublishedPublicKey:      rt.publishedPublicKey,
-		ServedVersionForMachine: rt.servedVersionForMachine,
-	})
 }
