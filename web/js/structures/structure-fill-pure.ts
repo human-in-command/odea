@@ -73,3 +73,44 @@ export function fillSummaryLine(report: FillReport): string {
     failed: tn('structures.fill_part_failed', failed),
   });
 }
+
+export interface InstallCrewInput {
+  name: string;
+  mode: 'observe' | 'block';
+  repository_id?: number;
+}
+
+export interface InstallCrewBody extends InstallCrewInput {
+  version: number;
+}
+
+export const CREW_NAME_MAX = 100;
+
+export function installVersion(view: { version: number; validated_version?: number }): number {
+  return view.validated_version || view.version;
+}
+
+export function sortedRepositories(repositories: Readonly<Record<number, string>>): { id: number; name: string }[] {
+  return Object.entries(repositories)
+    .map(([id, name]) => ({ id: Number(id), name }))
+    .filter((entry) => Number.isFinite(entry.id) && entry.id > 0)
+    .sort((one, other) => one.name.localeCompare(other.name) || one.id - other.id);
+}
+
+export function buildInstallInput(name: string, mode: 'observe' | 'block', repositoryValue: string): InstallCrewInput | null {
+  const trimmed = name.trim().slice(0, CREW_NAME_MAX);
+  if (!trimmed) return null;
+  const parsed = repositoryValue ? Number(repositoryValue) : 0;
+  return Number.isInteger(parsed) && parsed > 0
+    ? { name: trimmed, mode, repository_id: parsed }
+    : { name: trimmed, mode };
+}
+
+export function installedCrewId(
+  before: readonly Pick<Crew, 'id'>[],
+  answer: { crews: readonly Pick<Crew, 'id'>[]; fill?: Pick<FillReport, 'crew_id'> },
+): number | undefined {
+  if (answer.fill?.crew_id !== undefined) return answer.fill.crew_id;
+  const known = new Set(before.map((crew) => crew.id));
+  return answer.crews.find((crew) => !known.has(crew.id))?.id;
+}
