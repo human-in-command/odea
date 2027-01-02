@@ -45,7 +45,8 @@ func (bench *structureBench) followWaits(now time.Time) int {
 
 func (bench *structureBench) personal() int64 {
 	bench.t.Helper()
-	bench.id(`INSERT INTO agents (machine_id, user_id, name, agent_type, repo) VALUES ($1, $2, 'alice', 'human', '') RETURNING id`, bench.machine, bench.user)
+	pgExec(bench.t, bench.ctx, bench.pool, `INSERT INTO agents (machine_id, user_id, name, agent_type, repo)
+		SELECT $1::bigint, $2::bigint, 'alice', 'human', '' WHERE NOT EXISTS (SELECT 1 FROM agents WHERE user_id = $2::bigint AND agent_type = 'human')`, bench.machine, bench.user)
 	return bench.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Invoice', $1, 'personal', $2) RETURNING id`, bench.gemini, bench.user)
 }
 
