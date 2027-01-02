@@ -866,7 +866,7 @@ def main():
         owner("POST", f"/api/v3/threads/{shift_tid}/reopen", {"reason": "Reopen crew thread for observe check"})
         owner("POST", f"/api/v3/ui/crews/{crew1}/mode", {"mode": "observe", "reason": "Verify 0 false gap on detached threads"})
 
-        obs_before = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid})"))
+        obs_before = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid}) AND verdict <> 'yes'"))
         odea_cli(watch, "close", str(ext_tid), "Close detached linked in observe", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
 
@@ -885,8 +885,8 @@ def main():
         odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in observe", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
 
-        obs_after = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid})"))
-        assert obs_after == obs_before, f"false observation recorded on detached threads: before={obs_before} after={obs_after}"
+        obs_after = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid}) AND verdict <> 'yes'"))
+        assert obs_after == obs_before, f"false gap recorded on detached threads: before={obs_before} after={obs_after} rows={sql(f'SELECT thread_id, gesture, verdict, reason FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid}) AND verdict <> \'yes\'')}"
 
         owner("POST", f"/api/v3/ui/crews/{crew1}/mode", {"mode": "block", "reason": "Verify outsider direct rename/close in block once seats left"})
         owner("POST", f"/api/v3/threads/{ext_tid}/reopen", {"reason": "Reopen linked thread for outsider block check"})
