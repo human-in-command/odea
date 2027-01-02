@@ -168,6 +168,9 @@ func TestAnotherStructureEmptiesTheApprovalOfAThreadThatLeftPG(t *testing.T) {
 func TestDissolvingTheCrewEndsTheGuardOfALeftThreadPG(t *testing.T) {
 	_, links, _, night := newLeftBench(t)
 	links.remove(links.crew)
+	if rows := links.id(`SELECT count(*) FROM crew_thread_readers WHERE thread_id = $1`, links.thread); rows != 0 {
+		t.Errorf("a dissolved crew still keeps %d approved readers", rows)
+	}
 	entry, _, err := links.messages().FindPlanThreadEntry(links.ctx, links.thread, night)
 	if err != nil || entry.Approval.IsLinked {
 		t.Errorf("a dissolved crew still guards the thread: %+v, %v", entry.Approval, err)

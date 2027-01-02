@@ -223,10 +223,15 @@ func checkBoundOnceLeft(t *testing.T, leave func(*linkBench), isGuarded bool) {
 		links.freeRefused("once replaced, the crew still at work")
 		pgExec(t, ctx, links.pool, `UPDATE threads SET access = 'free' WHERE id = $1`, links.thread)
 		joined, err := links.messaging().JoinThread(ctx, ownOut, links.thread, "to help")
-		if err != nil || joined.Participant.ReadsFrom != firstNew {
+		if err != nil || !joined.Added || joined.Participant.ReadsFrom != firstNew {
 			t.Errorf("a bounded agent joins: %+v, %v, want to read from %d", joined.Participant, err, firstNew)
 		}
 		links.reads("a bounded agent, once joined", ownOut.SessionID, links.past, false)
+		unbounded, err := links.messaging().JoinThread(ctx, earlyOut, links.thread, "to help")
+		if err != nil || !unbounded.Added || unbounded.Participant.ReadsFrom < firstNew {
+			t.Errorf("an unapproved agent without a bound joins: %+v, %v, want to read from at least %d", unbounded.Participant, err, firstNew)
+		}
+		links.opensAs("an unapproved agent without a bound, once joined", earlyOut, before, false)
 		links.invite(links.owner(), "web-claude@laptop#ggggg")
 		links.reads("invited again by the owner", invited, links.past, true)
 		return
