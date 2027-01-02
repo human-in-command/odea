@@ -6,6 +6,7 @@ import { api } from '../core/core.ts';
 import { shownStructure } from './structure-catalog-pure.ts';
 import type { Attention } from './structure-attention-pure.ts';
 import type { FiguresDays, StructureFigures } from './structure-figures-pure.ts';
+import type { FillReport } from './structure-fill-pure.ts';
 import { linkApproval } from './structure-link-pure.ts';
 import type { LinkCard, OpenThread } from './structure-link-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
@@ -44,6 +45,7 @@ export interface StructureSource {
   running(): Promise<Running[]>;
   place(crew: number, seat: string, session: number): Promise<void>;
   unseat(crew: number, seat: string, session: number): Promise<void>;
+  fillCrew(crew: number): Promise<Loaded & { fill?: FillReport }>;
   resumeCrew(crew: number, liftAbsence?: boolean): Promise<void>;
   openThreads(): Promise<OpenThread[]>;
   linkCard(crew: number, key: string, thread: number): Promise<LinkCard>;
@@ -136,6 +138,10 @@ export const source: StructureSource = {
   },
   unseat: async (crew, seat, session) => {
     await api('DELETE', `/api/v3/ui/crews/${crew}/seats/${encodeURIComponent(seat)}/sessions/${session}`);
+  },
+  fillCrew: async (crew) => {
+    const answer: StructuresStructureJSON & { attention?: Attention[]; fill?: FillReport } = await api('POST', `/api/v3/ui/crews/${crew}/fill`, {});
+    return { ...read(answer), ...(answer.fill ? { fill: answer.fill } : {}) };
   },
   resumeCrew: async (crew, liftAbsence) => {
     await api('POST', `/api/v3/ui/crews/${crew}/resume`, { lift_absence: Boolean(liftAbsence) });

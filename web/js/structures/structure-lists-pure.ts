@@ -6,7 +6,11 @@ import type {
 } from '../../../tests/front/types/api.generated.js';
 
 export interface SeatedSession { id: number; code: string; display_name: string; repo: string; machine: string; state: string }
-export type Crew = StructureCrewJSON & { waiting_change?: WaitingChange; seated?: Record<string, SeatedSession[] | null> | null };
+export type Crew = StructureCrewJSON & {
+  waiting_change?: WaitingChange;
+  seated?: Record<string, SeatedSession[] | null> | null;
+  empty_seats?: number;
+};
 export type VersionEntry = StructuresStructureHistoryEntryJSON;
 
 export const chosenCrew = (crews: readonly Crew[], id: number | null): Crew | undefined =>

@@ -25,6 +25,10 @@ Object.assign(source, {
   running: async () => server.running || [],
   place: async (crew, seat, session) => { server.calls.push(`place ${crew} ${seat} ${session}`); },
   unseat: async (crew, seat, session) => { server.calls.push(`unseat ${crew} ${seat} ${session}`); },
+  fillCrew: async (crew) => {
+    server.calls.push(`fill ${crew}`);
+    return { ...server.view, fill: { crew_id: crew, seats: [] } };
+  },
   resumeCrew: async (crew, liftAbsence) => { server.calls.push(`resume ${crew} ${Boolean(liftAbsence)}`); },
   save: async (view) => answer({ ...view, version: view.version + 1, state: 'draft' }),
   validate: async (view) => answer({ ...view, state: 'validated', validated_version: view.version }),

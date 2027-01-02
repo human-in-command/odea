@@ -21,6 +21,7 @@ import { paintAttention, paintAttentionButton } from './structure-attention.ts';
 import { type AttentionLine, markedBlocks } from './structure-attention-pure.ts';
 import { createFigures } from './structure-figures.ts';
 import type { FiguresPanel } from './structure-figures.ts';
+import { createFillStore, runFillCrew, type FillStore } from './structure-fill.ts';
 import { paintMini } from './structure-overview.ts';
 import { chosenCrew } from './structure-lists-pure.ts';
 import type { VersionEntry } from './structure-lists-pure.ts';
@@ -73,6 +74,7 @@ interface Screen {
   versions: VersionEntry[] | null;
   versionsFailed: boolean;
   figures: FiguresPanel;
+  fills: FillStore;
   repositories: Record<number, string>;
   title: HTMLElement;
 }
@@ -118,12 +120,14 @@ function paintList(shown: Screen): void {
   }
   if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close, shelfOf(shelfHost, () => paintList(shown)));
   if (shown.list === 'figures') return shown.figures.paint(shown.panel, shown.view, close);
-  if (shown.list === 'attention') return paintAttention(shown.panel, shown.view, editable(), close, () => paintList(shown), (line) => void settle(shown, line), () => loadStructures());
+  const fill = (bucket: 'crews' | 'attention') => (crew: number): Promise<void> =>
+    runFillCrew(crew, shown.fills[bucket], loadStructures).finally(() => { if (screen === shown && shown.list === bucket) paintList(shown); });
+  if (shown.list === 'attention') return paintAttention(shown.panel, shown.view, editable(), close, () => paintList(shown), (line) => void settle(shown, line), loadStructures, shown.fills.attention, fill('attention'));
   if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => {
     pickCrew(shown, id);
     paintList(shown);
-  }, close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null);
+  }, close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews);
 }
 
 function pickCrew(shown: Screen, id: number): void {
@@ -133,7 +137,7 @@ function pickCrew(shown: Screen, id: number): void {
 }
 
 async function settle(shown: Screen, { structure, act }: AttentionLine): Promise<void> {
-  if (!act || 'lift_pause' in act.target) return;
+  if (!act || 'lift_pause' in act.target || 'fill_crew' in act.target) return;
   if ('thread' in act.target) return navigate(`/threads/${act.target.thread}`);
   if (structure !== shown.view.id) await openStructure(structure);
   if (screen?.view.id !== structure) return;
@@ -465,7 +469,7 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
     if (shown.list === 'figures') paintList(shown);
     shown.figures.sync(shown.sheet, shown.view, shown.list === 'figures');
   });
-  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, figures, repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
+  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, figures, fills: createFillStore(), repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
     save: () => void send(shown, source.save, true),
     validate: () => void send(shown, source.validate, false),
     reload: () => { shown.dirty = false; screen = null; void loadStructures(); },

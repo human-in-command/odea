@@ -241,3 +241,31 @@ test('two reads with an unreadable repository keep the same card element', async
     assert.equal(details.open, true);
   } finally { await restore(); }
 });
+
+test('accepting an install structure request with fill seats shows a concise summary toast', async () => {
+  const { dom, restore } = environment();
+  try {
+    const request = {
+      id: 11, gesture: 'install', structure_name: 'Support', reason: 'Start crew', crews: [],
+      held_seats: [], open_threads: [], sessions_before: 0, sessions_after: 2, created_at: '2026-01-01T10:00:00Z',
+      setup: { name: 'Shop', mode: 'block' }, after: { structure_id: 6, version: 1 },
+      plans: { after: { plan: { seats: [], threads: [], templates: [] }, name: 'Support', purpose: '', documents: {} } },
+      comparison: { effect: '', ready: [], changes: [] },
+    };
+    const fill = {
+      crew_id: 9,
+      seats: [
+        { seat: 'lead', seat_name: 'Lead', status: 'launched', machine: 'workstation', level: 'standard' },
+        { seat: 'dev', seat_name: 'Dev', status: 'failed', reason: 'no_machine' },
+      ],
+    };
+    const shown = await show(dom, 'structure_requests', request, [[200, { id: 6, fill }]]);
+    press(shown.options()[0]);
+    press(shown.send());
+    await settle();
+    assert.equal(shown.posted[0].path, '/api/v3/ui/structure-requests/11/accept');
+    const toast = document.body.querySelector('.copy-notice');
+    assert.ok(toast, 'expected a summary toast after install accept with fill seats');
+    assert.match(toast.textContent, /1 agent lanc|1 agent launched/);
+  } finally { await restore(); }
+});

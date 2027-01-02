@@ -2,6 +2,8 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import type { ForYouStructureRequestJSON, StructureDifferenceJSON } from '../../../tests/front/types/api.generated.js';
 import { levelRange } from '../structures/structure-model-pure.ts';
 import type { Documents, Plan, Seat } from '../structures/structure-model-pure.ts';
+import { fillSummaryLine } from '../structures/structure-fill-pure.ts';
+import type { FillReport } from '../structures/structure-fill-pure.ts';
 import { listed, settingText, settingsOfNew } from './for-you-structure-values-pure.ts';
 import type { Subject } from './for-you-structure-values-pure.ts';
 
@@ -281,4 +283,11 @@ export async function sendAnswer(post: Post, body: Record<string, unknown>): Pro
     if (refusal?.error === 'already_resolved') return 'answered';
     throw error;
   }
+}
+
+export function installFillToast(gesture: string | undefined, choiceId: string, answer: unknown): string {
+  if (gesture !== 'install' || choiceId !== 'accept') return '';
+  const fill = (answer as { fill?: FillReport } | null | undefined)?.fill;
+  if (!fill || !Array.isArray(fill.seats) || !fill.seats.length) return '';
+  return fillSummaryLine(fill);
 }
