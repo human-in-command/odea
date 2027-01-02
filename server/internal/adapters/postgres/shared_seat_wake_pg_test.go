@@ -90,7 +90,7 @@ func (bench *sharedSeatBench) receive(session, upto int64) {
 func (bench *sharedSeatBench) attachAt(handoff, pred, succ int64, when time.Time) {
 	bench.t.Helper()
 	_, takeover, err := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &domain.HandoffDetail{
-		HandoffID: handoff, PredecessorSessionID: pred, SuccessorSessionID: succ,
+		HandoffID: handoff, Predecessor: "agent@host#aaaaa", PredecessorSessionID: pred, Successor: "agent@host#ccccc", SuccessorSessionID: succ,
 	}})
 	if err != nil {
 		bench.t.Fatalf("encode the takeover line: %v", err)
