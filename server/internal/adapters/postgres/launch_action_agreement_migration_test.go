@@ -20,8 +20,9 @@ func TestLaunchActionAgreementMigration000176(t *testing.T) {
 		t.Fatalf("migrate pre-000176: %v", err)
 	}
 	seed := newLineageSeed(t, ctx, pool)
-	before := seed.id(`INSERT INTO actions (type, requester_kind, depth, state, requested_at) VALUES ($1, 'agent', 1, 'requested', now()) RETURNING id`,
-		string(domain.ActionTypeSessionSpawn))
+	before := seed.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
+		VALUES ($1, $2, 'agent', 'alice', 1, 'requested', now()) RETURNING id`,
+		string(domain.ActionTypeSessionSpawn), seed.session(seed.claude, "", nil))
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000176: %v", err)

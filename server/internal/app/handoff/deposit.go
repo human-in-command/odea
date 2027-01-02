@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
@@ -268,9 +269,8 @@ func (s *Service) validateHandoffDepositSession(ctx context.Context, actor domai
 		)
 	}
 	trimmed := strings.TrimSpace(note)
-	if trimmed == "" || len(trimmed) > domain.HandoffNoteMaxBase {
-		return domain.SessionDetail{}, "", domain.InvalidInput(
-			apiv3.CodeEmptyHandoffNote,
+	if trimmed == "" || utf8.RuneCountInString(trimmed) > domain.HandoffNoteMaxBase {
+		return domain.SessionDetail{}, "", domain.InvalidInput(apiv3.CodeEmptyHandoffNote,
 			"Handoff note must be between 1 and 200000 characters.",
 			"Provide a non-empty handoff note.",
 			apiv3.FieldProblem{Name: "note", Problem: "must be non-empty and <= 200000 characters"},

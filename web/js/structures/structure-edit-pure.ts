@@ -38,12 +38,12 @@ const rank = (level: Level): number => LEVELS.indexOf(level);
 
 type Opening = NonNullable<Seat['opens_threads']>;
 
-const openingsOf = (seat: Seat): Opening => seat.opens_threads || { total: 0 };
+const openingsOf = (seat: Seat): Opening => seat.opens_threads || { total: 'unlimited' };
 
 function temporaries(seat: Seat, template: string, opens: boolean): Opening {
   const held = openingsOf(seat);
   const others = (held.templates || []).filter((entry) => entry.template !== template);
-  return { ...held, total: held.total || (opens ? 1 : 0), templates: opens ? [...others, { template }] : others };
+  return { ...held, total: opens && held.total === 0 ? 1 : held.total, templates: opens ? [...others, { template }] : others };
 }
 
 function atMost(seat: Seat, template: string, count: number | undefined): Opening {

@@ -17,7 +17,7 @@ func TestARetriedLaunchKeepsItsAgreementAndAStopHasNonePG(t *testing.T) {
 	create := func(kind string, parent, agreed *int64) domain.Action {
 		t.Helper()
 		action, err := actions.CreateAction(ctx, domain.Action{
-			Type: kind, RequesterKind: domain.RequesterKindOperator, RequesterHandle: "Odea",
+			Type: kind, TargetSessionID: &desk, RequesterKind: domain.RequesterKindOperator, RequesterHandle: "Odea",
 			ParentActionID: parent, AgreementID: agreed, RequestedAt: bench.now,
 		})
 		if err != nil {

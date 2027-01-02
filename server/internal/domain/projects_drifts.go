@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"odea/shared/apiv3"
 )
@@ -21,7 +22,7 @@ func normalizeMeasuredList(items []string, field string, lowercase bool) ([]stri
 		if lowercase {
 			text = strings.ToLower(text)
 		}
-		if len(text) > MeasuredItemMax {
+		if utf8.RuneCountInString(text) > MeasuredItemMax {
 			return nil, InvalidInput(
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("%s[%d] exceeds %d characters.", field, i, MeasuredItemMax),
@@ -88,7 +89,7 @@ func NormalizeDriftItem(in DriftInput, defaultDetectedAt time.Time) (RepositoryD
 		)
 	}
 	subject := strings.Join(strings.Fields(in.Subject), " ")
-	if subject == "" || len(subject) > DriftSubjectMax {
+	if subject == "" || utf8.RuneCountInString(subject) > DriftSubjectMax {
 		return RepositoryDrift{}, InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Drift subject must be 1 to %d characters.", DriftSubjectMax),
@@ -100,16 +101,12 @@ func NormalizeDriftItem(in DriftInput, defaultDetectedAt time.Time) (RepositoryD
 	if fp == "" {
 		fp = kind + ":" + strings.ToLower(subject)
 	}
-	if len(fp) > DriftFingerprintMax {
-		fp = fp[:DriftFingerprintMax]
-	}
+	fp = TruncateRunes(fp, DriftFingerprintMax)
 	summary := strings.Join(strings.Fields(in.Summary), " ")
 	if summary == "" {
 		summary = fmt.Sprintf("%s %s", kind, subject)
 	}
-	if len(summary) > DriftSummaryMax {
-		summary = summary[:DriftSummaryMax]
-	}
+	summary = TruncateRunes(summary, DriftSummaryMax)
 	detectedAt := defaultDetectedAt.UTC()
 	if raw := strings.TrimSpace(in.DetectedAt); raw != "" {
 		parsed, err := time.Parse(time.RFC3339Nano, raw)

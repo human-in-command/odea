@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
@@ -13,9 +14,10 @@ func TestAKeptNoteStaysWithItsHandoffOncePG(t *testing.T) {
 	ctx, bench := newObservingBench(t)
 	desk := bench.declare("aaaaa")
 	handoffs := postgres.NewOrchestrationRepo(bench.pool)
+	due := bench.now.Add(time.Hour)
 	created, err := handoffs.CreateHandoff(ctx, domain.Handoff{
 		SessionID: desk, AgentID: bench.claude, State: domain.HandoffStateNote, RequesterKind: domain.RequesterKindHuman,
-		RequesterHandle: "owner", OwnerUserID: &bench.user, RequestedAt: bench.now, TriggerKind: domain.HandoffTriggerManual,
+		RequesterHandle: "owner", OwnerUserID: &bench.user, RequestedAt: bench.now, DueAt: &due, TriggerKind: domain.HandoffTriggerManual,
 	})
 	if err != nil {
 		t.Fatalf("create the handoff: %v", err)
@@ -34,7 +36,7 @@ func TestALaunchRepeatedFindsTheCrewHoldingItsPlacePG(t *testing.T) {
 	desk := bench.declare("aaaaa")
 	crew := bench.team()
 	launch, err := postgres.NewOrchestrationRepo(bench.pool).CreateAction(ctx, domain.Action{
-		Type: domain.ActionTypeSessionSpawn, RequesterKind: domain.RequesterKindOperator, RequesterHandle: "Odea", RequestedAt: bench.now,
+		Type: domain.ActionTypeSessionSpawn, TargetSessionID: &desk, RequesterKind: domain.RequesterKindOperator, RequesterHandle: "Odea", RequestedAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create the launch: %v", err)
@@ -55,9 +57,10 @@ func TestAWaitingHandoffCancelledByAClosingSaysSoPG(t *testing.T) {
 	desk, peer := bench.declare("aaaaa"), bench.declare("bbbbb")
 	thread := bench.thread("work", desk, desk, peer)
 	handoffs := postgres.NewOrchestrationRepo(bench.pool)
+	due := bench.now.Add(time.Hour)
 	waiting := domain.Handoff{
 		SessionID: desk, AgentID: bench.claude, State: domain.HandoffStateNote, RequesterKind: domain.RequesterKindHuman,
-		RequesterHandle: "owner", OwnerUserID: &bench.user, RequestedAt: bench.now, TriggerKind: domain.HandoffTriggerManual,
+		RequesterHandle: "owner", OwnerUserID: &bench.user, RequestedAt: bench.now, DueAt: &due, TriggerKind: domain.HandoffTriggerManual,
 	}
 	created, err := handoffs.CreateHandoff(ctx, waiting)
 	if err != nil {
@@ -89,9 +92,10 @@ func TestAWaitingHandoffOfASessionThatClosesSaysSoPG(t *testing.T) {
 	desk, peer := bench.declare("aaaaa"), bench.declare("bbbbb")
 	thread := bench.thread("work", desk, desk, peer)
 	handoffs := postgres.NewOrchestrationRepo(bench.pool)
+	due := bench.now.Add(time.Hour)
 	waiting := domain.Handoff{
 		SessionID: desk, AgentID: bench.claude, State: domain.HandoffStateNote, RequesterKind: domain.RequesterKindHuman,
-		RequesterHandle: "owner", OwnerUserID: &bench.user, RequestedAt: bench.now, TriggerKind: domain.HandoffTriggerManual,
+		RequesterHandle: "owner", OwnerUserID: &bench.user, RequestedAt: bench.now, DueAt: &due, TriggerKind: domain.HandoffTriggerManual,
 	}
 	created, err := handoffs.CreateHandoff(ctx, waiting)
 	if err != nil {

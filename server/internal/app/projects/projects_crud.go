@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -202,7 +203,7 @@ func (s *Service) ListProjects(ctx context.Context, actor domain.Actor, query, s
 
 func validateCreateProjectInput(in CreateProjectInput) (displayName, status string, err error) {
 	displayName = strings.TrimSpace(in.DisplayName)
-	if displayName == "" || len(displayName) > domain.ProjectDisplayNameMax {
+	if displayName == "" || utf8.RuneCountInString(displayName) > domain.ProjectDisplayNameMax {
 		return "", "", domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("display_name must be 1 to %d characters.", domain.ProjectDisplayNameMax),

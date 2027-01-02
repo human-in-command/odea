@@ -14,6 +14,22 @@ export interface ShelfHost {
 let open = false;
 let failure = '';
 let reasons: Record<number, string> = {};
+let aimed: number | null = null;
+
+export function aimShelf(id: number): void {
+  aimed = id;
+}
+
+export function unfoldAimed(): ((repaint: () => void, host: HTMLElement) => void) | null {
+  const target = aimed;
+  aimed = null;
+  if (!archivedLines().some((line) => line.id === target)) return null;
+  open = true;
+  return (repaint, host) => void readReasons().then(() => {
+    repaint();
+    host.querySelector(`[data-archived="${target}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  });
+}
 
 export function forgetReason(id: number): void {
   delete reasons[id];
