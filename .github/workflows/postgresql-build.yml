@@ -225,7 +225,7 @@ jobs:
           find "$STAGE/bin" "$STAGE/lib" -type f -exec sh -c 'for f; do strip --strip-unneeded "$f" 2>/dev/null || true; done' _ {} +
 
           ARCHIVE="$OUT/odea-pg-${PG_VERSION}-${{ matrix.target }}.tar.gz"
-          tar -czf "$ARCHIVE" -C "$STAGE" .
+          tar --hard-dereference -czf "$ARCHIVE" -C "$STAGE" .
           ARCHIVE_BYTES=$(wc -c < "$ARCHIVE" | tr -d ' ')
           rm -rf "$STAGE" "$OUT/odea-pg-raw.tar.gz"
           tar -xzf "$ARCHIVE" -C "$INST"
@@ -301,7 +301,9 @@ jobs:
           done
 
           ARCHIVE="$OUT/odea-pg-${PG_VERSION}-${{ matrix.target }}.tar.gz"
-          tar -czf "$ARCHIVE" -C "$PREFIX" .
+          cp -R "$PREFIX" "$RUNNER_TEMP/pg-no-hard-links"
+          tar -czf "$ARCHIVE" -C "$RUNNER_TEMP/pg-no-hard-links" .
+          rm -rf "$RUNNER_TEMP/pg-no-hard-links"
           ARCHIVE_BYTES=$(wc -c < "$ARCHIVE" | tr -d ' ')
           rm -rf "$PREFIX"
           tar -xzf "$ARCHIVE" -C "$INST"
@@ -569,6 +571,37 @@ jobs:
           python -m zipfile -e "$(cygpath -w "$ARCHIVE")" "$(cygpath -w "$INST")"
           echo "archive_path=$(cygpath -m "$ARCHIVE")" >> "$GITHUB_OUTPUT"
           echo "archive_bytes=$ARCHIVE_BYTES" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse archive entries that odea server install rejects
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.build_linux.outputs.archive_path || steps.build_macos.outputs.archive_path }}
+        run: |
+          python3 - "$ARCHIVE" <<'PY'
+          import posixpath, sys, tarfile
+
+          with tarfile.open(sys.argv[1]) as archive:
+              members = archive.getmembers()
+          files = {posixpath.normpath(m.name) for m in members if not m.isdir()}
+
+          def accepted(member):
+              if member.type in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+                  return True
+              path = posixpath.normpath(member.name)
+              target = posixpath.join(posixpath.dirname(path), member.linkname)
+              return (
+                  member.issym()
+                  and path.startswith("lib/")
+                  and posixpath.basename(member.linkname) == member.linkname
+                  and target in files
+              )
+
+          refused = [f"{m.name} -> {m.linkname} (type {m.type!r})" for m in members if not accepted(m)]
+          if refused:
+              raise SystemExit("ERROR: odea server install would reject:\n" + "\n".join(refused))
+          print(f"{len(members)} archive entries accepted")
+          PY
 
       - name: Verify relocation, strict ABI, all Odea migrations, and pg_dump/pg_restore
         shell: bash
