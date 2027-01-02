@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -359,7 +360,7 @@ def wait_sessions_terminated(sids, label):
     return await_(f"connector to terminate {label} ({sids})", all_done, 90)
 
 
-def harbor_plan(version_variant="v1"):
+def harbor_plan(version_variant="v1", rules_doc_id=None):
     owner_participants = [
         {"party": "owner", "entry": "present", "woken_by_all": True},
         {"party": "seat", "seat": "lead", "entry": "present", "woken_by_all": True},
@@ -384,14 +385,33 @@ def harbor_plan(version_variant="v1"):
         },
     ]
     if version_variant in ("v1", "v2"):
-        threads.append({
+        archive_log = {
             "key": "archive-log", "name": "HW Log", "goal": "Shared harbor log.", "end": {"kind": "never"},
             "participants": [
                 {"party": "seat", "seat": "lead", "entry": "present", "woken_by_all": True},
                 {"party": "seat", "seat": "watch", "entry": "present", "woken_by_all": True},
             ],
+        }
+        if version_variant == "v2":
+            archive_log["wakeups"] = [{"every": "1h", "seats": ["watch"], "text": "Hourly archive check"}]
+            if rules_doc_id is not None:
+                archive_log["documents"] = ["harbor-rules"]
+        threads.append(archive_log)
+        threads.append({
+            "key": "closed-log", "name": "HW Closed Log", "goal": "Archived pre-existing log.", "end": {"kind": "never"},
+            "participants": [
+                {"party": "seat", "seat": "lead", "entry": "present", "woken_by_all": True},
+                {"party": "seat", "seat": "watch", "entry": "present", "woken_by_all": True},
+            ],
         })
-    return {
+        threads.append({
+            "key": "shift-notes", "name": "HW Shift", "goal": "Crew shift handoff notes.", "end": {"kind": "never"},
+            "participants": [
+                {"party": "seat", "seat": "lead", "entry": "present", "woken_by_all": True},
+                {"party": "seat", "seat": "watch", "entry": "present", "woken_by_all": True},
+            ],
+        })
+    payload = {
         "name": "Harbor Watch",
         "purpose": f"Operate harbor watch ({version_variant}).",
         "plan": {
@@ -415,6 +435,9 @@ def harbor_plan(version_variant="v1"):
             "threads": threads,
         },
     }
+    if version_variant == "v2" and rules_doc_id is not None:
+        payload["documents"] = {"harbor-rules": rules_doc_id}
+    return payload
 
 
 def main():
@@ -689,19 +712,30 @@ def main():
     ctx["phase"] = "Case 5. v1->v2->v3 evolution (ready/ApplyWaiting/CancelWaiting) & linked_at"
 
     def case5_evolution_and_linked_at():
+        rules_doc_id = owner("POST", f"/api/v3/threads/{st1['owner']}/documents", {
+            "title": "Harbor Rules",
+            "content": "# Harbor Rules\n\nFollow harbor protocol.\n",
+        })["id"]
         ext_tid = owner("POST", "/api/v3/threads", {
             "subject": "Pre-existing Harbor Log",
             "participants": ["#" + outsider["code"], "#" + watch["code"]],
         })["id"]
+        closed_ext_tid = owner("POST", "/api/v3/threads", {
+            "subject": "Pre-existing Closed Log",
+            "participants": ["#" + outsider["code"], "#" + watch["code"]],
+        })["id"]
+        shift_tid = st1["shift-notes"]
+
         pre_req = odea_cli(outsider, "request", str(ext_tid), "--to", "#" + watch["code"], stdin="Pre-link legacy task", as_json=True)
         pre_req_mid = pre_req["message"]["id"]
         time.sleep(2)
 
         link_thread_to_crew(crew1, "archive-log", ext_tid)
+        link_thread_to_crew(crew1, "closed-log", closed_ext_tid)
         link_check = sql(f"SELECT CASE WHEN ct.linked_at IS NOT NULL AND m.created_at < ct.linked_at THEN 'OK' ELSE 'BAD' END FROM crew_threads ct JOIN messages m ON m.id = {pre_req_mid} WHERE ct.crew_id = {crew1} AND ct.thread_id = {ext_tid}")
         assert link_check == "OK", f"linked_at boundary failed: {link_check}"
 
-        v2_draft = harbor_plan("v2")
+        v2_draft = harbor_plan("v2", rules_doc_id=rules_doc_id)
         v2_draft["base_version"] = 1
         v2_draft["apply_now"] = False
         owner("POST", f"/api/v3/ui/structures/{hw_id}/versions", v2_draft)
@@ -721,22 +755,63 @@ def main():
         _, c_v2 = get_crew(hw_id, crew1)
         assert c_v2["version"] == 2 and c_v2.get("waiting_change") is None, c_v2
 
+        pins_before = int(sql(f"SELECT count(*) FROM crew_thread_pins WHERE thread_id = {ext_tid}"))
+        assert pins_before == 1, f"expected 1 plan pin on archive-log in v2, got {pins_before}"
+        v2_wakeups = call("GET", f"/api/v3/threads/{ext_tid}/wakeups?all=true").get("items") or []
+        plan_wk = next((w for w in v2_wakeups if "Hourly archive check" in (w.get("body") or "")), None)
+        assert plan_wk is not None and plan_wk.get("state") == "active", f"plan wakeup missing on archive-log: {v2_wakeups}"
+        plan_wk_num = plan_wk["number"]
+
+        odea_cli(lead, "wake", str(ext_tid), "--in", "3h", "--seat", "watch", "Manual archive reminder")
+        man_wk_num = int(sql(f"SELECT number FROM wakeups WHERE thread_id = {ext_tid} ORDER BY id DESC LIMIT 1"))
+        assert man_wk_num != plan_wk_num, f"manual wakeup collided with plan wakeup: {man_wk_num}"
+
+        owner("POST", f"/api/v3/threads/{closed_ext_tid}/close", {"conclusion": "Owner closes linked thread before v3", "confirm": True})
+        assert sql(f"SELECT state FROM threads WHERE id = {closed_ext_tid}") == "closed"
+
         post_req = odea_cli(lead, "request", str(ext_tid), "--to", f"crew:{crew1}/watch", stdin="Post-link harbor audit", as_json=True)
         post_req_mid = post_req["message"]["id"]
+        shift_req = odea_cli(lead, "request", str(shift_tid), "--to", f"crew:{crew1}/watch", stdin="Closing shift checklist", as_json=True)
+        shift_req_mid = shift_req["message"]["id"]
 
         v3_draft = harbor_plan("v3")
         v3_draft["base_version"] = 2
         v3_draft["apply_now"] = False
         owner("POST", f"/api/v3/ui/structures/{hw_id}/versions", v3_draft)
-        owner("POST", f"/api/v3/ui/structures/{hw_id}/versions/3/validate", {
-            "validated_version": 2, "apply_now": False, "reason": "Upgrade Harbor Watch to v3 (drop archive-log)",
+        call("POST", f"/api/v3/structures/{hw_id}/versions/3/validate", {
+            "reason": "Propose v3 dropping archive-log, closed-log, and shift-notes",
+        }, session=lead["sid"])
+
+        for_you = call("GET", "/api/v3/ui/for-you?context=all")
+        req_card = next((
+            item for item in (for_you.get("structure_requests") or [])
+            if item.get("structure_id") == hw_id and item.get("gesture") == "validate"
+        ), None)
+        assert req_card is not None, f"missing validate structure request card in For You: {for_you.get('structure_requests')}"
+        assert req_card.get("staying_threads") == ["HW Log"], f"expected staying_threads=['HW Log'], got {req_card.get('staying_threads')}"
+
+        since_wait3 = mark()
+        owner("POST", f"/api/v3/ui/structure-requests/{req_card['id']}/accept", {
+            "apply_now": False, "reason": "Accept v3 dropping archive-log, closed-log, and shift-notes",
         })
         _, c_wait3 = get_crew(hw_id, crew1)
         assert c_wait3["version"] == 2 and (c_wait3.get("waiting_change") or {}).get("version") == 3, c_wait3
 
+        want_stays = 'the thread "HW Log" leaves the plan and stays open'
+        want_closes = 'the thread "HW Shift" closes'
+        want_closed_leaves = 'the thread "HW Closed Log" leaves the plan'
+        await_("v3 waiting text delivered to seats", lambda: (
+            want_stays in turns(since_wait3) and want_closes in turns(since_wait3) and want_closed_leaves in turns(since_wait3)
+        ), 45)
+        wait3_log = turns(since_wait3)
+        assert 'the thread "HW Log" closes' not in wait3_log, "linked thread must not be announced as closing"
+        assert 'the thread "HW Closed Log" leaves the plan and stays open' not in wait3_log, "already-closed linked thread must not be announced as staying open"
+        assert 'the thread "HW Closed Log" closes' not in wait3_log, "already-closed linked thread must not be announced as closing"
+
         rc_post, out_post = odea_cli(watch, "crew", "ready", str(crew1), ok=False)
-        assert rc_post != 0 and "confirmation_required" in out_post, f"expected open requests on dropped linked thread to block ready, got rc={rc_post} {out_post}"
-        assert f"#{post_req_mid}" in out_post and f"#{pre_req_mid}" in out_post, f"ready should cite both open requests #{pre_req_mid} and #{post_req_mid} on dropped archive-log: {out_post}"
+        assert rc_post != 0 and "confirmation_required" in out_post, f"expected open request on closing crew thread to block ready, got rc={rc_post} {out_post}"
+        assert f"#{shift_req_mid}" in out_post, f"ready should cite closing crew thread request #{shift_req_mid}: {out_post}"
+        assert f"#{post_req_mid}" not in out_post and f"#{pre_req_mid}" not in out_post, f"ready must not cite staying-open linked thread requests (#{pre_req_mid}, #{post_req_mid}): {out_post}"
 
         odea_cli(lead, "crew", "ready", str(crew1))
         odea_cli(watch, "crew", "ready", str(crew1), "--confirm")
@@ -744,7 +819,59 @@ def main():
         _, c_v3 = get_crew(hw_id, crew1)
         assert c_v3["version"] == 3 and c_v3.get("waiting_change") is None, c_v3
         assert int(sql(f"SELECT count(*) FROM crew_threads WHERE thread_id = {ext_tid} AND left_plan_at IS NOT NULL")) == 1
+        assert int(sql(f"SELECT count(*) FROM crew_threads WHERE thread_id = {closed_ext_tid} AND left_plan_at IS NOT NULL")) == 1
+        assert int(sql(f"SELECT count(*) FROM crew_threads WHERE thread_id = {shift_tid} AND left_plan_at IS NOT NULL")) == 1
         assert int(sql(f"SELECT count(*) FROM thread_participants WHERE thread_id = {ext_tid} AND session_id = {outsider['sid']}")) == 1
+
+        assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "open", "linked thread dropped from plan must stay open"
+        assert sql(f"SELECT state FROM threads WHERE id = {closed_ext_tid}") == "closed", "already-closed linked thread must stay closed"
+        assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed", "crew-created thread dropped from plan must close"
+
+        pins_after = int(sql(f"SELECT count(*) FROM crew_thread_pins WHERE thread_id = {ext_tid}"))
+        assert pins_after == 0, f"expected plan pins removed after detach, got {pins_after}"
+        plan_wk_after = thread_wakeup_by_number(ext_tid, plan_wk_num)
+        man_wk_after = thread_wakeup_by_number(ext_tid, man_wk_num)
+        assert plan_wk_after.get("state") == "stopped", f"expected plan wakeup stopped after detach: {plan_wk_after}"
+        assert man_wk_after.get("state") == "active", f"expected manual wakeup to survive detach: {man_wk_after}"
+
+        owner("POST", f"/api/v3/threads/{shift_tid}/reopen", {"reason": "Reopen dropped crew thread for ordinary use"})
+        assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "open"
+
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        call("POST", f"/api/v3/threads/{ext_tid}/mandate", {
+            "human_spoke_at": now_iso, "line": "Watch manages detached linked thread",
+        }, session=watch["sid"])
+        call("POST", f"/api/v3/threads/{shift_tid}/mandate", {
+            "human_spoke_at": now_iso, "line": "Watch manages reopened dropped crew thread",
+        }, session=watch["sid"])
+
+        ren_ext_blk = call("PATCH", f"/api/v3/threads/{ext_tid}", {"subject": "Detached Linked Block"}, session=watch["sid"])
+        assert ren_ext_blk.get("subject") == "Detached Linked Block", ren_ext_blk
+        odea_cli(watch, "close", str(ext_tid), "Close detached linked in block", "--confirm")
+        assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
+
+        ren_shift_blk = call("PATCH", f"/api/v3/threads/{shift_tid}", {"subject": "Detached Crew Block"}, session=watch["sid"])
+        assert ren_shift_blk.get("subject") == "Detached Crew Block", ren_shift_blk
+        odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in block", "--confirm")
+        assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
+
+        owner("POST", f"/api/v3/threads/{ext_tid}/reopen", {"reason": "Reopen linked thread for observe check"})
+        owner("POST", f"/api/v3/threads/{shift_tid}/reopen", {"reason": "Reopen crew thread for observe check"})
+        owner("POST", f"/api/v3/ui/crews/{crew1}/mode", {"mode": "observe", "reason": "Verify 0 false gap on detached threads"})
+
+        obs_before = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid})"))
+        ren_ext_obs = call("PATCH", f"/api/v3/threads/{ext_tid}", {"subject": "Detached Linked Observe"}, session=watch["sid"])
+        assert ren_ext_obs.get("subject") == "Detached Linked Observe", ren_ext_obs
+        odea_cli(watch, "close", str(ext_tid), "Close detached linked in observe", "--confirm")
+        assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
+
+        ren_shift_obs = call("PATCH", f"/api/v3/threads/{shift_tid}", {"subject": "Detached Crew Observe"}, session=watch["sid"])
+        assert ren_shift_obs.get("subject") == "Detached Crew Observe", ren_shift_obs
+        odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in observe", "--confirm")
+        assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
+
+        obs_after = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid})"))
+        assert obs_after == obs_before, f"false observation recorded on detached threads: before={obs_before} after={obs_after}"
 
         owner("POST", f"/api/v3/ui/crews/{crew1}/remove", {"reason": "Test waiting_remove cancel", "apply_now": False})
         _, c_wrem = get_crew(hw_id, crew1)
@@ -753,9 +880,7 @@ def main():
         _, c_after_cw = get_crew(hw_id, crew1)
         assert c_after_cw.get("waiting_change") is None, c_after_cw
 
-        final_state = sql(f"SELECT state FROM threads WHERE id = {ext_tid}")
-        assert final_state == "open", f"all other case 5 checks passed; only the linked thread is {final_state} after v3 drops archive-log"
-        return f"linked_at preserved outsider+pre-link #{pre_req_mid}; v1->v2 ready unaffected & ApplyWaiting OK; v2->v3 ready blocked on dropped archive-log (#{pre_req_mid},#{post_req_mid}) then auto-applied detaching ext thread open; CancelWaiting 409 on evolution & OK on remove"
+        return "v1->v2->v3: change card staying_threads=['HW Log']; wait text open/closed/crew exact; ready cites only closing crew req; detached linked stays open (plan wakeup stopped, manual wakeup active, plan pin removed); close+rename OK in block & observe (0 false gap) for linked & reopened crew threads; CancelWaiting OK"
 
     check("v1->v2 ApplyWaiting, v2->v3 auto-apply via ready, CancelWaiting, and linked_at pre/post request boundary", case5_evolution_and_linked_at)
 
