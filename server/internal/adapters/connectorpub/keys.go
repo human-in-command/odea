@@ -10,11 +10,14 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 )
+
+const maxPrivateKeyBytes = 64 << 10
 
 type KeyInfo struct {
 	PublicKeyBase64 string
@@ -54,7 +57,9 @@ func CreateKey(keyPath string) (KeyInfo, error) {
 		return KeyInfo{}, fmt.Errorf("create key directory: %w", err)
 	}
 	if runtime.GOOS != "windows" {
-		_ = os.Chmod(parent, 0o700)
+		if err := os.Chmod(parent, 0o700); err != nil && !errors.Is(err, os.ErrPermission) {
+			return KeyInfo{}, fmt.Errorf("chmod key directory: %w", err)
+		}
 	}
 
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -106,12 +111,25 @@ func LoadPrivateKey(keyPath string) (ed25519.PrivateKey, ed25519.PublicKey, erro
 	if trimmed == "" {
 		return nil, nil, errors.New("key path is required")
 	}
-	info, err := os.Stat(trimmed)
+	lstatInfo, err := os.Lstat(trimmed)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil, fmt.Errorf("private key not found: %s", trimmed)
 		}
 		return nil, nil, fmt.Errorf("stat private key: %w", err)
+	}
+	if lstatInfo.Mode()&os.ModeSymlink != 0 {
+		return nil, nil, fmt.Errorf("private key must not be a symlink: %s", trimmed)
+	}
+	file, err := os.Open(trimmed)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open private key: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+
+	info, err := file.Stat()
+	if err != nil {
+		return nil, nil, fmt.Errorf("stat open private key: %w", err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, nil, fmt.Errorf("private key is not a regular file: %s", trimmed)
@@ -121,9 +139,12 @@ func LoadPrivateKey(keyPath string) (ed25519.PrivateKey, ed25519.PublicKey, erro
 			return nil, nil, fmt.Errorf("%s is readable by others (mode %o): chmod 600", trimmed, perm)
 		}
 	}
-	raw, err := os.ReadFile(trimmed)
+	raw, err := io.ReadAll(io.LimitReader(file, maxPrivateKeyBytes+1))
 	if err != nil {
 		return nil, nil, fmt.Errorf("read private key: %w", err)
+	}
+	if len(raw) > maxPrivateKeyBytes {
+		return nil, nil, fmt.Errorf("private key exceeds maximum size: %s", trimmed)
 	}
 	block, _ := pem.Decode(raw)
 	if block == nil {

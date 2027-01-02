@@ -145,10 +145,15 @@ func (s *Store) commitFiles(dataRel, metaRel, dataTmp, metaTmp string) error {
 	}
 	dataPath := filepath.Join(s.root, dataRel)
 	metaPath := filepath.Join(s.root, metaRel)
+	_, statErr := os.Lstat(metaPath)
+	isNew := errors.Is(statErr, os.ErrNotExist)
 	if err := os.Rename(dataTmp, dataPath); err != nil {
 		return fmt.Errorf("localstore: commit object file: %w", err)
 	}
 	if err := os.Rename(metaTmp, metaPath); err != nil {
+		if isNew {
+			_ = os.Remove(dataPath)
+		}
 		return fmt.Errorf("localstore: commit metadata file: %w", err)
 	}
 	return nil
@@ -173,7 +178,7 @@ func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, ports.Objec
 	if err := rejectSymlinks(s.root, dataRel); err != nil {
 		return nil, ports.ObjectMeta{}, err
 	}
-	meta, err := readMetaFile(filepath.Join(s.root, metaRel))
+	meta, err := readMetaFile(filepath.Join(s.root, metaRel), key)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, ports.ObjectMeta{}, fmt.Errorf("localstore get %q: %w", key, domain.ErrNotFound)
@@ -209,7 +214,7 @@ func (s *Store) Head(ctx context.Context, key string) (ports.ObjectMeta, error) 
 	if err := rejectSymlinks(s.root, dataRel); err != nil {
 		return ports.ObjectMeta{}, err
 	}
-	meta, err := readMetaFile(filepath.Join(s.root, metaRel))
+	meta, err := readMetaFile(filepath.Join(s.root, metaRel), key)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ports.ObjectMeta{}, fmt.Errorf("localstore head %q: %w", key, domain.ErrNotFound)
@@ -280,7 +285,7 @@ func (s *Store) PresignGet(ctx context.Context, key string, _ time.Duration) (st
 	if err := rejectSymlinks(s.root, dataRel); err != nil {
 		return "", err
 	}
-	meta, err := readMetaFile(filepath.Join(s.root, metaRel))
+	meta, err := readMetaFile(filepath.Join(s.root, metaRel), key)
 	if err == nil && meta.Encrypted {
 		return "", fmt.Errorf("localstore presign_get %q: %w", key, ports.ErrPresignEncrypted)
 	}

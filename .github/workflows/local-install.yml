@@ -70,7 +70,7 @@ jobs:
       - name: Run odea-server config, publisher, and shutdown tests
         shell: bash
         working-directory: server
-        run: go test -count=1 ./cmd/odea-server/...
+        run: go test $RACE_FLAG -count=1 ./cmd/odea-server/...
 
       - name: Cross-verify odea-server publish-connector with connector/internal/update
         shell: bash

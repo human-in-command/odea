@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -14,10 +15,11 @@ import (
 )
 
 const (
-	windowsStopEventPrefix = `Local\odea-server-stop-`
-	sddlRevision1          = 1
-	windowsInfiniteTimeout = 0xFFFFFFFF
-	waitObject0            = 0
+	windowsStopEventPrefix    = `Local\odea-server-stop-`
+	sddlRevision1             = 1
+	windowsInfiniteTimeout    = 0xFFFFFFFF
+	waitObject0               = 0
+	windowsErrorAlreadyExists = syscall.Errno(183)
 )
 
 var (
@@ -145,6 +147,10 @@ func createOwnerOnlyEvent(eventName string) (syscall.Handle, error) {
 	)
 	if handle == 0 {
 		return 0, fmt.Errorf("create event %q: %w", eventName, callErr)
+	}
+	if errors.Is(callErr, windowsErrorAlreadyExists) {
+		_ = syscall.CloseHandle(syscall.Handle(handle))
+		return 0, fmt.Errorf("stop event %q already exists: %w", eventName, callErr)
 	}
 	return syscall.Handle(handle), nil
 }

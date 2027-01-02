@@ -242,3 +242,46 @@ func TestValidationHelpers(t *testing.T) {
 		t.Fatal("legacy target filename mismatch")
 	}
 }
+
+func TestValidateManifestRefusesEmptyMachinesAndShortSignature(t *testing.T) {
+	t.Parallel()
+	validSig := base64.StdEncoding.EncodeToString(make([]byte, ed25519.SignatureSize))
+	validSHA := hex.EncodeToString(make([]byte, sha256.Size))
+
+	baseManifest := connectorpub.Manifest{
+		Format:      connectorpub.ManifestFormat,
+		Version:     "1.6.0",
+		PublishedAt: "2027-01-02T00:00:00Z",
+		KeyID:       "0123456789abcdef",
+		Targets: map[string]connectorpub.TargetEntry{
+			"linux-amd64": {
+				File:      "odea-linux-amd64",
+				SHA256:    validSHA,
+				Size:      128,
+				Signature: validSig,
+			},
+		},
+	}
+	if err := connectorpub.ValidateManifest(baseManifest); err != nil {
+		t.Fatalf("valid manifest refused: %v", err)
+	}
+
+	emptyMachines := baseManifest
+	emptyMachines.Machines = []string{}
+	if err := connectorpub.ValidateManifest(emptyMachines); err == nil {
+		t.Fatal("ValidateManifest must refuse empty non-nil machines list")
+	}
+
+	shortSig := baseManifest
+	shortSig.Targets = map[string]connectorpub.TargetEntry{
+		"linux-amd64": {
+			File:      "odea-linux-amd64",
+			SHA256:    validSHA,
+			Size:      128,
+			Signature: "AAAA",
+		},
+	}
+	if err := connectorpub.ValidateManifest(shortSig); err == nil {
+		t.Fatal("ValidateManifest must refuse signature shorter than 64 bytes")
+	}
+}

@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -167,5 +168,29 @@ func TestWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
 	}
 	if strings.Count(actualSDDL, "(") != 1 {
 		t.Fatalf("expected exactly one ACE for current user, got %q", actualSDDL)
+	}
+}
+
+func TestWindowsCreateOwnerOnlyEventRefusesPreexistingEvent(t *testing.T) {
+	defer goleak.VerifyNone(t)
+
+	eventName := fmt.Sprintf("%s%d-preexisting", windowsStopEventPrefix, os.Getpid())
+	namePtr, err := syscall.UTF16PtrFromString(eventName)
+	if err != nil {
+		t.Fatalf("UTF16PtrFromString: %v", err)
+	}
+	preexisting, _, callErr := procCreateEventW.Call(0, 1, 0, uintptr(unsafe.Pointer(namePtr)))
+	if preexisting == 0 {
+		t.Fatalf("create preexisting event: %v", callErr)
+	}
+	defer func() { _ = syscall.CloseHandle(syscall.Handle(preexisting)) }()
+
+	handle, err := createOwnerOnlyEvent(eventName)
+	if err == nil {
+		_ = syscall.CloseHandle(handle)
+		t.Fatal("createOwnerOnlyEvent must refuse preexisting event")
+	}
+	if !errors.Is(err, windowsErrorAlreadyExists) {
+		t.Fatalf("createOwnerOnlyEvent error = %v, want %v", err, windowsErrorAlreadyExists)
 	}
 }

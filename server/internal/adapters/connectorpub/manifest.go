@@ -1,6 +1,7 @@
 package connectorpub
 
 import (
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,9 @@ func ValidateManifest(manifest Manifest) error {
 			return fmt.Errorf("manifest public key: %w", err)
 		}
 	}
+	if manifest.Machines != nil && len(manifest.Machines) == 0 {
+		return errors.New("manifest machines must be non-empty when present")
+	}
 	for _, machine := range manifest.Machines {
 		if !IsValidMachineName(machine) {
 			return fmt.Errorf("invalid machine name %q", machine)
@@ -52,7 +56,8 @@ func ValidateManifest(manifest Manifest) error {
 		if !IsValidSHA256(entry.SHA256) || entry.Size <= 0 || strings.TrimSpace(entry.Signature) == "" {
 			return fmt.Errorf("target %s requires valid sha256, size, and signature", target)
 		}
-		if _, err := base64.StdEncoding.DecodeString(entry.Signature); err != nil {
+		sigBytes, err := base64.StdEncoding.DecodeString(entry.Signature)
+		if err != nil || len(sigBytes) != ed25519.SignatureSize {
 			return fmt.Errorf("target %s has unreadable signature", target)
 		}
 	}

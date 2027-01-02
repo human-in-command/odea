@@ -169,3 +169,34 @@ func TestLocalStoreCleansTempFilesOnWriteError(t *testing.T) {
 		t.Fatalf("leftover temp files after failed Put: %d", len(entries))
 	}
 }
+
+func TestLocalStoreRefusesMetadataKeyMismatch(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	store, err := localstore.New(root)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx := context.Background()
+	key := "threads/3/doc.txt"
+	if _, err := store.Put(ctx, key, "text/plain", 4, bytes.NewReader([]byte("body"))); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	metaPath := filepath.Join(root, "meta", "threads", "3", "doc.txt.json")
+	tampered := []byte(`{"key":"threads/9/other.txt","content_type":"text/plain","size_bytes":4,"sha256":"","encrypted":false}`)
+	if err := os.WriteFile(metaPath, tampered, 0o600); err != nil {
+		t.Fatalf("WriteFile tampered meta: %v", err)
+	}
+	if _, err := store.Head(ctx, key); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("Head with mismatched metadata key = %v, want ErrInvalidInput", err)
+	}
+	if reader, _, err := store.Get(ctx, key); !errors.Is(err, domain.ErrInvalidInput) {
+		if reader != nil {
+			_ = reader.Close()
+		}
+		t.Fatalf("Get with mismatched metadata key = %v, want ErrInvalidInput", err)
+	}
+	if _, err := store.PresignGet(ctx, key, time.Minute); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("PresignGet with mismatched metadata key = %v, want ErrInvalidInput", err)
+	}
+}

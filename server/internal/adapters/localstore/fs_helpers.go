@@ -171,7 +171,7 @@ func writeStreamTemp(tmpDir string, body io.Reader, sink io.Writer) (string, int
 	return tmpPath, written, nil
 }
 
-func readMetaFile(metaPath string) (ports.ObjectMeta, error) {
+func readMetaFile(metaPath string, expectedKey string) (ports.ObjectMeta, error) {
 	info, err := os.Lstat(metaPath)
 	if err != nil {
 		return ports.ObjectMeta{}, err
@@ -189,6 +189,9 @@ func readMetaFile(metaPath string) (ports.ObjectMeta, error) {
 	var stored storedObjectMeta
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		return ports.ObjectMeta{}, fmt.Errorf("localstore: parse metadata: %w", err)
+	}
+	if stored.Key != expectedKey {
+		return ports.ObjectMeta{}, fmt.Errorf("localstore: metadata key mismatch: %w", domain.ErrInvalidInput)
 	}
 	return stored.toPorts(), nil
 }
