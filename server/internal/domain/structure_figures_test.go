@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -48,5 +49,8 @@ func TestTheFiguresCompareAPeriodWithTheOneBefore(t *testing.T) {
 	}
 	if CheckFigureDays(FigureDaysMonth) != nil || CheckFigureDays(14) == nil {
 		t.Error("only 7 and 30 days are offered")
+	}
+	if got := UnblockedGestures(); !slices.Equal(got, []string{"reply", "alert_above"}) {
+		t.Errorf("unblocked gestures = %v", got)
 	}
 }

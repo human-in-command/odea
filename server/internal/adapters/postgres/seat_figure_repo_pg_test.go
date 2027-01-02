@@ -33,6 +33,7 @@ func TestTheFiguresOfAStructureComeFromDatedGesturesPG(t *testing.T) {
 		VALUES ($1, $2, 1, $3, 'no', 'forbidden', 'seat', 'desk', $4)`
 	pgExec(t, ctx, bench.pool, observed, crew, structure, "close_thread", bench.now.Add(time.Minute))
 	pgExec(t, ctx, bench.pool, observed, crew, structure, "launch_session", bench.now.Add(time.Minute))
+	pgExec(t, ctx, bench.pool, observed, crew, structure, "reply", bench.now.Add(time.Minute))
 	pgExec(t, ctx, bench.pool, observed, crew, structure, "close_thread", bench.now.Add(-time.Minute))
 	dropped := bench.id(`INSERT INTO structure_changes (structure_id, version_number, gesture) VALUES ($1, 1, 'switch_mode') RETURNING id`, structure)
 	pgExec(t, ctx, bench.pool, `INSERT INTO structure_change_crews (change_id, crew_id, mode, state, settled_at)
@@ -58,9 +59,9 @@ func TestTheFiguresOfAStructureComeFromDatedGesturesPG(t *testing.T) {
 		return domain.CountStructureFigures(supportPlan(""), events, domain.FigureDaysWeek, now).Seats[0]
 	}
 	desk := count(bench.user)
-	want := domain.PeriodFigures{Requests: 3, Answers: 2, Launches: 1, Refusals: 1}
+	want := domain.PeriodFigures{Requests: 3, Answers: 2, Launches: 1, Refusals: 2}
 	if desk.Current != want || desk.Agents != 2 || desk.Waiting != 1 {
-		t.Errorf("the desk: %+v, want %+v, one agent and one waiting request", desk, want)
+		t.Errorf("the desk: %+v, want %+v, two agents and one waiting request", desk, want)
 	}
 	if other := count(bench.stranger); other.Agents != 0 || other.Current != (domain.PeriodFigures{}) {
 		t.Errorf("another account reads %+v", other)
