@@ -862,21 +862,22 @@ def main():
         odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in block", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
 
-        owner("POST", f"/api/v3/threads/{ext_tid}/reopen", {"reason": "Reopen linked thread for outsider check"})
-        odea_cli(outsider, "mandate", str(ext_tid), "Outsider manages detached linked thread", "--human", now_iso)
-        ren_out_blk = odea_cli(outsider, "rename", str(ext_tid), "Detached Linked Outsider Block", as_json=True)
-        assert ren_out_blk.get("subject") == "Detached Linked Outsider Block", ren_out_blk
-        odea_cli(outsider, "close", str(ext_tid), "Outsider closes detached linked in block", "--confirm")
-        assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
-
         owner("POST", f"/api/v3/threads/{ext_tid}/reopen", {"reason": "Reopen linked thread for observe check"})
         owner("POST", f"/api/v3/threads/{shift_tid}/reopen", {"reason": "Reopen crew thread for observe check"})
         owner("POST", f"/api/v3/ui/crews/{crew1}/mode", {"mode": "observe", "reason": "Verify 0 false gap on detached threads"})
 
         obs_before = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid})"))
+        odea_cli(watch, "close", str(ext_tid), "Close detached linked in observe", "--confirm")
+        assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
+
+        owner("POST", f"/api/v3/threads/{ext_tid}/reopen", {"reason": "Reopen linked thread for seat leave and outsider check"})
+        odea_cli(lead, "leave", str(ext_tid), "Lead leaves detached linked thread", "--confirm")
+        odea_cli(watch, "leave", str(ext_tid), "Watch leaves detached linked thread", "--confirm")
+
+        odea_cli(outsider, "mandate", str(ext_tid), "Outsider manages detached linked thread", "--human", now_iso)
         ren_ext_obs = odea_cli(outsider, "rename", str(ext_tid), "Detached Linked Observe", as_json=True)
         assert ren_ext_obs.get("subject") == "Detached Linked Observe", ren_ext_obs
-        odea_cli(watch, "close", str(ext_tid), "Close detached linked in observe", "--confirm")
+        odea_cli(outsider, "close", str(ext_tid), "Outsider closes detached linked in observe", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
 
         owner("POST", f"/api/v3/admin/threads/{shift_tid}/rename", {"subject": "Detached Crew Observe"})
@@ -887,6 +888,14 @@ def main():
         obs_after = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid})"))
         assert obs_after == obs_before, f"false observation recorded on detached threads: before={obs_before} after={obs_after}"
 
+        owner("POST", f"/api/v3/ui/crews/{crew1}/mode", {"mode": "block", "reason": "Verify outsider direct rename/close in block once seats left"})
+        owner("POST", f"/api/v3/threads/{ext_tid}/reopen", {"reason": "Reopen linked thread for outsider block check"})
+        ren_out_blk = odea_cli(outsider, "rename", str(ext_tid), "Detached Linked Outsider Block", as_json=True)
+        assert ren_out_blk.get("subject") == "Detached Linked Outsider Block", ren_out_blk
+        odea_cli(outsider, "close", str(ext_tid), "Outsider closes detached linked in block", "--confirm")
+        assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
+
+        owner("POST", f"/api/v3/ui/crews/{crew1}/mode", {"mode": "observe", "reason": "Verify seated observe rename has zero forbidden observation"})
         owner("POST", f"/api/v3/threads/{shift_tid}/reopen", {"reason": "Reopen crew thread for seated observe rename check"})
         ren_shift_obs = odea_cli(watch, "rename", str(shift_tid), "Detached Crew Seated Observe", as_json=True)
         assert ren_shift_obs.get("subject") == "Detached Crew Seated Observe", ren_shift_obs
