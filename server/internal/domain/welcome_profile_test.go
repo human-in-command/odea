@@ -110,6 +110,8 @@ func TestWelcomeSheetWorkerProfile(t *testing.T) {
 		"odea write <id> <<'EOF'",
 		"Your launcher: what is for the human goes through lead@workstation",
 		"Finishing: when you have delivered what your brief asks",
+		"A spawn brief is not a request: do not call `odea status` on it",
+		"Never post an empty acknowledgment",
 	}
 	for _, want := range required {
 		if !strings.Contains(out, want) {

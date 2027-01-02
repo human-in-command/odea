@@ -11,7 +11,16 @@ import (
 	"odea/server/internal/domain"
 )
 
+func (r *OrchestrationRepo) ReadOwnerSeat(ctx context.Context, launch domain.SeatLaunch) (domain.Seat, error) {
+	return readOwnerSeat(ctx, QuerierFromContext(ctx, r.pool), r.crypto, launch)
+}
+
 func checkSeatOfOwnerCrew(ctx context.Context, querier Querier, crypto contentCrypto, launch domain.SeatLaunch) error {
+	_, err := readOwnerSeat(ctx, querier, crypto, launch)
+	return err
+}
+
+func readOwnerSeat(ctx context.Context, querier Querier, crypto contentCrypto, launch domain.SeatLaunch) (domain.Seat, error) {
 	var crewID int64
 	err := querier.QueryRow(ctx, `
 		SELECT c.id FROM crews c JOIN structures st ON st.id = c.structure_id
@@ -21,13 +30,16 @@ func checkSeatOfOwnerCrew(ctx context.Context, querier Querier, crypto contentCr
 		err = domain.ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("read crew %d: %w", launch.CrewID, err)
+		return domain.Seat{}, fmt.Errorf("read crew %d: %w", launch.CrewID, err)
 	}
-	_, planned, err := readCrewSeat(ctx, querier, crypto, launch.OwnerUserID, launch.CrewID, launch.Seat)
-	if err == nil && !planned {
-		err = fmt.Errorf("seat %s of crew %d: %w", launch.Seat, launch.CrewID, domain.ErrSeatNotPlanned)
+	seat, planned, err := readCrewSeat(ctx, querier, crypto, launch.OwnerUserID, launch.CrewID, launch.Seat)
+	if err != nil {
+		return domain.Seat{}, err
 	}
-	return err
+	if !planned {
+		return domain.Seat{}, fmt.Errorf("seat %s of crew %d: %w", launch.Seat, launch.CrewID, domain.ErrSeatNotPlanned)
+	}
+	return seat, nil
 }
 
 func (r *OrchestrationRepo) reserveSeatForOwner(ctx context.Context, querier Querier, launch domain.SeatLaunch, now time.Time) (*domain.LaunchedSeat, error) {

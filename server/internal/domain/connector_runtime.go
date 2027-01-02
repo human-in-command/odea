@@ -175,6 +175,7 @@ type DeliverySessionState struct {
 	HeldAt       *time.Time
 	Suspended    bool
 	CreditPaused bool
+	Terminating  bool
 	// The session answers again at that time, whether or not the sweeper has run.
 	CreditPausedUntil     *time.Time
 	EndedAt               *time.Time
@@ -187,7 +188,7 @@ type DeliverySessionState struct {
 
 // A held session receiving nothing is not a delivery fault (#1039).
 func (s DeliverySessionState) DeliveryHeld() bool {
-	return s.HeldAt != nil || s.Suspended || s.CreditPaused
+	return s.HeldAt != nil || s.Suspended || s.CreditPaused || s.Terminating
 }
 
 func (s DeliverySessionState) ManualHandoffNoNoteCause(now time.Time) UnavailableCause {
