@@ -383,6 +383,7 @@ export const TEXTS: Record<string, string> = {
   'structures.fill_empty_seats': 'Remplir les postes vides',
   'structures.fill_paused': 'Équipe en pause : lève la pause avant de remplir.',
   'structures.fill_launched': 'lancé',
+  'structures.fill_reason_no_project': 'Aucun projet choisi pour cette équipe',
   'structures.fill_reason_no_machine': 'Aucune machine disponible',
   'structures.fill_reason_no_agent': 'Aucun agent permis disponible',
   'structures.fill_reason_level_max': 'Niveau max non lancé automatiquement',

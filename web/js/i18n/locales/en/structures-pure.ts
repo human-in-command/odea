@@ -383,6 +383,7 @@ export const TEXTS: Record<string, string> = {
   'structures.fill_empty_seats': 'Fill empty seats',
   'structures.fill_paused': 'Crew is paused: lift the pause before filling.',
   'structures.fill_launched': 'launched',
+  'structures.fill_reason_no_project': 'No project chosen for this crew',
   'structures.fill_reason_no_machine': 'No machine available',
   'structures.fill_reason_no_agent': 'No allowed agent available',
   'structures.fill_reason_level_max': 'Max level is not launched automatically',
