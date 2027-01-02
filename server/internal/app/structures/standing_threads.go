@@ -28,9 +28,15 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return err
 	}
-	if s.planWakeups != nil && len(change.Left) > 0 {
-		if err := s.planWakeups.StopCrewThreadWakeups(ctx, change.Left, "plan_changed", now); err != nil {
-			return err
+	if s.planWakeups != nil {
+		if crew.RemovedAt != nil {
+			if err := s.planWakeups.StopCrewWakeups(ctx, crew.ID, "crew_removed", now); err != nil {
+				return err
+			}
+		} else if len(change.Left) > 0 {
+			if err := s.planWakeups.StopCrewThreadWakeups(ctx, change.Left, "plan_changed", now); err != nil {
+				return err
+			}
 		}
 	}
 	if crew.RemovedAt == nil && len(change.Left) > 0 {

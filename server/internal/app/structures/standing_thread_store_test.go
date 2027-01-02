@@ -23,11 +23,12 @@ type openedThread struct {
 }
 
 type threadStore struct {
-	opened  []*openedThread
-	settled []int64
-	named   map[int64]map[domain.PlanDocumentKey]int64
-	wakeups []domain.Wakeup
-	links   linkStore
+	opened     []*openedThread
+	settled    []int64
+	named      map[int64]map[domain.PlanDocumentKey]int64
+	wakeups    []domain.Wakeup
+	wakeupCrew map[int64]int64
+	links      linkStore
 }
 
 func (store *threadStore) ListStandingThreads(_ context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
@@ -95,41 +96,56 @@ func (store *threadStore) SaveCrewDocuments(_ context.Context, crewID int64, doc
 
 func (store *threadStore) ListPlanWakeups(_ context.Context, threadID int64) ([]domain.PlanWakeupRecord, error) {
 	var out []domain.PlanWakeupRecord
-	for i := len(store.wakeups) - 1; i >= 0; i-- {
-		w := store.wakeups[i]
-		if w.ThreadID != threadID || (w.State != string(domain.WakeupStateActive) && w.State != string(domain.WakeupStateWithdrawn) && w.State != string(domain.WakeupStateStopped)) {
+	for idx := len(store.wakeups) - 1; idx >= 0; idx-- {
+		wakeup := store.wakeups[idx]
+		if wakeup.ThreadID != threadID || (wakeup.State != string(domain.WakeupStateActive) && wakeup.State != string(domain.WakeupStateWithdrawn) && wakeup.State != string(domain.WakeupStateStopped)) {
 			continue
 		}
 		out = append(out, domain.PlanWakeupRecord{
-			ID: w.ID, Body: w.Body, FirstFireAt: w.FirstFireAt, IntervalSeconds: w.IntervalSeconds,
-			Days: w.Days, Seats: w.TargetSeats, State: domain.WakeupState(w.State),
+			ID: wakeup.ID, Body: wakeup.Body, FirstFireAt: wakeup.FirstFireAt, IntervalSeconds: wakeup.IntervalSeconds,
+			Days: wakeup.Days, Seats: wakeup.TargetSeats, State: domain.WakeupState(wakeup.State),
 		})
 	}
 	return out, nil
 }
 
-func (store *threadStore) CreatePlanWakeups(_ context.Context, _ domain.CrewThreadOrigin, wakeups []domain.Wakeup) error {
-	for _, w := range wakeups {
-		w.ID = int64(len(store.wakeups) + 1)
-		w.State = string(domain.WakeupStateActive)
-		store.wakeups = append(store.wakeups, w)
+func (store *threadStore) CreatePlanWakeups(_ context.Context, origin domain.CrewThreadOrigin, wakeups []domain.Wakeup) error {
+	if store.wakeupCrew == nil {
+		store.wakeupCrew = map[int64]int64{}
+	}
+	for _, wakeup := range wakeups {
+		wakeup.ID = int64(len(store.wakeups) + 1)
+		if wakeup.State == "" {
+			wakeup.State = string(domain.WakeupStateActive)
+		}
+		store.wakeups = append(store.wakeups, wakeup)
+		store.wakeupCrew[wakeup.ID] = origin.CrewID
 	}
 	return nil
 }
 
 func (store *threadStore) StopPlanWakeups(_ context.Context, wakeupIDs []int64, _ string, _ time.Time) error {
-	for i := range store.wakeups {
-		if slices.Contains(wakeupIDs, store.wakeups[i].ID) && store.wakeups[i].State == string(domain.WakeupStateActive) {
-			store.wakeups[i].State = string(domain.WakeupStateStopped)
+	for idx := range store.wakeups {
+		if slices.Contains(wakeupIDs, store.wakeups[idx].ID) && store.wakeups[idx].State == string(domain.WakeupStateActive) {
+			store.wakeups[idx].State = string(domain.WakeupStateStopped)
 		}
 	}
 	return nil
 }
 
 func (store *threadStore) StopCrewThreadWakeups(_ context.Context, threadIDs []int64, _ string, _ time.Time) error {
-	for i := range store.wakeups {
-		if slices.Contains(threadIDs, store.wakeups[i].ThreadID) && store.wakeups[i].State == string(domain.WakeupStateActive) {
-			store.wakeups[i].State = string(domain.WakeupStateStopped)
+	for idx := range store.wakeups {
+		if slices.Contains(threadIDs, store.wakeups[idx].ThreadID) && store.wakeups[idx].State == string(domain.WakeupStateActive) {
+			store.wakeups[idx].State = string(domain.WakeupStateStopped)
+		}
+	}
+	return nil
+}
+
+func (store *threadStore) StopCrewWakeups(_ context.Context, crewID int64, _ string, _ time.Time) error {
+	for idx := range store.wakeups {
+		if store.wakeupCrew[store.wakeups[idx].ID] == crewID && store.wakeups[idx].State == string(domain.WakeupStateActive) {
+			store.wakeups[idx].State = string(domain.WakeupStateStopped)
 		}
 	}
 	return nil

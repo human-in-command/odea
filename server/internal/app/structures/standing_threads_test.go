@@ -152,3 +152,41 @@ func TestClosedStandingThreadCreatesNoPlanWakeups(t *testing.T) {
 		t.Fatalf("closed standing thread created wakeups: %+v", store.wakeups)
 	}
 }
+
+func TestRemovingCrewStopsStandingAndTemplatePlanWakeups(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	draft := supportDraft()
+	draft.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Standing ping"},
+	}
+	structure := created(t, service, alice, draft)
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	templateOrigin := domain.CrewThreadOrigin{ThreadID: 99, CrewID: 1, StructureID: structure, Version: 1, Kind: domain.StructureObjectTemplate, Key: "incident"}
+	if err := store.CreatePlanWakeups(ctx, templateOrigin, []domain.Wakeup{
+		{ThreadID: 99, Body: "Template ping", TargetSeats: []domain.SeatKey{"desk"}},
+	}); err != nil {
+		t.Fatalf("create template wakeup: %v", err)
+	}
+	otherCrewOrigin := domain.CrewThreadOrigin{ThreadID: 100, CrewID: 2, StructureID: structure, Version: 1, Kind: domain.StructureObjectTemplate, Key: "incident"}
+	if err := store.CreatePlanWakeups(ctx, otherCrewOrigin, []domain.Wakeup{
+		{ThreadID: 100, Body: "Other crew ping", TargetSeats: []domain.SeatKey{"desk"}},
+	}); err != nil {
+		t.Fatalf("create other crew wakeup: %v", err)
+	}
+
+	if _, err := service.Remove(ctx, alice, 1, Decision{IsAppliedNow: true}); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if store.wakeups[0].State != string(domain.WakeupStateStopped) {
+		t.Errorf("standing wakeup state = %q, want stopped", store.wakeups[0].State)
+	}
+	if store.wakeups[1].State != string(domain.WakeupStateStopped) {
+		t.Errorf("template wakeup state = %q, want stopped", store.wakeups[1].State)
+	}
+	if store.wakeups[2].State != string(domain.WakeupStateActive) {
+		t.Errorf("other crew wakeup state = %q, want active", store.wakeups[2].State)
+	}
+}

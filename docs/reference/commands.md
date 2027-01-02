@@ -85,7 +85,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea decisions` | `<thread>` | — | the decision register of a thread | — |
 | `odea decide` | `<thread> <text>…` | `--said-by <address>`, `--said-by-human`, `--message <m>` | record a decision in the thread's register: what is decided, shown at the top of the thread to its participants | `decider` |
 | `odea mandate` | `<thread> <line>…` | `--human <HH:MM>` | take the mandate: the human has just spoken to me, I carry their word in the thread — the mandate holder renames the thread, records "said by human" decisions, and is not removed from it | `mandat` |
-| `odea wake` | `<thread> <text>…` | `--in <duration>`, `--to <HH:MM>`, `--at <date>`, `--every <duration>`, `--each <days>`, `--until <date\|duration>`, `--times <n>` | schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included) | `reveil` |
+| `odea wake` | `<thread> <text>…` | `--in <duration>`, `--to <HH:MM>`, `--at <date>`, `--every <duration>`, `--each <days>`, `--until <date\|duration>`, `--times <n>`, `--seat <key>`, `--self` | schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included, unless --seat or --self) | `reveil` |
 | `odea wakes` | `<thread>` | `--all` | the wake-ups of a thread: next due time, end, who set it | `reveils` |
 | `odea remove-wake` | `<thread> <n>` | — | remove a wake-up from the thread (any participant can; a line says so) | `reveil-retirer` |
 

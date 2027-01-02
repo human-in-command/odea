@@ -141,8 +141,8 @@ func CheckPlanWakeupWithdraw(actor Actor, access CrewWakeupAccess) *Refusal {
 	if actor.UserID <= 0 || actor.UserID != access.OwnerUserID || actor.Kind == ActorGateway || actor.GatewayID != 0 || IsGatewayAgentType(actor.AgentType) {
 		return Forbidden(
 			apiv3.CodeAccessDenied,
-			"Only the crew owner or an agent of the owner can withdraw a wake-up created by a structure.",
-			"Ask the crew owner to withdraw this wake-up.",
+			"You cannot withdraw this scheduled wake-up.",
+			"Ask the owner to withdraw it.",
 		)
 	}
 	if actor.Kind != ActorOperator && access.Mode == CrewBlocks {

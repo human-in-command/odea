@@ -136,6 +136,10 @@ func (r *CrewRepo) StopCrewThreadWakeups(ctx context.Context, threadIDs []int64,
 	return r.stopCrewWakeupsWhere(ctx, `w.thread_id = ANY($1::bigint[]) AND w.state = 'active' AND EXISTS (SELECT 1 FROM crew_wakeups cw WHERE cw.wakeup_id = w.id)`, threadIDs, reason, at)
 }
 
+func (r *CrewRepo) StopCrewWakeups(ctx context.Context, crewID int64, reason string, at time.Time) error {
+	return r.stopCrewWakeupsWhere(ctx, `w.state = 'active' AND EXISTS (SELECT 1 FROM crew_wakeups cw WHERE cw.wakeup_id = w.id AND cw.crew_id = ANY($1::bigint[]))`, []int64{crewID}, reason, at)
+}
+
 func (r *CrewRepo) stopCrewWakeupsWhere(ctx context.Context, whereSQL string, ids []int64, reason string, at time.Time) error {
 	querier := QuerierFromContext(ctx, r.pool)
 	rows, err := querier.Query(ctx, `

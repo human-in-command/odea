@@ -56,14 +56,18 @@ func PlanWeekdayCSV(days []PlanWeekday) string {
 	return csv
 }
 
-func ScheduleStandingPlanWakeup(crewID, threadID int64, crewName string, pw PlanWakeup, now time.Time, loc *time.Location) Wakeup {
+func ScheduleStandingPlanWakeup(crewID, threadID int64, crewName string, planWakeup PlanWakeup, now time.Time, loc *time.Location) Wakeup {
 	nowUTC := now.UTC()
 	loc = LocationOrUTC(loc)
-	seats := slices.Clone(pw.Seats)
-	body := FillCrewName(pw.Text, crewName)
-	if pw.Every != 0 {
-		sec := int(time.Duration(pw.Every).Seconds())
-		firstFire := nowUTC.Add(time.Duration(pw.Every))
+	seats := slices.Clone(planWakeup.Seats)
+	var targetCrewID *int64
+	if len(seats) > 0 {
+		targetCrewID = &crewID
+	}
+	body := FillCrewName(planWakeup.Text, crewName)
+	if planWakeup.Every != 0 {
+		sec := int(time.Duration(planWakeup.Every).Seconds())
+		firstFire := nowUTC.Add(time.Duration(planWakeup.Every))
 		nextFire := firstFire
 		return Wakeup{
 			ThreadID:        threadID,
@@ -73,12 +77,12 @@ func ScheduleStandingPlanWakeup(crewID, threadID int64, crewName string, pw Plan
 			NextFireAt:      &nextFire,
 			SetAt:           nowUTC,
 			State:           string(WakeupStateActive),
-			TargetCrewID:    &crewID,
+			TargetCrewID:    targetCrewID,
 			TargetSeats:     seats,
 		}
 	}
-	daysCSV, allowed := planWeekdaysMask(pw.Days)
-	firstFire, _ := wakeupFirstFire("", pw.At, "", allowed, loc, nowUTC, nowUTC.In(loc))
+	daysCSV, allowed := planWeekdaysMask(planWakeup.Days)
+	firstFire, _ := wakeupFirstFire("", planWakeup.At, "", allowed, loc, nowUTC, nowUTC.In(loc))
 	nextFire := firstFire
 	return Wakeup{
 		ThreadID:     threadID,
@@ -88,7 +92,7 @@ func ScheduleStandingPlanWakeup(crewID, threadID int64, crewName string, pw Plan
 		NextFireAt:   &nextFire,
 		SetAt:        nowUTC,
 		State:        string(WakeupStateActive),
-		TargetCrewID: &crewID,
+		TargetCrewID: targetCrewID,
 		TargetSeats:  seats,
 	}
 }

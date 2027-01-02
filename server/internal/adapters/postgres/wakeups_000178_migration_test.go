@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"io/fs"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,15 +66,20 @@ func TestWakeupTargetsMigration000178(t *testing.T) {
 		VALUES ($1, 4, 'Self', now(), now() + interval '1 hour', now() + interval '1 hour', $2, $3, $4)
 	`, thread, seed.claude, sess, lineage)
 
-	refused := func(name, query string, args ...any) {
+	refused := func(name, wantConstraint, query string, args ...any) {
 		t.Helper()
-		if _, err := pool.Exec(ctx, query, args...); err == nil {
+		_, err := pool.Exec(ctx, query, args...)
+		if err == nil {
 			t.Errorf("%s should be refused", name)
+			return
+		}
+		if !strings.Contains(err.Error(), wantConstraint) {
+			t.Errorf("%s failed with %v, want constraint %q", name, err, wantConstraint)
 		}
 	}
-	refused("both seats and lineage", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, set_by_agent, target_crew_id, target_seats, target_lineage_id) VALUES ($1, 5, 'bad', now(), NULL, $2, $3, ARRAY['desk'], $4)`, thread, seed.claude, crew, lineage)
-	refused("empty target_seats", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, set_by_agent, target_crew_id, target_seats) VALUES ($1, 6, 'bad', now(), NULL, $2, $3, ARRAY[]::text[])`, thread, seed.claude, crew)
-	refused("seats without crew", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, set_by_agent, target_seats) VALUES ($1, 7, 'bad', now(), NULL, $2, ARRAY['desk'])`, thread, seed.claude)
-	refused("crew without seats", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, set_by_agent, target_crew_id) VALUES ($1, 8, 'bad', now(), NULL, $2, $3)`, thread, seed.claude, crew)
-	refused("ends_at before first_fire_at", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, set_by_agent) VALUES ($1, 9, 'bad', now(), now() - interval '1 minute', $2)`, thread, seed.claude)
+	refused("both seats and lineage", "wakeups_target_exclusive_check", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, target_crew_id, target_seats, target_lineage_id) VALUES ($1, 5, 'bad', now(), NULL, now() + interval '1 hour', $2, $3, ARRAY['desk'], $4)`, thread, seed.claude, crew, lineage)
+	refused("empty target_seats", "wakeups_target_seats_crew_check", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, target_crew_id, target_seats) VALUES ($1, 6, 'bad', now(), NULL, now() + interval '1 hour', $2, $3, ARRAY[]::text[])`, thread, seed.claude, crew)
+	refused("seats without crew", "wakeups_target_seats_crew_check", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, target_seats) VALUES ($1, 7, 'bad', now(), NULL, now() + interval '1 hour', $2, ARRAY['desk'])`, thread, seed.claude)
+	refused("crew without seats", "wakeups_target_seats_crew_check", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, target_crew_id) VALUES ($1, 8, 'bad', now(), NULL, now() + interval '1 hour', $2, $3)`, thread, seed.claude, crew)
+	refused("ends_at before first_fire_at", "wakeups_ends_at_after_first_fire_check", `INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent) VALUES ($1, 9, 'bad', now(), now() - interval '1 minute', now() + interval '1 hour', $2)`, thread, seed.claude)
 }

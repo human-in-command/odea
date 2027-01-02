@@ -277,12 +277,12 @@ func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
 		{name: "owner in block", mode: domain.CrewBlocks, actor: ownerActor, wantOK: true},
 		{name: "agent in observe", mode: domain.CrewObserves, actor: agentActor, wantOK: true},
 		{name: "agent in block", mode: domain.CrewBlocks, actor: agentActor, wantStatus: 409, wantCode: apiv3.CodeStructureRefuses, wantHint: "Propose a change to the structure"},
-		{name: "foreign in observe", mode: domain.CrewObserves, actor: foreignActor, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
-		{name: "foreign in block", mode: domain.CrewBlocks, actor: foreignActor, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
-		{name: "guest session in observe", mode: domain.CrewObserves, actor: guestSession, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
-		{name: "guest session in block", mode: domain.CrewBlocks, actor: guestSession, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
-		{name: "guest gateway in observe", mode: domain.CrewObserves, actor: guestGateway, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
-		{name: "guest gateway in block", mode: domain.CrewBlocks, actor: guestGateway, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
+		{name: "foreign in observe", mode: domain.CrewObserves, actor: foreignActor, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the owner to withdraw it."},
+		{name: "foreign in block", mode: domain.CrewBlocks, actor: foreignActor, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the owner to withdraw it."},
+		{name: "guest session in observe", mode: domain.CrewObserves, actor: guestSession, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the owner to withdraw it."},
+		{name: "guest session in block", mode: domain.CrewBlocks, actor: guestSession, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the owner to withdraw it."},
+		{name: "guest gateway in observe", mode: domain.CrewObserves, actor: guestGateway, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the owner to withdraw it."},
+		{name: "guest gateway in block", mode: domain.CrewBlocks, actor: guestGateway, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the owner to withdraw it."},
 	} {
 		thread := domain.Thread{
 			ID: 100, Subject: "Daily", State: domain.ThreadStateOpen,
@@ -321,6 +321,12 @@ func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
 		}
 		if tc.wantHint != "" && !strings.Contains(ref.WhatToDo, tc.wantHint) {
 			t.Fatalf("%s: whatToDo=%q, want substring %q", tc.name, ref.WhatToDo, tc.wantHint)
+		}
+		if tc.wantStatus == 403 {
+			lower := strings.ToLower(ref.Why + " " + ref.WhatToDo)
+			if strings.Contains(lower, "crew") || strings.Contains(lower, "structure") {
+				t.Fatalf("%s: leaked structure terms to outsider: why=%q whatToDo=%q", tc.name, ref.Why, ref.WhatToDo)
+			}
 		}
 	}
 }

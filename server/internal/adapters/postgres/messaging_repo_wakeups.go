@@ -40,8 +40,12 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 		return domain.Wakeup{}, err
 	}
 
-	var seatsParam []string
+	var (
+		targetCrewID *int64
+		seatsParam   []string
+	)
 	if len(w.TargetSeats) > 0 {
+		targetCrewID = w.TargetCrewID
 		seatsParam = textKeys(w.TargetSeats)
 	}
 
@@ -56,7 +60,7 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 		RETURNING id
 	`, w.ThreadID, nextNumber, sealed.body, sealed.keyID, w.FirstFireAt, w.IntervalSeconds, daysParam,
 		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt,
-		w.TargetCrewID, seatsParam, w.TargetLineageID,
+		targetCrewID, seatsParam, w.TargetLineageID,
 	).Scan(&id)
 	if err != nil {
 		return domain.Wakeup{}, fmt.Errorf("insert wakeup in thread %d: %w", w.ThreadID, err)

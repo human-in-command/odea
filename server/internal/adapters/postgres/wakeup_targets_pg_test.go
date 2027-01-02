@@ -174,8 +174,9 @@ func TestSeatWakeupSelectsOldestHolderOnSameSeatPG(t *testing.T) {
 		VALUES ('Standing daily', $1, $2, $3, $3, 'personal', $4) RETURNING id
 	`, bench.claude, older, bench.now, bench.user)
 	pgExec(t, ctx, bench.pool, `
-		INSERT INTO crew_threads (crew_id, plan_object, plan_key, thread_id) VALUES ($1, 'thread', 'daily', $2)
-	`, crew, thread)
+		INSERT INTO crew_threads (crew_id, structure_id, version_number, plan_object, plan_key, thread_id)
+		VALUES ($1, $2, 1, 'thread', 'daily', $3)
+	`, crew, structure, thread)
 	for _, s := range []int64{older, newer} {
 		pgExec(t, ctx, bench.pool, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
@@ -246,8 +247,9 @@ func TestUntargetedWakeupRecipientsPG(t *testing.T) {
 		VALUES ('Standing', $1, $2, $3, $3, 'personal', $4) RETURNING id
 	`, bench.claude, older, bench.now, bench.user)
 	pgExec(t, ctx, bench.pool, `
-		INSERT INTO crew_threads (crew_id, plan_object, plan_key, thread_id) VALUES ($1, 'thread', 'daily', $2)
-	`, crew, standing)
+		INSERT INTO crew_threads (crew_id, structure_id, version_number, plan_object, plan_key, thread_id)
+		VALUES ($1, $2, 1, 'thread', 'daily', $3)
+	`, crew, structure, standing)
 	for _, s := range []int64{older, newer, unseated} {
 		pgExec(t, ctx, bench.pool, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
@@ -295,8 +297,9 @@ func TestWakeupDuringLaunchHandoffPG(t *testing.T) {
 		VALUES ('Standing launch', $1, $2, $3, $3, 'personal', $4) RETURNING id
 	`, bench.claude, pred, bench.now, bench.user)
 	pgExec(t, ctx, bench.pool, `
-		INSERT INTO crew_threads (crew_id, plan_object, plan_key, thread_id) VALUES ($1, 'thread', 'daily', $2)
-	`, crew, standing)
+		INSERT INTO crew_threads (crew_id, structure_id, version_number, plan_object, plan_key, thread_id)
+		VALUES ($1, $2, 1, 'thread', 'daily', $3)
+	`, crew, structure, standing)
 	for _, th := range []int64{nonStanding, standing} {
 		for _, s := range []int64{pred, other} {
 			pgExec(t, ctx, bench.pool, `
@@ -332,7 +335,7 @@ func TestWakeupDuringLaunchHandoffPG(t *testing.T) {
 		t.Fatalf("non-standing seat launch recipients = %+v, err=%v, want %+v", seatRec, err, wantPred)
 	}
 
-	pgExec(t, ctx, bench.pool, `UPDATE seat_holds SET ended_at = $2 WHERE crew_id = $1 AND lineage_id = $3`, crew, bench.now, predLineage)
+	pgExec(t, ctx, bench.pool, `UPDATE seat_holds SET ended_at = $2, end_reason = 'freed_by_owner' WHERE crew_id = $1 AND lineage_id = $3`, crew, bench.now, predLineage)
 	pgExec(t, ctx, bench.pool, `INSERT INTO seat_holds (crew_id, seat_key, lineage_id, started_at) VALUES ($1, 'desk', $2, $3)`, crew, otherLineage, bench.now)
 	unseatedRec, err := worker.ResolveWakeupRecipients(ctx, workerports.WakeupRow{ThreadID: standing})
 	if err != nil || !unseatedRec.Targeted || len(unseatedRec.Targets) != 2 || !slices.Contains(unseatedRec.Targets, wantPred[0]) {
@@ -356,14 +359,47 @@ func TestWakeupDuringLaunchHandoffPG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch successor items: %v", err)
 	}
-	if len(succItems) != 1 || succItems[0].Content != "Wake-up #1: Launch ring" {
-		t.Fatalf("successor items = %+v, want Wake-up #1", succItems)
+	if len(succItems) != 1 || succItems[0].Quiet || succItems[0].Content != "Wake-up #1: Launch ring" {
+		t.Fatalf("successor items = %+v, want non-quiet Wake-up #1", succItems)
 	}
 	otherItems, err := orch.FetchUndeliveredItems(ctx, domain.DeliverySessionState{SessionID: other, AgentID: bench.claude}, 0, 0, 20)
 	if err != nil {
 		t.Fatalf("fetch other items: %v", err)
 	}
-	if len(otherItems) != 0 {
-		t.Fatalf("untargeted other items = %+v, want 0", otherItems)
+	if len(otherItems) != 1 || !otherItems[0].Quiet {
+		t.Fatalf("untargeted other items = %+v, want 1 quiet item", otherItems)
+	}
+}
+
+func TestCreatePlanWakeupWithoutSeatsDropsCrewIDPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	sess := bench.declare("aaaaa")
+	structure := bench.create(supportPlan("Greet"), nil)
+	crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{
+		StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves, CreatedAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create crew: %v", err)
+	}
+	thread := bench.id(`
+		INSERT INTO threads (subject, created_by, created_session, created_at, last_activity_at, scope, owner_user_id)
+		VALUES ('Plan thread', $1, $2, $3, $3, 'personal', $4) RETURNING id
+	`, bench.claude, sess, bench.now, bench.user)
+	fireAt := bench.now.Add(time.Hour)
+	msgRepo := postgres.NewMessagingRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+	created, err := msgRepo.CreateWakeup(ctx, domain.Wakeup{
+		ThreadID:     thread,
+		Body:         "Untargeted plan reminder",
+		FirstFireAt:  fireAt,
+		NextFireAt:   &fireAt,
+		SetAt:        bench.now,
+		TargetCrewID: &crew,
+		TargetSeats:  nil,
+	})
+	if err != nil {
+		t.Fatalf("CreateWakeup without seats: %v", err)
+	}
+	if created.TargetCrewID != nil || len(created.TargetSeats) != 0 {
+		t.Fatalf("created = %+v, want nil TargetCrewID and empty TargetSeats", created)
 	}
 }
