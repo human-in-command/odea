@@ -16,7 +16,7 @@ func TestCrewCleanDissolutionAndLateAttachmentPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	service, stopped := bench.service(), &stoppedSessions{}
 	service.SetSessionStopper(stopped)
-	crew, lead := bench.team(), bench.declare("aaaaa")
+	crew, lead := bench.install(ledPlan(true), nil), bench.declare("aaaaa")
 	bench.hold(crew, "lead", lead)
 
 	seatedAction, _ := bench.launchInto(lead, "desk")
@@ -250,7 +250,7 @@ func TestPausedCrewDissolutionResumesOnlyLinkedThreadWakeupsPG(t *testing.T) {
 		t.Fatalf("dissolve paused crew: %v", err)
 	}
 
-	standingWakeups, err := bench.messages().ListWakeups(ctx, standing, false)
+	standingWakeups, err := bench.messages().ListWakeups(ctx, standing, true)
 	if err != nil {
 		t.Fatalf("list standing wakeups: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestPausedCrewDissolutionResumesOnlyLinkedThreadWakeupsPG(t *testing.T) {
 		t.Errorf("created non-plan wakeup = %+v, want stopped/thread_closed", got)
 	}
 
-	linkedWakeups, err := bench.messages().ListWakeups(ctx, linked, false)
+	linkedWakeups, err := bench.messages().ListWakeups(ctx, linked, true)
 	if err != nil || len(linkedWakeups) != 1 {
 		t.Fatalf("list linked wakeups = %+v, %v", linkedWakeups, err)
 	}

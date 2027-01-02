@@ -136,42 +136,38 @@ func (s *Service) tellMovedSeats(ctx context.Context, move domain.CrewMove, hold
 	stopped, freed, seated map[domain.SeatKey][]int64,
 ) error {
 	kept := move.KeptSeats()
-	toldStopped := map[domain.SeatKey]bool{}
-	toldFreed := map[domain.SeatKey]bool{}
 	lines := move.LinesToSeats(holders, human)
 	for _, former := range move.Before.Structure.Plan.Seats {
 		seat := former.Key
-		if slices.Contains(kept, seat) {
-			if line := lines[seat]; line != "" {
-				if err := s.tellSessions(ctx, seated[seat], line); err != nil {
-					return err
-				}
+		if slices.Contains(kept, seat) && lines[seat] != "" {
+			if err := s.tellSessions(ctx, seated[seat], lines[seat]); err != nil {
+				return err
 			}
+		}
+	}
+	if err := s.tellLeavingSeats(ctx, move.Before.Structure.Plan.Seats, kept, stopped, move.LineToStoppedSeat); err != nil {
+		return err
+	}
+	return s.tellLeavingSeats(ctx, move.Before.Structure.Plan.Seats, kept, freed, move.LineToFreedSeat)
+}
+
+func (s *Service) tellLeavingSeats(ctx context.Context, planned []domain.Seat, kept []domain.SeatKey,
+	bySeat map[domain.SeatKey][]int64, lineOf func(domain.SeatKey) string,
+) error {
+	told := map[domain.SeatKey]bool{}
+	for _, former := range planned {
+		seat := former.Key
+		if slices.Contains(kept, seat) || len(bySeat[seat]) == 0 {
 			continue
 		}
-		if len(stopped[seat]) > 0 {
-			toldStopped[seat] = true
-			if err := s.tellSessions(ctx, stopped[seat], move.LineToStoppedSeat(seat)); err != nil {
-				return err
-			}
-		}
-		if len(freed[seat]) > 0 {
-			toldFreed[seat] = true
-			if err := s.tellSessions(ctx, freed[seat], move.LineToFreedSeat(seat)); err != nil {
-				return err
-			}
+		told[seat] = true
+		if err := s.tellSessions(ctx, bySeat[seat], lineOf(seat)); err != nil {
+			return err
 		}
 	}
-	for seat, sessions := range stopped {
-		if !toldStopped[seat] && len(sessions) > 0 {
-			if err := s.tellSessions(ctx, sessions, move.LineToStoppedSeat(seat)); err != nil {
-				return err
-			}
-		}
-	}
-	for seat, sessions := range freed {
-		if !toldFreed[seat] && len(sessions) > 0 {
-			if err := s.tellSessions(ctx, sessions, move.LineToFreedSeat(seat)); err != nil {
+	for seat, sessions := range bySeat {
+		if !told[seat] && len(sessions) > 0 {
+			if err := s.tellSessions(ctx, sessions, lineOf(seat)); err != nil {
 				return err
 			}
 		}
