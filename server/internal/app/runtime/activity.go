@@ -347,26 +347,26 @@ func (s *Service) applyConnectorActivityPresence(
 			detail := truncateActivityDetail(w.it.Detail)
 			background := w.it.Background || domain.LegacyBackgroundActivity(normState, detail)
 			since := w.it.Since
-			p := presences[w.it.SessionID]
-			p.SessionID = w.it.SessionID
-			p.LastSeenAt = now
-			t := now
-			prevState := p.ActivityState
-			p.ActivityState = normState
-			p.ActivityDetail = detail
-			p.ActivityBackground = background
-			p.ActivityAt = &t
+			pres := presences[w.it.SessionID]
+			pres.SessionID = w.it.SessionID
+			pres.LastSeenAt = now
+			activityAt := now
+			prevState := pres.ActivityState
+			pres.ActivityState = normState
+			pres.ActivityDetail = detail
+			pres.ActivityBackground = background
+			pres.ActivityAt = &activityAt
 			if normState == "working" && !background {
-				markSessionPresenceBusy(&p, now)
+				markSessionPresenceBusy(&pres, now)
 			}
 			if since != nil {
-				ts := since.UTC()
-				p.ActivitySince = &ts
-			} else if prevState != normState || p.ActivitySince == nil {
-				p.ActivitySince = &t
+				sinceUTC := since.UTC()
+				pres.ActivitySince = &sinceUTC
+			} else if prevState != normState || pres.ActivitySince == nil {
+				pres.ActivitySince = &activityAt
 			}
-			presences[w.it.SessionID] = p
-			toUpsert = append(toUpsert, p)
+			presences[w.it.SessionID] = pres
+			toUpsert = append(toUpsert, pres)
 		}
 		acks[i] = ConnectorSessionAck{SessionID: w.it.SessionID, Taken: true}
 	}

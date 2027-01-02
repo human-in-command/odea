@@ -28,7 +28,7 @@ type recordingValkeyClient struct {
 
 func newOfflineBuilder(t *testing.T) vk.Builder {
 	t.Helper()
-	c, _ := vk.NewClient(vk.ClientOption{
+	client, _ := vk.NewClient(vk.ClientOption{
 		InitAddress:       []string{"127.0.0.1:0"},
 		ForceSingleClient: true,
 		DisableCache:      true,
@@ -37,12 +37,12 @@ func newOfflineBuilder(t *testing.T) vk.Builder {
 			return nil, errors.New("offline")
 		},
 	})
-	if c == nil {
+	if client == nil {
 		t.Fatal("expected non-nil single client for command builder")
 	}
-	b := c.B()
-	c.Close()
-	return b
+	builder := client.B()
+	client.Close()
+	return builder
 }
 
 func (c *recordingValkeyClient) B() vk.Builder {
@@ -123,13 +123,13 @@ func TestUpsertPresencesBatchPipelinedAndMatchesSingleEncoding(t *testing.T) {
 	}
 
 	ttlMs := strconv.FormatInt(ttlMilliseconds(2*time.Minute), 10)
-	for i, p := range presences {
+	for i, pres := range presences {
 		cmd := client.lastCommands[i]
-		if len(cmd) < 6 || cmd[2] != "1" || cmd[3] != store.presenceKey(p.SessionID) {
+		if len(cmd) < 6 || cmd[2] != "1" || cmd[3] != store.presenceKey(pres.SessionID) {
 			t.Fatalf("cmd[%d] = %v, unexpected header", i, cmd)
 		}
 		gotArgs := cmd[4:]
-		wantArgs := presenceHashArgs(p, ttlMs, now)
+		wantArgs := presenceHashArgs(pres, ttlMs, now)
 		if !reflect.DeepEqual(gotArgs, wantArgs) {
 			t.Fatalf("cmd[%d] args = %v, want %v", i, gotArgs, wantArgs)
 		}
@@ -137,11 +137,11 @@ func TestUpsertPresencesBatchPipelinedAndMatchesSingleEncoding(t *testing.T) {
 		for k := 1; k+1 < len(gotArgs); k += 2 {
 			hash[gotArgs[k]] = gotArgs[k+1]
 		}
-		decoded, err := decodePresenceHash(p.SessionID, hash)
+		decoded, err := decodePresenceHash(pres.SessionID, hash)
 		if err != nil {
-			t.Fatalf("decodePresenceHash(%d): %v", p.SessionID, err)
+			t.Fatalf("decodePresenceHash(%d): %v", pres.SessionID, err)
 		}
-		want := p
+		want := pres
 		if want.LastSeenAt.IsZero() {
 			want.LastSeenAt = now
 		}

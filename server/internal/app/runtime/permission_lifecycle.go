@@ -119,27 +119,27 @@ func collectPermissionWorkIDs(work []*connectorActivityWork) (lockIDs, waitIDs, 
 
 func (s *Service) permissionSnapshotForWork(
 	txCtx context.Context,
-	w *connectorActivityWork,
+	item *connectorActivityWork,
 	sequential bool,
 	openWaitsBySession map[int64][]domain.OpenPermissionWait,
 	openReqsBySession map[int64][]domain.PermissionRequest,
 ) ([]domain.OpenPermissionWait, []domain.PermissionRequest, error) {
 	if !sequential {
-		return openWaitsBySession[w.it.SessionID], openReqsBySession[w.it.SessionID], nil
+		return openWaitsBySession[item.it.SessionID], openReqsBySession[item.it.SessionID], nil
 	}
-	waitsMap, err := s.stores.PermissionWaits.ListOpenPermissionWaitsBatch(txCtx, []int64{w.it.SessionID})
+	waitsMap, err := s.stores.PermissionWaits.ListOpenPermissionWaitsBatch(txCtx, []int64{item.it.SessionID})
 	if err != nil {
 		return nil, nil, err
 	}
 	var reqs []domain.PermissionRequest
-	if (w.normState == "working" || w.normState == "idle") && w.it.Since != nil {
-		reqsMap, reqErr := s.stores.PermissionLifecycle.ListOpenPermissionRequestsBatch(txCtx, []int64{w.it.SessionID})
+	if (item.normState == "working" || item.normState == "idle") && item.it.Since != nil {
+		reqsMap, reqErr := s.stores.PermissionLifecycle.ListOpenPermissionRequestsBatch(txCtx, []int64{item.it.SessionID})
 		if reqErr != nil {
 			return nil, nil, reqErr
 		}
-		reqs = reqsMap[w.it.SessionID]
+		reqs = reqsMap[item.it.SessionID]
 	}
-	return waitsMap[w.it.SessionID], reqs, nil
+	return waitsMap[item.it.SessionID], reqs, nil
 }
 
 func connectorActivityPermissionBlock(w *connectorActivityWork) *domain.PermissionBlock {

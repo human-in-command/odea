@@ -294,39 +294,39 @@ func (s *Service) applyConnectorSessionMetricsWork(
 	if presOK {
 		toUpsert := make([]ports.SessionPresence, 0, len(workIndices))
 		for _, idx := range workIndices {
-			w := work[idx]
-			if w.it.InTurn == nil || w.it.SessionID <= 0 {
+			item := work[idx]
+			if item.it.InTurn == nil || item.it.SessionID <= 0 {
 				continue
 			}
-			p := presences[w.it.SessionID]
-			p.SessionID = w.it.SessionID
-			p.LastSeenAt = now
-			inTurn := *w.it.InTurn
-			p.InTurn = &inTurn
+			pres := presences[item.it.SessionID]
+			pres.SessionID = item.it.SessionID
+			pres.LastSeenAt = now
+			inTurn := *item.it.InTurn
+			pres.InTurn = &inTurn
 			if inTurn {
-				markSessionPresenceBusy(&p, now)
+				markSessionPresenceBusy(&pres, now)
 			}
-			presences[w.it.SessionID] = p
-			toUpsert = append(toUpsert, p)
+			presences[item.it.SessionID] = pres
+			toUpsert = append(toUpsert, pres)
 		}
 		s.upsertMergedPresences(ctx, toUpsert)
 	}
 	for _, idx := range workIndices {
-		w := work[idx]
-		s.launches.MaybeRecordLaunchConfigDrift(ctx, actor, w.it, w.prevModel, w.prevReasoning, now)
+		item := work[idx]
+		s.launches.MaybeRecordLaunchConfigDrift(ctx, actor, item.it, item.prevModel, item.prevReasoning, now)
 	}
 	var autoTriggered []bool
 	if len(autoItems) > 0 {
 		autoTriggered = s.handoffs.MaybeTriggerAutoHandoffs(ctx, actor, autoItems, autoCfg, now)
 	}
 	for k, idx := range workIndices {
-		w := work[idx]
+		item := work[idx]
 		triggered := k < len(autoTriggered) && autoTriggered[k]
 		acks[idx] = ConnectorSessionAck{
-			SessionID:            w.it.SessionID,
+			SessionID:            item.it.SessionID,
 			Taken:                true,
 			AutoHandoffTriggered: triggered,
-			ObservedCompactions:  observed[w.it.SessionID],
+			ObservedCompactions:  observed[item.it.SessionID],
 		}
 	}
 	return presences

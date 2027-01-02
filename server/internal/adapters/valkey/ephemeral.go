@@ -185,13 +185,13 @@ func presenceHashArgs(pres ports.SessionPresence, ttlMs string, now time.Time) [
 }
 
 // UpsertPresence stores volatile session presence in a Valkey hash with a sliding TTL.
-func (s *EphemeralStore) UpsertPresence(ctx context.Context, p ports.SessionPresence, ttl time.Duration) error {
+func (s *EphemeralStore) UpsertPresence(ctx context.Context, pres ports.SessionPresence, ttl time.Duration) error {
 	if ttl <= 0 {
 		return fmt.Errorf("valkey ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
 	}
-	args := presenceHashArgs(p, strconv.FormatInt(ttlMilliseconds(ttl), 10), s.clock.Now().UTC())
-	if err := replaceHashScript.Exec(ctx, s.client, []string{s.presenceKey(p.SessionID)}, args).Error(); err != nil {
-		return fmt.Errorf("valkey ephemeral: upsert presence %d: %w", p.SessionID, err)
+	args := presenceHashArgs(pres, strconv.FormatInt(ttlMilliseconds(ttl), 10), s.clock.Now().UTC())
+	if err := replaceHashScript.Exec(ctx, s.client, []string{s.presenceKey(pres.SessionID)}, args).Error(); err != nil {
+		return fmt.Errorf("valkey ephemeral: upsert presence %d: %w", pres.SessionID, err)
 	}
 	return nil
 }
@@ -206,10 +206,10 @@ func (s *EphemeralStore) UpsertPresencesBatch(ctx context.Context, presences []p
 	now := s.clock.Now().UTC()
 	ttlMs := strconv.FormatInt(ttlMilliseconds(ttl), 10)
 	multi := make([]vk.LuaExec, len(presences))
-	for i, p := range presences {
+	for i, pres := range presences {
 		multi[i] = vk.LuaExec{
-			Keys: []string{s.presenceKey(p.SessionID)},
-			Args: presenceHashArgs(p, ttlMs, now),
+			Keys: []string{s.presenceKey(pres.SessionID)},
+			Args: presenceHashArgs(pres, ttlMs, now),
 		}
 	}
 	resps := replaceHashScript.ExecMulti(ctx, s.client, multi...)
@@ -223,18 +223,18 @@ func (s *EphemeralStore) UpsertPresencesBatch(ctx context.Context, presences []p
 
 // GetPresence retrieves the live presence hash for sessionID, or (nil, nil) if absent.
 func (s *EphemeralStore) GetPresence(ctx context.Context, sessionID int64) (*ports.SessionPresence, error) {
-	m, err := s.client.Do(ctx, s.client.B().Hgetall().Key(s.presenceKey(sessionID)).Build()).AsStrMap()
+	fields, err := s.client.Do(ctx, s.client.B().Hgetall().Key(s.presenceKey(sessionID)).Build()).AsStrMap()
 	if err != nil {
 		return nil, fmt.Errorf("valkey ephemeral: get presence %d: %w", sessionID, err)
 	}
-	if len(m) == 0 {
+	if len(fields) == 0 {
 		return nil, nil
 	}
-	p, err := decodePresenceHash(sessionID, m)
+	pres, err := decodePresenceHash(sessionID, fields)
 	if err != nil {
 		return nil, fmt.Errorf("valkey ephemeral: decode presence %d: %w", sessionID, err)
 	}
-	return &p, nil
+	return &pres, nil
 }
 
 // GetPresences fetches multiple session presence hashes in a single pipelined round-trip.

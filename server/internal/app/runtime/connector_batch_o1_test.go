@@ -80,11 +80,11 @@ func (r *o1CountingRepo) UpsertActivityMinute(context.Context, domain.ActivityMi
 func (r *o1CountingRepo) ListSessionMeasures(_ context.Context, ids []int64) ([]domain.SessionMeasure, error) {
 	r.listMeasuresCalls++
 	out := make([]domain.SessionMeasure, 0, len(ids))
-	at := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+	measuredAt := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
 	for _, id := range ids {
 		used, max := 1000, 10000
 		out = append(out, domain.SessionMeasure{
-			SessionID: id, AgentType: "opencode", ContextUsed: &used, ContextMax: &max, MeasuredAt: &at,
+			SessionID: id, AgentType: "opencode", ContextUsed: &used, ContextMax: &max, MeasuredAt: &measuredAt,
 		})
 	}
 	return out, nil
@@ -149,12 +149,12 @@ func (e *o1CountingEphemeral) GetPresences(_ context.Context, sessionIDs []int64
 	return out, nil
 }
 
-func (e *o1CountingEphemeral) UpsertPresence(_ context.Context, p ports.SessionPresence, _ time.Duration) error {
+func (e *o1CountingEphemeral) UpsertPresence(_ context.Context, pres ports.SessionPresence, _ time.Duration) error {
 	e.upsertSingle++
 	if e.presences == nil {
 		e.presences = make(map[int64]ports.SessionPresence)
 	}
-	e.presences[p.SessionID] = p
+	e.presences[pres.SessionID] = pres
 	return nil
 }
 
@@ -164,8 +164,8 @@ func (e *o1CountingEphemeral) UpsertPresencesBatch(_ context.Context, presences 
 	if e.presences == nil {
 		e.presences = make(map[int64]ports.SessionPresence)
 	}
-	for _, p := range presences {
-		e.presences[p.SessionID] = p
+	for _, pres := range presences {
+		e.presences[pres.SessionID] = pres
 	}
 	return nil
 }
@@ -198,14 +198,14 @@ type o1MetricsCounts struct {
 	autoConfig, autoBatch                                  int
 }
 
-func runMetricsBatch(t *testing.T, n int) (o1MetricsCounts, []ports.Event) {
+func runMetricsBatch(t *testing.T, count int) (o1MetricsCounts, []ports.Event) {
 	t.Helper()
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 5, MachineName: "box"}
-	guards := make(map[int64]runtimeports.ConnectorSessionGuard, n)
-	items := make([]ConnectorSessionMetricInput, n)
+	guards := make(map[int64]runtimeports.ConnectorSessionGuard, count)
+	items := make([]ConnectorSessionMetricInput, count)
 	inTurnFalse := false
-	for i := 0; i < n; i++ {
+	for i := 0; i < count; i++ {
 		sid := int64(100 + i)
 		used, max := 10000+i*100, 200000
 		guards[sid] = runtimeports.ConnectorSessionGuard{
@@ -218,19 +218,19 @@ func runMetricsBatch(t *testing.T, n int) (o1MetricsCounts, []ports.Event) {
 	}
 	repo := &o1CountingRepo{guards: guards}
 	eph := &o1CountingEphemeral{presences: map[int64]ports.SessionPresence{}}
-	hf := &o1CountingHandoffs{}
+	handoffs := &o1CountingHandoffs{}
 	bus := &recordingEventBus{}
 	svc := NewService(stubTxManager{}, Stores{
 		ConnectorBatch: repo, ConnectorTelemetry: repo, Compactions: repo,
-	}, nil, nil, bus, &stubClock{now: now}, hf, quietNeighbours{})
+	}, nil, nil, bus, &stubClock{now: now}, handoffs, quietNeighbours{})
 	svc.SetEphemeralStore(eph)
 
 	acks, err := svc.PutConnectorSessionMetrics(context.Background(), actor, items)
 	if err != nil {
-		t.Fatalf("PutConnectorSessionMetrics(N=%d): %v", n, err)
+		t.Fatalf("PutConnectorSessionMetrics(N=%d): %v", count, err)
 	}
-	if len(acks) != n {
-		t.Fatalf("acks = %d, want %d", len(acks), n)
+	if len(acks) != count {
+		t.Fatalf("acks = %d, want %d", len(acks), count)
 	}
 	for i, ack := range acks {
 		if !ack.Taken {
@@ -246,29 +246,29 @@ func runMetricsBatch(t *testing.T, n int) (o1MetricsCounts, []ports.Event) {
 		getPresSingle: eph.getSingleCalls,
 		upPresBatch:   eph.upsertBatch,
 		upPresSingle:  eph.upsertSingle,
-		autoConfig:    hf.configCalls,
-		autoBatch:     hf.autoBatchCalls,
+		autoConfig:    handoffs.configCalls,
+		autoBatch:     handoffs.autoBatchCalls,
 	}, bus.events
 }
 
 func TestPutConnectorSessionMetricsO1StoreCalls(t *testing.T) {
 	t.Parallel()
-	c1, ev1 := runMetricsBatch(t, 1)
-	c15, ev15 := runMetricsBatch(t, 15)
+	counts1, events1 := runMetricsBatch(t, 1)
+	counts15, events15 := runMetricsBatch(t, 15)
 
-	if c1 != c15 {
-		t.Fatalf("store call counts grew with N:\n N=1:  %+v\n N=15: %+v", c1, c15)
+	if counts1 != counts15 {
+		t.Fatalf("store call counts grew with N:\n N=1:  %+v\n N=15: %+v", counts1, counts15)
 	}
 	want := o1MetricsCounts{
 		guards: 1, metricsBatch: 1, metricsSingle: 0, listMeasures: 1,
 		getPresBatch: 1, getPresSingle: 0, upPresBatch: 1, upPresSingle: 0,
 		autoConfig: 1, autoBatch: 1,
 	}
-	if c15 != want {
-		t.Fatalf("N=15 counts = %+v, want %+v", c15, want)
+	if counts15 != want {
+		t.Fatalf("N=15 counts = %+v, want %+v", counts15, want)
 	}
-	if len(ev1) != 1 || len(ev15) != 1 {
-		t.Fatalf("expected 1 live event each, got %d and %d", len(ev1), len(ev15))
+	if len(events1) != 1 || len(events15) != 1 {
+		t.Fatalf("expected 1 live event each, got %d and %d", len(events1), len(events15))
 	}
 	var payload struct {
 		Sessions []struct {
@@ -278,15 +278,15 @@ func TestPutConnectorSessionMetricsO1StoreCalls(t *testing.T) {
 			} `json:"metrics"`
 		} `json:"sessions"`
 	}
-	if err := json.Unmarshal(ev15[0].Payload, &payload); err != nil {
+	if err := json.Unmarshal(events15[0].Payload, &payload); err != nil {
 		t.Fatalf("unmarshal live metrics payload: %v", err)
 	}
 	if len(payload.Sessions) != 15 {
 		t.Fatalf("live sessions = %d, want 15", len(payload.Sessions))
 	}
-	for _, s := range payload.Sessions {
-		if s.Metrics.InTurn == nil || *s.Metrics.InTurn {
-			t.Fatalf("session %d live metrics.in_turn = %v, want false", s.SessionID, s.Metrics.InTurn)
+	for _, sess := range payload.Sessions {
+		if sess.Metrics.InTurn == nil || *sess.Metrics.InTurn {
+			t.Fatalf("session %d live metrics.in_turn = %v, want false", sess.SessionID, sess.Metrics.InTurn)
 		}
 	}
 }
@@ -301,24 +301,24 @@ type o1ActivityCounts struct {
 	upPresBatch, upPresSingle    int
 }
 
-func runActivityBatch(t *testing.T, n int, withGuardBaseline bool) o1ActivityCounts {
+func runActivityBatch(t *testing.T, count int, withGuardBaseline bool) o1ActivityCounts {
 	t.Helper()
 	now := time.Date(2026, 12, 22, 10, 0, 30, 0, time.UTC)
 	prevAt := now.Add(-30 * time.Second)
 	since := now.Add(-5 * time.Second)
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 5, MachineName: "box"}
-	guards := make(map[int64]runtimeports.ConnectorSessionGuard, n)
-	presences := make(map[int64]ports.SessionPresence, n)
-	items := make([]ConnectorActivityInput, n)
-	for i := 0; i < n; i++ {
+	guards := make(map[int64]runtimeports.ConnectorSessionGuard, count)
+	presences := make(map[int64]ports.SessionPresence, count)
+	items := make([]ConnectorActivityInput, count)
+	for i := 0; i < count; i++ {
 		sid := int64(200 + i)
-		g := runtimeports.ConnectorSessionGuard{
+		guard := runtimeports.ConnectorSessionGuard{
 			SessionID: sid, MachineID: 5, Model: "claude-opus-4", Reasoning: "high",
 		}
 		if withGuardBaseline {
-			g.TokenBaseline = &domain.SessionTokenBaseline{Input: 100, Output: 50}
+			guard.TokenBaseline = &domain.SessionTokenBaseline{Input: 100, Output: 50}
 		}
-		guards[sid] = g
+		guards[sid] = guard
 		presences[sid] = ports.SessionPresence{
 			SessionID: sid, ActivityState: "working", ActivityAt: &prevAt,
 		}
@@ -342,10 +342,10 @@ func runActivityBatch(t *testing.T, n int, withGuardBaseline bool) o1ActivityCou
 
 	acks, err := svc.PutConnectorActivity(context.Background(), actor, items)
 	if err != nil {
-		t.Fatalf("PutConnectorActivity(N=%d): %v", n, err)
+		t.Fatalf("PutConnectorActivity(N=%d): %v", count, err)
 	}
-	if len(acks) != n {
-		t.Fatalf("acks = %d, want %d", len(acks), n)
+	if len(acks) != count {
+		t.Fatalf("acks = %d, want %d", len(acks), count)
 	}
 	return o1ActivityCounts{
 		guards:        repo.guardCalls,
@@ -369,10 +369,10 @@ func TestPutConnectorActivityO1StoreCalls(t *testing.T) {
 	t.Parallel()
 
 	t.Run("steady_state_with_guard_baselines", func(t *testing.T) {
-		c1 := runActivityBatch(t, 1, true)
-		c15 := runActivityBatch(t, 15, true)
-		if c1 != c15 {
-			t.Fatalf("store call counts grew with N:\n N=1:  %+v\n N=15: %+v", c1, c15)
+		counts1 := runActivityBatch(t, 1, true)
+		counts15 := runActivityBatch(t, 15, true)
+		if counts1 != counts15 {
+			t.Fatalf("store call counts grew with N:\n N=1:  %+v\n N=15: %+v", counts1, counts15)
 		}
 		want := o1ActivityCounts{
 			guards: 1, convBase: 0, singleBase: 0,
@@ -380,19 +380,19 @@ func TestPutConnectorActivityO1StoreCalls(t *testing.T) {
 			waitsBatch: 1, reqsBatch: 1, listMeasures: 1,
 			getPresBatch: 1, getPresSingle: 0, upPresBatch: 1, upPresSingle: 0,
 		}
-		if c15 != want {
-			t.Fatalf("N=15 counts = %+v, want %+v", c15, want)
+		if counts15 != want {
+			t.Fatalf("N=15 counts = %+v, want %+v", counts15, want)
 		}
 	})
 
 	t.Run("first_push_without_tokens_at_uses_one_fallback_batch", func(t *testing.T) {
-		c1 := runActivityBatch(t, 1, false)
-		c15 := runActivityBatch(t, 15, false)
-		if c1 != c15 {
-			t.Fatalf("store call counts grew with N:\n N=1:  %+v\n N=15: %+v", c1, c15)
+		counts1 := runActivityBatch(t, 1, false)
+		counts15 := runActivityBatch(t, 15, false)
+		if counts1 != counts15 {
+			t.Fatalf("store call counts grew with N:\n N=1:  %+v\n N=15: %+v", counts1, counts15)
 		}
-		if c15.convBase != 1 || c15.singleBase != 0 {
-			t.Fatalf("expected 1 batch fallback and 0 single baseline calls, got conv=%d single=%d", c15.convBase, c15.singleBase)
+		if counts15.convBase != 1 || counts15.singleBase != 0 {
+			t.Fatalf("expected 1 batch fallback and 0 single baseline calls, got conv=%d single=%d", counts15.convBase, counts15.singleBase)
 		}
 	})
 }
