@@ -20,7 +20,6 @@ test('hasEmptySeat reads server empty_seats only, regardless of holders or plan 
   assert.equal(hasEmptySeat({ empty_seats: 0 }), false);
   assert.equal(hasEmptySeat({ empty_seats: 1 }), true);
   assert.equal(hasEmptySeat({ empty_seats: 3 }), true);
-  // Crew version differs from structure version: server empty_seats decides alone.
   assert.equal(hasEmptySeat({ id: 4, version: 1, holders: {}, empty_seats: 0 }), false);
   assert.equal(hasEmptySeat({ id: 4, version: 1, holders: { lead: 1 }, empty_seats: 1 }), true);
 });

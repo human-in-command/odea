@@ -558,7 +558,6 @@ test('crew card shows Fill only when empty_seats > 0, disables when paused, and 
     assert.equal(fillButton(6).disabled, true);
     assert.ok(view.querySelector('.st-panel').textContent.includes(tp('structures.fill_paused')));
 
-    // Also usable on phone.
     globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
     await freshSheet();
     named('crews').click();
@@ -566,7 +565,6 @@ test('crew card shows Fill only when empty_seats > 0, disables when paused, and 
     assert.ok(fillButton(4));
     assert.equal(fillButton(4).disabled, false);
 
-    // Clicking Fill reloads and renders the per-seat report, which survives another reload even after the button hides.
     fillButton(4).click();
     await tick();
     await tick();
@@ -581,7 +579,6 @@ test('crew card shows Fill only when empty_seats > 0, disables when paused, and 
     await loadStructures();
     assert.match(reportText(), /Billing/);
 
-    // A second click resets the previous report and replaces it with the new one.
     crews = crews.map((item) => (item.id === 4 ? { ...item, empty_seats: 1 } : item));
     await loadStructures();
     source.fillCrew = async (crew) => {
@@ -602,7 +599,6 @@ test('crew card shows Fill only when empty_seats > 0, disables when paused, and 
     assert.match(reportText(), /Quality/);
     assert.match(reportText(), /box/);
 
-    // Switching structure clears the stored fill report.
     structureId = server.view.id + 100;
     await loadStructures();
     named('crews').click();
@@ -649,7 +645,6 @@ test('seat_empty attention card offers Fill for unpaused crews, shows per-seat r
     assert.ok(inPanel('fill-crew'));
     assert.ok(inPanel('settle'));
 
-    // 409 error shows inside the Attention card.
     source.fillCrew = async () => {
       throw { status: 409, body: { error: 'structure_refuses', why: 'Crew paused meanwhile.', what_to_do: 'Lift pause.' } };
     };
@@ -657,7 +652,6 @@ test('seat_empty attention card offers Fill for unpaused crews, shows per-seat r
     await tick();
     assert.equal(view.querySelector('.st-panel .st-card .st-fill-error').textContent, 'Crew paused meanwhile.');
 
-    // Successful partial fill keeps the Attention card and shows the per-seat report inside it.
     source.fillCrew = async (crew) => ({
       ...server.view,
       attention,
@@ -679,7 +673,6 @@ test('seat_empty attention card offers Fill for unpaused crews, shows per-seat r
     assert.ok(cardText.includes(tp('structures.fill_reason_level_max')));
     assert.ok(inPanel('settle'));
 
-    // Full fill clears seat_empty from attention yet keeps the report visible in the panel.
     source.fillCrew = async (crew) => {
       attention = [];
       return {
@@ -694,7 +687,6 @@ test('seat_empty attention card offers Fill for unpaused crews, shows per-seat r
     await tick();
     assert.match(view.querySelector('.st-panel .st-fill-report').textContent, /Quality.*box/);
 
-    // When crew is paused, Fill is not offered on seat_empty.
     attention = [{ kind: 'seat_empty', next_step: 'place_session', since: '2027-01-01T00:00:00Z', crew_id: 4, crew_name: 'Shop', seat: 'billing' }];
     crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: {}, empty_seats: 2, paused: true }];
     await freshSheet();
