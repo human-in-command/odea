@@ -3,6 +3,7 @@
 package machine
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,5 +34,19 @@ func TestSystemdServiceTextProtectsAgainstOOMD(t *testing.T) {
 	}
 	if _, err := (systemdService{}).Text(filepath.Join(home, "with space", "odea")); err == nil {
 		t.Error("expected error for binary path containing a space")
+	}
+}
+
+func TestSystemdInstallWithoutSystemctlWritesNothing(t *testing.T) {
+	home := t.TempDir()
+	testhome.Set(t, home)
+	t.Setenv("ODEA_NO_SYSTEMCTL", "")
+	t.Setenv("PATH", t.TempDir())
+	_, err := (systemdService{}).Install(filepath.Join(home, ".local", "bin", "odea"), filepath.Join(home, ".odea", "backups"), false)
+	if !errors.Is(err, ErrNoServiceManager) {
+		t.Fatalf("Install without systemctl: got %v, want ErrNoServiceManager", err)
+	}
+	if Exists((systemdService{}).Path()) {
+		t.Error("no unit must be written when no service manager can load it")
 	}
 }

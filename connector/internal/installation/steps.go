@@ -413,6 +413,11 @@ func (in *installation) setUpService(av *Progress, restart bool) error {
 		return err
 	}
 	l, err := LocalService(in.o.Computer).Install(in.c.Binary, in.c.Backups, restart)
+	if errors.Is(err, machine.ErrNoServiceManager) {
+		return errors.New("machine enrolled (token, settings and program in place), but its service could not be installed: " +
+			"no systemd user manager here. Run `odea connector` to serve this machine; " +
+			"in a container, keep ~/.odea on a volume so the enrollment survives a restart")
+	}
 	if err != nil {
 		return err
 	}
