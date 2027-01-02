@@ -35,7 +35,9 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
 	c.SetSpineAccess(l.Access())
-	c.SetSpineToolVersionMajor(strings.TrimSpace(l.ToolVersionMajor))
+	if major := strings.TrimSpace(l.ToolVersionMajor); isNumericMajor(major) {
+		c.SetSpineToolVersionMajor(major)
+	}
 	c.SetSpineBinary(strings.TrimSpace(l.Binary))
 	c.SetSpineAwaitsFirst(true)
 	if l.BriefMsg > 0 {
@@ -155,7 +157,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if major == "" {
 		major = a.majorOfBinary(bin)
 	}
-	sup = append(sup, a.sideBySideDBSup(major, a.confEnv())...)
+	sup = append(sup, a.sideBySideDBSup(major, id.IsolatedDB, a.confEnv())...)
 	env, err := a.accessEnv(folder, a.confEnv(), id.SpineRole(), id.SpineAccess(), lease, sup...)
 	if err != nil {
 		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false

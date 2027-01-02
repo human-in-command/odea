@@ -445,29 +445,47 @@ type wakeFailureDetails struct {
 	Repository string `json:"repository"`
 }
 
+func isNumericMajor(value string) bool {
+	if value == "" {
+		return false
+	}
+	for idx := 0; idx < len(value); idx++ {
+		if value[idx] < '0' || value[idx] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func (c *Connector) resolveLaunchMajorBinary(name, targetMajor, fallbackBin string) (string, *ActionResult) {
 	if targetMajor == "" {
 		return fallbackBin, nil
+	}
+	if !isNumericMajor(targetMajor) {
+		return "", result("rejected", fmt.Sprintf("invalid %s major version %q", name, targetMajor))
 	}
 	c.mu.Lock()
 	inst := c.installations[name]
 	c.mu.Unlock()
 	if inst == nil {
-		return fallbackBin, nil
+		return "", result("rejected", fmt.Sprintf("%s major version %s is not confirmed installed on this machine", name, targetMajor))
 	}
 	if len(inst.Majors) > 0 {
-		for _, m := range inst.Majors {
-			major := m.Major
+		for _, item := range inst.Majors {
+			major := item.Major
 			if major == "" {
-				major = m.Compatibility.Major
+				major = item.Compatibility.Major
 			}
-			if major == targetMajor && m.Binary != "" {
-				return m.Binary, nil
+			if major == targetMajor && item.Binary != "" {
+				return item.Binary, nil
 			}
 		}
 		return "", result("rejected", fmt.Sprintf("%s major version %s is not installed on this machine", name, targetMajor))
 	}
-	if inst.Compatibility.Major != "" && inst.Compatibility.Major != targetMajor {
+	if inst.Compatibility.Major == "" {
+		return "", result("rejected", fmt.Sprintf("%s major version %s cannot be verified on this machine", name, targetMajor))
+	}
+	if inst.Compatibility.Major != targetMajor {
 		return "", result("rejected", fmt.Sprintf("%s major version %s is not installed on this machine (found major %s)", name, targetMajor, inst.Compatibility.Major))
 	}
 	return fallbackBin, nil

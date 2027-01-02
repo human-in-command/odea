@@ -82,4 +82,25 @@ func TestDetectAndDeclareInstalledMajors(t *testing.T) {
 			t.Fatalf("missing major 3 should reject, got %+v", errRes)
 		}
 	})
+
+	t.Run("rejects invalid major strings, unknown installation, and unconfirmed single major", func(t *testing.T) {
+		conn := &Connector{installations: map[string]*contract.Installation{}}
+		for _, bad := range []string{"../2", "2/../../evil", `2\evil`, "v2", " 2"} {
+			if _, errRes := conn.resolveLaunchMajorBinary("opencode", bad, "/fallback"); errRes == nil || errRes.Status != "rejected" {
+				t.Fatalf("bad targetMajor %q must reject, got %+v", bad, errRes)
+			}
+		}
+		if _, errRes := conn.resolveLaunchMajorBinary("opencode", "2", "/fallback"); errRes == nil || errRes.Status != "rejected" {
+			t.Fatalf("nil installation with targetMajor must reject, got %+v", errRes)
+		}
+		conn.installations["opencode"] = &contract.Installation{Tool: "opencode", Binary: "/bin/opencode"}
+		if _, errRes := conn.resolveLaunchMajorBinary("opencode", "2", "/fallback"); errRes == nil || errRes.Status != "rejected" {
+			t.Fatalf("unknown local major must reject, got %+v", errRes)
+		}
+		conn.installations["opencode"].Compatibility.Major = "2"
+		bin, errRes := conn.resolveLaunchMajorBinary("opencode", "2", "/fallback")
+		if errRes != nil || bin != "/fallback" {
+			t.Fatalf("confirmed single major 2 should succeed, got (%q, %+v)", bin, errRes)
+		}
+	})
 }

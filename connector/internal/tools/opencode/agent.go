@@ -29,6 +29,7 @@ type conversation struct {
 	Conversation string   `json:"conversation,omitempty"`
 	Major        string   `json:"major,omitempty"`
 	Variant      string   `json:"variant,omitempty"`
+	IsolatedDB   bool     `json:"isolated_db,omitempty"`
 	Tokens       *tokens  `json:"tokens,omitempty"`
 	Counted      *counted `json:"counted,omitempty"`
 	// Extra startup grace when the endpoint is cold (not warm).

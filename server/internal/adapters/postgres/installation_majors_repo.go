@@ -19,6 +19,7 @@ func resolveExistingSelectedMajor(ctx context.Context, querier Querier, machineI
 		FROM installations
 		WHERE machine_id = $1 AND lower(tool) = lower($2)
 		LIMIT 1
+		FOR UPDATE
 	`, machineID, tool).Scan(&selected)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil

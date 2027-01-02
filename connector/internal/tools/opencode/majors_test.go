@@ -39,7 +39,7 @@ func TestOpenCodeDetectMajorsAndSideBySideDBIsolation(t *testing.T) {
 		if err != nil || len(majors) != 1 || majors[0].Major != "2" {
 			t.Fatalf("single major detect: %v %+v", err, majors)
 		}
-		if sup := agent.sideBySideDBSup("2", nil); len(sup) != 0 {
+		if sup := agent.sideBySideDBSup("2", false, nil); len(sup) != 0 {
 			t.Fatalf("expected no OPENCODE_DB when only one major installed, got %+v", sup)
 		}
 	})
@@ -58,16 +58,51 @@ func TestOpenCodeDetectMajorsAndSideBySideDBIsolation(t *testing.T) {
 		if majors[0].Major != "1" || majors[1].Major != "2" {
 			t.Fatalf("expected sorted majors [1, 2], got %+v", majors)
 		}
-		if sup := agent.sideBySideDBSup("1", nil); len(sup) != 0 {
+		if sup := agent.sideBySideDBSup("1", false, nil); len(sup) != 0 {
 			t.Fatalf("major 1 must not override OPENCODE_DB, got %+v", sup)
 		}
-		sup2 := agent.sideBySideDBSup("2", nil)
+		sup2 := agent.sideBySideDBSup("2", false, nil)
 		wantDB := filepath.Join(dir, "state", "opencode-v2.db")
 		if len(sup2) != 1 || sup2[0][0] != "OPENCODE_DB" || sup2[0][1] != wantDB {
 			t.Fatalf("major 2 OPENCODE_DB = %+v, want %q", sup2, wantDB)
 		}
-		if supOverride := agent.sideBySideDBSup("2", map[string]string{"OPENCODE_DB": "/custom/db"}); len(supOverride) != 0 {
+		if supOverride := agent.sideBySideDBSup("2", false, map[string]string{"OPENCODE_DB": "/custom/db"}); len(supOverride) != 0 {
 			t.Fatalf("explicit OPENCODE_DB must not be overridden, got %+v", supOverride)
+		}
+	})
+
+	t.Run("rejects path traversal and non-numeric majors for OPENCODE_DB", func(t *testing.T) {
+		agent := &Agent{
+			Core:            turnspine.NewCore[*conversation](Tool, nil, &config.ToolConfig{}, func(string) {}),
+			majorCandidates: func() []string { return []string{bin1, bin2} },
+			probeVersion:    func(b string) string { return versions[b] },
+		}
+		agent.FileState = filepath.Join(dir, "state", "opencode.json")
+		for _, bad := range []string{"", "../evil", "2/../../evil", `2\evil`, "v2", "2.0"} {
+			if sup := agent.sideBySideDBSup(bad, true, nil); len(sup) != 0 {
+				t.Fatalf("non-numeric major %q must not build OPENCODE_DB, got %+v", bad, sup)
+			}
+		}
+	})
+
+	t.Run("persisted isolated DB stays pinned on resume after major 1 is uninstalled", func(t *testing.T) {
+		installed := []string{bin1, bin2}
+		agent := &Agent{
+			Core:            turnspine.NewCore[*conversation](Tool, nil, &config.ToolConfig{}, func(string) {}),
+			majorCandidates: func() []string { return installed },
+			probeVersion:    func(b string) string { return versions[b] },
+		}
+		agent.FileState = filepath.Join(dir, "state", "opencode.json")
+		conv := &conversation{Record: turnspine.NewRecord("job-1", "job-1", dir, "odea", "", "m")}
+		wantDB := filepath.Join(dir, "state", "opencode-v2.db")
+		launchSup := agent.pinLaunchMajorAndDBSup(conv, bin2, "2", nil)
+		if len(launchSup) != 1 || launchSup[0][1] != wantDB || !conv.IsolatedDB {
+			t.Fatalf("launch pin failed: sup=%+v isolated=%v", launchSup, conv.IsolatedDB)
+		}
+		installed = []string{bin2}
+		resumeSup := agent.sideBySideDBSup(conv.SpineToolVersionMajor(), conv.IsolatedDB, nil)
+		if len(resumeSup) != 1 || resumeSup[0][0] != "OPENCODE_DB" || resumeSup[0][1] != wantDB {
+			t.Fatalf("resume after major 1 removal lost isolated DB: got %+v, want %q", resumeSup, wantDB)
 		}
 	})
 
