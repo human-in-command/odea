@@ -21,7 +21,8 @@ func TestWakeupTargetsMigration000178(t *testing.T) {
 	}
 	seed := newLineageSeed(t, ctx, pool)
 	sess := seed.session(seed.claude, "", nil)
-	lineage := seed.id(`SELECT lineage_id FROM sessions WHERE id = $1`, sess)
+	lineage := seed.id(`INSERT INTO session_lineages (current_session_id) VALUES ($1) RETURNING id`, sess)
+	pgExec(t, ctx, pool, `UPDATE sessions SET lineage_id = $2 WHERE id = $1`, sess, lineage)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
 	pgExec(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 1, 'Support', 'Help', '{}')`, structure)
 	crew := seed.id(`INSERT INTO crews (structure_id, version_number, name, mode) VALUES ($1, 1, 'Shop', 'observe') RETURNING id`, structure)

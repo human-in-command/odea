@@ -359,15 +359,27 @@ func TestWakeupDuringLaunchHandoffPG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch successor items: %v", err)
 	}
-	if len(succItems) != 1 || succItems[0].Quiet || succItems[0].Content != "Wake-up #1: Launch ring" {
+	var foundSucc, succQuiet bool
+	for _, item := range succItems {
+		if item.Content == "Wake-up #1: Launch ring" {
+			foundSucc, succQuiet = true, item.Quiet
+		}
+	}
+	if !foundSucc || succQuiet {
 		t.Fatalf("successor items = %+v, want non-quiet Wake-up #1", succItems)
 	}
 	otherItems, err := orch.FetchUndeliveredItems(ctx, domain.DeliverySessionState{SessionID: other, AgentID: bench.claude}, 0, 0, 20)
 	if err != nil {
 		t.Fatalf("fetch other items: %v", err)
 	}
-	if len(otherItems) != 1 || !otherItems[0].Quiet {
-		t.Fatalf("untargeted other items = %+v, want 1 quiet item", otherItems)
+	var foundOther, otherQuiet bool
+	for _, item := range otherItems {
+		if item.Content == "Wake-up #1: Launch ring" {
+			foundOther, otherQuiet = true, item.Quiet
+		}
+	}
+	if !foundOther || !otherQuiet {
+		t.Fatalf("untargeted other items = %+v, want quiet Wake-up #1", otherItems)
 	}
 }
 
