@@ -3,15 +3,21 @@ import assert from 'node:assert/strict';
 import { installDom as installFakeDom } from './for-you-fake-dom.mjs';
 import { ptState } from '../../../web/js/for-you/for-you-shared.ts';
 
+let activeTimers = null;
+
 function test(name, fn) {
   return nodeTest(name, async (t) => {
     const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
     const prevFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
     const savedCallbacks = { ...ptState.callbacks };
     globalThis.addEventListener ??= () => {};
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    activeTimers = t.mock.timers;
     try {
       return await fn(t);
     } finally {
+      activeTimers = null;
+      t.mock.timers.reset();
       for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
       Object.assign(ptState.callbacks, savedCallbacks);
       if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
@@ -29,8 +35,9 @@ function installDom() {
 }
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-const settleSignal = () => new Promise((resolve) => setTimeout(resolve, 120));
-const settle = async () => { for (let i = 0; i < 10; i++) await tick(); await new Promise((resolve) => setTimeout(resolve, 20)); };
+const flush = async () => { for (let i = 0; i < 10; i++) await tick(); };
+const settleSignal = async () => { activeTimers.tick(120); await flush(); };
+const settle = async () => { await flush(); activeTimers.tick(20); await flush(); };
 const press = (el) => el.dispatchEvent({ type: 'click', currentTarget: el, preventDefault() {}, stopPropagation() {} });
 const key = (el, k, repeat = false) => el.dispatchEvent({ type: 'keydown', key: k, repeat, isComposing: false,
   preventDefault() {}, stopPropagation() {} });

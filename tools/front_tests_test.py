@@ -87,6 +87,25 @@ class PlanTest(unittest.TestCase):
         ]
         self.assertEqual(ft.schedule_order(jobs), [1, 2, 0, 3])
 
+    def test_worlds_folder_shards_interleaved_when_large_and_stays_single_when_small(self):
+        small = [('tests/front/network', ['tests/front/network/a.test.mjs', 'tests/front/network/b.test.mjs'])]
+        jobs, folder_procs = ft.build_jobs(small, [], False, workers=4)
+        self.assertEqual(folder_procs, 1)
+        self.assertEqual(jobs, [('folder tests/front/network', small[0][1], False)])
+
+        many_files = [f'tests/front/network/f{i:03d}.test.mjs' for i in range(64)]
+        jobs, folder_procs = ft.build_jobs([('tests/front/network', many_files)], [], False, workers=8)
+        self.assertEqual(folder_procs, ft.WORLDS_MAX_SHARDS)
+        self.assertEqual(sorted(f for _label, chunk, _rev in jobs for f in chunk), many_files)
+        self.assertEqual([chunk[0] for _label, chunk, _rev in jobs], many_files[:ft.WORLDS_MAX_SHARDS])
+        self.assertEqual([label for label, _chunk, _rev in jobs],
+                         ['folder tests/front/network (1/4)', 'folder tests/front/network (2/4)',
+                          'folder tests/front/network (3/4)', 'folder tests/front/network (4/4)'])
+
+        jobs_single_cpu, folder_procs_single = ft.build_jobs([('tests/front/network', many_files)], [], False, workers=1)
+        self.assertEqual(folder_procs_single, 1)
+        self.assertEqual(len(jobs_single_cpu), 1)
+
 
 class ParseTest(unittest.TestCase):
     def test_the_end_marker_is_required_and_failures_are_listed(self):
@@ -216,6 +235,24 @@ class RealProcessTest(unittest.TestCase):
         self.assertIn('5 files in 2 folder processes and 0 isolated processes; 5 tests: 5 passed', output)
         positions = [output.index(f'{name} (') for name in ('alpha a2', 'alpha a1', 'beta b3', 'beta b2', 'beta b1')]
         self.assertEqual(positions, sorted(positions), output)
+
+    def test_worlds_shards_run_in_parallel_and_keep_order_including_reverse(self):
+        files = {
+            f'tests/front/network/f{i:02d}.test.mjs':
+                f"import test from 'node:test';\ntest('net f{i:02d}', () => {{}});\n"
+            for i in range(6)
+        }
+        root = self.tree(files)
+        with mock.patch.object(ft, 'WORLDS_MIN_FILES_PER_SHARD', 2), mock.patch('os.cpu_count', return_value=3):
+            for extra, expected in (
+                ((), ['net f00', 'net f03', 'net f01', 'net f04', 'net f02', 'net f05']),
+                (('--reverse',), ['net f05', 'net f02', 'net f04', 'net f01', 'net f03', 'net f00']),
+            ):
+                status, output = self.run_runner(root, *extra)
+                self.assertEqual(status, 0, output)
+                self.assertIn('6 files in 3 folder processes and 0 isolated processes; 6 tests: 6 passed', output)
+                positions = [output.index(f'{name} (') for name in expected]
+                self.assertEqual(positions, sorted(positions), output)
 
     def test_a_file_without_node_test_counts_as_run(self):
         root = self.tree({'tests/front/plans/module-only.test.mjs':
