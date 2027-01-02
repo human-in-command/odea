@@ -48,56 +48,52 @@ func (work CrewWork) SeatReinforcements(awaited []AwaitedRequest, claimed map[in
 		if seat.ReinforceAt == nil || *seat.ReinforceAt < 1 || !seat.HeldBy.AllowsSeveral() {
 			continue
 		}
-		arrived := work.Situation.arrivedIn(seat.Key)
-		total := work.Situation.heldBy(seat.Key)
-		requests := seatOpenRequests(work.CrewID, seat.Key, awaited)
-		decision := SeatReinforcement{
-			Seat:          seat,
-			Step:          ReinforcementStepNothing,
-			PeakRequestID: maxRequestMessageID(requests),
-			OpenCount:     len(requests),
-			Holders:       total,
-			AboveSeats:    work.Situation.Plan.seatsAbove(seat.Key),
-		}
-		if arrived == 0 {
-			decisions = append(decisions, decision)
-			continue
-		}
-		bearable := *seat.ReinforceAt * total
-		if len(requests) <= bearable {
-			decisions = append(decisions, decision)
-			continue
-		}
-		if !work.Situation.HasFreePlace(seat.Key, "") {
-			if work.Mode == CrewBlocks {
-				decision.Step = ReinforcementStepTellAbove
-				decision.Reason = ReinforcementNoPlace
-			}
-			decisions = append(decisions, decision)
-			continue
-		}
-		if _, canAuto := seat.Levels.WithoutMax(); !canAuto {
-			if work.Mode == CrewBlocks {
-				decision.Step = ReinforcementStepTellAbove
-				decision.Reason = ReinforcementNoAgent
-			}
-			decisions = append(decisions, decision)
-			continue
-		}
-		calling, found := pickCallingRequest(requests, bearable, claimed)
-		if !found {
-			decisions = append(decisions, decision)
-			continue
-		}
-		decision.CallingRequest = calling
-		if work.Mode == CrewObserves {
-			decision.Step = ReinforcementStepObserve
-		} else {
-			decision.Step = ReinforcementStepLaunch
-		}
-		decisions = append(decisions, decision)
+		decisions = append(decisions, work.seatReinforcementFor(seat, awaited, claimed))
 	}
 	return decisions
+}
+
+func (work CrewWork) seatReinforcementFor(seat Seat, awaited []AwaitedRequest, claimed map[int64]bool) SeatReinforcement {
+	arrived := work.Situation.arrivedIn(seat.Key)
+	total := work.Situation.heldBy(seat.Key)
+	requests := seatOpenRequests(work.CrewID, seat.Key, awaited)
+	decision := SeatReinforcement{
+		Seat:          seat,
+		Step:          ReinforcementStepNothing,
+		PeakRequestID: maxRequestMessageID(requests),
+		OpenCount:     len(requests),
+		Holders:       total,
+		AboveSeats:    work.Situation.Plan.seatsAbove(seat.Key),
+	}
+	bearable := *seat.ReinforceAt * total
+	if arrived == 0 || len(requests) <= bearable {
+		return decision
+	}
+	if !work.Situation.HasFreePlace(seat.Key, "") {
+		return decision.withBlockAlert(work.Mode, ReinforcementNoPlace)
+	}
+	if _, canAuto := seat.Levels.WithoutMax(); !canAuto {
+		return decision.withBlockAlert(work.Mode, ReinforcementNoAgent)
+	}
+	calling, found := pickCallingRequest(requests, bearable, claimed)
+	if !found {
+		return decision
+	}
+	decision.CallingRequest = calling
+	if work.Mode == CrewObserves {
+		decision.Step = ReinforcementStepObserve
+	} else {
+		decision.Step = ReinforcementStepLaunch
+	}
+	return decision
+}
+
+func (reinforcement SeatReinforcement) withBlockAlert(mode CrewMode, reason ReinforcementReason) SeatReinforcement {
+	if mode == CrewBlocks {
+		reinforcement.Step = ReinforcementStepTellAbove
+		reinforcement.Reason = reason
+	}
+	return reinforcement
 }
 
 func (work CrewWork) AboveLineages(seat SeatKey) []int64 {

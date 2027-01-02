@@ -178,7 +178,10 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 		                  WHERE ct.thread_id = t.id AND ct.plan_object = 'template'
 		                    AND EXISTS (
 		                        SELECT 1 FROM team_members tm
+		                        JOIN teams team ON team.id = tm.team_id
+		                        LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
 		                        WHERE tm.team_id = t.team_id AND tm.user_id = st.owner_user_id
+		                          AND COALESCE(mb.role, 'member') <> 'guest'
 		                    )
 		                    AND EXISTS (
 		                        SELECT 1 FROM request_statuses rs
@@ -250,7 +253,10 @@ func enterForRequests(ctx context.Context, querier Querier, crypto contentCrypto
 			JOIN seat_holds h ON h.crew_id = ct.crew_id AND h.lineage_id = entrant.lineage_id AND h.ended_at IS NULL
 			WHERE EXISTS (
 				SELECT 1 FROM team_members tm
+				JOIN teams team ON team.id = tm.team_id
+				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
 				WHERE tm.team_id = t.team_id AND tm.user_id = st.owner_user_id
+				  AND COALESCE(mb.role, 'member') <> 'guest'
 			)
 			ON CONFLICT (thread_id, agent_id) WHERE revoked_at IS NULL DO NOTHING
 		)
