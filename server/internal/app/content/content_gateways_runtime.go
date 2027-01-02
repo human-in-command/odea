@@ -91,6 +91,9 @@ func (s *Service) activateGatewayInTx(ctx context.Context, exactHash, legacyHash
 	if thread.State != "open" || domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}) != nil {
 		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 	}
+	if thread.CheckGuestCode(rec) != nil {
+		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
+	}
 	activated, err := s.stores.GatewayRuntime.ActivateGateway(ctx, rec.ID, tokenHash, now)
 	if err != nil {
 		var ref *domain.Refusal

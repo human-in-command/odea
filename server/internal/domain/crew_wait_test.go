@@ -118,7 +118,7 @@ func TestASeatIsToldAgainWhenWhatItLosesChanges(t *testing.T) {
 			continue
 		}
 		for _, place := range places {
-			if line := wait.LineToTellAgain(place); !strings.Contains(line, example.want) {
+			if line := wait.LineToTellAgain(place, false); !strings.Contains(line, example.want) {
 				t.Errorf("%s: %q", name, line)
 			}
 		}
@@ -127,12 +127,16 @@ func TestASeatIsToldAgainWhenWhatItLosesChanges(t *testing.T) {
 
 func TestTheSeatAboveIsPromisedOnlyWhenSomeoneHoldsIt(t *testing.T) {
 	wait := CrewWait{Move: CrewMove{Before: chainOfSeats("lead", "desk"), After: chainOfSeats("lead")}, Places: []SeatPlace{{HoldID: 30, Seat: "desk", SessionID: 3}}}
-	if line := wait.LineToAsk("desk"); strings.Contains(line, "takes over") || !strings.Contains(line, "answer them first") {
+	if line := wait.LineToAsk("desk", true); strings.Contains(line, "go to a seat above") || !strings.Contains(line, "answer them first") {
 		t.Errorf("nobody above: %q", line)
 	}
 	wait.Places = append(wait.Places, SeatPlace{HoldID: 31, Seat: "lead", SessionID: 4})
-	if line := wait.LineToAsk("desk"); !strings.Contains(line, "the seat above takes over your open requests") {
-		t.Errorf("someone above: %q", line)
+	onlyApproved := "Those from before a thread was linked only go to a seat approved to read that past: answer them first."
+	for _, hasPastRequests := range []bool{false, true} {
+		line := wait.LineToAsk("desk", hasPastRequests)
+		if !strings.Contains(line, "your open requests go to a seat above.") || strings.Contains(line, onlyApproved) != hasPastRequests {
+			t.Errorf("someone above, requests from before a link %v: %q", hasPastRequests, line)
+		}
 	}
 }
 
@@ -160,15 +164,19 @@ func TestTheWorkOfARemovedSeatGoesToTheFirstHeldSeatAbove(t *testing.T) {
 	}
 	for name, example := range map[string]struct {
 		loads []SeatPlaceLoad
-		want  int64
+		want  []int64
 	}{
-		"the seat above goes too": {[]SeatPlaceLoad{place(1, "top", 0), place(2, "desk", 0), place(3, "lead", 2)}, 3},
-		"the least loaded":        {[]SeatPlaceLoad{place(1, "lead", 2), place(2, "lead", 1), place(3, "lead", 1)}, 2},
-		"an empty seat":           {[]SeatPlaceLoad{place(1, "top", 5)}, 1},
-		"nobody":                  {[]SeatPlaceLoad{place(1, "desk", 0)}, 0},
+		"the seat above goes too": {[]SeatPlaceLoad{place(1, "top", 0), place(2, "desk", 0), place(3, "lead", 2)}, []int64{3, 1}},
+		"the least loaded":        {[]SeatPlaceLoad{place(1, "lead", 2), place(2, "lead", 1), place(3, "lead", 1)}, []int64{2, 3, 1}},
+		"an empty seat":           {[]SeatPlaceLoad{place(1, "top", 5)}, []int64{1}},
+		"nobody":                  {[]SeatPlaceLoad{place(1, "desk", 0)}, nil},
 	} {
-		if receiver, held := move.ReceiverOf("billing", example.loads); receiver.HoldID != example.want || held != (example.want != 0) {
-			t.Errorf("%s: %+v", name, receiver)
+		var holds []int64
+		for _, receiver := range move.ReceiversOf("billing", example.loads) {
+			holds = append(holds, receiver.HoldID)
+		}
+		if !slices.Equal(holds, example.want) {
+			t.Errorf("%s: %v, want %v", name, holds, example.want)
 		}
 	}
 	if stopped := move.SeatsToStop(); !slices.Equal(stopped, []SeatKey{"desk", "billing"}) || move.SeatToCountFor("billing") != "lead" {

@@ -30,7 +30,7 @@ func TestSeatLoadFollowsEveryRelayPG(t *testing.T) {
 		agent   int64
 		session *int64
 	}{{bench.claude, &seated}, {bench.claude, &peer}, {bench.claude, &third}, {human, nil}} {
-		bench.id(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from) VALUES ($1, $2, $3, 'member', $4, $5) RETURNING id`, thread, member.agent, member.session, bench.now, unread)
+		bench.id(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from) VALUES ($1, $2, $3, 'member', $4, $5) RETURNING id`, thread, member.agent, member.session, bench.now, unread+1)
 	}
 	bench.seat(crew, seated)
 	check := func(step string, session int64, want domain.WelcomeSeatLoad) {

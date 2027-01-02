@@ -103,19 +103,12 @@ func (s *Service) stopSeats(ctx context.Context, ownerUserID int64, move domain.
 		}
 	}
 	for _, seat := range leaving {
-		if receiver, held := move.ReceiverOf(seat, loads); held {
-			passed, err := s.passWork(ctx, ownerUserID, move, seat, stopped[seat], receiver.SessionID)
-			if err != nil {
-				return nil, nil, err
-			}
-			if passed > 0 {
-				takenOver[seat] = passed
-			}
-			for index := range loads {
-				if loads[index].HoldID == receiver.HoldID {
-					loads[index].OpenRequests += passed
-				}
-			}
+		passed, err := s.passWork(ctx, ownerUserID, move, seat, stopped[seat], loads)
+		if err != nil {
+			return nil, nil, err
+		}
+		if passed > 0 {
+			takenOver[seat] = passed
 		}
 		if err := s.places.StopSeat(ctx, move.Crew.ID, seat, move.SeatToCountFor(seat), s.clock.Now()); err != nil {
 			return nil, nil, err
@@ -124,18 +117,61 @@ func (s *Service) stopSeats(ctx context.Context, ownerUserID int64, move domain.
 	return stopped, takenOver, nil
 }
 
-func (s *Service) passWork(ctx context.Context, ownerUserID int64, move domain.CrewMove, seat domain.SeatKey, sessions []int64, receiver int64) (int, error) {
+func (s *Service) passWork(ctx context.Context, ownerUserID int64, move domain.CrewMove, seat domain.SeatKey, sessions []int64, loads []domain.SeatPlaceLoad) (int, error) {
+	receivers := move.ReceiversOf(seat, loads)
+	if len(receivers) == 0 {
+		return 0, nil
+	}
 	work, err := s.workOf(ctx, move.Crew.ID, seat, sessions)
 	if err != nil || work.IsEmpty() {
 		return 0, err
 	}
-	passed, err := s.work.PassRequests(ctx, domain.SeatRequestPass{
-		OwnerUserID: ownerUserID, MessageIDs: work.RequestIDs(), FromSessions: sessions, ToSession: receiver,
-	}, s.clock.Now())
+	shares, err := s.shareWork(ctx, work, receivers)
 	if err != nil {
 		return 0, err
 	}
-	return len(passed), s.seats.TellSession(ctx, receiver, work.PassedOnly(passed).LineToReceiver(move.Before.Structure.Plan.NameOfSeat(seat), move.Crew.Name), s.clock.Now())
+	left := len(work.Requests)
+	for index, share := range shares {
+		if len(share.Work.Requests) == 0 {
+			continue
+		}
+		passed, err := s.work.PassRequests(ctx, domain.SeatRequestPass{
+			OwnerUserID: ownerUserID, MessageIDs: share.Work.RequestIDs(), FromSessions: sessions, ToSession: share.Receiver.SessionID,
+		}, s.clock.Now())
+		if err != nil {
+			return 0, err
+		}
+		shares[index].Work = share.Work.PassedOnly(passed)
+		left -= len(passed)
+		for place := range loads {
+			if loads[place].HoldID == share.Receiver.HoldID {
+				loads[place].OpenRequests += len(passed)
+			}
+		}
+	}
+	shares[0].Work.Others = left
+	for _, share := range shares {
+		if share.Work.IsEmpty() {
+			continue
+		}
+		if err := s.seats.TellSession(ctx, share.Receiver.SessionID, share.Work.LineToReceiver(move.Before.Structure.Plan.NameOfSeat(seat), move.Crew.Name), s.clock.Now()); err != nil {
+			return 0, err
+		}
+	}
+	return len(work.Requests) - left, nil
+}
+
+func (s *Service) shareWork(ctx context.Context, work domain.SeatWork, receivers []domain.SeatPlaceLoad) ([]domain.SeatWorkShare, error) {
+	pastRequests := work.RequestsBeforeLink()
+	if len(pastRequests) == 0 {
+		return work.ShareAmong(receivers, nil), nil
+	}
+	sessions := make([]int64, 0, len(receivers))
+	for _, receiver := range receivers {
+		sessions = append(sessions, receiver.SessionID)
+	}
+	readers, err := s.work.ListRequestReaders(ctx, pastRequests, sessions)
+	return work.ShareAmong(receivers, readers), err
 }
 
 func (s *Service) workOf(ctx context.Context, crewID int64, seat domain.SeatKey, sessions []int64) (domain.SeatWork, error) {

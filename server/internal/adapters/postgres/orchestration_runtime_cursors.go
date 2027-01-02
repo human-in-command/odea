@@ -30,7 +30,7 @@ func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q 
 			      WHERE tp.thread_id = m.thread_id
 			        AND tp.agent_id = $2
 			        AND (tp.session_id IS NULL OR tp.session_id = $1)
-			        AND m.id > tp.reads_from
+			        AND m.id >= tp.reads_from
 			  )
 			GROUP BY m.thread_id
 			ON CONFLICT (session_id, thread_id) DO UPDATE
@@ -50,7 +50,7 @@ func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q 
 			    FROM messages
 			    WHERE thread_id = tp.thread_id
 			      AND id <= $3
-			      AND id > tp.reads_from
+			      AND id >= tp.reads_from
 			      AND deleted_at IS NULL
 			      AND xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
 			    ORDER BY id DESC
@@ -95,7 +95,7 @@ func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, age
 		              WHERE m.id = rs.message_id
 		                AND tp.agent_id = $2
 		                AND (tp.session_id IS NULL OR tp.session_id = $1)
-		                AND m.id > tp.reads_from
+		                AND m.id >= tp.reads_from
 		                AND m.xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
 		          )
 		      )
