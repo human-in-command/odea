@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"odea/connector/internal/machine"
 	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 )
@@ -201,7 +202,7 @@ func ServerTurnMain(argv []string) int {
 	}
 	cmd := relayedRun(o.bin, run)
 	stdout, stderr := maskedWriter(os.Stdout, secrets...), maskedWriter(os.Stderr, secrets...)
-	cmd.Stdout, cmd.Stderr, cmd.Env = stdout, stderr, os.Environ()
+	cmd.Stdout, cmd.Stderr, cmd.Env = stdout, stderr, machine.StripServerSecrets(os.Environ())
 	cmd.WaitDelay = turnspine.OutputsWait // a grandchild holding the pipes does not hold the helper
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintln(os.Stderr, "opencode relay: run did not start:", err)
@@ -244,7 +245,7 @@ var listenLine = regexp.MustCompile(`listening on (http://127\.0\.0\.1:[0-9]+)`)
 func startServer(o helperOptions, drv driver.Driver, pw string, secrets []string, stop <-chan struct{}) (*serverProc, string) {
 	cmd := exec.Command(o.bin, drv.ServeArgs()...)
 	logs := maskedWriter(os.Stderr, secrets...) // the server's own log never shows secrets
-	cmd.Stderr, cmd.Env = logs, append(os.Environ(), userEnv+"="+serverUser)
+	cmd.Stderr, cmd.Env = logs, append(machine.StripServerSecrets(os.Environ()), userEnv+"="+serverUser)
 	// Output goes through a pipe the command copies into: Wait returns only once every
 	// line is written (a StdoutPipe reader can lose the last).
 	out, outW := io.Pipe()

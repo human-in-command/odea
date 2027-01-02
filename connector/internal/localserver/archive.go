@@ -16,6 +16,7 @@ import (
 const (
 	MaxExtractedBytes = 512 << 20
 	MaxArchiveEntries = 20000
+	maxLibAliasDepth  = 8
 )
 
 type deferredLibAlias struct {
@@ -155,16 +156,39 @@ func validateDeferredLibAlias(absDest, cleanRel, targetPath, linkName string, al
 	return deferredLibAlias{aliasPath: targetPath, targetPath: resolved}, nil
 }
 
+func resolveLibAlias(alias deferredLibAlias, targets map[string]string) (string, error) {
+	resolved := alias.targetPath
+	for range maxLibAliasDepth {
+		next, isAlias := targets[resolved]
+		if !isAlias {
+			return resolved, nil
+		}
+		resolved = next
+	}
+	return "", fmt.Errorf("archive lib alias %s is cyclic or exceeds %d hops", filepath.Base(alias.aliasPath), maxLibAliasDepth)
+}
+
 func materializeDeferredLibAliases(absDest string, aliases []deferredLibAlias, totalBytes *int64, maxBytes int64) error {
+	targets := make(map[string]string, len(aliases))
 	for _, alias := range aliases {
-		info, err := os.Lstat(alias.targetPath)
+		targets[alias.aliasPath] = alias.targetPath
+	}
+	for _, alias := range aliases {
+		sourcePath, err := resolveLibAlias(alias, targets)
+		if err != nil {
+			return err
+		}
+		if !isStrictlyInside(absDest, sourcePath) {
+			return fmt.Errorf("archive lib alias %s escapes destination", filepath.Base(alias.aliasPath))
+		}
+		info, err := os.Lstat(sourcePath)
 		if err != nil || !info.Mode().IsRegular() {
-			return fmt.Errorf("archive lib alias %s targets missing or non-regular file %s", filepath.Base(alias.aliasPath), filepath.Base(alias.targetPath))
+			return fmt.Errorf("archive lib alias %s targets missing or non-regular file %s", filepath.Base(alias.aliasPath), filepath.Base(sourcePath))
 		}
 		if *totalBytes+info.Size() > maxBytes {
 			return fmt.Errorf("archive exceeds maximum extracted size (%d bytes)", maxBytes)
 		}
-		srcFile, err := os.Open(alias.targetPath)
+		srcFile, err := os.Open(sourcePath)
 		if err != nil {
 			return err
 		}
@@ -277,7 +301,7 @@ func isStrictlyInside(root, target string) bool {
 	if strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return false
 	}
-	return true
+	return strings.HasPrefix(filepath.Clean(target), filepath.Clean(root)+string(os.PathSeparator))
 }
 
 func ensureNoSymlinkParents(absDest, targetPath string) error {

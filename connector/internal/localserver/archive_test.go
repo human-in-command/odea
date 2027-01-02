@@ -142,6 +142,42 @@ func TestArchiveExtractorTarSecurityAndLibAlias(t *testing.T) {
 	}
 }
 
+func TestArchiveExtractorResolvesChainedLibAliasesInAnyOrder(t *testing.T) {
+	tmp := t.TempDir()
+	archivePath := filepath.Join(tmp, "chain.tar.gz")
+	writeTarGzFixture(t, archivePath, []tarFixtureEntry{
+		{name: "lib/libpq.so", typeflag: tar.TypeSymlink, linkname: "libpq.so.5"},
+		{name: "lib/libpq.so.5", typeflag: tar.TypeSymlink, linkname: "libpq.so.5.17"},
+		{name: "lib/libpq.so.5.17", body: "libpq-payload", mode: 0o755},
+	})
+	dest := filepath.Join(tmp, "out")
+	if err := (ArchiveExtractor{}).ExtractPostgres(archivePath, dest); err != nil {
+		t.Fatalf("ExtractPostgres chained aliases: %v", err)
+	}
+	for _, name := range []string{"libpq.so", "libpq.so.5", "libpq.so.5.17"} {
+		libPath := filepath.Join(dest, "lib", name)
+		info, err := os.Lstat(libPath)
+		if err != nil || !info.Mode().IsRegular() {
+			t.Fatalf("expected %s as a regular file, got %v %v", name, info, err)
+		}
+		if body, err := os.ReadFile(libPath); err != nil || string(body) != "libpq-payload" {
+			t.Fatalf("%s content = %q, %v", name, body, err)
+		}
+	}
+}
+
+func TestArchiveExtractorRefusesCyclicLibAliases(t *testing.T) {
+	tmp := t.TempDir()
+	archivePath := filepath.Join(tmp, "cycle.tar.gz")
+	writeTarGzFixture(t, archivePath, []tarFixtureEntry{
+		{name: "lib/a.so", typeflag: tar.TypeSymlink, linkname: "b.so"},
+		{name: "lib/b.so", typeflag: tar.TypeSymlink, linkname: "a.so"},
+	})
+	if err := (ArchiveExtractor{}).ExtractPostgres(archivePath, filepath.Join(tmp, "out")); err == nil {
+		t.Fatal("expected refusal of cyclic lib aliases")
+	}
+}
+
 func TestArchiveExtractorZipSecurityAndLimits(t *testing.T) {
 	tmp := t.TempDir()
 

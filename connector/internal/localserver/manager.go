@@ -15,7 +15,7 @@ import (
 
 const (
 	readyWaitTimeout  = 60 * time.Second
-	stopWaitTimeout   = 20 * time.Second
+	stopWaitTimeout   = 45 * time.Second
 	readyPollInterval = 250 * time.Millisecond
 )
 

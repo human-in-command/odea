@@ -56,7 +56,7 @@ func runShortProbe(name string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-func utsBytesToString(field []int8) string {
+func utsBytesToString[T ~int8 | ~uint8](field []T) string {
 	buf := make([]byte, 0, len(field))
 	for _, elem := range field {
 		if elem == 0 {
