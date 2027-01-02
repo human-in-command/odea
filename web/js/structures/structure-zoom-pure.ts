@@ -2,6 +2,7 @@ export interface Point { x: number; y: number }
 export interface Size { width: number; height: number }
 export type Box = Point & Size;
 export interface Camera { scale: number; x: number; y: number }
+export interface CameraInsets { top?: number; right?: number; bottom?: number; left?: number }
 export type ZoomLevel = 'far' | 'mid' | 'near';
 
 export const ZOOM_MIN = 0.2;
@@ -53,9 +54,27 @@ export function boundsOf(boxes: readonly Box[]): Box {
   return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
 }
 
-export function fitCamera(boxes: readonly Box[], view: Size, margin = 40): Camera {
+export function fitCamera(boxes: readonly Box[], view: Size, margin = 40, insets?: CameraInsets): Camera {
+  const top = insets?.top || 0;
+  const right = insets?.right || 0;
+  const bottom = insets?.bottom || 0;
+  const left = insets?.left || 0;
+  const availW = Math.max(0, view.width - left - right);
+  const availH = Math.max(0, view.height - top - bottom);
   const bounds = boundsOf(boxes);
   const room = (available: number, needed: number): number => (needed > 0 ? Math.max(0, available - 2 * margin) / needed : 1);
-  const scale = clampScale(Math.min(1, room(view.width, bounds.width), room(view.height, bounds.height)));
-  return { scale, x: view.width / 2 - bounds.x * scale, y: view.height / 2 - bounds.y * scale };
+  const scale = clampScale(Math.min(1, room(availW, bounds.width), room(availH, bounds.height)));
+  return { scale, x: left + availW / 2 - bounds.x * scale, y: top + availH / 2 - bounds.y * scale };
+}
+
+export function clearPanel(camera: Camera, boxes: readonly Box[], view: Size, margin = 40, insets?: CameraInsets): Camera {
+  if (!boxes.length) return camera;
+  const rightLimit = view.width - (insets?.right || 0) - 16;
+  const leftLimit = (insets?.left || 0) + 16;
+  const bounds = boundsOf(boxes);
+  const width = bounds.width * camera.scale;
+  const rightEdge = (bounds.x + bounds.width / 2) * camera.scale + camera.x;
+  if (rightEdge <= rightLimit) return camera;
+  if (width <= rightLimit - leftLimit) return { ...camera, x: camera.x - (rightEdge - rightLimit) };
+  return fitCamera(boxes, view, margin, insets);
 }

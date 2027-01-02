@@ -1076,3 +1076,79 @@ test('Sheet marks mayEnter lines with st-may-enter and shows thread goal at near
     await freshSheet();
   }
 });
+
+test('Crews panel supports replace structure, documents override, and top bar shows paused chip', async () => {
+  const { load, list, versions, replaceCrew, setCrewDocuments } = source;
+  const sent = [];
+  let crews = [{ id: 4, name: 'Support', version: 1, mode: 'block', paused: true, pausing_seats: [], holders: {}, documents: { guide: { id: 77, title: 'Guide' } } }];
+  source.load = async () => ({
+    ...server.view,
+    documents: { guide: { id: 12, title: 'Guide' } },
+    crews,
+  });
+  source.list = async () => [
+    { id: 1, name: 'Support', state: 'validated', version: 1, crews: 1 },
+    { id: 9, name: 'Support v2', state: 'validated', version: 3, crews: 0 },
+  ];
+  source.versions = async (id) => (id === 9 ? [{ number: 3, state: 'validated', created_at: '2026-01-01T00:00:00Z' }, { number: 4, state: 'draft', created_at: '2026-01-02T00:00:00Z' }] : [{ number: 1, state: 'validated', created_at: '2026-01-01T00:00:00Z' }]);
+  source.replaceCrew = async (crew, body) => {
+    sent.push(['replace', crew, body]);
+    return { ...server.view, crews };
+  };
+  source.setCrewDocuments = async (crew, documents) => {
+    sent.push(['docs', crew, documents]);
+    return { ...server.view, crews };
+  };
+  try {
+    await freshSheet();
+    const pausedChip = view.querySelector('.st-title [data-act="paused-chip"]');
+    assert.ok(pausedChip && !pausedChip.hidden);
+    pausedChip.click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel').hidden, false);
+
+    inPanel('replace-open').click();
+    await tick();
+    const structSelect = view.querySelector('[data-field="replace:structure"]');
+    structSelect.value = '9';
+    structSelect.dispatchEvent({ type: 'change' });
+    await tick();
+    assert.equal(view.querySelector('[data-field="replace:version"]').value, '3');
+    view.querySelector('[data-field="replace:reason"]').value = 'Upgrade';
+    inPanel('replace-graceful').click();
+    await tick();
+    assert.deepEqual(sent.find((item) => item[0] === 'replace'), ['replace', 4, { structure_id: 9, version: 3, apply_now: false, reason: 'Upgrade' }]);
+
+    inPanel('crew-docs-open').click();
+    const docInput = view.querySelector('[data-field="crew-doc:guide"]');
+    assert.equal(docInput.value, '77');
+    docInput.value = '88';
+    inPanel('crew-docs-save').click();
+    await tick();
+    assert.deepEqual(sent.find((item) => item[0] === 'docs'), ['docs', 4, { guide: 88 }]);
+
+    inPanel('crew-docs-open').click();
+    inPanel('crew-docs-default').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['docs', 4, {}]);
+  } finally {
+    Object.assign(source, { load, list, versions, replaceCrew, setCrewDocuments });
+    await freshSheet();
+  }
+});
+
+test('About panel allows pasting a valid plan JSON as dirty draft without saving', async () => {
+  await freshSheet();
+  const initialCalls = server.calls.length;
+  view.querySelector('[data-list="about"]').click();
+  inPanel('plan-json-open').click();
+  const textarea = view.querySelector('[data-field="about:plan-json"]');
+  textarea.value = '{not json';
+  inPanel('plan-json-apply').click();
+  assert.ok(view.querySelector('.st-panel .st-fill-error').textContent.length > 0);
+  textarea.value = JSON.stringify({ seats: [{ key: 'only', name: 'Only Seat', levels: { highest: 'standard' }, held_by: 1, questions_owner: false, answer_within: '1h', sessions_end: 'when_delivered' }] });
+  inPanel('plan-json-apply').click();
+  assert.equal(view.querySelectorAll('.st-seat').length, 1);
+  assert.equal(view.querySelector('[data-act="save"]').disabled, false);
+  assert.equal(server.calls.length, initialCalls);
+});

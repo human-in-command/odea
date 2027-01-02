@@ -4,6 +4,7 @@ import type {
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
 import { shownStructure } from './structure-catalog-pure.ts';
+import type { StructureLine } from './structure-catalog-pure.ts';
 import type { Attention } from './structure-attention-pure.ts';
 import type { FiguresDays, StructureFigures } from './structure-figures-pure.ts';
 import type { FillReport, InstallCrewBody } from './structure-fill-pure.ts';
@@ -28,15 +29,18 @@ export interface Loaded extends StructureView {
   crews: Crew[];
 }
 
+export interface ReplaceCrewBody { structure_id: number; version: number; reason?: string; apply_now: boolean }
+
 export interface StructureSource {
   load(): Promise<Loaded | null>;
+  list(): Promise<StructureLine[]>;
   create(structure: Structure): Promise<Loaded>;
   save(view: Loaded): Promise<Loaded>;
   validate(view: Loaded): Promise<Loaded>;
   applyWaiting(crew: number): Promise<void>;
   saveLayout(view: Loaded, layout: Required<SheetLayout>): Promise<void>;
   version(id: number, number: number): Promise<Loaded>;
-  versions(view: Loaded): Promise<VersionEntry[]>;
+  versions(view: Loaded | number): Promise<VersionEntry[]>;
   figures(id: number, days: FiguresDays): Promise<StructureFigures>;
   repositories(): Promise<Record<number, string>>;
   archive(id: number, reason: string, dissolveOnlyCrew?: boolean): Promise<void>;
@@ -49,6 +53,8 @@ export interface StructureSource {
   unseat(crew: number, seat: string, session: number): Promise<void>;
   fillCrew(crew: number): Promise<Loaded & { fill?: FillReport }>;
   installCrew(id: number, install: InstallCrewBody): Promise<Loaded & { fill?: FillReport }>;
+  replaceCrew(crew: number, body: ReplaceCrewBody): Promise<Loaded>;
+  setCrewDocuments(crew: number, documents: Record<string, number>): Promise<Loaded>;
   removalPreview(crew: number): Promise<CrewRemovalPreview>;
   removeCrew(crew: number, body: RemoveCrewBody): Promise<Loaded>;
   cancelWaiting(crew: number): Promise<Loaded>;
@@ -99,6 +105,10 @@ export const source: StructureSource = {
     const shown = shownStructure(list.structures);
     return shown ? read(await api('GET', `${ROOT}/${shown.id}`)) : null;
   },
+  list: async () => {
+    const answer: StructuresStructureListJSON = await api('GET', `${ROOT}?archived=true`);
+    return (answer.structures || []).filter((line) => !line.archived_at);
+  },
   create: async (structure) => read(await api('POST', ROOT, body(structure))),
   save: async (view) => read(await api('POST', `${ROOT}/${view.id}/versions`, {
     ...body(view.structure), base_version: view.version, documents: named(view.structure.plan, view.documents),
@@ -114,7 +124,8 @@ export const source: StructureSource = {
   },
   version: async (id, number) => read(await api('GET', `${ROOT}/${id}/versions/${number}`)),
   versions: async (view) => {
-    const answer: StructuresStructureHistoryJSON = await api('GET', `${ROOT}/${view.id}/versions`);
+    const id = typeof view === 'number' ? view : view.id;
+    const answer: StructuresStructureHistoryJSON = await api('GET', `${ROOT}/${id}/versions`);
     return answer.versions || [];
   },
   figures: async (id, days) => await api('GET', `${ROOT}/${id}/figures?days=${days}`) as StructureFigures,
@@ -156,6 +167,8 @@ export const source: StructureSource = {
     const answer: StructuresStructureJSON & { attention?: Attention[]; fill?: FillReport } = await api('POST', `${ROOT}/${id}/crews`, install);
     return { ...read(answer), ...(answer.fill ? { fill: answer.fill } : {}) };
   },
+  replaceCrew: async (crew, replace) => read(await api('POST', `/api/v3/ui/crews/${crew}/replace`, replace)),
+  setCrewDocuments: async (crew, documents) => read(await api('PUT', `/api/v3/ui/crews/${crew}/documents`, { documents })),
   removalPreview: async (crew) => await api('GET', `/api/v3/ui/crews/${crew}/removal-preview`) as CrewRemovalPreview,
   removeCrew: async (crew, remove) => read(await api('POST', `/api/v3/ui/crews/${crew}/remove`, remove)),
   cancelWaiting: async (crew) => read(await api('DELETE', `/api/v3/ui/crews/${crew}/waiting`)),

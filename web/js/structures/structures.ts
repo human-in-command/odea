@@ -13,6 +13,7 @@ import type { Plan } from './structure-model-pure.ts';
 import { nodeAt } from './structure-lines-pure.ts';
 import { paintPanel, paintThreadPanel } from './structure-panel.ts';
 import { paintLinkable } from './structure-link.ts';
+import { crewExtraActions } from './structure-crew-actions.ts';
 import { crewControls, paintCrews, paintVersions } from './structure-lists.ts';
 import { paintAttention, paintAttentionButton } from './structure-attention.ts';
 import { type AttentionLine, markedBlocks } from './structure-attention-pure.ts';
@@ -20,26 +21,19 @@ import { createFigures, type FiguresPanel } from './structure-figures.ts';
 import { createFillStore, crewInstaller, runFillCrew, type FillStore } from './structure-fill.ts';
 import { crewRemovalActions } from './structure-removal.ts';
 import { paintMini } from './structure-overview.ts';
-import { chosenCrew } from './structure-lists-pure.ts';
-import type { VersionEntry } from './structure-lists-pure.ts';
-import { sheetLayout, spotBetween } from './structure-placement-pure.ts';
-import type { SheetLayout } from './structure-placement-pure.ts';
-import { addSeat, addThread, allThreads, freeKey, join, partyOf, removableSeat, removeSeat, removeThread, sameParty } from './structure-plan-pure.ts';
-import type { Party } from './structure-plan-pure.ts';
-import { createSheet } from './structure-sheet.ts';
-import type { Sheet } from './structure-sheet.ts';
+import { chosenCrew, isWaitingRemoval, type VersionEntry } from './structure-lists-pure.ts';
+import { sheetLayout, spotBetween, type SheetLayout } from './structure-placement-pure.ts';
+import { addSeat, addThread, allThreads, freeKey, join, partyOf, removableSeat, removeSeat, removeThread, sameParty, type Party } from './structure-plan-pure.ts';
+import { createSheet, type Sheet } from './structure-sheet.ts';
 import { paintSeatForm } from './structure-seat-form.ts';
 import { seatOfCrew } from './structure-seat-actions.ts';
-import { source } from './structure-source.ts';
+import { source, type Flaw, type Loaded, type Pinnable } from './structure-source.ts';
 import { problemText } from './structure-problem-pure.ts';
-import type { Flaw, Loaded, Pinnable } from './structure-source.ts';
 import { editThread } from './structure-thread-edit-pure.ts';
 import { paintThreadForm } from './structure-thread-form.ts';
-import { toolbar } from './structure-toolbar.ts';
-import type { Toolbar } from './structure-toolbar.ts';
+import { toolbar, type Toolbar } from './structure-toolbar.ts';
 import { openingCamera, reveal } from './structure-view-pure.ts';
-import { fitCamera, zoomLevel, zoomPercent, zoomStep } from './structure-zoom-pure.ts';
-import type { Box, Camera, Point, Size } from './structure-zoom-pure.ts';
+import { clearPanel, fitCamera, zoomLevel, zoomPercent, zoomStep, type Camera, type Point, type Size } from './structure-zoom-pure.ts';
 
 const PHONE = '(max-width: 760px)';
 
@@ -52,6 +46,7 @@ interface Screen {
   percent: HTMLElement;
   mini: HTMLElement;
   status: HTMLElement;
+  pausedChip: HTMLElement;
   camera: Camera;
   signature: string;
   view: Loaded;
@@ -111,9 +106,10 @@ function paintList(shown: Screen): void {
   const close = (): void => openList(shown, null);
   const { crews, version } = shown.view;
   if (shown.list === 'about') {
-    const { name, purpose } = shown.view.structure;
+    const { name, purpose, plan } = shown.view.structure;
     const arch = editable() ? archiveHost(shown.view.id, crews, shown.dirty, () => { screen = null; return loadStructures(); }, loadStructures) : null;
-    return paintAbout(shown.panel, { name, purpose }, editable(), (next) => describe(shown, next), close, arch);
+    const onPlan = editable() ? (nextPlan: Plan) => change(shown, nextPlan, sheetLayout(shown.sheet.nodes)) : undefined;
+    return paintAbout(shown.panel, { name, purpose }, editable(), (next) => describe(shown, next), close, arch, plan, onPlan);
   }
   if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close, shelfOf(shelfHost, () => paintList(shown)));
   if (shown.list === 'figures') return shown.figures.paint(shown.panel, shown.view, close);
@@ -127,8 +123,13 @@ function paintList(shown: Screen): void {
   const controls = editable() ? crewControls((next) => {
     if (screen === shown) { refresh(shown, withCrew(next)); paintActs(shown); repaintCrews(); }
   }) : null;
+  const extra = editable() ? crewExtraActions(async (loaded) => {
+    crewShown = chosenCrew(loaded.crews, crewShown)?.id ?? crewShown; chooseStructure(loaded.id);
+    await loadStructures(); repaintCrews();
+  }) : null;
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => { pickCrew(shown, id); paintList(shown); },
-    close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews, install, remove, controls);
+    close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews, install, remove, controls,
+    shown.view.id, shown.view.documents, extra);
 }
 
 function pickCrew(shown: Screen, id: number): void {
@@ -183,6 +184,9 @@ function openList(shown: Screen, name: List | null): void {
   paintList(shown);
   shown.figures.sync(shown.sheet, shown.view, name === 'figures');
   makeRoom(shown);
+  if (name && !phone() && shown.opened && shown.panel.offsetWidth > 0) {
+    setCamera(shown, clearPanel(shown.camera, shown.sheet.nodes, viewSize(shown.stage), 40, cameraInsets(shown)));
+  }
   if (name) void loadList(shown, name);
 }
 
@@ -230,6 +234,8 @@ function paintActs(shown: Screen): void {
   if (shown.sending) for (const button of shown.acts.bar.querySelectorAll('button')) (button as HTMLButtonElement).disabled = true;
   shown.heading.textContent = shown.view.structure.name;
   shown.status.textContent = statusOf(shown);
+  const activeCrew = chosenCrew(shown.view.crews, crewShown);
+  shown.pausedChip.hidden = !activeCrew || !activeCrew.paused || isWaitingRemoval(activeCrew);
   const counts = { structures: structureLines().length, versions: shown.view.version, crews: shown.view.crews.length };
   for (const [name, label] of [['structures', 'catalog'], ['versions', 'versions'], ['crews', 'crews']] as const) {
     const text = tp(`structures.${label}`);
@@ -449,6 +455,8 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   const percent = h('span', { class: 'st-percent', 'aria-live': 'polite' }) as HTMLElement;
   const mini = h('div', { class: 'st-mini', 'aria-hidden': 'true' }) as HTMLElement;
   const status = h('span', { class: 'st-status' }) as HTMLElement;
+  const pausedChip = h('button', { type: 'button', class: 'st-chip-state st-paused', hidden: true, dataset: { act: 'paused-chip' },
+    text: tp('structures.paused_badge'), onclick: () => openList(shown, 'crews') }) as HTMLElement;
   const titleBar = h('div', { class: 'st-title' }) as HTMLElement;
   const listButton = (name: Exclude<List, 'about'>): HTMLElement => h('button', {
     type: 'button', class: 'btn small st-list-button', dataset: { list: name }, 'aria-pressed': 'false',
@@ -458,48 +466,34 @@ function build(el: HTMLElement, view: Loaded, signature: string): Screen {
   const named = h('h1', {}, h('button', { type: 'button', class: 'st-name-button', dataset: { list: 'about' },
     title: tp('structures.about_open'), 'aria-label': tp('structures.about_open'), onclick: () => openList(shown, shown.list === 'about' ? null : 'about') },
   heading, h('span', { class: 'st-pencil', 'aria-hidden': 'true', text: '✎' }))) as HTMLElement;
-  const lists = {
-    structures: listButton('structures'),
-    versions: listButton('versions'),
-    crews: listButton('crews'),
-    figures: listButton('figures'),
-    attention: listButton('attention'),
-  };
+  const lists = { structures: listButton('structures'), versions: listButton('versions'), crews: listButton('crews'), figures: listButton('figures'), attention: listButton('attention') };
   const figures = createFigures(() => {
     if (screen !== shown) return;
     if (shown.list === 'figures') paintList(shown);
     shown.figures.sync(shown.sheet, shown.view, shown.list === 'figures');
   });
-  const shown: Screen = { sheet, stage, panel, percent, mini, status, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, figures, fills: createFillStore(), repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
+  const shown: Screen = { sheet, stage, panel, percent, mini, status, pausedChip, lists, heading, lang: document.documentElement.lang, sending: false, pressing: false, list: null, versions: null, versionsFailed: false, figures, fills: createFillStore(), repositories: {}, title: titleBar, camera: { scale: 1, x: 0, y: 0 }, signature, view, opened: false, selected: null, linking: null, tools: null, dirty: false, refusal: null, acts: acts({
     save: () => void send(shown, source.save, true),
     validate: () => void send(shown, source.validate, false),
     reload: () => { shown.dirty = false; screen = null; void loadStructures(); },
     show: (node) => choose(shown, node),
   }) };
-  if (editable()) {
-    shown.tools = toolbar(stage, (at) => newSeat(shown, at), () => setLinking(shown, shown.linking ? null : []));
-  }
-  appendAll(titleBar, [named, status, shown.tools?.bar,
+  if (editable()) shown.tools = toolbar(stage, (at) => newSeat(shown, at), () => setLinking(shown, shown.linking ? null : []));
+  appendAll(titleBar, [named, status, pausedChip, shown.tools?.bar,
     h('div', { class: 'st-lists' }, lists.structures, lists.versions, lists.crews, lists.figures, lists.attention)]);
   const middle = () => ({ x: stage.clientWidth / 2, y: stage.clientHeight / 2 });
   const button = (text: string, label: string, onclick: () => void): HTMLElement =>
     h('button', { type: 'button', text, title: label, 'aria-label': label, onclick });
   appendAll(clear(el), [
-    stage,
-    titleBar,
+    stage, titleBar,
     h('div', { class: 'st-zoom' },
       button('−', tp('structures.zoom_out'), () => setCamera(shown, zoomStep(shown.camera, middle(), -1))),
       percent,
       button('+', tp('structures.zoom_in'), () => setCamera(shown, zoomStep(shown.camera, middle(), 1))),
-      button(tp('structures.see_all'), tp('structures.see_all'), () => setCamera(shown, fitCamera(shown.sheet.nodes, viewSize(stage))))),
-    shown.acts.bar,
-    shown.acts.notice,
-    mini,
-    panel,
+      button(tp('structures.see_all'), tp('structures.see_all'), () => setCamera(shown, fitCamera(shown.sheet.nodes, viewSize(stage), 40, cameraInsets(shown))))),
+    shown.acts.bar, shown.acts.notice, mini, panel,
   ]);
-  panel.addEventListener('keydown', (event: KeyboardEvent) => {
-    if (event.key === 'Escape') choose(shown, null);
-  });
+  panel.addEventListener('keydown', (event: KeyboardEvent) => { if (event.key === 'Escape') choose(shown, null); });
   wireGestures(stage, {
     camera: () => shown.camera,
     setCamera: (camera) => setCamera(shown, camera),
@@ -576,6 +570,9 @@ export async function loadStructures(): Promise<void> {
   reveal(() => paintList(shown), el);
 }
 
+const cameraInsets = (shown: Screen): { top: number; right: number } =>
+  ({ top: 88, right: !phone() && !shown.panel.hidden ? shown.panel.offsetWidth : 0 });
+
 function show(el: HTMLElement, loaded: Loaded): void {
   const view = withCrew(loaded);
   const signature = signatureOf(view);
@@ -587,9 +584,10 @@ function show(el: HTMLElement, loaded: Loaded): void {
   if (!screen.opened && screen.stage.clientWidth) {
     screen.opened = true;
     makeRoom(screen);
-    const top = screen.title.offsetTop + screen.title.offsetHeight || 0;
+    const insets = cameraInsets(screen);
+    const top = Math.max(insets.top, screen.title.offsetTop + screen.title.offsetHeight || 0);
     const size = viewSize(screen.stage);
-    const camera = openingCamera(screen.sheet.nodes, { width: size.width, height: size.height - top }, phone());
+    const camera = openingCamera(screen.sheet.nodes, { width: Math.max(0, size.width - insets.right), height: Math.max(0, size.height - top) }, phone());
     setCamera(screen, { ...camera, y: camera.y + top });
   }
 }

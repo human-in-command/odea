@@ -100,6 +100,23 @@ export function removeSeat(plan: Plan, key: string, threadName: string): Plan {
   return next;
 }
 
+export type PlanJsonResult = { plan: Plan; error?: undefined } | { plan?: undefined; error: 'empty' | 'invalid_json' | 'invalid_plan' };
+
+export function parsePlanJson(raw: string): PlanJsonResult {
+  const trimmed = raw.trim();
+  if (!trimmed) return { error: 'empty' };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return { error: 'invalid_json' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { error: 'invalid_plan' };
+  const candidate = parsed as { seats?: unknown };
+  if (!Array.isArray(candidate.seats) || candidate.seats.length === 0) return { error: 'invalid_plan' };
+  return { plan: parsed as Plan };
+}
+
 export function join(plan: Plan, key: string, party: Party, entry: Participant['entry'] = 'present'): Plan {
   return mapThreads(plan, (thread) => (thread.key !== key || thread.participants.some((participant) => sameParty(participant, party))
     ? thread
