@@ -1,6 +1,7 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { LEVELS, closing, counted, duration, levelRange, limitText, occupancy, seatFacts, woken } from './structure-model-pure.ts';
+import type { LoadBadge } from './structure-figures-pure.ts';
 import type { Plan, PlanThread, Seat } from './structure-model-pure.ts';
 import type { ZoomLevel } from './structure-zoom-pure.ts';
 
@@ -38,7 +39,7 @@ export function cells(seat: Seat, holders?: Record<string, number>): HTMLElement
     cell(tp('structures.cell_end'), tp(seat.sessions_end === 'when_delivered' ? 'structures.cell_delivered' : 'structures.ends_stopped'), true));
 }
 
-export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holders?: Record<string, number>): void {
+export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holders?: Record<string, number>, load?: LoadBadge | null): void {
   clear(box);
   if (level === 'far') {
     appendAll(box, [h('b', { class: 'st-name', text: seat.name }), h('strong', { text: occupancy(seat, holders) })]);
@@ -47,8 +48,9 @@ export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holder
   const head = h('div', { class: 'st-head' }, h('b', { class: 'st-name', text: seat.name }), pips(seat, holders));
   const brief = h('div', { class: 'st-brief', text: seat.brief || '' });
   const boost = seat.reinforce_at === undefined ? null : seat.reinforce_at;
+  const pill = load ? h('span', { class: load.strong ? 'st-load st-strong' : 'st-load', text: load.text }) : null;
   if (level === 'near') {
-    appendAll(box, [head, gauge(seat), brief, cells(seat, holders)]);
+    appendAll(box, [head, gauge(seat), brief, pill, cells(seat, holders)]);
     return;
   }
   appendAll(box, [head, gauge(seat),
@@ -56,6 +58,7 @@ export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holder
       h('small', { text: tp(holders ? 'structures.agents' : 'structures.agents_most') }),
       boost === null ? null : h('em', { title: tp('structures.boost_full', { count: boost }), text: tp('structures.boost', { count: boost }) })),
     brief,
+    pill,
     h('div', { class: 'st-facts' }, seatFacts(seat).map((fact) => h('span', { class: `st-f-${fact.icon}`, title: fact.full, 'aria-label': fact.full, text: fact.short })))]);
 }
 

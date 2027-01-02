@@ -309,7 +309,7 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 		t.Fatalf("enter seat threads: %v", err)
 	}
 
-	pgExec(t, ctx, bench.pool, `UPDATE request_statuses SET done_at = $2 WHERE message_id = $1`, calling, bench.now)
+	pgExec(t, ctx, bench.pool, `UPDATE request_statuses SET done_at = $2, result = 'done' WHERE message_id = $1`, calling, bench.now)
 
 	candidates, err := bench.crews.ListReinforcementIdleCandidates(ctx, crew, bench.now.Add(-10*time.Minute))
 	if err != nil || len(candidates) != 1 {
@@ -345,6 +345,8 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 		t.Errorf("active reinforcement session must be excluded from ListThreadlessSessions")
 	}
 
+	pgExec(t, ctx, bench.pool, `INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id) VALUES ($1, 'claude-code', '', $2, 'test-std')`, bench.user, domain.StandardRank)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET model = 'test-std' WHERE id = $1`, reinforcement)
 	later := bench.now.Add(5 * time.Minute)
 	if _, err := bench.sessionRepo().CloseSession(ctx, reinforcement, apiv3.SessionEndSessionLeft, later); err != nil {
 		t.Fatalf("close reinforcement involuntarily: %v", err)
@@ -382,11 +384,17 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 		t.Errorf("reinforcement freed and placed back by owner must not be auto-stopped: %+v", afterOwnerRehold)
 	}
 
-	colleagueAction, _ := bench.launchInto(desk, "desk")
-	colleague := bench.arrive(colleagueAction, "ddddd")
+	launchedFrom := func(launcher int64, code string) (int64, int64) {
+		t.Helper()
+		action := bench.launchedBy(launcher)
+		if _, err := bench.launches().ReserveLaunchedSeat(ctx, domain.SeatLaunch{ActionID: action, LauncherSessionID: launcher, Seat: "desk"}, bench.now); err != nil {
+			t.Fatalf("launch %s into desk: %v", code, err)
+		}
+		return action, bench.arrive(action, code)
+	}
+	colleagueAction, colleague := launchedFrom(desk, "ddddd")
 	pgExec(t, ctx, bench.pool, `UPDATE actions SET target_session_id = $2, result_session_id = $2, state = 'done', finished_at = $3 WHERE id = $1`, colleagueAction, colleague, bench.now)
-	leadAction, _ := bench.launchInto(lead, "desk")
-	fromLead := bench.arrive(leadAction, "eeee1")
+	leadAction, fromLead := launchedFrom(lead, "eeee1")
 	pgExec(t, ctx, bench.pool, `UPDATE actions SET target_session_id = $2, result_session_id = $2, state = 'done', finished_at = $3 WHERE id = $1`, leadAction, fromLead, bench.now)
 	ownerAct := bench.ownerAction()
 	if _, err := bench.ownerLaunch(crew, ownerAct, "desk"); err != nil {
@@ -533,26 +541,31 @@ func TestSeatReinforcementLinkedThreadReadsFromAndTeamTemplatePG(t *testing.T) {
 	bench.hold(crew, "desk", thirdSession)
 	revokedCalling := bench.asked(teamThread, nil, desk)
 	pgExec(t, ctx, bench.pool, `UPDATE thread_agent_grants SET revoked_at = $3 WHERE thread_id = $1 AND agent_id = $2 AND revoked_at IS NULL`, teamThread, bench.claude, bench.now)
-	if passed, err := bench.crews.PassRequests(ctx, domain.SeatRequestPass{
+	pass := domain.SeatRequestPass{
 		OwnerUserID: bench.user, MessageIDs: []int64{revokedCalling}, FromSessions: []int64{desk}, ToSession: thirdSession,
-	}, bench.now); err != nil || len(passed) != 0 {
-		t.Errorf("revoked sender grant must block PassRequests: passed=%v, err=%v", passed, err)
 	}
-	if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2`, teamThread, thirdAgent); grants != 0 {
-		t.Errorf("revoked sender grant must not create grant for third agent: %d", grants)
+	passes := func(reason string, want []int64, wantGrants int64) {
+		t.Helper()
+		if passed, err := bench.crews.PassRequests(ctx, pass, bench.now); err != nil || !slices.Equal(passed, want) {
+			t.Errorf("%s: passed = %v, %v, want %v", reason, passed, err, want)
+		}
+		if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2`, teamThread, thirdAgent); grants != wantGrants {
+			t.Errorf("%s: %d grants for the third agent, want %d", reason, grants, wantGrants)
+		}
 	}
+	passes("revoked sender grant", nil, 0)
 
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at) VALUES ($1, $2, $3, $4)`,
 		teamThread, bench.claude, bench.user, bench.now)
+	pgExec(t, ctx, bench.pool, `INSERT INTO memberships (organization_id, user_id, role) VALUES ($1, $2, 'guest')`, orgID, bench.user)
+	passes("owner who became a guest", nil, 0)
+
+	pgExec(t, ctx, bench.pool, `DELETE FROM memberships WHERE organization_id = $1 AND user_id = $2`, orgID, bench.user)
 	pgExec(t, ctx, bench.pool, `DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`, teamID, bench.user)
-	if passed, err := bench.crews.PassRequests(ctx, domain.SeatRequestPass{
-		OwnerUserID: bench.user, MessageIDs: []int64{revokedCalling}, FromSessions: []int64{desk}, ToSession: thirdSession,
-	}, bench.now); err != nil || len(passed) != 0 {
-		t.Errorf("owner removed from team_members must block PassRequests: passed=%v, err=%v", passed, err)
-	}
-	if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2`, teamThread, thirdAgent); grants != 0 {
-		t.Errorf("owner removed from team_members must not create grant for third agent: %d", grants)
-	}
+	passes("owner removed from the team", nil, 0)
+
+	pgExec(t, ctx, bench.pool, `INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)`, teamID, bench.user)
+	passes("owner back in the team", []int64{revokedCalling}, 1)
 }
 
 func TestSeatReinforcementUnvalidatedAndObserveBlockedPG(t *testing.T) {

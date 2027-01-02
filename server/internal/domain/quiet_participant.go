@@ -6,6 +6,7 @@ type QuietMessageFacts struct {
 	IsSystem          bool
 	Event             string
 	EventData         []byte
+	SessionLineageID  int64
 	IsAimedAtIt       bool
 	IsFromOwner       bool
 	IsRequestToIt     bool
@@ -19,8 +20,13 @@ func (facts QuietMessageFacts) CallsParticipant() bool {
 		if facts.IsAimedAtIt && CarriesSystemAnswer(facts.Event, facts.EventData) {
 			return true
 		}
-		return !facts.IsLeftToColleague &&
-			(isWakeUpRinging(facts.Event, facts.EventData) || (facts.IsWokenForSeat && facts.IsAimedAtIt))
+		if wake, isOccurrence := wakeUpOccurrence(facts.Event, facts.EventData); isOccurrence {
+			if wake.Self {
+				return wake.reachesLineage(facts.SessionLineageID)
+			}
+			return !facts.IsLeftToColleague && wake.reachesLineage(facts.SessionLineageID)
+		}
+		return !facts.IsLeftToColleague && facts.IsWokenForSeat && facts.IsAimedAtIt
 	}
 	if facts.IsRequestToIt || facts.IsAnswerToIt {
 		return true
@@ -28,10 +34,13 @@ func (facts QuietMessageFacts) CallsParticipant() bool {
 	return !facts.IsLeftToColleague && (facts.IsFromOwner || facts.IsWokenForSeat)
 }
 
-func isWakeUpRinging(event string, eventData []byte) bool {
+func wakeUpOccurrence(event string, eventData []byte) (storedWakeTargets, bool) {
 	if event != string(EventKindWake) || len(eventData) == 0 {
-		return false
+		return storedWakeTargets{}, false
 	}
-	var ring WakeEvent
-	return json.Unmarshal(eventData, &ring) == nil && ring.What == WakeWhatOccurrence
+	var ring storedWakeTargets
+	if json.Unmarshal(eventData, &ring) != nil || ring.What != WakeWhatOccurrence {
+		return storedWakeTargets{}, false
+	}
+	return ring, true
 }

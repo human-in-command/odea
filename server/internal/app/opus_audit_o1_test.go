@@ -98,7 +98,7 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 		ID:          1,
 		FirstFireAt: firstFri,
 		Days:        "1,2,3,4,5",
-		EndsAt:      endsAt,
+		EndsAt:      &endsAt,
 	}
 	computeNextWakeupFire := func(w workerports.WakeupRow, now time.Time, loc *time.Location) *time.Time {
 		return domain.ComputeNextWakeupFire(w.FirstFireAt, w.IntervalSeconds, w.Days, w.EndsAt, now, loc)
@@ -125,7 +125,7 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 		ID:          2,
 		FirstFireAt: time.Date(2026, 3, 22, 10, 0, 0, 0, paris).UTC(),
 		Days:        "7",
-		EndsAt:      endsAt,
+		EndsAt:      &endsAt,
 	}
 	nextSun := computeNextWakeupFire(sunRow, firstFri, paris)
 	if nextSun == nil {
@@ -138,11 +138,12 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 
 	// Autumn DST change (2026-10-25): the 09:00 wall-clock time is kept.
 	fallFri := time.Date(2026, 10, 23, 9, 0, 0, 0, paris).UTC() // 07:00 UTC (CEST)
+	fallEnds := time.Date(2026, 11, 5, 23, 59, 0, 0, paris).UTC()
 	fallRow := workerports.WakeupRow{
 		ID:          3,
 		FirstFireAt: fallFri,
 		Days:        "1,2,3,4,5",
-		EndsAt:      time.Date(2026, 11, 5, 23, 59, 0, 0, paris).UTC(),
+		EndsAt:      &fallEnds,
 	}
 	nextFall := computeNextWakeupFire(fallRow, fallFri, paris)
 	if nextFall == nil {

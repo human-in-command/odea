@@ -26,7 +26,7 @@ type quietCall struct {
 }
 
 var quietMessageFactsSQL = `
-	SELECT s.id, s.agent_id, m.thread_id, m.id, m.kind, COALESCE(m.event, ''), m.event_data, m.content_key_id,
+	SELECT s.id, COALESCE(s.lineage_id, 0), s.agent_id, m.thread_id, m.id, m.kind, COALESCE(m.event, ''), m.event_data, m.content_key_id,
 	       fact.from_owner, fact.request_to_it, fact.answer_to_it, tp.woken_for_seat, ` + seatColleagueTakesSQL + `
 	FROM sessions s
 	JOIN agents sa ON sa.id = s.agent_id
@@ -92,7 +92,7 @@ func listQuietCalls(ctx context.Context, querier Querier, crypto contentCrypto, 
 			keyID *string
 		)
 		if err := rows.Scan(
-			&read.call.sessionID, &read.agentID, &read.call.threadID, &read.call.messageID, &kind,
+			&read.call.sessionID, &read.facts.SessionLineageID, &read.agentID, &read.call.threadID, &read.call.messageID, &kind,
 			&read.facts.Event, &read.facts.EventData, &keyID,
 			&read.facts.IsFromOwner, &read.facts.IsRequestToIt, &read.facts.IsAnswerToIt,
 			&read.facts.IsWokenForSeat, &read.facts.IsLeftToColleague,

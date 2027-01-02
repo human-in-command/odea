@@ -647,6 +647,8 @@ const MODULES = [
   'structures/structure-edit-pure.ts',
   'structures/structure-empty.ts',
   'structures/structure-fields.ts',
+  'structures/structure-figures-pure.ts',
+  'structures/structure-figures.ts',
   'structures/structure-gestures.ts',
   'structures/structure-lines-pure.ts',
   'structures/structure-link-pure.ts',

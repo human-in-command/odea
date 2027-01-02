@@ -43,6 +43,7 @@ type Stores struct {
 	Announcements         messagingports.AnnouncementRepository
 	Reactions             messagingports.ReactionRepository
 	Wakeups               messagingports.WakeupRepository
+	PlanWakeups           messagingports.PlanWakeupRepository
 	StructureOrigins      messagingports.StructureOriginRepository
 	PlanThreadEntries     messagingports.PlanThreadEntryRepository
 	Receipts              messagingports.ReceiptRepository
@@ -310,6 +311,8 @@ type CreateWakeupInput struct {
 	EveryInterval string
 	Until         string
 	Times         *int
+	Seats         []string
+	Self          bool
 }
 
 type CreateWakeupResult struct {

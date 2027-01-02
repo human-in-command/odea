@@ -1,6 +1,7 @@
 import { h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { paintSeat, paintThread } from './structure-card.ts';
+import type { LoadBadge } from './structure-figures-pure.ts';
 import { draftLine, sheetLines } from './structure-lines-pure.ts';
 import { litNodes } from './structure-model-pure.ts';
 import type { PlanThread, Seat, StructureView } from './structure-model-pure.ts';
@@ -18,6 +19,7 @@ export interface Sheet {
   box(id: string): HTMLElement | undefined;
   setCamera(camera: Camera): void;
   setLevel(level: ZoomLevel): void;
+  setLoads(loads: ReadonlyMap<string, LoadBadge> | null): void;
   select(id: string | null): void;
   redraw(): void;
   draft(from: string, to: Point | null, label: string): void;
@@ -36,6 +38,26 @@ function frame(box: HTMLElement, node: SheetNode): void {
   box.style.setProperty('height', `${node.height}px`);
 }
 
+function drawLines(plan: StructureView['structure']['plan'], nodes: SheetNode[], links: SVGElement, grips: SVGElement,
+  selected: string | null, lit: Set<string> | null): void {
+  for (const line of sheetLines(plan, nodes)) {
+    const pill = `thread:${line.thread}`;
+    const hot = selected === pill || selected === line.node;
+    const group = shape('g', { class: `st-line${hot ? ' st-hot' : ''}${lit && !(lit.has(pill) && lit.has(line.node)) ? ' st-dim' : ''}` });
+    group.appendChild(shape('path', { class: 'st-halo', d: line.path }));
+    group.appendChild(shape('path', { class: `st-stroke${line.temporary ? ' st-dashed' : ''}`, d: line.path }));
+    if (line.head) {
+      const { tip, left, right } = line.head;
+      group.appendChild(shape('path', { class: 'st-head-arrow', d: `M${tip.x} ${tip.y} L${left.x} ${left.y} L${right.x} ${right.y}z` }));
+    }
+    links.appendChild(group);
+    const end = shape('g', { class: group.getAttribute('class') || '' });
+    end.appendChild(shape('circle', { class: 'st-port', cx: String(line.port.x), cy: String(line.port.y), r: '3.5' }));
+    end.appendChild(shape('circle', { class: 'st-grip', cx: String(line.port.x), cy: String(line.port.y), r: '11', 'data-port': line.node }));
+    grips.appendChild(end);
+  }
+}
+
 export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
   const { plan, layout } = view.structure;
   const nodes = placeSheet(plan, layout, level);
@@ -48,6 +70,7 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
   const boxes = new Map<string, HTMLElement>();
   let selected: string | null = null;
   let shownLevel = level;
+  let seatLoads: ReadonlyMap<string, LoadBadge> | null = null;
 
   for (const node of nodes) {
     const party = node.kind !== 'seat' && node.kind !== 'thread';
@@ -70,7 +93,7 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
       if (!box) continue;
       const seat = node.kind === 'seat' ? seats.get(node.key) : undefined;
       const held = node.kind === 'thread' ? threads.get(node.key) : undefined;
-      if (seat) paintSeat(box, seat, shownLevel, view.holders);
+      if (seat) paintSeat(box, seat, shownLevel, view.holders, seatLoads?.get(seat.key) || null);
       if (held) {
         Object.assign(node, threadSize(held.thread, shownLevel));
         paintThread(box, held.thread, held.temporary, shownLevel, plan);
@@ -89,22 +112,7 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
       box.classList.toggle('st-chosen', node.id === selected);
       if (node.kind === 'seat' || node.kind === 'thread') box.setAttribute('aria-pressed', String(node.id === selected));
     }
-    for (const line of sheetLines(plan, nodes)) {
-      const pill = `thread:${line.thread}`;
-      const hot = selected === pill || selected === line.node;
-      const group = shape('g', { class: `st-line${hot ? ' st-hot' : ''}${lit && !(lit.has(pill) && lit.has(line.node)) ? ' st-dim' : ''}` });
-      group.appendChild(shape('path', { class: 'st-halo', d: line.path }));
-      group.appendChild(shape('path', { class: `st-stroke${line.temporary ? ' st-dashed' : ''}`, d: line.path }));
-      if (line.head) {
-        const { tip, left, right } = line.head;
-        group.appendChild(shape('path', { class: 'st-head-arrow', d: `M${tip.x} ${tip.y} L${left.x} ${left.y} L${right.x} ${right.y}z` }));
-      }
-      links.appendChild(group);
-      const end = shape('g', { class: group.getAttribute('class') || '' });
-      end.appendChild(shape('circle', { class: 'st-port', cx: String(line.port.x), cy: String(line.port.y), r: '3.5' }));
-      end.appendChild(shape('circle', { class: 'st-grip', cx: String(line.port.x), cy: String(line.port.y), r: '11', 'data-port': line.node }));
-      grips.appendChild(end);
-    }
+    drawLines(plan, nodes, links, grips, selected, lit);
   }
 
   let drafted: Element[] = [];
@@ -137,6 +145,16 @@ export function createSheet(view: StructureView, level: ZoomLevel): Sheet {
       shownLevel = next;
       paint();
       redraw();
+    },
+    setLoads: (next) => {
+      if (!next?.size && !seatLoads?.size) return;
+      seatLoads = next?.size ? next : null;
+      for (const node of nodes) {
+        if (node.kind !== 'seat') continue;
+        const box = boxes.get(node.id);
+        const seat = seats.get(node.key);
+        if (box && seat) paintSeat(box, seat, shownLevel, view.holders, seatLoads?.get(seat.key) || null);
+      }
     },
     select: (id) => {
       selected = id;
