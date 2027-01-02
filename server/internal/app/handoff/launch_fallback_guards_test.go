@@ -329,3 +329,57 @@ func TestWakeSetupSameToolPinnedTestedMajorSurvivesUntestedActiveMajor(t *testin
 		t.Fatalf("prep = (tool=%q, target_major=%q), want (claude-code, 1)", prep.Tool, prep.TargetMajor)
 	}
 }
+
+func TestWakeSetupDepartBelowMaxMajorRefusalMarksKeptToolTriedNotCandidate(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	svc, repo, sess := newDepartBelowMaxWakeEnv(t, now, true)
+	sess.ToolVersionMajor = "2"
+	repo.installations = repo.installations[:2]
+	repo.installations[0].Capabilities = []byte(`{"state":"confirmed","declared":true,"repositories":[{"name":"app","path":"/srv/app"}],"models":[{"id":"claude-sonnet-5-5","default":true,"account":"anthropic"}]}`)
+	repo.installations[0].Version = "2.0.0"
+	repo.installations[0].VersionMajor = "2"
+	repo.installations[0].UntestedMajor = true
+	repo.installations[0].InstalledMajors = []domain.InstalledToolMajor{
+		{Major: "1", Version: "1.9.0", UntestedMajor: false},
+		{Major: "2", Version: "2.0.0", UntestedMajor: true, IsDefault: true},
+	}
+	repo.installations[1].Capabilities = []byte(`{"state":"confirmed","declared":true,"repositories":[{"name":"app","path":"/srv/app"}],"models":[{"id":"gpt-6.3-astra-max","account":"openai"},{"id":"gpt-6.1-terra","default":true,"account":"openai"}]}`)
+	repo.installations[1].Version = "1.5.0"
+	repo.installations[1].VersionMajor = "1"
+
+	claimed := domain.Handoff{
+		ID:            108,
+		SessionID:     sess.ID,
+		AgentID:       sess.AgentID,
+		State:         domain.HandoffStateLaunch,
+		TriggerKind:   domain.HandoffTriggerHibernate,
+		RequesterKind: domain.RequesterKindAgent,
+		HandoffNote:   "Keep going on healthy tool below max.",
+		Reason:        "hibernate wake",
+	}
+	params := handoffParameters{
+		Tool:      "claude-code",
+		Model:     "claude-sonnet-5-5",
+		Reasoning: "medium",
+		Level:     "max",
+		Choice:    domain.ChoiceOdea,
+	}
+
+	prep, err := svc.wakeSetup(context.Background(), sess, claimed, params)
+	if err != nil {
+		t.Fatalf("wakeSetup failed: %v", err)
+	}
+	if prep.Tool != "codex" {
+		t.Fatalf("prep.Tool = %q, want codex (healthy fallback lowered below max)", prep.Tool)
+	}
+	if domain.RunsAtMax(prep.Tool, prep.Model, prep.Reasoning, nil, nil) {
+		t.Fatalf("prep %s/%s must be below max", prep.Tool, prep.Model)
+	}
+	if prep.TargetMajor != "1" {
+		t.Fatalf("prep.TargetMajor = %q, want 1", prep.TargetMajor)
+	}
+	if len(prep.TriedTools) != 1 || prep.TriedTools[0] != "claude-code" {
+		t.Fatalf("prep.TriedTools = %v, want [claude-code]", prep.TriedTools)
+	}
+}

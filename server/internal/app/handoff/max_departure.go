@@ -72,6 +72,9 @@ func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail,
 		TriedTools:      tried,
 	})
 	if stopsPreparation(err) || isMajorRefusal(err) {
+		if isMajorRefusal(err) {
+			prep.Tool = kept.Tool
+		}
 		return false, err
 	}
 	if err != nil {

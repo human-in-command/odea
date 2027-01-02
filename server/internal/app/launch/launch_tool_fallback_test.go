@@ -429,3 +429,68 @@ func TestReportActionResultAutoLaunchChecksStarterCapability(t *testing.T) {
 		}
 	})
 }
+
+func TestReportActionResultAutoLaunchFallbackUpdatesToolVersionMajor(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	cases := []struct {
+		name           string
+		fallbackMajor  string
+		wantRetryMajor string
+	}{
+		{name: "replaces refused major with fallback active major", fallbackMajor: "1", wantRetryMajor: "1"},
+		{name: "clears refused major when fallback has no major", fallbackMajor: "", wantRetryMajor: ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			installations := []domain.Installation{
+				{
+					ID: 1, MachineID: 10, Tool: "claude-code", VersionMajor: "2",
+					Capabilities: []byte(`{"state":"confirmed","declared":true,"models":["claude-sonnet-5-5"]}`),
+					Accounts:     []domain.InstallationAccount{{ToolAccountID: 7, Provider: "anthropic", Models: []byte(`["claude-sonnet-5-5"]`)}},
+				},
+				{
+					ID: 2, MachineID: 10, Tool: "gemini", VersionMajor: tc.fallbackMajor,
+					Capabilities: []byte(`{"state":"confirmed","declared":true,"models":["gemini-4-neon-medium"]}`),
+					Accounts:     []domain.InstallationAccount{{ToolAccountID: 8, Provider: "google", Models: []byte(`["gemini-4-neon-medium"]`)}},
+				},
+			}
+			accounts := []domain.ToolAccount{
+				{ID: 7, OwnerUserID: 7, Provider: "anthropic", Label: "Claude", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+				{ID: 8, OwnerUserID: 7, Provider: "google", Label: "Gemini", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree},
+			}
+			originThreadID := int64(101)
+			action := domain.Action{
+				ID:             56,
+				Type:           domain.ActionTypeSessionSpawn,
+				State:          domain.ActionStateRequested,
+				Depth:          1,
+				OriginThreadID: &originThreadID,
+				Parameters:     []byte(`{"machine_id":10,"machine":"workstation","tool":"claude-code","tool_version_major":"2","model":"claude-sonnet-5-5","tool_account_id":7,"level":"standard","rank":20,"role":"Builder","thread_id":101,"origin_thread_id":101,"choice":"odea"}`),
+			}
+			svc, repo := newAutoLaunchFallbackEnv(t, 7, installations, accounts, action)
+			machineActor := domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 10, MachineName: "workstation"}
+
+			if _, err := svc.ReportActionResult(ctx, machineActor, 56, ActionResultInput{
+				State:      domain.ActionStateRejected,
+				ReasonCode: "repository_needs_approval",
+				Detail:     "Project needs approval on claude-code.",
+			}); err != nil {
+				t.Fatalf("ReportActionResult: %v", err)
+			}
+			if len(repo.createdActions) != 1 {
+				t.Fatalf("created actions = %d, want 1 retry action", len(repo.createdActions))
+			}
+			retryParams, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](repo.createdActions[0].Parameters)
+			if retryParams.Tool != "gemini" {
+				t.Fatalf("retry tool = %q, want gemini", retryParams.Tool)
+			}
+			if retryParams.ToolVersionMajor != tc.wantRetryMajor {
+				t.Fatalf("retry tool_version_major = %q, want %q", retryParams.ToolVersionMajor, tc.wantRetryMajor)
+			}
+		})
+	}
+}
