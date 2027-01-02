@@ -1,0 +1,32 @@
+name: trial of 1.5 structures edge cases
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/trial-15-edge-cases.yml
+      - tests/contract/trial_15_edge_cases_bench.py
+      - tests/contract/fake-tool/bench/**
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Structures 1.5 targeted edge cases (whoami seat, pause/resume CLI, TellSession, 409 order, v1->v2 & linked_at)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build trial image from branch tree
+        run: |
+          docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.7.trial -t ghcr.io/human-in-command/odea:1.5.0-rc.7.trial .
+
+      - name: Run the trial
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          python3 -I tests/contract/redact_logs.py --self-test
+          ODEA_TRIAL_VERSION=1.5.0-rc.7.trial python3 tests/contract/trial_15_edge_cases_bench.py 2>&1 | python3 -I tests/contract/redact_logs.py --filter
