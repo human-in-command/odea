@@ -132,8 +132,11 @@ func TestGetSessionSeatPG(t *testing.T) {
 	check("outside session", seated, bench.agent(outsider), false)
 
 	successor := bench.declare("ddddd")
-	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = (SELECT lineage_id FROM sessions WHERE id = $1) WHERE id = $2`, seated, successor)
-	pgExec(t, ctx, bench.pool, `UPDATE session_lineages SET current_session_id = $2 WHERE id = (SELECT lineage_id FROM sessions WHERE id = $1)`, seated, successor)
+	oldLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, successor)
+	seatedLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, seated)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = $2 WHERE id = $1`, successor, seatedLineage)
+	pgExec(t, ctx, bench.pool, `DELETE FROM session_lineages WHERE id = $1`, oldLineage)
+	pgExec(t, ctx, bench.pool, `UPDATE session_lineages SET current_session_id = $2 WHERE id = $1`, seatedLineage, successor)
 	pgExec(t, ctx, bench.pool, `UPDATE sessions SET ended_at = $2 WHERE id = $1`, seated, bench.now)
 
 	check("ended predecessor after handoff", seated, bench.owner(), false)
