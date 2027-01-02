@@ -581,8 +581,5 @@ func (s *Service) preparePostMessageTargets(
 	if err != nil {
 		return "", nil, nil, nil, nil, "", domain.CardConfidence{}, nil, "", err
 	}
-	if err := s.validatePostQuestionPreflights(txCtx, actor, thread, input, humanRecipientIDs); err != nil {
-		return "", nil, nil, nil, nil, "", domain.CardConfidence{}, nil, "", err
-	}
 	return kind, recipients, redirects, optionsJSON, recommended, answerMode, card, humanRecipientIDs, firstHumanHandle, nil
 }

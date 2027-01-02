@@ -1,23 +1,24 @@
 package domain
 
 type AskedGesture struct {
-	Kind        StructureGestureKind
-	Thread      int64
-	By          RecordedActor
-	Person      int64
-	Machine     int64
-	Targets     []RecordedActor
-	TargetSeats []SeatKey
-	Self        bool
-	Named       []RecordedActor
-	Seat        SeatKey
-	Template    PlanThreadKey
-	Addressed   AddressedSeat
-	Run         AskedRun
-	Repeats     int64
-	OpensThread bool
-	IsHandover  bool
-	Given       []GivenAgreement
+	Kind              StructureGestureKind
+	Thread            int64
+	By                RecordedActor
+	Person            int64
+	Machine           int64
+	Targets           []RecordedActor
+	TargetSeats       []SeatKey
+	Self              bool
+	Named             []RecordedActor
+	Seat              SeatKey
+	Template          PlanThreadKey
+	Addressed         AddressedSeat
+	Run               AskedRun
+	DeferUnknownLevel bool
+	Repeats           int64
+	OpensThread       bool
+	IsHandover        bool
+	Given             []GivenAgreement
 }
 
 func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {
