@@ -359,3 +359,8 @@ test('accepting an install request summarizes launched and failed seats for a to
   assert.equal(installFillToast('install', 'refuse', { fill }), '');
   assert.equal(installFillToast('validate', 'accept', { fill }), '');
 });
+
+test('a thread that leaves the plan is said to stay open', () => {
+  const lines = requestLines(card({ staying_threads: ['Log'] }));
+  assert.ok(lines.includes('The thread “Log” leaves the crew and stays open.'), lines.join('\n'));
+});

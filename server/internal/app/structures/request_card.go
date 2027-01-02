@@ -15,6 +15,7 @@ type RequestCard struct {
 	Crews          []domain.CrewAtWork
 	HeldSeats      []domain.CrewHeldSeats
 	OpenThreads    []domain.PlanThread
+	StayingThreads []string
 	Documents      map[domain.PlanDocumentKey]int64
 	DocumentTitles map[int64]string
 	RemovalPreview *domain.CrewRemovalPreview

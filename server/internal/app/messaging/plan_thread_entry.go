@@ -45,7 +45,7 @@ func (s *Service) joinedReadsFrom(ctx context.Context, actor domain.Actor, threa
 		return 0, nil
 	}
 	entry, err := s.planThreadEntry(ctx, threadID, actor.SessionID)
-	if err != nil || entry.Approval.IsLinked {
+	if err != nil || (entry.Approval.IsLinked && (present != nil || entry.LetsIn(actor))) {
 		return entry.JoinedReadsFrom(actor, present), err
 	}
 	readsFrom, err := s.stores.PlanThreadEntries.FindAgentReadsFrom(ctx, threadID, actor.AgentID, actor.SessionID)

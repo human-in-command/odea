@@ -181,7 +181,7 @@ func TestASeatAddedByAVersionIsNotApproved(t *testing.T) {
 	}
 }
 
-func TestALinkedThreadThatThePlanDropsIsNamedThenCloses(t *testing.T) {
+func TestALinkedThreadThatThePlanDropsIsNamedThenStaysOpen(t *testing.T) {
 	service, store := linkBench(t)
 	ctx := context.Background()
 	card, err := service.ReadThreadLinkCard(ctx, alice, 1, "daily", orders)
@@ -203,8 +203,8 @@ func TestALinkedThreadThatThePlanDropsIsNamedThenCloses(t *testing.T) {
 	if _, err := service.Replace(ctx, alice, 1, other, 1, Decision{IsAppliedNow: true}); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
-	if linked := store.opened[1]; linked.origin.IsKept || !linked.isClosed {
-		t.Errorf("the linked thread = %+v, want it closed", linked)
+	if linked := store.opened[1]; linked.origin.IsKept || linked.isClosed {
+		t.Errorf("the linked thread = %+v, want it out of the plan and open", linked)
 	}
 }
 

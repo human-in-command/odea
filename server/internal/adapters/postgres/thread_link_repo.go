@@ -182,6 +182,21 @@ func (r *CrewRepo) replaceStandingThread(ctx context.Context, replaced domain.Re
 	return err
 }
 
+func (r *CrewRepo) KeepDetachedReaders(ctx context.Context, crewID, structureID int64, seats []domain.SeatKey) error {
+	keys := make([]string, 0, len(seats))
+	for _, seat := range seats {
+		keys = append(keys, string(seat))
+	}
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		DELETE FROM crew_thread_readers approved USING crew_threads ct
+		WHERE ct.crew_id = $1 AND ct.thread_id = approved.thread_id AND ct.linked_at IS NOT NULL AND ct.left_plan_at IS NOT NULL
+		  AND (ct.structure_id <> $2 OR (approved.party = 'seat' AND NOT approved.seat_key = ANY($3::text[])))
+	`, crewID, structureID, keys); err != nil {
+		return fmt.Errorf("end the approvals of the threads crew %d left: %w", crewID, err)
+	}
+	return nil
+}
+
 func (r *CrewRepo) KeepThreadReaders(ctx context.Context, threadID int64, readers []domain.ThreadReader) error {
 	parties, seats := make([]string, 0, len(readers)), make([]string, 0, len(readers))
 	for _, reader := range readers {

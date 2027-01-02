@@ -106,7 +106,7 @@ var awaitedRequestsSQL = `
 	           FROM crew_threads linked
 	           JOIN crew_thread_readers approved ON approved.thread_id = linked.thread_id AND approved.party = 'seat'
 	           WHERE linked.thread_id = m.thread_id AND linked.crew_id = $1
-	             AND linked.left_plan_at IS NULL AND m.created_at < linked.linked_at
+	             AND ` + pastGuardedSQL("linked") + ` AND m.created_at < linked.linked_at
 	       ), '{}'::text[]),
 	       COALESCE((
 	           SELECT array_agg(DISTINCT reader_hold.lineage_id ORDER BY reader_hold.lineage_id)

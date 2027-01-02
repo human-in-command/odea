@@ -207,7 +207,7 @@ func (wait CrewWait) ThreadsLeft(key SeatKey) []PlanThreadKey {
 	var left []PlanThreadKey
 	for _, loss := range wait.Move.lossesOf(key) {
 		isOwn := loss.Participant.Party == "" || (loss.Participant.Party == PlanPartySeat && loss.Participant.Seat == key)
-		if loss.Thread != "" && isOwn {
+		if loss.Thread != "" && isOwn && !wait.Move.staysOpen(loss.Thread) {
 			left = append(left, loss.Thread)
 		}
 	}

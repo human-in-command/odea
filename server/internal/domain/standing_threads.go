@@ -21,10 +21,7 @@ func (plan StructurePlan) SettleStandingThreads(known []CrewThreadOrigin) Standi
 		switch {
 		case origin.Kind != StructureObjectThread || !origin.IsKept:
 		case findPlanThread(plan.Threads, origin.Key).Key == "":
-			change.Left = append(change.Left, origin.ThreadID)
-			if !origin.IsClosed {
-				change.Close = append(change.Close, origin.ThreadID)
-			}
+			change.leave(origin)
 		default:
 			change.Kept[origin.Key] = origin.ThreadID
 		}
@@ -37,6 +34,15 @@ func (plan StructurePlan) SettleStandingThreads(known []CrewThreadOrigin) Standi
 	return change
 }
 
+func (change *StandingThreadsChange) leave(origin CrewThreadOrigin) {
+	change.Left = append(change.Left, origin.ThreadID)
+	if origin.LinkedAt != nil {
+		change.Detach = append(change.Detach, origin.ThreadID)
+	} else if !origin.IsClosed {
+		change.Close = append(change.Close, origin.ThreadID)
+	}
+}
+
 func SettleDissolvedThreads(known []CrewThreadOrigin) StandingThreadsChange {
 	change := StandingThreadsChange{Kept: map[PlanThreadKey]int64{}}
 	for _, origin := range known {
@@ -45,12 +51,7 @@ func SettleDissolvedThreads(known []CrewThreadOrigin) StandingThreadsChange {
 			if !origin.IsKept {
 				continue
 			}
-			change.Left = append(change.Left, origin.ThreadID)
-			if origin.LinkedAt != nil {
-				change.Detach = append(change.Detach, origin.ThreadID)
-			} else if !origin.IsClosed {
-				change.Close = append(change.Close, origin.ThreadID)
-			}
+			change.leave(origin)
 		case StructureObjectTemplate:
 			if origin.LinkedAt == nil && !origin.IsClosed {
 				change.Close = append(change.Close, origin.ThreadID)
