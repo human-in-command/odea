@@ -1,8 +1,9 @@
 
-import { $, ifText } from '../core/core.ts';
+import { $, doSessionName, ifText } from '../core/core.ts';
 import { goalCardSig } from './goal-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { msgsById } from '../messages/messages.ts';
+import { holdSigns, repaintMessageSigns, structureChip } from '../structures/structure-sign.ts';
 import { whoLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, updateGuestsOfThread, updateMarksListening, updateParticipantGauge } from '../participants/participants.ts';
 import { busy } from '../shell/state.ts';
@@ -146,7 +147,19 @@ function refreshRecords(f: TrackedThread, t: ThreadDetail) {
   }
 }
 
+function refreshSigns(f: TrackedThread, t: ThreadDetail) {
+  if (!holdSigns(t)) return;
+  const old = $('.th-structure', f.col);
+  const neu = structureChip(t);
+  if (old && neu) old.replaceWith(neu);
+  else if (old) old.remove();
+  else if (neu) $('.thread-head .th-under', f.col).after(neu);
+  repaintMessageSigns(f.box, (id) => msgsById.get(id)?.author,
+    (author) => doSessionName(author as Parameters<typeof doSessionName>[0]));
+}
+
 export function refreshThread(f: TrackedThread, t: ThreadDetail, afterOneAction: boolean, screen: RefreshScreen) {
+  refreshSigns(f, t);
   refreshHead(f, t, screen);
   refreshGoal(f, t);
   refreshWakeups(f, t);

@@ -116,7 +116,8 @@ function entryFacts(entry: HistoryEntry): [string, string][] {
       facts.push([tp('frise.hist_label_session'), [entry.actor_session_role, entry.actor_session_code].filter(Boolean).join(' · ')]);
     }
     if (entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'project_alert'
-      || entry.kind === 'subscription_request' || entry.kind === 'secret_approval' || entry.kind === 'session_end') {
+      || entry.kind === 'subscription_request' || entry.kind === 'secret_approval' || entry.kind === 'session_end'
+      || entry.kind === 'structure_request') {
       const actor = entry.kind === 'join_request' ? entryActor(entry) : entry.actor_handle;
       if (actor) facts.push([tp('frise.hist_label_actor'), actor]);
     }
@@ -142,6 +143,7 @@ function entryTarget(entry: HistoryEntry): { label: string, path: string } | nul
     return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
   }
   if (entry.kind === 'subscription_request') return { label: tp('sys.see_subscriptions'), path: '/subscriptions' };
+  if (entry.kind === 'structure_request') return { label: tp('structures.req_see'), path: '/structures' };
   if (entry.kind === 'enrollment') return { label: tp('frise.open_enrollments'), path: '/enrollments' };
   if (entry.kind === 'permission' || entry.kind === 'launch_consent') return { label: tp('frise.open_machines'), path: '/machines' };
   if (entry.kind === 'project_alert' && entry.repository_id) return { label: t('pt.project_alert_open'), path: `/projects/${entry.repository_id}` };

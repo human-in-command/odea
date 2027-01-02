@@ -6,7 +6,7 @@ export type Option = {
   id: string;
   label: string;
   detail?: string;
-  reason?: {field: string, placeholder: string, required?: boolean};
+  reason?: {field: string, placeholder: string, required?: boolean, always?: boolean};
 };
 
 /** The lettered answers of a question, then "Send". */
@@ -28,7 +28,7 @@ export function choiceBlock<T extends Option>(options: T[], { held, send }: {hel
       b.setAttribute('aria-pressed', String(on));
       b.disabled = inFlight;
     });
-    const wanted = chosen()?.reason;
+    const wanted = chosen()?.reason || options.find((o) => o.reason?.always)?.reason;
     reason.hidden = !wanted;
     reason.placeholder = wanted?.placeholder || '';
     reason.setAttribute('aria-label', wanted?.placeholder || '');

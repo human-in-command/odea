@@ -7,6 +7,7 @@ import {
 import { EXAMPLE } from './structure-example.mjs';
 import { placeSheet } from '../../../web/js/structures/structure-placement-pure.ts';
 
+const { editSeat } = await import('../../../web/js/structures/structure-edit-pure.ts');
 const level = (name) => tp(`structures.level_${name}`);
 const { plan } = EXAMPLE.structure;
 const seat = (key) => plan.seats.find((entry) => entry.key === key);
@@ -27,7 +28,8 @@ test('a seat shows who holds it when a crew does, and its limit otherwise', () =
 test('the facts of a seat leave out a total that has no limit', () => {
   assert.deepEqual(seatFacts(seat('intake')).map((fact) => fact.id), ['threads', 'questions', 'answer', 'end']);
   assert.deepEqual(seatFacts(seat('tech')).map((fact) => fact.short), ['5', '3', tp('structures.no'), duration('2h'), tp('structures.end_delivered_short')]);
-  assert.equal(seatFacts(seat('quality'))[0].full, tp('structures.opens_none'));
+  assert.equal(seatFacts({ ...seat('quality'), opens_threads: { total: 0 } })[0].full, tp('structures.opens_none'));
+  assert.equal(seatFacts(seat('quality'))[0].full, tp('structures.opens_free'));
 });
 
 test('a thread names who a message wakes and whose answer closes it', () => {
@@ -47,4 +49,11 @@ test('a chosen seat lights its threads and who is in them, a chosen thread its p
 
 test('the example is a plan the sheet places whole', () => {
   assert.equal(placeSheet(plan).length, 1 + plan.seats.length + plan.threads.length + plan.templates.length);
+});
+
+test('a seat with no setting for threads opens them without limit', () => {
+  const { opens_threads, ...free } = seat('tech');
+  assert.equal(seatFacts(free)[0].short, tp('structures.unlimited'));
+  const edited = editSeat({ seats: [free] }, 'tech', { field: 'temporary', template: 'incident', value: true });
+  assert.equal(edited.seats[0].opens_threads.total, 'unlimited');
 });

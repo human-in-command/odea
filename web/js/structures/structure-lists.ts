@@ -5,10 +5,26 @@ import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import { head } from './structure-panel.ts';
 import type { Plan } from './structure-model-pure.ts';
 import { ceilingLine, held, shapeLine, teamCeiling } from './structure-totals-pure.ts';
+import { waitingLines } from './structure-waiting-pure.ts';
 
 const chip = (text: string, strong: boolean): HTMLElement => h('span', { class: strong ? 'st-chip-state st-strong' : 'st-chip-state', text }) as HTMLElement;
 const title = (text: string, mark: HTMLElement): HTMLElement => h('div', { class: 'st-card-head' }, h('strong', { text }), mark) as HTMLElement;
 const meta = (text: string): HTMLElement | null => (text ? h('p', { class: 'st-meta', text }) as HTMLElement : null);
+
+export type ApplyWaiting = (crew: number) => Promise<string>;
+
+function applyNow(crew: Crew, apply: ApplyWaiting): HTMLElement {
+  const failed = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
+  const button = h('button', { type: 'button', class: 'btn small', dataset: { act: 'apply-now', crew: crew.id }, text: tp('structures.apply_now'), onclick: () => {
+    button.disabled = true;
+    failed.textContent = '';
+    void apply(crew.id).then((why) => {
+      failed.textContent = why;
+      button.disabled = false;
+    });
+  } }) as HTMLButtonElement;
+  return h('div', { class: 'st-field' }, button, failed) as HTMLElement;
+}
 
 export function paintVersions(panel: HTMLElement, versions: readonly VersionEntry[] | null, crews: readonly Crew[], shown: number,
   failed: boolean, onClose: () => void): void {
@@ -26,7 +42,7 @@ export function paintVersions(panel: HTMLElement, versions: readonly VersionEntr
 
 export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: number | undefined, repositories: Readonly<Record<number, string>>,
   onChoose: (id: number) => void, onClose: () => void, plan: Plan,
-  planVersion: number | null): void {
+  planVersion: number | null, apply: ApplyWaiting | null): void {
   const most = teamCeiling(plan);
   clear(panel);
   appendAll(panel, [
@@ -40,7 +56,9 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
         'aria-pressed': String(crew.id === chosen), onclick: () => onChoose(crew.id),
       },
       title(crew.name, chip(tp(`structures.mode_${crew.mode}`), crew.mode === 'block')),
-      crewLines(crew, repositories).map((line, index) => meta(index ? held(line, most, crew.version, planVersion) : line)))))),
+      crewLines(crew, repositories).map((line, index) => meta(index ? held(line, most, crew.version, planVersion) : line)),
+      crew.waiting_change ? waitingLines(crew.waiting_change, new Date()).map(meta) : null),
+      crew.waiting_change && apply ? applyNow(crew, apply) : null))),
     crews.length > 1 ? h('p', { class: 'st-note', text: tp('structures.crews_note') }) : null,
   ]);
 }

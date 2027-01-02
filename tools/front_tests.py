@@ -42,7 +42,10 @@ REPORTER = "tools/front_tests_reporter.mjs"
 END_MARKER = "front-end"
 COUNT_KEYS = ("tests", "pass", "fail", "skipped", "todo")
 
-ISOLATED: dict[str, str] = {}
+ISOLATED: dict[str, str] = {
+    "tests/front/structures/structure-aim.test.mjs": "loads the screen on its own page, which the other screen tests would inherit",
+    "tests/front/structures/structure-sign.test.mjs": "installs the For-you fake page at load, over the page the screen tests click on",
+}
 
 
 def is_isolated(rel: str) -> bool:
