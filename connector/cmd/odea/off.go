@@ -87,7 +87,7 @@ odea on  [--session-key KEY]                    subscribe again (the key: $CLAUD
 // Outside the served grammar, so `odea help` would not list them: this text is the reminder.
 const systemHelpText = `System (outside the sheet above; detail: odea <command> --help):
 version, state, connector, shim, wait,
-off, on, install, enroll, uninstall, update
+off, on, install, enroll, uninstall, update, server
 `
 
 func offUsage(output io.Writer, what string) int {

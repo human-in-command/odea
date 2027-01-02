@@ -8,8 +8,14 @@ on:
       - 'server/internal/adapters/connectorpub/**'
       - 'server/internal/testattach/objectstore_contract.go'
       - 'server/cmd/odea-server/**'
+      - 'connector/cmd/odea/**'
+      - 'connector/internal/localserver/**'
+      - 'connector/internal/machine/**'
       - 'connector/internal/update/**'
+      - 'deploy/postgresql-pin.json'
       - 'tools/odea-publish'
+      - 'tools/release_manifest.py'
+      - 'tools/postgresql_pin.py'
       - '.github/workflows/local-install.yml'
   push:
     branches: [main, 'release/**']
@@ -18,8 +24,14 @@ on:
       - 'server/internal/adapters/connectorpub/**'
       - 'server/internal/testattach/objectstore_contract.go'
       - 'server/cmd/odea-server/**'
+      - 'connector/cmd/odea/**'
+      - 'connector/internal/localserver/**'
+      - 'connector/internal/machine/**'
       - 'connector/internal/update/**'
+      - 'deploy/postgresql-pin.json'
       - 'tools/odea-publish'
+      - 'tools/release_manifest.py'
+      - 'tools/postgresql_pin.py'
       - '.github/workflows/local-install.yml'
   schedule:
     - cron: '30 3 * * *'
@@ -67,7 +79,7 @@ jobs:
         working-directory: server
         run: go test -short -count=1 ./internal/adapters/s3/...
 
-      - name: Run odea-server config, publisher, and shutdown tests
+      - name: Run odea-server config, publisher, hardening, and shutdown tests
         shell: bash
         working-directory: server
         run: go test $RACE_FLAG -count=1 ./cmd/odea-server/...
@@ -97,3 +109,655 @@ jobs:
             python3 tools/odea-publish --key "$WORK_DIR/ed25519.pem" --dest "$WORK_DIR/published-python" publish 1.6.0 --from-dir "$WORK_DIR/dist"
             (cd connector && ODEA_TEST_PUBLISHED_MANIFEST="$WORK_DIR/published-python" go test -count=1 ./internal/update/...)
           fi
+
+  local-server-lifecycle:
+    name: Local Server Lifecycle (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-amd64
+            ext: tar.gz
+            bin_ext: ""
+          - os: macos-latest
+            target: darwin-arm64
+            ext: tar.gz
+            bin_ext: ""
+          - os: windows-latest
+            target: windows-amd64
+            ext: zip
+            bin_ext: ".exe"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: connector/go.mod
+          cache-dependency-path: connector/go.sum
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Vet and test localserver, machine, odea CLI, and testguard
+        shell: bash
+        working-directory: connector
+        run: |
+          set -euo pipefail
+          go vet ./internal/localserver/... ./internal/machine/... ./cmd/odea/...
+          go test -count=1 ./internal/localserver/... ./internal/machine/... ./cmd/odea/... ./internal/testguard/...
+
+      - name: Read PostgreSQL 17 pin metadata
+        id: pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY_BIN="python3"
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then PY_BIN="python"; fi
+          "$PY_BIN" tools/postgresql_pin.py github-outputs deploy/postgresql-pin.json --output-file "$GITHUB_OUTPUT"
+
+      - name: Cache minimal PostgreSQL 17 archive
+        id: pg_cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/pg-cache
+          key: local-install-pg-v1-${{ matrix.target }}-${{ hashFiles('deploy/postgresql-pin.json') }}
+
+      - name: Obtain or build minimal PostgreSQL 17 archive
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+          PG_VERSION: ${{ steps.pin.outputs.pg_version }}
+          PG_RELEASE_TAG: ${{ steps.pin.outputs.release_tag }}
+          PG_SOURCE_URL: ${{ steps.pin.outputs.pg_source_url }}
+          PG_SOURCE_SHA256_URL: ${{ steps.pin.outputs.pg_source_sha256_url }}
+          PG_SOURCE_SHA256: ${{ steps.pin.outputs.pg_source_sha256 }}
+          ZLIB_VERSION: ${{ steps.pin.outputs.zlib_version }}
+          ZLIB_URL: ${{ steps.pin.outputs.zlib_url }}
+          ZLIB_SHA256: ${{ steps.pin.outputs.zlib_sha256 }}
+          WINFLEXBISON_VERSION: ${{ steps.pin.outputs.winflexbison_version }}
+          WINFLEXBISON_URL: ${{ steps.pin.outputs.winflexbison_url }}
+          WINFLEXBISON_SHA256: ${{ steps.pin.outputs.winflexbison_sha256 }}
+        run: |
+          set -euo pipefail
+          RTEMP="$RUNNER_TEMP"
+          IS_WIN=false
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")"; IS_WIN=true ;; esac
+          PG_CACHE="$RTEMP/pg-cache"
+          mkdir -p "$PG_CACHE"
+          ARCHIVE="$PG_CACHE/odea-pg-${PG_VERSION}-${TARGET}.${EXT}"
+          if [ -s "$ARCHIVE" ]; then
+            echo "Reusing cached PostgreSQL 17 archive: $ARCHIVE"
+            exit 0
+          fi
+
+          PY_BIN="python3"
+          [ "$IS_WIN" = true ] && PY_BIN="python"
+          PINNED_SHA="$("$PY_BIN" -c 'import json,sys; d=json.load(open("deploy/postgresql-pin.json")); print(d["targets"][sys.argv[1]]["sha256"])' "$TARGET")"
+          if [ -n "$PINNED_SHA" ]; then
+            URL="https://github.com/human-in-command/odea/releases/download/${PG_RELEASE_TAG}/odea-pg-${PG_VERSION}-${TARGET}.${EXT}"
+            if curl -fsSL --retry 3 "$URL" -o "$ARCHIVE"; then
+              ACTUAL_SHA="$("$PY_BIN" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$(if [ "$IS_WIN" = true ]; then cygpath -m "$ARCHIVE"; else printf '%s' "$ARCHIVE"; fi)")"
+              if [ "$ACTUAL_SHA" = "$PINNED_SHA" ]; then
+                echo "Downloaded published PostgreSQL 17 archive: $ARCHIVE"
+                exit 0
+              fi
+              rm -f "$ARCHIVE"
+            fi
+          fi
+
+          SRC="$RTEMP/pg-src-dl"
+          BUILD="$RTEMP/pg-build"
+          PREFIX="$RTEMP/pg-prefix"
+          mkdir -p "$SRC" "$BUILD" "$PREFIX"
+          TARBALL="postgresql-${PG_VERSION}.tar.bz2"
+          curl -fsSL --retry 3 "$PG_SOURCE_URL" -o "$SRC/$TARBALL"
+          curl -fsSL --retry 3 "$PG_SOURCE_SHA256_URL" -o "$SRC/${TARBALL}.sha256"
+          if [ "${RUNNER_OS:-}" = "macOS" ]; then
+            (cd "$SRC" && shasum -a 256 -c "${TARBALL}.sha256")
+            printf '%s  %s\n' "${PG_SOURCE_SHA256}" "$SRC/$TARBALL" | shasum -a 256 -c -
+          else
+            (cd "$SRC" && sha256sum -c "${TARBALL}.sha256")
+            printf '%s  %s\n' "${PG_SOURCE_SHA256}" "$SRC/$TARBALL" | sha256sum -c -
+          fi
+
+          if [ "${RUNNER_OS:-}" = "Linux" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq gcc make bison flex zlib1g-dev patchelf
+            tar -xjf "$SRC/$TARBALL" -C "$BUILD" --strip-components=1
+            cd "$BUILD"
+            ./configure --prefix="$PREFIX" --without-icu --without-readline --with-zlib --disable-nls CFLAGS="-O2"
+            make -j"$(nproc)"
+            make -C contrib/unaccent -j"$(nproc)"
+            make install
+            make -C contrib/unaccent install
+            cd "$PREFIX"
+            rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
+            rm -f lib/*.a lib/libecpg* lib/libpgtypes*
+            mkdir -p bin.keep
+            for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
+              mv "bin/$b" "bin.keep/$b"
+            done
+            rm -rf bin && mv bin.keep bin
+            for f in "$PREFIX"/bin/*; do patchelf --set-rpath '$ORIGIN/../lib' "$f"; done
+            for f in "$PREFIX"/lib/*.so*; do [ -f "$f" ] && [ ! -L "$f" ] && patchelf --set-rpath '$ORIGIN' "$f"; done
+            for f in "$PREFIX"/lib/postgresql/*.so; do [ -f "$f" ] && patchelf --set-rpath '$ORIGIN/..' "$f"; done
+            tar -czf "$ARCHIVE" -C "$PREFIX" .
+          elif [ "${RUNNER_OS:-}" = "macOS" ]; then
+            tar -xjf "$SRC/$TARBALL" -C "$BUILD" --strip-components=1
+            cd "$BUILD"
+            export MACOSX_DEPLOYMENT_TARGET=13.0
+            ./configure --prefix="$PREFIX" --without-icu --without-readline --with-zlib --disable-nls CFLAGS="-O2"
+            make -j"$(sysctl -n hw.ncpu)"
+            make -C contrib/unaccent -j"$(sysctl -n hw.ncpu)"
+            make install
+            make -C contrib/unaccent install
+            cd "$PREFIX"
+            rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
+            rm -f lib/*.a lib/libecpg* lib/libpgtypes*
+            mkdir -p bin.keep
+            for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
+              mv "bin/$b" "bin.keep/$b"
+            done
+            rm -rf bin && mv bin.keep bin
+            LIBPQ_OLD="$PREFIX/lib/libpq.5.dylib"
+            install_name_tool -id "@loader_path/libpq.5.dylib" "$PREFIX/lib/libpq.5.dylib"
+            for f in "$PREFIX"/bin/* "$PREFIX"/lib/postgresql/*.so; do
+              if otool -L "$f" | grep -q "$LIBPQ_OLD"; then
+                install_name_tool -change "$LIBPQ_OLD" "@loader_path/../lib/libpq.5.dylib" "$f"
+              fi
+            done
+            for f in "$PREFIX"/bin/* "$PREFIX"/lib/*.dylib "$PREFIX"/lib/postgresql/*.so; do
+              [ -f "$f" ] && [ ! -L "$f" ] && codesign --force --sign - "$f"
+            done
+            tar -czf "$ARCHIVE" -C "$PREFIX" .
+          else
+            ZLIB_SRC="$RTEMP/zlib-src"
+            WFB="$RTEMP/wfb"
+            mkdir -p "$ZLIB_SRC" "$WFB"
+            tar -xjf "$SRC/$TARBALL" -C "$BUILD" --strip-components=1
+            curl -fsSL --retry 3 "$ZLIB_URL" -o "$SRC/zlib.tar.gz"
+            printf '%s  %s\n' "${ZLIB_SHA256}" "$SRC/zlib.tar.gz" | sha256sum -c -
+            tar -xzf "$SRC/zlib.tar.gz" -C "$ZLIB_SRC" --strip-components=1
+            curl -fsSL --retry 3 "$WINFLEXBISON_URL" -o "$SRC/wfb.zip"
+            printf '%s  %s\n' "${WINFLEXBISON_SHA256}" "$SRC/wfb.zip" | sha256sum -c -
+            python -m zipfile -e "$(cygpath -w "$SRC/wfb.zip")" "$(cygpath -w "$WFB")"
+            python -m pip install --quiet meson ninja cmake
+
+            cat > "$RTEMP/build_pg_win.bat" <<'BAT'
+          @echo off
+          setlocal enabledelayedexpansion
+          set "MSYS2_ARG_CONV_EXCL=*"
+          for /f "usebackq tokens=*" %%i in (`"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS_DIR=%%i"
+          call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64
+          set "PATH=%WFB_WIN%;%PATH%"
+          if exist "C:\Strawberry\perl\bin\perl.exe" set "PATH=C:\Strawberry\perl\bin;%PATH%"
+          where perl.exe >nul 2>&1
+          if errorlevel 1 if exist "C:\Program Files\Git\usr\bin\perl.exe" set "PATH=%PATH%;C:\Program Files\Git\usr\bin"
+          cmake -S "%ZLIB_SRC_WIN%" -B "%ZLIB_BLD_WIN%" -G Ninja -DCMAKE_BUILD_TYPE=Release -DZLIB_BUILD_TESTING=OFF -DZLIB_BUILD_SHARED=ON -DZLIB_BUILD_STATIC=OFF -DCMAKE_INSTALL_PREFIX="%ZLIB_INS_WIN%" || exit /b 1
+          cmake --build "%ZLIB_BLD_WIN%" || exit /b 1
+          cmake --install "%ZLIB_BLD_WIN%" || exit /b 1
+          if exist "%ZLIB_INS_WIN%\lib\libz.lib" copy /Y "%ZLIB_INS_WIN%\lib\libz.lib" "%ZLIB_INS_WIN%\lib\zlib.lib" >nul
+          set "PKG_CONFIG=odea-disable-pkg-config"
+          set "CMAKE_PREFIX_PATH=%ZLIB_INS_WIN%"
+          meson setup "%PG_BLD_WIN%" "%PG_SRC_WIN%" --prefix="%PG_PREFIX_WIN%" --buildtype=release -Dauto_features=disabled -Ddocs=disabled -Ddocs_pdf=disabled -Dextra_include_dirs="%ZLIB_INS_WIN%\include" -Dextra_lib_dirs="%ZLIB_INS_WIN%\lib" -Dzlib=enabled -Dicu=disabled -Dssl=none -Dreadline=disabled -Dlibxml=disabled -Dlibxslt=disabled -Dllvm=disabled -Dgssapi=disabled -Dldap=disabled -Dnls=disabled -Dplperl=disabled -Dplpython=disabled -Dpltcl=disabled -Duuid=none || exit /b 1
+          meson compile -C "%PG_BLD_WIN%" || exit /b 1
+          meson install -C "%PG_BLD_WIN%" || exit /b 1
+          copy /Y "%ZLIB_INS_WIN%\bin\*.dll" "%PG_PREFIX_WIN%\bin\" >nul || exit /b 1
+          BAT
+
+            export WFB_WIN="$(cygpath -w "$WFB")"
+            export ZLIB_SRC_WIN="$(cygpath -w "$ZLIB_SRC")"
+            export ZLIB_BLD_WIN="$(cygpath -w "$RTEMP/zlib-bld")"
+            export ZLIB_INS_WIN="$(cygpath -w "$RTEMP/zlib-ins")"
+            export PG_SRC_WIN="$(cygpath -w "$BUILD")"
+            export PG_BLD_WIN="$(cygpath -w "$RTEMP/pg-bld")"
+            export PG_PREFIX_WIN="$(cygpath -w "$PREFIX")"
+            export MSYS2_ARG_CONV_EXCL="*"
+            cmd /c "$(cygpath -w "$RTEMP/build_pg_win.bat")"
+            rm -rf "$PREFIX/include" "$PREFIX/lib/pgxs" "$PREFIX/lib/pkgconfig" "$PREFIX/share/doc" "$PREFIX/share/man"
+            rm -f "$PREFIX"/lib/*.lib "$PREFIX"/lib/*.a "$PREFIX"/lib/libecpg* "$PREFIX"/lib/libpgtypes*
+            rm -f "$PREFIX"/bin/libecpg*.dll "$PREFIX"/bin/libpgtypes*.dll
+            mkdir -p "$PREFIX/bin.keep"
+            for b in postgres.exe initdb.exe pg_ctl.exe pg_dump.exe pg_restore.exe pg_isready.exe psql.exe; do
+              mv "$PREFIX/bin/$b" "$PREFIX/bin.keep/$b"
+            done
+            mv "$PREFIX"/bin/*.dll "$PREFIX/bin.keep/"
+            rm -rf "$PREFIX/bin" && mv "$PREFIX/bin.keep" "$PREFIX/bin"
+            python - "$(cygpath -w "$PREFIX")" "$(cygpath -w "$ARCHIVE")" <<'PY'
+          import os, sys, zipfile
+          src, dst = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zf:
+              for root, _, files in sorted(os.walk(src)):
+                  for fn in sorted(files):
+                      full = os.path.join(root, fn)
+                      zf.write(full, os.path.relpath(full, src))
+          PY
+          fi
+          test -s "$ARCHIVE"
+
+      - name: Prove 3-OS odea server lifecycle, crash recovery, hardening, and uninstall
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+          BIN_EXT: ${{ matrix.bin_ext }}
+          PG_VERSION: ${{ steps.pin.outputs.pg_version }}
+          PG_RELEASE_TAG: ${{ steps.pin.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          RTEMP="$RUNNER_TEMP"
+          IS_WIN=false
+          PY_BIN="python3"
+          case "$(uname -s)" in
+            MINGW*|MSYS*|CYGWIN*)
+              RTEMP="$(cygpath -u "$RUNNER_TEMP")"
+              IS_WIN=true
+              PY_BIN="python"
+              ;;
+          esac
+
+          to_native() {
+            if [ "$IS_WIN" = true ]; then cygpath -m "$1"; else printf '%s' "$1"; fi
+          }
+
+          WORK="$RTEMP/ls-e2e"
+          rm -rf "$WORK"
+          mkdir -p "$WORK/feed/download/${PG_RELEASE_TAG}" "$WORK/feed/download/v1.6.0-ci.1" "$WORK/feed/latest/download" "$WORK/u" "$WORK/bins"
+          PG_ARCHIVE="$RTEMP/pg-cache/odea-pg-${PG_VERSION}-${TARGET}.${EXT}"
+          test -s "$PG_ARCHIVE"
+
+          KEY_PEM="$WORK/ephemeral-release.pem"
+          (umask 077 && openssl genpkey -algorithm ed25519 -out "$KEY_PEM")
+          chmod 600 "$KEY_PEM" 2>/dev/null || true
+          PUB_B64="$("$PY_BIN" tools/release_manifest.py public-key --key "$(to_native "$KEY_PEM")" | awk -F= '$1=="public_key"{print $2}' | tr -d '\r\n')"
+          test -n "$PUB_B64"
+
+          SERVER_BIN="$WORK/bins/odea-server${BIN_EXT}"
+          ODEA_NOKEY="$WORK/bins/odea-nokey${BIN_EXT}"
+          ODEA_SIGNED="$WORK/bins/odea-signed${BIN_EXT}"
+          (cd server && CGO_ENABLED=0 go build -ldflags "-X main.ServerVersion=1.6.0-ci.1" -o "$(to_native "$SERVER_BIN")" ./cmd/odea-server)
+          (cd connector && CGO_ENABLED=0 go build -ldflags "-X odea/connector/internal/version.Version=1.6.0-ci.1" -o "$(to_native "$ODEA_NOKEY")" ./cmd/odea)
+          (cd connector && CGO_ENABLED=0 go build -ldflags "-X odea/connector/internal/version.Version=1.6.0-ci.1 -X odea/connector/internal/localserver.ReleaseSigningPublicKey=${PUB_B64}" -o "$(to_native "$ODEA_SIGNED")" ./cmd/odea)
+
+          PG_DIST="$WORK/feed/download/${PG_RELEASE_TAG}"
+          REL_DIST="$WORK/feed/download/v1.6.0-ci.1"
+          for tgt in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
+            arc_ext="tar.gz"
+            c_ext=""
+            if [[ "$tgt" == windows-* ]]; then arc_ext="zip"; c_ext=".exe"; fi
+            if [ "$tgt" = "$TARGET" ]; then
+              cp "$PG_ARCHIVE" "$PG_DIST/odea-pg-${PG_VERSION}-${tgt}.${arc_ext}"
+              cp "$ODEA_SIGNED" "$REL_DIST/odea-${tgt}${c_ext}"
+              "$PY_BIN" tools/release_manifest.py pack-server-bundle \
+                --target "$tgt" \
+                --version "1.6.0-ci.1" \
+                --server-bin "$(to_native "$SERVER_BIN")" \
+                --connector-bin "$(to_native "$ODEA_SIGNED")" \
+                --web-dir web \
+                --license LICENSE \
+                --pin deploy/postgresql-pin.json \
+                --output "$(to_native "$REL_DIST/odea-server-1.6.0-ci.1-${tgt}.${arc_ext}")"
+            else
+              printf 'placeholder-pg-%s' "$tgt" > "$PG_DIST/odea-pg-${PG_VERSION}-${tgt}.${arc_ext}"
+              printf 'placeholder-conn-%s' "$tgt" > "$REL_DIST/odea-${tgt}${c_ext}"
+              printf 'placeholder-bundle-%s' "$tgt" > "$REL_DIST/odea-server-1.6.0-ci.1-${tgt}.${arc_ext}"
+            fi
+          done
+
+          "$PY_BIN" tools/release_manifest.py build-postgresql \
+            --pin deploy/postgresql-pin.json \
+            --dist "$(to_native "$PG_DIST")" \
+            --key "$(to_native "$KEY_PEM")" \
+            --tag "${PG_RELEASE_TAG}" \
+            --output-manifest "$(to_native "$PG_DIST/postgresql-manifest.json")" \
+            --output-sig "$(to_native "$PG_DIST/postgresql-manifest.json.sig")"
+
+          TMP_PIN="$WORK/postgresql-pin-ci.json"
+          cp deploy/postgresql-pin.json "$TMP_PIN"
+          "$PY_BIN" tools/postgresql_pin.py apply-manifest \
+            --pin "$(to_native "$TMP_PIN")" \
+            --manifest "$(to_native "$PG_DIST/postgresql-manifest.json")" \
+            --write
+
+          "$PY_BIN" tools/release_manifest.py build-release \
+            --pin "$(to_native "$TMP_PIN")" \
+            --dist "$(to_native "$REL_DIST")" \
+            --key "$(to_native "$KEY_PEM")" \
+            --tag "v1.6.0-ci.1" \
+            --output-manifest "$(to_native "$REL_DIST/release-manifest.json")" \
+            --output-sig "$(to_native "$REL_DIST/release-manifest.json.sig")"
+
+          cp "$REL_DIST/release-manifest.json" "$WORK/feed/latest/download/release-manifest.json"
+          cp "$REL_DIST/release-manifest.json.sig" "$WORK/feed/latest/download/release-manifest.json.sig"
+
+          FEED_PORT="$("$PY_BIN" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+          "$PY_BIN" -m http.server "$FEED_PORT" --bind 127.0.0.1 --directory "$(to_native "$WORK/feed")" > "$WORK/feed.log" 2>&1 &
+          FEED_PID=$!
+
+          export HOME="$WORK/u"
+          if [ "$IS_WIN" = true ]; then
+            export USERPROFILE="$(cygpath -w "$WORK/u")"
+          fi
+          export ODEA_NO_SYSTEMCTL=1
+
+          cleanup() {
+            rc=$?
+            "$ODEA_SIGNED" server stop >/dev/null 2>&1 || true
+            kill "$FEED_PID" >/dev/null 2>&1 || true
+            if [ "$rc" -ne 0 ]; then
+              for logf in "$WORK/u/.odea-server/logs"/*.log "$WORK/feed.log"; do
+                if [ -f "$logf" ]; then
+                  echo "=== $logf ===" >&2
+                  tail -n 80 "$logf" >&2 || true
+                fi
+              done
+            fi
+          }
+          trap cleanup EXIT
+
+          mkdir -p "$WORK/u/.odea"
+          printf '{"url":"https://other.example.test","machine":"enrolled-box"}\n' > "$WORK/u/.odea/config.json"
+          printf 'sentinel-connector-token-99\n' > "$WORK/u/.odea/token"
+
+          echo "== 1. Fail-closed without release signing key =="
+          if "$ODEA_NOKEY" server install --port 7820 --release-url "http://127.0.0.1:${FEED_PORT}"; then
+            echo "ERROR: expected fail-closed refusal without signing key" >&2
+            exit 1
+          fi
+          test ! -e "$WORK/u/.odea-server"
+
+          echo "== 2. Occupied-port refusal before writing files =="
+          BUSY_PORT="$("$PY_BIN" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+          "$PY_BIN" -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(1); time.sleep(60)' "$BUSY_PORT" &
+          BUSY_PID=$!
+          sleep 1
+          if "$ODEA_SIGNED" server install --port "$BUSY_PORT" --release-url "http://127.0.0.1:${FEED_PORT}"; then
+            kill "$BUSY_PID" >/dev/null 2>&1 || true
+            echo "ERROR: expected occupied-port refusal" >&2
+            exit 1
+          fi
+          kill "$BUSY_PID" >/dev/null 2>&1 || true
+          test ! -e "$WORK/u/.odea-server"
+
+          echo "== 3. Full odea server install on 127.0.0.1:7820 =="
+          "$ODEA_SIGNED" server install --port 7820 --release-url "http://127.0.0.1:${FEED_PORT}"
+          "$ODEA_SIGNED" server status --json
+
+          echo "== 4. Verify 5.3 hardening, permissions/DACL, local-only listen, scram-sha-256, non-SUPERUSER =="
+          ROOT_DIR="$WORK/u/.odea-server"
+          if [ "$IS_WIN" = true ]; then
+            export CHECK_ROOT="$(cygpath -w "$ROOT_DIR")"
+            powershell -NoProfile -Command '
+              $ErrorActionPreference = "Stop"
+              $acl = Get-Acl $env:CHECK_ROOT
+              if (-not $acl.AreAccessRulesProtected) { throw "DACL inheritance not disabled" }
+              $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+              foreach ($rule in $acl.Access) {
+                $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier])
+                if ($sid -ne $me) { throw "Unexpected DACL entry for $sid" }
+              }
+              Write-Host "Windows owner-only protected DACL verified"
+            '
+            TASK_XML="$(cygpath -w "$ROOT_DIR/service/odea-server-task.xml")"
+            test -s "$ROOT_DIR/service/odea-server-task.xml"
+            MSYS2_ARG_CONV_EXCL="*" schtasks /Create /TN OdeaServerCITest /XML "$TASK_XML" /F
+            MSYS2_ARG_CONV_EXCL="*" schtasks /Query /TN OdeaServerCITest
+            MSYS2_ARG_CONV_EXCL="*" schtasks /Delete /TN OdeaServerCITest /F
+          else
+            "$PY_BIN" - "$ROOT_DIR" <<'PY'
+          import os, stat, sys
+          root = sys.argv[1]
+          for sub in ("", "pgdata", "attachments", "run", "run/pg"):
+              p = os.path.join(root, sub) if sub else root
+              mode = stat.S_IMODE(os.stat(p).st_mode)
+              if mode != 0o700:
+                  raise SystemExit(f"expected 0700 on {p}, got {oct(mode)}")
+          sec_mode = stat.S_IMODE(os.stat(os.path.join(root, "secrets.json")).st_mode)
+          if sec_mode != 0o600:
+              raise SystemExit(f"expected 0600 on secrets.json, got {oct(sec_mode)}")
+          print("POSIX 0700/0600 permissions verified")
+          PY
+          fi
+
+          "$PY_BIN" - "$(to_native "$ROOT_DIR")" "${RUNNER_OS:-}" <<'PY'
+          import json, os, subprocess, sys
+          root, runner_os = sys.argv[1], sys.argv[2]
+          hba = open(os.path.join(root, "pgdata", "pg_hba.conf"), encoding="utf-8").read()
+          if "scram-sha-256" not in hba:
+              raise SystemExit("pg_hba.conf missing scram-sha-256")
+          for bad in ("trust", "peer", "sspi", "md5", "0.0.0.0"):
+              if bad in hba:
+                  raise SystemExit(f"pg_hba.conf contains disallowed token {bad!r}")
+          conf = open(os.path.join(root, "pgdata", "odea.conf"), encoding="utf-8").read()
+          cfg = json.load(open(os.path.join(root, "config.json"), encoding="utf-8"))
+          sec = json.load(open(os.path.join(root, "secrets.json"), encoding="utf-8"))
+          ext = ".exe" if runner_os == "Windows" else ""
+          psql = os.path.join(root, "pg", "bin", "psql" + ext)
+          base_args = [psql, "--no-psqlrc", "-t", "-A", "-U", cfg["pg_app_role"], "-d", cfg["pg_database"]]
+          if runner_os == "Windows":
+              if "listen_addresses = '127.0.0.1'" not in conf:
+                  raise SystemExit("Windows odea.conf must bind 127.0.0.1")
+              base_args += ["-h", "127.0.0.1", "-p", str(cfg["pg_port"])]
+          else:
+              if "listen_addresses = ''" not in conf:
+                  raise SystemExit("Unix odea.conf must set listen_addresses = ''")
+              base_args += ["-h", os.path.join(root, "run", "pg")]
+
+          env_no_pw = {k: v for k, v in os.environ.items() if k.upper() != "PGPASSWORD"}
+          r_nopw = subprocess.run(base_args + ["-c", "SELECT 1"], env=env_no_pw, capture_output=True, text=True)
+          if r_nopw.returncode == 0:
+              raise SystemExit("PostgreSQL accepted connection without password")
+
+          env_pw = dict(env_no_pw, PGPASSWORD=sec["pg_app_password"])
+          r_role = subprocess.run(
+              base_args + ["-c", "SELECT rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname = current_user"],
+              env=env_pw, capture_output=True, text=True, check=True,
+          )
+          if r_role.stdout.strip() != "f|f|f":
+              raise SystemExit(f"odea_app role privileges unexpected: {r_role.stdout.strip()!r}")
+          print("PostgreSQL scram-sha-256 and non-SUPERUSER role verified")
+          PY
+
+          "$PY_BIN" - "$(to_native "$ROOT_DIR")" "${RUNNER_OS:-}" <<'PY'
+          import json, os, subprocess, sys
+          root, runner_os = sys.argv[1], sys.argv[2]
+
+          def out(args):
+              return subprocess.run(args, capture_output=True, text=True, errors="replace").stdout
+
+          def powershell(script):
+              return out(["powershell", "-NoProfile", "-Command", script])
+
+          def listeners(pid):
+              if runner_os == "Linux":
+                  rows = out(["sudo", "-n", "ss", "-H", "-tlnp"]).splitlines()
+                  return {r.split()[3] for r in rows if f"pid={pid}," in r}
+              if runner_os == "macOS":
+                  rows = out(["lsof", "-nP", "-a", "-p", str(pid), "-iTCP", "-sTCP:LISTEN", "-Fn"]).splitlines()
+                  return {r[1:] for r in rows if r.startswith("n")}
+              rows = powershell(
+                  f"Get-NetTCPConnection -State Listen | Where-Object OwningProcess -eq {pid} | "
+                  "ForEach-Object { \"$($_.LocalAddress):$($_.LocalPort)\" }"
+              )
+              return set(rows.split())
+
+          def command_lines():
+              if runner_os == "Linux":
+                  return out(["sudo", "-n", "ps", "-axww", "-o", "args="])
+              if runner_os == "macOS":
+                  return out(["ps", "-axww", "-o", "args="])
+              return powershell("Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine } | Out-String -Width 32000")
+
+          def first_line(*parts):
+              with open(os.path.join(root, *parts), encoding="utf-8") as fh:
+                  return int(fh.readline().strip())
+
+          cfg = json.load(open(os.path.join(root, "config.json"), encoding="utf-8"))
+          sec = json.load(open(os.path.join(root, "secrets.json"), encoding="utf-8"))
+          server_listen = listeners(first_line("run", "server.pid"))
+          if server_listen != {"127.0.0.1:7820"}:
+              raise SystemExit(f"odea-server must listen only on 127.0.0.1:7820, got {sorted(server_listen)}")
+          expected_pg = {f"127.0.0.1:{cfg['pg_port']}"} if runner_os == "Windows" else set()
+          pg_listen = listeners(first_line("pgdata", "postmaster.pid"))
+          if pg_listen != expected_pg:
+              raise SystemExit(f"unexpected PostgreSQL TCP listeners {sorted(pg_listen)}, expected {sorted(expected_pg)}")
+
+          lines = command_lines()
+          if "odea-server" not in lines or "postgres" not in lines:
+              raise SystemExit("process command lines do not show odea-server and postgres")
+          values = {k: v for k, v in sec.items() if isinstance(v, str) and len(v) >= 16}
+          if "pg_app_password" not in values:
+              raise SystemExit("secrets.json has no pg_app_password to look for")
+          leaked = sorted(k for k, v in values.items() if v in lines)
+          if leaked:
+              raise SystemExit(f"secrets visible in process command lines: {leaked}")
+          print(f"Local-only listeners and {len(values)} secrets absent from command lines verified")
+          PY
+
+          if [ "${RUNNER_OS:-}" = "Linux" ]; then
+            SRV_PID="$(tr -d '\r\n' < "$ROOT_DIR/run/server.pid")"
+            ENVIRON_UID="$(stat -c '%u' "/proc/${SRV_PID}/environ")"
+            if [ "$ENVIRON_UID" != "0" ]; then
+              echo "ERROR: expected PR_SET_DUMPABLE=0 (root-owned /proc/pid/environ), got uid $ENVIRON_UID" >&2
+              exit 1
+            fi
+          fi
+
+          echo "== 5. Write message + attachment, kill server+PG, restart, and read back intact =="
+          STATE_FILE="$WORK/e2e-state.json"
+          "$PY_BIN" - "$(to_native "$STATE_FILE")" "$(to_native "$ROOT_DIR/attachments")" <<'PY'
+          import json, os, sys, urllib.request
+          state_path, att_dir = sys.argv[1], sys.argv[2]
+          base = "http://127.0.0.1:7820"
+          cookie = ""
+          def call(method, path, body=None, raw=None):
+              global cookie
+              headers = {"X-Odea-Interface": "1"}
+              data = raw
+              if body is not None:
+                  data = json.dumps(body).encode()
+                  headers["Content-Type"] = "application/json"
+              elif raw is not None:
+                  headers["Content-Type"] = "text/plain"
+              if cookie:
+                  headers["Cookie"] = cookie
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  payload = resp.read()
+                  for val in resp.headers.get_all("Set-Cookie") or []:
+                      if val.startswith("__Host-odea_interface="):
+                          cookie = val.split(";", 1)[0]
+                  if resp.headers.get("Content-Type", "").startswith("application/json"):
+                      return json.loads(payload)
+                  return payload
+
+          call("POST", "/api/v3/ui/setup", {
+              "login": "operator", "personal_code": "local-e2e-pass-99",
+              "email": "op@example.test", "display_name": "Operator", "organization_name": "Local Org"
+          })
+          tid = call("POST", "/api/v3/ui/threads", {"subject": "Local install persistence"})["id"]
+          msg = "persisted-message-across-hard-kill-3777"
+          call("POST", f"/api/v3/threads/{tid}/messages", {"content": msg})
+          att_bytes = b"persisted-attachment-payload-3777-binary"
+          uploaded = call("POST", f"/api/v3/ui/threads/{tid}/attachments?name=proof.txt", raw=att_bytes)
+          att_id = uploaded["attachment"]["id"]
+          stored_files = [f for _, _, fs in os.walk(att_dir) for f in fs]
+          if not stored_files:
+              raise SystemExit(f"expected attachment stored on disk under {att_dir}")
+          json.dump({"tid": tid, "msg": msg, "att_id": att_id, "att": att_bytes.decode()}, open(state_path, "w"))
+          print(f"Wrote thread={tid} attachment={att_id} ({len(stored_files)} stored files)")
+          PY
+
+          SRV_PID="$(tr -d '\r\n' < "$ROOT_DIR/run/server.pid")"
+          PG_PID="$(head -n 1 "$ROOT_DIR/pgdata/postmaster.pid" | tr -d '\r\n')"
+          echo "Hard killing odea-server ($SRV_PID) and postgres ($PG_PID)"
+          if [ "$IS_WIN" = true ]; then
+            MSYS2_ARG_CONV_EXCL="*" taskkill /F /PID "$SRV_PID" || true
+            MSYS2_ARG_CONV_EXCL="*" taskkill /F /PID "$PG_PID" || true
+          else
+            kill -9 "$SRV_PID" "$PG_PID" || true
+          fi
+
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:7820/readyz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:7820/readyz >/dev/null
+
+          verify_readback() {
+            "$PY_BIN" - "$(to_native "$STATE_FILE")" <<'PY'
+          import json, sys, urllib.request
+          st = json.load(open(sys.argv[1]))
+          base = "http://127.0.0.1:7820"
+          cookie = ""
+          def call(method, path, body=None):
+              global cookie
+              headers = {"X-Odea-Interface": "1"}
+              data = None
+              if body is not None:
+                  data = json.dumps(body).encode()
+                  headers["Content-Type"] = "application/json"
+              if cookie:
+                  headers["Cookie"] = cookie
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  payload = resp.read()
+                  for val in resp.headers.get_all("Set-Cookie") or []:
+                      if val.startswith("__Host-odea_interface="):
+                          cookie = val.split(";", 1)[0]
+                  if resp.headers.get("Content-Type", "").startswith("application/json"):
+                      return json.loads(payload)
+                  return payload
+
+          call("POST", "/api/v3/ui/login", {"login": "operator", "code": "local-e2e-pass-99"})
+          msgs = json.dumps(call("GET", f"/api/v3/ui/threads/{st['tid']}/messages?after=0&limit=100"))
+          if st["msg"] not in msgs:
+              raise SystemExit("message lost after restart")
+          got_att = call("GET", f"/api/v3/ui/threads/{st['tid']}/attachments/{st['att_id']}")
+          if got_att != st["att"].encode():
+              raise SystemExit(f"attachment mismatch: {got_att!r}")
+          print("Message and attachment verified intact")
+          PY
+          }
+
+          verify_readback
+
+          echo "== 6. Clean stop, orphan postgres recovery, restart, and readback =="
+          "$ODEA_SIGNED" server stop
+          grep -Fq "odea-server stopped cleanly" "$ROOT_DIR/logs/odea-server.log"
+          if "$ODEA_SIGNED" server status --json | grep -Fq '"state": "running"'; then
+            echo "ERROR: expected stopped state after odea server stop" >&2
+            exit 1
+          fi
+
+          PG_CTL_BIN="$ROOT_DIR/pg/bin/pg_ctl${BIN_EXT}"
+          MSYS2_ARG_CONV_EXCL="*" "$PG_CTL_BIN" -w -D "$(to_native "$ROOT_DIR/pgdata")" -l "$(to_native "$ROOT_DIR/logs/postgres.log")" start
+          "$ODEA_SIGNED" server start
+          "$ODEA_SIGNED" server status --json | grep -Fq '"state": "running"'
+          verify_readback
+
+          echo "== 7. Uninstall preserves data; uninstall --purge removes ~/.odea-server; ~/.odea intact =="
+          "$ODEA_SIGNED" server uninstall
+          test ! -e "$ROOT_DIR/bin/odea-server${BIN_EXT}"
+          test -d "$ROOT_DIR/pgdata"
+          test -d "$ROOT_DIR/attachments"
+          test -f "$ROOT_DIR/config.json"
+          test -f "$ROOT_DIR/secrets.json"
+
+          "$ODEA_SIGNED" server uninstall --purge
+          test ! -e "$ROOT_DIR"
+
+          grep -Fq "sentinel-connector-token-99" "$WORK/u/.odea/token"
+          grep -Fq "other.example.test" "$WORK/u/.odea/config.json"
+          echo "ALL 3-OS LOCAL SERVER CHECKS PASSED (${TARGET})"

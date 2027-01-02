@@ -78,6 +78,8 @@ func main() {
 		os.Exit(code)
 	}
 
+	hardenProcess(logger)
+
 	cfg, err := parseConfig(os.Args[1:], os.Getenv)
 	if err != nil {
 		logger.Error("invalid server configuration", slog.String("error", err.Error()))

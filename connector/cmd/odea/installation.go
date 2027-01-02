@@ -110,6 +110,7 @@ var systemHelps = map[string]string{
 	"enroll":    enrollHelp,
 	"uninstall": uninstallHelp,
 	"update":    updateHelp,
+	"server":    serverHelp,
 	"off":       offHelp,
 	"on":        offHelp,
 	"version":   "odea version [--number]\n\n  The version of the binary (--number: the number alone).\n",
