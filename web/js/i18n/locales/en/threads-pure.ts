@@ -249,6 +249,8 @@ export const TEXTS: Record<string, string> = {
   'fil.structure_creator': 'the structure',
   'fil.structure_created': 'Created by the structure',
   'fil.structure_attached': 'Thread attached to the structure',
+  'fil.agreements': 'Agreements',
+  'fil.agreement_line': 'requested by {asked}, accepted by {accepted}',
   'fil.steps_toggle_tip': 'Show or edit all steps',
   'fil.steps_editor_aria': 'Edit thread steps',
   'fil.steps_status_aria': 'Step status',
