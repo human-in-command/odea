@@ -1940,6 +1940,7 @@ export interface Apiv3InviteAddedResponse {
   participant: Apiv3Participant;
   thread: Apiv3Thread;
   warning?: string;
+  warning_codes?: Apiv3InviteWarningCode[];
   session_redirects?: Apiv3SessionRedirect[];
 }
 
@@ -1952,6 +1953,7 @@ export interface Apiv3InviteOfflineResponse {
   thread_id: number;
   expires_at: string;
   warning: string;
+  warning_codes?: Apiv3InviteWarningCode[];
   thread: Apiv3Thread;
 }
 
@@ -1972,6 +1974,9 @@ export type Apiv3InvitePendingState = 'accepted' | 'expired' | 'pending';
 
 /** Go: odea/shared/apiv3.InviteStatus */
 export type Apiv3InviteStatus = 'pending_owner_approval' | 'waiting_for_session';
+
+/** Go: odea/shared/apiv3.InviteWarningCode */
+export type Apiv3InviteWarningCode = 'already_present_without_history' | 'client_zdr_in_non_zdr_thread' | 'history_withheld' | 'non_zdr_in_client_zdr_thread' | 'non_zdr_in_client_zdr_thread_with_history' | 'waiting_for_session';
 
 /** Go: odea/shared/apiv3.JoinRequestCreatedResponse */
 export interface Apiv3JoinRequestCreatedResponse {
@@ -9706,6 +9711,29 @@ export interface StructuresSeatFiguresJSON {
   previous: StructuresPeriodFiguresJSON;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.seatedCrewJSON */
+export interface StructuresSeatedCrewJSON {
+  id: number;
+  name: string;
+  repository_id?: number;
+  version: number;
+  mode: DomainCrewMode;
+  holders: Record<string, number> | null;
+  documents?: Record<string, StructureDocumentJSON>;
+  waiting_change?: CrewWaitingChangeJSON;
+  seated: Record<string, StructuresSeatedSessionJSON[] | null> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.seatedSessionJSON */
+export interface StructuresSeatedSessionJSON {
+  id: number;
+  code: string;
+  display_name: string;
+  repo: string;
+  machine: string;
+  state: Apiv3SessionState;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
 export interface StructuresStructureChangeAnswerJSON {
   reason?: string;
@@ -9778,7 +9806,7 @@ export interface StructuresStructureJSON {
   structure: DomainStructure;
   documents: Record<string, StructureDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
-  crews: StructureCrewJSON[] | null;
+  crews: StructuresSeatedCrewJSON[] | null;
   attention?: StructuresAttentionJSON[];
   archived_at?: string;
 }
@@ -12917,6 +12945,7 @@ export interface Routes {
   'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
   'DELETE /api/v3/ui/account/browsers/{browser_id}': AuthUiBrowserSignOutResponseJSON;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
+  'DELETE /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}': StructuresStructureJSON;
   'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
   'DELETE /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRemovedJSON;

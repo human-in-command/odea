@@ -9,16 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestDeckRoundAnswersMigration000094(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000094_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000094_")); err != nil {
-		t.Fatalf("migrate pre-000094: %v", err)
-	}
 	var userID, machineID, agentID, threadID, deckID, blockID int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()

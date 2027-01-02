@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestLineageCodesMigration000156(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000156_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000156_")); err != nil {
-		t.Fatalf("migrate pre-000156: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	first := seed.session(seed.claude, "", nil)
 	second := seed.session(seed.claude, "", &first)
@@ -36,7 +34,7 @@ func TestLineageCodesMigration000156(t *testing.T) {
 	const lineageCodes = `SELECT string_agg(COALESCE(code, '-'), ',' ORDER BY current_session_id) FROM session_lineages`
 	before := codes(sessionCodes)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000156_")); err != nil {
 		t.Fatalf("migrate 000156: %v", err)
 	}
 	if after := codes(sessionCodes); after != before {

@@ -9,16 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestBlockChoicesMigration000032(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000032_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000032_")); err != nil {
-		t.Fatalf("migrate pre-000032: %v", err)
-	}
 	var userID, machineID, agentID, threadID, decideID, readID, decideBlock, readBlock int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()

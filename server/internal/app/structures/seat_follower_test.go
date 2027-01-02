@@ -43,6 +43,8 @@ func (store *followedStore) PassOnRequests(context.Context, domain.SeatLeave, ti
 	return nil, nil
 }
 
+func (store *followedStore) ForgetRequests(context.Context, int64, []int64) error { return nil }
+
 func (store *followedStore) ClaimSeatWakes(context.Context) ([]domain.SeatWake, error) {
 	claimed := store.wakes
 	store.wakes = nil
@@ -89,5 +91,21 @@ func TestEverySleepingHolderIsWokenOnce(t *testing.T) {
 	}
 	if _, err := follower.FollowSeatWaits(t.Context()); err != nil || !slices.Equal(store.woken, due) {
 		t.Errorf("woken = %+v, %v, want %+v", store.woken, err, due)
+	}
+}
+
+func TestOwnerRequestHandedOnSessionEndRefreshesTheirScreen(t *testing.T) {
+	store := &followedStore{wakes: []domain.SeatWake{{ThreadID: 3, OwnerUserID: 1, MessageID: 44}}}
+	follower := NewSeatFollower(store, nil, nil, store, fixedClock{})
+	follower.SetSleeperWaker(store, nil)
+	if _, err := follower.FollowSeatWaits(t.Context()); err != nil {
+		t.Fatalf("first tick: %v", err)
+	}
+	if _, err := follower.FollowSeatWaits(t.Context()); err != nil {
+		t.Fatalf("second tick: %v", err)
+	}
+	want := []string{"user_1 message_created", "user_1 request_created"}
+	if !slices.Equal(store.signals, want) || len(store.woken) != 0 {
+		t.Errorf("signals = %v, woken = %+v, want %v", store.signals, store.woken, want)
 	}
 }

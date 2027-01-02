@@ -9,16 +9,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestGlobalMCPInventoryChoiceMigration000074(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000074_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000074_")); err != nil {
-		t.Fatalf("migrate pre-000074: %v", err)
-	}
 
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	var userID, machineID int64
@@ -47,7 +44,7 @@ func TestGlobalMCPInventoryChoiceMigration000074(t *testing.T) {
 		}
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000074_")); err != nil {
 		t.Fatalf("migrate 000074: %v", err)
 	}
 

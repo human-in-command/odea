@@ -42,9 +42,9 @@ func callAs(store *oneStructure, actor domain.Actor, method, path, body string) 
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store,
-		Threads: store, ThreadEntries: store, CrewDocuments: store, Waiting: store, Places: store, Work: store, ThreadChanges: store,
+		Threads: store, ThreadEntries: store, CrewDocuments: store, Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store, Releases: store,
 		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
-	}, nil, fixedClock{}), nil)
+	}, nil, fixedClock{}), &httpx.ReadModel{Clock: fixedClock{}}, nil)
 	req := httptest.NewRequest(method, "/api/v3"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
 	mux.ServeHTTP(resp, req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor)))

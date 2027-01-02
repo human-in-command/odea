@@ -278,10 +278,11 @@ test('empty queue shows calm end card without open past card, and History button
   }
 });
 
-test('answering the last waiting question removes it from ptData.questions, keeps it at -1 in history, and lands on calm end card', async () => {
+test('answering the last waiting question removes it from ptData.questions, keeps it at -1 in history, and lands on calm end card', async (t) => {
   setCurrent('pourtoi');
   reset([]);
   view.children.length = 0;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   try {
     await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [question(10)], decks: [], threads: [], badge: 1 }));
     assert.ok(view.querySelector('.pt-card.above'), 'waiting card is open');
@@ -289,7 +290,8 @@ test('answering the last waiting question removes it from ptData.questions, keep
       answer_options: [0], answered_at: '2026-01-02T10:00:00Z', answered_by_name: 'Louis',
     });
     assert.equal(FY.ptData.questions.length, 0, 'answered rid removed from ptData.questions');
-    await new Promise((r) => setTimeout(r, 500));
+    t.mock.timers.tick(500);
+    for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
     assert.equal(view.querySelector('.pt-card.above'), null, 'waiting card cleared');
     assert.equal(view.querySelector('.pt-fr-past'), null, 'does not jump to a past card');
     assert.equal(view.querySelector('.pt-stack .pt-end'), null, 'does not stack .pt-end');
@@ -300,6 +302,7 @@ test('answering the last waiting question removes it from ptData.questions, keep
     assert.equal(historyPanel.hidden, false, 'opening History reveals settled question');
     assert.ok(historyPanel.querySelector('.p2-hist-row.past'), 'answered question stays in history list');
   } finally {
+    t.mock.timers.reset();
     FY.forgetForYou();
   }
 });

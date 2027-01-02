@@ -2,47 +2,17 @@ package postgres_test
 
 import (
 	"context"
-	"io/fs"
-	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
-	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
-func pre000022MigrationsFS(t *testing.T) fs.FS {
-	t.Helper()
-	entries, err := fs.ReadDir(migrations.FS, ".")
-	if err != nil {
-		t.Fatalf("read embedded migrations: %v", err)
-	}
-	mem := fstest.MapFS{}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".sql") {
-			continue
-		}
-		if e.Name() >= "000022_" {
-			continue
-		}
-		data, err := fs.ReadFile(migrations.FS, e.Name())
-		if err != nil {
-			t.Fatalf("read migration %s: %v", e.Name(), err)
-		}
-		mem[e.Name()] = &fstest.MapFile{Data: data}
-	}
-	return mem
-}
-
 func TestDeckThreadsMigration000022(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000022_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, pre000022MigrationsFS(t)); err != nil {
-		t.Fatalf("migrate pre-000022: %v", err)
-	}
 
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	pinnedAt := now.Add(5 * time.Minute)

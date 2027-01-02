@@ -6,16 +6,13 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestSingleSourcesMigration000114(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000114_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000114_")); err != nil {
-		t.Fatalf("migrate pre-000114: %v", err)
-	}
 
 	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	first, latest := now.Add(-2*time.Hour), now.Add(-time.Minute)

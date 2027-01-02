@@ -8,15 +8,13 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 )
 
 func TestPresenceExpiryIndexMigration000078(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000078_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000078_")); err != nil {
-		t.Fatalf("migrate pre-000078: %v", err)
-	}
 
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	const expired, live = int64(1), int64(2)

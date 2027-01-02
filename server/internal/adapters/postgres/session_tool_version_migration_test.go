@@ -12,13 +12,10 @@ import (
 )
 
 func TestSessionToolVersionMigration000159(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000159_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000159_")); err != nil {
-		t.Fatalf("migrate pre-000159: %v", err)
-	}
 	var agentID, installationID, oldSessionID int64
 	if err := pool.QueryRow(ctx, `
 		WITH owner AS (

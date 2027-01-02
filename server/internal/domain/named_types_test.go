@@ -214,6 +214,7 @@ func TestNamedTypesValid(t *testing.T) {
 		{"AuthFactorKind", AuthFactorKind("passkey").Valid() && !AuthFactorKind("totp").Valid()},
 		{"AuthFactorAction", AuthFactorAction("changed").Valid() && !AuthFactorAction("retrait").Valid()},
 		{"InviteStatus", InviteStatus("waiting_for_session").Valid() && !InviteStatus("sent").Valid()},
+		{"InviteWarningCode", InviteWarningCode("history_withheld").Valid() && !InviteWarningCode("other").Valid()},
 		{"AnnouncementWireState", AnnouncementWireState("open").Valid() && !AnnouncementWireState("active").Valid()},
 		{"GatewayPresenceState", GatewayPresenceState("silent").Valid() && !GatewayPresenceState("away").Valid()},
 		{"AvailabilityActivityState", AvailabilityActivityState("revoked").Valid() && !AvailabilityActivityState("closed").Valid()},

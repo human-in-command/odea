@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type RequestFollow struct {
 	Step  SeatWaitStep
@@ -20,6 +23,9 @@ func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, n
 	if request.IsHolderGone && !request.isAtRequester(work.CrewID) {
 		return work.followLeft(request, open)
 	}
+	if work.hasLostTheSeat(request) {
+		return RequestFollow{Step: SeatWaitForget}
+	}
 	if work.hasNewHolder(request, open) {
 		return RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSeatFreed}
 	}
@@ -29,10 +35,16 @@ func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, n
 func (work CrewWork) followLeft(request AwaitedRequest, open map[int64]int) RequestFollow {
 	move := RequestMove{Work: work, Request: request, Open: open, Cause: RequestMoveSessionEnded}
 	receiver := move.Receiver()
-	if receiver.Party == PlanPartySeat || move.ClosesUnlessHanded(receiver) || move.movesWaitingSeat(receiver) {
+	isOwnerUntried := receiver.Party == PlanPartyOwner && !receiver.IsRequester && !slices.Contains(request.Wait.LeftSeats, request.Wait.Seat)
+	if receiver.Party == PlanPartySeat || move.ClosesUnlessHanded(receiver) || move.movesWaitingSeat(receiver) || isOwnerUntried {
 		return RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}
 	}
 	return RequestFollow{Step: SeatWaitNothing}
+}
+
+func (work CrewWork) hasLostTheSeat(request AwaitedRequest) bool {
+	_, isPlanned := work.Situation.Plan.seat(request.Wait.Seat)
+	return !request.IsHolderGone && request.Wait.Seat != "" && !isPlanned && request.Holder.memberOf(work.CrewID).Seat == ""
 }
 
 func (work CrewWork) hasNewHolder(request AwaitedRequest, open map[int64]int) bool {

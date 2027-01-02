@@ -11,14 +11,12 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestThreadTeamMembersMigration000126(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000126_")
 	ctx := context.Background()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000126_")); err != nil {
-		t.Fatalf("migrate pre-000126: %v", err)
-	}
 	now := time.Now().UTC().Truncate(time.Second)
 	insert := func(query string, args ...any) int64 {
 		t.Helper()

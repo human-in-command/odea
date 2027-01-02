@@ -95,7 +95,7 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	if err := s.checkOwnerSeat(ctx, actor, in); err != nil {
 		return LaunchSessionResult{}, err
 	}
-	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID)
+	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID, finalized.level)
 	if err != nil {
 		return LaunchSessionResult{}, err
 	}
