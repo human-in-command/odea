@@ -11,10 +11,6 @@ const (
 	WakeWaitSeatLevels WakeWaitCause = "seat_levels"
 )
 
-func AllWakeWaitCauses() []WakeWaitCause {
-	return []WakeWaitCause{WakeWaitNoCredit, WakeWaitSeatLevels}
-}
-
 func (c WakeWaitCause) Valid() bool {
 	return c == WakeWaitNoCredit || c == WakeWaitSeatLevels
 }
