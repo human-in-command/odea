@@ -13,7 +13,15 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testattach"
 )
+
+func TestMemoryObjectStoreContract(t *testing.T) {
+	t.Parallel()
+	testattach.RunObjectStoreContract(t, func(*testing.T) ports.ObjectStore {
+		return NewMemoryObjectStore()
+	}, testattach.ObjectStoreContractOptions{PresignSupported: false})
+}
 
 func TestNewObjectStoreValidation(t *testing.T) {
 	if _, err := NewObjectStore(Config{Bucket: "agora"}); !errors.Is(err, domain.ErrInvalidInput) {
