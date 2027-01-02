@@ -8,15 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestCapabilitiesOdeaPrefixMigration000064(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000064_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000064_")); err != nil {
-		t.Fatalf("migrate pre-000064: %v", err)
-	}
 
 	var userID, machineID, agentID, accountID, installationID, sessionID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('cap-owner', 'Cap Owner', 'cap-owner@example.test') RETURNING id`).Scan(&userID); err != nil {

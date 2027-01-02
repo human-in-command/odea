@@ -8,15 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestSecretShareApprovalsMigration000146(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000146_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000146_")); err != nil {
-		t.Fatalf("migrate pre-000146: %v", err)
-	}
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
 	seed := seedTermination(t, ctx, pool, now)
 	threadID := pgSeedOne(t, ctx, pool, `
@@ -32,7 +30,7 @@ func TestSecretShareApprovalsMigration000146(t *testing.T) {
 	`
 	oldID := pgSeedOne(t, ctx, pool, insertSecret, messageID, threadID, seed.agentID, now, now.Add(time.Hour))
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000146_")); err != nil {
 		t.Fatalf("migrate 000146: %v", err)
 	}
 	if kept := pgSeedOne(t, ctx, pool, `SELECT message_id FROM secrets WHERE id = $1`, oldID); kept != messageID {

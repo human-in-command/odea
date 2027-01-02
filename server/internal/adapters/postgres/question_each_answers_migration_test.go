@@ -8,15 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestQuestionEachAnswersMigration000118(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000118_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000118_")); err != nil {
-		t.Fatalf("migrate pre-000118: %v", err)
-	}
 	now := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
 	one := func(query string, args ...any) int64 {
 		t.Helper()
@@ -38,7 +36,7 @@ func TestQuestionEachAnswersMigration000118(t *testing.T) {
 	}
 	clear, encrypted := card(nil), card("key-1")
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000118_")); err != nil {
 		t.Fatalf("migrate 000118: %v", err)
 	}
 	check := func(label string) {

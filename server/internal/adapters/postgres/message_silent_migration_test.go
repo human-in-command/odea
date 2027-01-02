@@ -9,16 +9,13 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestMessageSilentMigration000113(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000113_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000113_")); err != nil {
-		t.Fatalf("migrate pre-000113: %v", err)
-	}
 
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 	var userID, machineID, agentID, threadID int64
@@ -111,7 +108,7 @@ func TestMessageSilentMigration000113(t *testing.T) {
 		}
 	}
 
-	if err := postgres.Migrate(ctx, pool); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000113_")); err != nil {
 		t.Fatalf("migrate 000113: %v", err)
 	}
 	checkRows := func(pass string) {

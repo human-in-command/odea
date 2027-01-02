@@ -12,13 +12,10 @@ import (
 )
 
 func TestActionReplacesSessionMigration000160(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000160_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000160_")); err != nil {
-		t.Fatalf("migrate pre-000160: %v", err)
-	}
 	insert := func(query string, args ...any) int64 {
 		t.Helper()
 		var id int64

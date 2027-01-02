@@ -10,16 +10,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestDeckFavoritesMigration000141(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000141_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000141_")); err != nil {
-		t.Fatalf("migrate pre-000141: %v", err)
-	}
 	var userID, machineID, agentID, threadID, deckID, first, second int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()

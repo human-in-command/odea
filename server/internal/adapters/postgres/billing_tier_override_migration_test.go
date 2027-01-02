@@ -9,17 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 // Guards #503: connector sync must never overwrite an operator billing override.
 func TestBillingTierOverrideMigration000052(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000052_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000052_")); err != nil {
-		t.Fatalf("migrate pre-000052: %v", err)
-	}
 
 	var userID, paidAccID int64
 	if err := pool.QueryRow(ctx, `

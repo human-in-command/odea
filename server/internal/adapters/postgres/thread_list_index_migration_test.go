@@ -15,15 +15,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 	messagingports "odea/server/internal/ports/messaging"
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/testpg"
 )
 
 func TestThreadListIndexMigration000085(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000085_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000085_")); err != nil {
-		t.Fatalf("migrate pre-000085: %v", err)
-	}
 	threadIDs := seedThreadListMessages(ctx, t, pool)
 	projectsBefore, countsBefore := readThreadList(ctx, t, pool, threadIDs)
 	if len(projectsBefore) == 0 || len(countsBefore) == 0 {

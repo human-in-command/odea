@@ -14,13 +14,9 @@ import (
 )
 
 func TestAccessChangedEventMigration000124(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000124_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000124_")); err != nil {
-		t.Fatalf("migrate pre-000124: %v", err)
-	}
 
 	var userID, machineID, agentID, threadID int64
 	if err := pool.QueryRow(ctx, `

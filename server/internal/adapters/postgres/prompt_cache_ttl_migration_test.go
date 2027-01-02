@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestPromptCacheTTLMigration000128(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000128_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000128_")); err != nil {
-		t.Fatalf("migrate pre-000128: %v", err)
-	}
 	var userID, machineID, agentID, sessionID, accountA, accountB int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()
@@ -32,7 +30,7 @@ func TestPromptCacheTTLMigration000128(t *testing.T) {
 	seed(&accountA, `INSERT INTO tool_accounts (owner_user_id, provider, label, type, key) VALUES ($1, 'anthropic', 'Sub A', 'subscription', 'key-a') RETURNING id`, userID)
 	seed(&accountB, `INSERT INTO tool_accounts (owner_user_id, provider, label, type, key) VALUES ($1, 'anthropic', 'Sub B', 'subscription', 'key-b') RETURNING id`, userID)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000128_")); err != nil {
 		t.Fatalf("migrate 000128: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000128_prompt_cache_ttl.sql")
@@ -62,7 +60,7 @@ func TestPromptCacheTTLMigration000128(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET prompt_cache_ttl = '2h' WHERE id = $1`, sessionID); err == nil {
 		t.Error("invalid sessions.prompt_cache_ttl was accepted")
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000128_")); err != nil {
 		t.Fatalf("second migrate run: %v", err)
 	}
 }

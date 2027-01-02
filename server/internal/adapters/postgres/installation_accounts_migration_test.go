@@ -9,17 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 // Pins the installation_accounts backfill and cascade (#462).
 func TestInstallationAccountsMigration000047(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000047_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000047_")); err != nil {
-		t.Fatalf("migrate pre-000047: %v", err)
-	}
 
 	var userID, machineID, accountID, instID int64
 	if err := pool.QueryRow(ctx, `

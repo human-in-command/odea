@@ -9,16 +9,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestContextMaxProvenanceMigration000075(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000075_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000075_")); err != nil {
-		t.Fatalf("migrate pre-000075: %v", err)
-	}
 
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	var userID, machineID, agentID, sessionID int64
@@ -55,7 +52,7 @@ func TestContextMaxProvenanceMigration000075(t *testing.T) {
 		t.Fatalf("seed session metric: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000075_")); err != nil {
 		t.Fatalf("migrate 000075: %v", err)
 	}
 
