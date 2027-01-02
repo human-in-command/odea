@@ -9,6 +9,7 @@ import { groupByThread, sessionUsageTitle } from './sessions-pure.ts';
 import { isHibernatedSession } from './warm-hibernate-pure.ts';
 import { chipValue, columnOf, columnTracks } from './sessions-board-pure.ts';
 import { allSlot, contextMarker, repo, sessionSlot } from './sessions-shared.ts';
+import { originSign } from '../structures/structure-sign.ts';
 
 export type BoardInput = {
   rows: BoardRow[];
@@ -71,7 +72,7 @@ function chip(ctx: BoardContext, input: BoardInput, gestures: BoardGestures, s: 
   return h('div', { class: `sb-chip${marked ? ' sel' : ''}`, dataset: { id: String(s.id) } },
     h('span', { class: 'sb-mark' }, glyph(column), sessionSlot(s, ctx)),
     h('button', { class: 'sb-name', type: 'button', dataset: { fb: `s${s.id}` }, onclick: () => gestures.focus(s.id) },
-      h('span', { class: 'sb-name-t' }, name, contextMarker(s)),
+      h('span', { class: 'sb-name-t' }, name, contextMarker(s), originSign(s, false)),
       h('span', { class: 'sb-subject', text: subjectOf(ctx, s) }),
       input.searching ? h('span', { class: 'sb-where', text: [repo(s), s.machine].filter(Boolean).join(' · ') }) : null),
     ctx.endRequested(s) ? h('span', { class: 'sb-flag', text: tp('ss.tag_end_req_short') }) : null,

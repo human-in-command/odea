@@ -1,16 +1,19 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { flawOf } from './structure-acts.ts';
 import { choice } from './structure-fields.ts';
-import { authorName, crewLines, followedBy, newestFirst, writtenAt } from './structure-lists-pure.ts';
+import {
+  authorName, canPauseCrew, canResumeCrew, canSwitchMode, crewLines, crewResumeKey, followedBy, isWaitingRemoval, newestFirst, writtenAt,
+} from './structure-lists-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import { buildInstallInput, CREW_NAME_MAX, hasEmptySeat, sortedRepositories } from './structure-fill-pure.ts';
 import { fillOutcomeNode } from './structure-fill.ts';
 import type { FillOutcome, FillResults, InstallCrew } from './structure-fill.ts';
 import { field, head } from './structure-panel.ts';
 import type { Plan } from './structure-model-pure.ts';
-import { isWaitingRemoval } from './structure-removal-pure.ts';
 import { dissolveBlock } from './structure-removal.ts';
 import type { CrewRemovalActions } from './structure-removal.ts';
+import { source, type Loaded } from './structure-source.ts';
 import { ceilingLine, held, shapeLine, teamCeiling } from './structure-totals-pure.ts';
 import { waitingLines } from './structure-waiting-pure.ts';
 
@@ -20,6 +23,85 @@ const meta = (text: string): HTMLElement | null => (text ? h('p', { class: 'st-m
 
 export type ApplyWaiting = (crew: number) => Promise<string>;
 export type FillCrew = (crew: number) => Promise<void>;
+export interface CrewControls {
+  switchMode(crew: number, mode: 'observe' | 'block'): Promise<string>;
+  pause(crew: number): Promise<string>;
+  resume(crew: number, liftAbsence: boolean): Promise<string>;
+}
+
+export function crewControls(onLoaded: (view: Loaded) => void): CrewControls {
+  const run = async (call: () => Promise<Loaded>): Promise<string> => {
+    try {
+      onLoaded(await call());
+      return '';
+    } catch (error) {
+      return flawOf(error).why;
+    }
+  };
+  return {
+    switchMode: (crew, mode) => run(() => source.switchMode(crew, mode)),
+    pause: (crew) => run(() => source.pauseCrew(crew)),
+    resume: (crew, liftAbsence) => run(() => source.resumeCrew(crew, liftAbsence)),
+  };
+}
+
+function crewBadges(crew: Crew): HTMLElement {
+  const modeChip = chip(tp(`structures.mode_${crew.mode}`), crew.mode === 'block');
+  if (!crew.paused || isWaitingRemoval(crew)) return modeChip;
+  return h('span', { class: 'st-card-badges' },
+    h('span', { class: 'st-chip-state st-paused', text: tp('structures.paused_badge') }),
+    modeChip) as HTMLElement;
+}
+
+function crewControlsBlock(crew: Crew, controls: CrewControls | null): HTMLElement | null {
+  if (!controls || !canSwitchMode(crew, true)) return null;
+  const error = h('p', { class: 'st-note st-crew-error', role: 'status', hidden: true }) as HTMLElement;
+  const buttons: HTMLButtonElement[] = [];
+  const run = (action: () => Promise<string>): void => {
+    for (const btn of buttons) btn.disabled = true;
+    error.textContent = '';
+    error.hidden = true;
+    void action().then((why) => {
+      if (!why) return;
+      error.textContent = why;
+      error.hidden = false;
+      for (const btn of buttons) btn.disabled = false;
+    });
+  };
+  const modeBtn = (mode: 'observe' | 'block', labelKey: string): HTMLButtonElement => {
+    const btn = h('button', {
+      type: 'button',
+      class: crew.mode === mode ? 'on' : '',
+      'aria-pressed': String(crew.mode === mode),
+      dataset: { act: 'crew-mode', crew: crew.id, mode },
+      text: tp(labelKey),
+      onclick: () => { if (crew.mode !== mode) run(() => controls.switchMode(crew.id, mode)); },
+    }) as HTMLButtonElement;
+    buttons.push(btn);
+    return btn;
+  };
+  let stateBtn: HTMLButtonElement | null = null;
+  if (canPauseCrew(crew, true)) {
+    stateBtn = h('button', {
+      type: 'button', class: 'btn small', dataset: { act: 'crew-pause', crew: crew.id },
+      text: tp('structures.pause_crew'), onclick: () => run(() => controls.pause(crew.id)),
+    }) as HTMLButtonElement;
+  } else if (canResumeCrew(crew, true)) {
+    const liftAbsence = Boolean(crew.pausing_seats?.length);
+    stateBtn = h('button', {
+      type: 'button', class: 'btn small primary', dataset: { act: 'crew-resume', crew: crew.id },
+      text: tp(crewResumeKey(crew)), onclick: () => run(() => controls.resume(crew.id, liftAbsence)),
+    }) as HTMLButtonElement;
+  }
+  if (stateBtn) buttons.push(stateBtn);
+  return h('div', { class: 'st-field' },
+    h('div', { class: 'st-crew-controls' },
+      h('div', { class: 'seg', role: 'group', 'aria-label': tp('structures.crew_mode_aria') },
+        modeBtn('observe', 'structures.mode_label_observe'),
+        modeBtn('block', 'structures.mode_label_block')),
+      stateBtn),
+    error) as HTMLElement;
+}
 
 function fillBlock(crew: Crew, fill: FillCrew | null, outcome: FillOutcome | undefined): HTMLElement | null {
   const showButton = Boolean(fill && hasEmptySeat(crew) && !isWaitingRemoval(crew));
@@ -169,7 +251,7 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
   onChoose: (id: number) => void, onClose: () => void, plan: Plan,
   planVersion: number | null, apply: ApplyWaiting | null,
   fill: FillCrew | null = null, fills: FillResults = new Map(), install: InstallCrew | null = null,
-  remove: CrewRemovalActions | null = null): void {
+  remove: CrewRemovalActions | null = null, controls: CrewControls | null = null): void {
   const most = teamCeiling(plan);
   clear(panel);
   appendAll(panel, [
@@ -182,9 +264,10 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
         type: 'button', class: crew.id === chosen ? 'st-card st-current' : 'st-card', dataset: { crew: crew.id },
         'aria-pressed': String(crew.id === chosen), onclick: () => onChoose(crew.id),
       },
-      title(crew.name, chip(tp(`structures.mode_${crew.mode}`), crew.mode === 'block')),
+      title(crew.name, crewBadges(crew)),
       crewLines(crew, repositories).map((line, index) => meta(index ? held(line, most, crew.version, planVersion) : line)),
       crew.waiting_change ? waitingLines(crew.waiting_change, new Date()).map(meta) : null),
+      crewControlsBlock(crew, controls),
       crew.waiting_change && apply ? applyNow(crew, apply, remove?.cancelWaiting || null) : null,
       fillBlock(crew, fill, fills.get(crew.id)),
       dissolveBlock(crew, remove)))),

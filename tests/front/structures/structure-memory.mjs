@@ -66,7 +66,18 @@ Object.assign(source, {
     server.calls.push(`cancel-waiting ${crew}`);
     return server.view;
   },
-  resumeCrew: async (crew, liftAbsence) => { server.calls.push(`resume ${crew} ${Boolean(liftAbsence)}`); },
+  switchMode: async (crew, mode) => {
+    server.calls.push(`mode ${crew} ${mode}`);
+    return server.view;
+  },
+  pauseCrew: async (crew) => {
+    server.calls.push(`pause ${crew}`);
+    return server.view;
+  },
+  resumeCrew: async (crew, liftAbsence) => {
+    server.calls.push(`resume ${crew} ${Boolean(liftAbsence)}`);
+    return server.view;
+  },
   save: async (view) => answer({ ...view, version: view.version + 1, state: 'draft' }),
   validate: async (view) => answer({ ...view, state: 'validated', validated_version: view.version }),
   saveLayout: async (view, layout) => {

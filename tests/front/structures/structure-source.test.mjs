@@ -85,3 +85,14 @@ test('crew dissolution routes read preview, post remove, delete waiting, and pas
   await source.archive(7, 'Replaced', true);
   assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/structures/7/archive', body: { reason: 'Replaced', dissolve_only_crew: true } });
 });
+
+test('crew control routes post mode, pause, and resume with lift_absence', async () => {
+  await source.switchMode(4, 'block');
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/mode', body: { mode: 'block', reason: '' } });
+  await source.pauseCrew(4);
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/pause', body: {} });
+  await source.resumeCrew(4, true);
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/resume', body: { lift_absence: true } });
+  await source.resumeCrew(4, false);
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/resume', body: { lift_absence: false } });
+});

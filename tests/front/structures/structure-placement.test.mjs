@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeSheet, sheetLayout, spotBetween } from '../../../web/js/structures/structure-placement-pure.ts';
+import { placeSheet, sheetLayout, spotBetween, threadSize } from '../../../web/js/structures/structure-placement-pure.ts';
 import { SUPPORT, crowded } from './structure-plans.mjs';
 
 function overlapping(nodes) {
@@ -98,4 +98,11 @@ test('a thread added between two seats that frame a third lands beside the row, 
   const spot = { ...spotBetween(row[0], row[2], nodes), width: 270, height: 66 };
   assert.deepEqual(overlapping([...nodes, { ...spot, id: 'added' }]).filter((pair) => pair.endsWith('added')), []);
   assert.ok(Math.abs(spot.y - row[0].y) < 300);
+});
+
+test('threadSize adds room for goal at near zoom only', () => {
+  const plain = { key: 't', participants: [], end: { kind: 'never' } };
+  const withGoal = { ...plain, goal: 'Handle inbound triage' };
+  assert.equal(threadSize(withGoal, 'mid').height, threadSize(plain, 'mid').height);
+  assert.equal(threadSize(withGoal, 'near').height, threadSize(plain, 'near').height + 16);
 });

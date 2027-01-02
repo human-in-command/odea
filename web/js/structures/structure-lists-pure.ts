@@ -10,6 +10,10 @@ export type Crew = StructureCrewJSON & {
   waiting_change?: WaitingChange;
   seated?: Record<string, SeatedSession[] | null> | null;
   empty_seats?: number;
+  paused_manually?: boolean;
+  paused_at?: string;
+  paused_by_seat?: string;
+  pausing_seats?: string[];
 };
 export type VersionEntry = StructuresStructureHistoryEntryJSON;
 
@@ -52,3 +56,18 @@ export function crewLines(crew: Crew, repositories: Readonly<Record<number, stri
     tn('structures.in_place', agentCount(crew)),
   ];
 }
+
+export function isWaitingRemoval(crew: Pick<Crew, 'waiting_change'> | null | undefined): boolean {
+  return crew?.waiting_change?.gesture === 'remove';
+}
+
+export const canSwitchMode = (crew: Crew, editable: boolean): boolean => editable && !isWaitingRemoval(crew);
+
+export const canPauseCrew = (crew: Crew, editable: boolean): boolean =>
+  editable && crew.mode === 'block' && !crew.paused && !isWaitingRemoval(crew);
+
+export const canResumeCrew = (crew: Crew, editable: boolean): boolean =>
+  editable && Boolean(crew.paused) && !isWaitingRemoval(crew);
+
+export const crewResumeKey = (crew: Crew): 'structures.lift_pause' | 'structures.resume_crew' =>
+  crew.pausing_seats?.length ? 'structures.lift_pause' : 'structures.resume_crew';
