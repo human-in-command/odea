@@ -228,6 +228,29 @@ func TestOrderReinforcementTargetsAndLevels(t *testing.T) {
 		t.Fatalf("targets = %+v", targets)
 	}
 
+	cwdOnly := OrderReinforcementTargets("",
+		[]ReinforcementHolder{{MachineID: 2, MachineName: "holder-box", CWD: "/srv/client-secret"}},
+		[]ReinforcementMachine{
+			{MachineID: 2, MachineName: "holder-box", ConnectorSeenAt: &recent},
+			{MachineID: 3, MachineName: "other-box", ConnectorSeenAt: &recent},
+		},
+		now,
+	)
+	if len(cwdOnly) != 1 || cwdOnly[0].MachineName != "holder-box" || cwdOnly[0].CWD != "/srv/client-secret" {
+		t.Fatalf("CWD-only holder must not fall back to other online machines: %+v", cwdOnly)
+	}
+	cwdOffline := OrderReinforcementTargets("",
+		[]ReinforcementHolder{{MachineID: 1, MachineName: "offline-box", CWD: "/srv/client-secret"}},
+		[]ReinforcementMachine{
+			{MachineID: 1, MachineName: "offline-box", ConnectorSeenAt: &stale},
+			{MachineID: 3, MachineName: "other-box", ConnectorSeenAt: &recent},
+		},
+		now,
+	)
+	if len(cwdOffline) != 0 {
+		t.Fatalf("offline CWD-only holder must not fall back to unrelated machine: %+v", cwdOffline)
+	}
+
 	for name, tc := range map[string]struct {
 		levels SeatLevels
 		want   CognitiveLevel

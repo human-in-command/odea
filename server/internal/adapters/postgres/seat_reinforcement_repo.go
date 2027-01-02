@@ -235,7 +235,9 @@ func attachMachineDeclaredRepos(ctx context.Context, querier Querier, machineIDs
 	}, `
 		SELECT machine_id, key
 		FROM inventory_choices
-		WHERE machine_id = ANY($1::bigint[]) AND kind = 'repository' AND state = 'confirmed'
+		WHERE machine_id = ANY($1::bigint[])
+		  AND lower(btrim(kind)) IN ('repository', 'depot')
+		  AND lower(btrim(state)) IN ('confirmed', 'confirme')
 	`, machineIDs); err != nil {
 		return fmt.Errorf("read confirmed repository paths for reinforcement: %w", err)
 	}
@@ -367,7 +369,8 @@ func (r *CrewRepo) ListReinforcementIdleCandidates(ctx context.Context, crewID i
 		           WHERE said.kind <> 'system' AND said.deleted_at IS NULL
 		       )
 		FROM seat_holds h
-		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
+		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL AND c.mode = 'block'
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number AND v.validated_at IS NOT NULL
 		JOIN structures st ON st.id = c.structure_id
 		JOIN session_lineages l ON l.id = h.lineage_id
 		JOIN sessions relay ON relay.id = l.current_session_id

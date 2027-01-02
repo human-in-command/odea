@@ -190,7 +190,7 @@ func (follower *SeatFollower) tellAboveOnce(ctx context.Context, work domain.Cre
 }
 
 func (follower *SeatFollower) followReinforcementIdle(ctx context.Context, work domain.CrewWork) (int, error) {
-	if follower.idle == nil || follower.stopper == nil {
+	if follower.idle == nil || follower.stopper == nil || work.IsRemoved || work.Mode != domain.CrewBlocks || !work.IsValidated || work.Situation.IsPaused() {
 		return 0, nil
 	}
 	now := follower.clock.Now().UTC()

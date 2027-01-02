@@ -414,3 +414,36 @@ func TestSeatFollowerIdleLifecycleMarksClearsAndStopsReinforcement(t *testing.T)
 		t.Errorf("stopped session = %+v", got)
 	}
 }
+
+func TestSeatFollowerIdleSkippedWhenObserveUnvalidatedOrPaused(t *testing.T) {
+	base := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	elapsed := base.Add(-2 * time.Hour)
+	for name, configure := range map[string]func(*domain.CrewWork){
+		"observe":     func(work *domain.CrewWork) { work.Mode = domain.CrewObserves },
+		"unvalidated": func(work *domain.CrewWork) { work.IsValidated = false },
+		"paused": func(work *domain.CrewWork) {
+			work.Situation.Absences = []domain.CrewAbsence{{Seat: "lead", PauseLifted: false}}
+		},
+	} {
+		work := newReinforcementWorkFixture(2, 3, []domain.CrewSession{
+			{Lineage: 10, Seat: "lead", CanAnswer: true},
+			{Lineage: 20, Seat: "desk", CanAnswer: true},
+			{Lineage: 21, Seat: "desk", CanAnswer: true},
+		})
+		configure(&work)
+		store := &reinforcementTestStore{
+			followedStore: followedStore{followed: []domain.FollowedCrew{{ID: 7, Owner: 1}}},
+			work:          work,
+			candidates: []domain.ReinforcementIdleCandidate{
+				{HoldID: 1, ActionID: 90, CrewID: 7, OwnerUserID: 1, Seat: "desk", SessionID: 21, LineageID: 21},
+				{HoldID: 2, ActionID: 91, CrewID: 7, OwnerUserID: 1, Seat: "desk", SessionID: 22, LineageID: 22, IdleSince: &elapsed},
+			},
+		}
+		follower := NewSeatFollower(store, store, store, store, ports.NewFakeClock(base))
+		follower.SetReinforcer(store, store, store, store, store)
+		count, err := follower.FollowSeatWaits(t.Context())
+		if err != nil || count != 0 || len(store.idleMarks) != 0 || len(store.stopped) != 0 {
+			t.Errorf("%s: count=%d, err=%v, idleMarks=%+v, stopped=%+v", name, count, err, store.idleMarks, store.stopped)
+		}
+	}
+}

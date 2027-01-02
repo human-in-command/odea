@@ -29,10 +29,15 @@ func OrderReinforcementTargets(crewRepo string, holders []ReinforcementHolder, m
 	})
 	cleanCrewRepo := strings.TrimSpace(crewRepo)
 	fallbackRepo := cleanCrewRepo
+	hasHolderCWD := false
 	seen := make(map[int64]bool, len(online))
 	var targets []ReinforcementTarget
 	for _, holder := range holders {
 		repo := strings.TrimSpace(holder.Repo)
+		cwd := strings.TrimSpace(holder.CWD)
+		if cwd != "" {
+			hasHolderCWD = true
+		}
 		if fallbackRepo == "" && repo != "" {
 			fallbackRepo = repo
 		}
@@ -45,8 +50,11 @@ func OrderReinforcementTargets(crewRepo string, holders []ReinforcementHolder, m
 			MachineID:   machine.MachineID,
 			MachineName: cmp.Or(strings.TrimSpace(machine.MachineName), strings.TrimSpace(holder.MachineName)),
 			Repo:        cmp.Or(repo, cleanCrewRepo),
-			CWD:         strings.TrimSpace(holder.CWD),
+			CWD:         cwd,
 		})
+	}
+	if fallbackRepo == "" && hasHolderCWD {
+		return targets
 	}
 	for _, machine := range onlineList {
 		if seen[machine.MachineID] {
