@@ -77,3 +77,16 @@ test('an auto-paused crew puts Lift the pause first, names who takes requests ab
   assert.equal(topLine.title, tp('structures.attention_crew_paused', { seat: 'Quality' }));
   assert.deepEqual(topLine.act, { label: tp('structures.attention_lift_pause'), target: { crew: 4, lift_pause: true } });
 });
+
+test('seat_empty offers Fill alongside Place on desktop and phone, unless the crew is paused', () => {
+  const empty = found('seat_empty', 'place_session', { seat: 'quality' });
+  for (const editable of [true, false]) {
+    const [line] = attentionLines([source([empty])], now, editable, false);
+    assert.deepEqual(line.act, { label: tp('structures.attention_place'), target: { seat: 'quality', crew: 4 } });
+    assert.deepEqual(line.secondary, { label: tp('structures.fill'), target: { crew: 4, fill_crew: true } });
+  }
+  const [pausedByCrew] = attentionLines([{ ...source([empty]), pausedCrews: new Set([4]) }], now, true, false);
+  assert.equal(pausedByCrew.secondary, undefined);
+  const [pausedByAlert] = attentionLines([source([empty, found('crew_paused', 'lift_pause', { seat: 'quality' })])], now, true, false);
+  assert.equal(pausedByAlert.secondary, undefined);
+});

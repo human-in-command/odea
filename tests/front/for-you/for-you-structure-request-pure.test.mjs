@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import nodeTest from 'node:test';
 import { currentAppLanguage, setAppLanguage, tn, tp } from '../../../web/js/i18n/i18n-pure.ts';
 import {
-  isFirstValidation, plansMissing, requestLines, requestRows, requestTitle, sendAnswer,
+  installFillToast, isFirstValidation, plansMissing, requestLines, requestRows, requestTitle, sendAnswer,
   structureOverview, structureRequestsHeroKey,
 } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
 import { entryText, entryTitle, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
@@ -333,4 +333,19 @@ test('structureOverview orders children under their parent and guards against cy
     ['loopB', 1],
   ]);
   assert.deepEqual(overview.seats.find((item) => item.key === 'qa').limits, ['unlimited']);
+});
+
+test('accepting an install request summarizes launched and failed seats for a toast', () => {
+  const fill = {
+    crew_id: 7,
+    seats: [
+      { seat: 'lead', seat_name: 'Lead', status: 'launched', machine: 'workstation', level: 'standard' },
+      { seat: 'dev', seat_name: 'Developer', status: 'failed', reason: 'no_machine' },
+    ],
+  };
+  assert.equal(installFillToast('install', 'accept', { fill }), '1 agent launched, 1 seat left empty.');
+  assert.equal(installFillToast('install', 'accept', { fill: { crew_id: 7, seats: [] } }), '');
+  assert.equal(installFillToast('install', 'accept', { ok: true }), '');
+  assert.equal(installFillToast('install', 'refuse', { fill }), '');
+  assert.equal(installFillToast('validate', 'accept', { fill }), '');
 });
