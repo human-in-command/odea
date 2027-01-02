@@ -113,3 +113,39 @@ func (r *CrewRepo) FindAddressedCrew(ctx context.Context, crewID, ownerUserID, w
 	}
 	return opener, true, nil
 }
+
+func (r *CrewRepo) FindStandingCrew(ctx context.Context, threadID int64) (domain.StandingCrew, bool, error) {
+	var crew domain.StandingCrew
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT c.id, st.owner_user_id
+		FROM crew_threads ct
+		JOIN crews c ON c.id = ct.crew_id AND c.removed_at IS NULL
+		JOIN structures st ON st.id = c.structure_id
+		WHERE ct.thread_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL
+	`, threadID).Scan(&crew.CrewID, &crew.OwnerUserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return crew, false, nil
+	}
+	if err != nil {
+		return crew, false, fmt.Errorf("find the crew whose standing thread is %d: %w", threadID, err)
+	}
+	return crew, true, nil
+}
+
+func (r *CrewRepo) FindAuthorSession(ctx context.Context, messageID int64) (int64, error) {
+	var sessionID int64
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT l.current_session_id
+		FROM messages m
+		JOIN sessions s ON s.id = m.author_session
+		JOIN session_lineages l ON l.id = s.lineage_id
+		WHERE m.id = $1
+	`, messageID).Scan(&sessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("find the session that carries on from the author of message %d: %w", messageID, err)
+	}
+	return sessionID, nil
+}

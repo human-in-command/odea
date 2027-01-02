@@ -142,6 +142,26 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		bench.wakes("the one being stopped", bench.elder, message, false)
 		bench.wakes("its colleague", bench.younger, message, true)
 	})
+	t.Run("the elder seat is stopping", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE seat_holds SET stops_since = $2 WHERE id = $1`, bench.elderHold, bench.now)
+		message := bench.write(bench.gemini, nil, nil)
+		bench.wakes("the seat leaving the plan", bench.elder, message, false)
+		bench.wakes("its colleague", bench.younger, message, true)
+	})
+	t.Run("the elder is hibernated", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		read := bench.write(bench.gemini, nil, nil)
+		bench.receive(bench.elder, read)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateHibernated))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, bench.elder, bench.now.Add(2*time.Minute))
+		bench.wakes("what the elder already had", bench.younger, read, false)
+		message := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(3*time.Minute))
+		bench.wakes("the awake younger", bench.younger, message, true)
+		if got, err := bench.launches().ReadSleepingParticipation(bench.ctx, bench.thread, handoff); err != nil || got != domain.SleepingParticipationQuiet {
+			t.Errorf("hibernated elder participation = %q, %v, want %q", got, err, domain.SleepingParticipationQuiet)
+		}
+	})
 	t.Run("the elder ended", func(t *testing.T) {
 		bench := newSharedSeatBench(t, true)
 		read := bench.write(bench.gemini, nil, nil)

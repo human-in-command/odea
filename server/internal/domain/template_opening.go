@@ -75,8 +75,24 @@ func leastBusy(sessions []SeatedSession) (SeatedSession, bool) {
 		return SeatedSession{}, false
 	}
 	return slices.MinFunc(sessions, func(one, other SeatedSession) int {
-		return cmp.Or(cmp.Compare(one.OpenRequests, other.OpenRequests), one.Since.Compare(other.Since))
+		return cmp.Or(
+			compareBool(one.IsStopping, other.IsStopping),
+			cmp.Compare(one.OpenRequests, other.OpenRequests),
+			compareBool(one.IsAway, other.IsAway),
+			one.Since.Compare(other.Since),
+		)
 	}), true
+}
+
+func compareBool(one, other bool) int {
+	switch {
+	case one == other:
+		return 0
+	case other:
+		return -1
+	default:
+		return 1
+	}
 }
 
 func checkTemplateGoal(key PlanThreadKey, written, given string) *Refusal {

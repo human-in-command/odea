@@ -14,8 +14,10 @@ import (
 
 type seatAddresses struct {
 	*templateStore
-	owner   int64
-	sharing []int64
+	owner      int64
+	sharing    []int64
+	isStanding bool
+	answered   int64
 }
 
 func (store *seatAddresses) FindCrewOwner(_ context.Context, crewID int64) (int64, bool, error) {
@@ -29,6 +31,14 @@ func (store *seatAddresses) ListSharingTeams(context.Context, int64, int64) ([]i
 func (store *seatAddresses) FindAddressedCrew(_ context.Context, _, ownerUserID, writerSessionID int64) (domain.SeatedOpener, bool, error) {
 	store.opener.SessionID, store.opener.OwnerUserID = writerSessionID, ownerUserID
 	return store.opener, true, nil
+}
+
+func (store *seatAddresses) FindStandingCrew(context.Context, int64) (domain.StandingCrew, bool, error) {
+	return domain.StandingCrew{CrewID: store.opener.Crew.ID, OwnerUserID: store.owner}, store.isStanding, nil
+}
+
+func (store *seatAddresses) FindAuthorSession(context.Context, int64) (int64, error) {
+	return store.answered, nil
 }
 
 type liaisonTeams struct {

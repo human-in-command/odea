@@ -57,13 +57,20 @@ func listSeatedSessions(ctx context.Context, querier Querier, crewID int64) (map
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var seat string
 		var session domain.SeatedSession
-		if err := rows.Scan(&seat, &session.SessionID, &session.AgentID, &session.Address, &session.IsAway, &session.Since, &session.OpenRequests); err != nil {
+		if err := rows.Scan(&seat, &session.SessionID, &session.AgentID, &session.Address, &session.IsAway, &session.IsStopping, &session.Since, &session.OpenRequests); err != nil {
 			return err
 		}
 		seated[domain.SeatKey(seat)] = append(seated[domain.SeatKey(seat)], session)
 		return nil
 	}, `
-		SELECT h.seat_key, s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code, s.ended_at IS NOT NULL,
+		SELECT h.seat_key, s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code,
+		       (s.ended_at IS NOT NULL OR EXISTS (
+		           SELECT 1 FROM handoffs away WHERE away.session_id = s.id AND away.state IN ('hibernated', 'launch')
+		       )),
+		       (h.stops_since IS NOT NULL OR EXISTS (
+		           SELECT 1 FROM actions act
+		           WHERE act.target_session_id = s.id AND act.type = $2 AND act.state IN ('requested', 'in_progress')
+		       )),
 		       (SELECT min(earliest.started_at) FROM sessions earliest WHERE earliest.lineage_id = l.id), (
 			SELECT count(*) FROM request_statuses rs JOIN messages q ON q.id = rs.message_id
 			JOIN threads asked ON asked.id = q.thread_id AND asked.state = 'open' AND asked.archived_at IS NULL
@@ -78,7 +85,7 @@ func listSeatedSessions(ctx context.Context, querier Querier, crewID int64) (map
 		WHERE h.crew_id = $1 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
 		  AND (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs o WHERE o.session_id = s.id AND o.state IN ('hibernated', 'launch')))
 		ORDER BY h.started_at, h.id
-	`, crewID); err != nil {
+	`, crewID, domain.ActionTypeSessionTerminate); err != nil {
 		return nil, fmt.Errorf("list who works in the seats of crew %d: %w", crewID, err)
 	}
 	return seated, nil

@@ -354,7 +354,7 @@ func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Acto
 		recipients, err := s.resolveQuestionPostRecipient(txCtx, th, in, now, loader)
 		return domain.MessageKindRequest, recipients, nil, err
 	}
-	recipients, err := s.resolveAllPostRecipients(txCtx, th, author, loader)
+	recipients, err := s.resolveAllPostRecipients(txCtx, th, author, in, loader)
 	return domain.MessageKindRequest, recipients, nil, err
 }
 
@@ -382,7 +382,10 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 	recipients := make([]resolvedTarget, 0, len(in.RequestRecipients))
 	seen := make(map[string]struct{}, len(in.RequestRecipients))
 	for _, raw := range in.RequestRecipients {
-		t, err := s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
+		t, isSeat, err := s.resolveSeatRecipient(txCtx, actor, author, in, raw, loader)
+		if !isSeat {
+			t, err = s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -544,9 +547,12 @@ func (s *Service) resolveQuestionPostRecipient(txCtx context.Context, th domain.
 	}}, nil
 }
 
-func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, loader *lazyPostParts) ([]resolvedTarget, error) {
+func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, input PostMessageInput, loader *lazyPostParts) ([]resolvedTarget, error) {
 	parts, err := loader.load(txCtx)
 	if err != nil {
+		return nil, err
+	}
+	if parts, err = s.spareSeatColleagues(txCtx, th.ID, author, input, parts); err != nil {
 		return nil, err
 	}
 	parts, isOwnerLeftOut := s.leaveOwnerOut(txCtx, th.ID, author.agentID, parts)
