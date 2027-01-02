@@ -171,7 +171,10 @@ func TestASeatAddedLaterReadsFromItsEntryPG(t *testing.T) {
 	links.handOver(night, heir)
 	check("after a handoff", heir)
 	links.close(heir, apiv3.SessionEndSessionLeft)
-	check("resumed", links.resume(heir, "ccccc", links.now.Add(time.Minute)))
+	back := links.resume(heir, "ccccc", links.now.Add(time.Minute))
+	links.reads("resumed", back, links.past, false)
+	links.finds("resumed", back, false)
+	links.reads("resumed", back, links.say(links.thread, "Since it came back"), true)
 
 	placed := links.declare("ddddd")
 	links.hold(links.crew, "night", placed)
@@ -184,11 +187,11 @@ func TestALaunchIntoALinkedThreadReadsFromItsBriefPG(t *testing.T) {
 	links.link()
 	brief := links.say(links.thread, "Ship the orders")
 	launched := links.attachLaunch(links.crew, &links.thread, brief, "aaaaa")
-	links.reads("launched in an unapproved seat", launched, links.past, false)
-	links.reads("launched in an unapproved seat", launched, brief, true)
 	if pulled, _, err := links.messages().ListUnreceivedMessages(ctx, launched, links.claude, links.now.Add(-time.Hour), links.thread, brief, brief-1, 10); err != nil || len(pulled) == 0 || pulled[0].ID != brief {
 		t.Errorf("the brief is not delivered: %+v, %v", pulled, err)
 	}
+	links.reads("launched in an unapproved seat", launched, links.past, false)
+	links.reads("launched in an unapproved seat", launched, brief, true)
 }
 
 func TestAnotherStructureDoesNotKeepTheApprovalPG(t *testing.T) {

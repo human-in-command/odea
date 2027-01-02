@@ -91,10 +91,12 @@ func TestAWaitingInvitationKeepsThePastOnlyFromTheOwnerPG(t *testing.T) {
 	}
 	links.link()
 	for name, tc := range cases {
+		isGiven := false
 		for _, actor := range tc.after {
+			isGiven = isGiven || actor.Kind == domain.ActorOperator
 			invited := links.invite(actor, name+"@laptop")
-			if isWithheld := strings.Contains(invited.Warning, domain.InviteHistoryWithheld); isWithheld != (actor.Kind == domain.ActorSession && !tc.want) {
-				t.Errorf("%s: the inviter reads %q, and the history is given: %v", name, invited.Warning, tc.want)
+			if isWithheld := strings.Contains(invited.Warning, domain.InviteHistoryWithheld); isWithheld == isGiven {
+				t.Errorf("%s: the inviter reads %q, and the history is given: %v", name, invited.Warning, isGiven)
 			}
 		}
 		if waiting := links.id(`SELECT count(*) FROM pending_invitations WHERE thread_id = $1 AND agent_id = $2`, links.thread, boxes[name].agent); waiting != 1 {
