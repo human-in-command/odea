@@ -5,10 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"os/signal"
 	"runtime/debug"
 	"strings"
-	"syscall"
 	_ "time/tzdata" // zone data for hosts and images that ship none
 
 	"odea/server/internal/adapters/httpapi"
@@ -62,16 +60,21 @@ func main() {
 	}))
 
 	if len(os.Args) > 1 && os.Args[1] == reencryptCommand {
-		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		ctx, stop := notifyShutdownContext(context.Background(), logger)
 		code := runReencrypt(ctx, os.Args[2:], os.Getenv, logger)
 		stop()
 		os.Exit(code)
 	}
 
 	if len(os.Args) > 1 && os.Args[1] == recoverCommand {
-		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		ctx, stop := notifyShutdownContext(context.Background(), logger)
 		code := runRecover(ctx, os.Args[2:], os.Getenv, recoverFromDatabase, os.Stdout, os.Stderr)
 		stop()
+		os.Exit(code)
+	}
+
+	if len(os.Args) > 1 && os.Args[1] == publishConnectorCommand {
+		code := runPublishConnector(os.Args[2:], os.Getenv, os.Stdout, os.Stderr)
 		os.Exit(code)
 	}
 
@@ -81,7 +84,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := notifyShutdownContext(context.Background(), logger)
 	defer stop()
 
 	if err := run(ctx, cfg, ports.RealClock{}, logger, nil); err != nil {
