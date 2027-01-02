@@ -58,7 +58,7 @@ func (opener SeatedOpener) OpenFrom(key PlanThreadKey, goal string, named []int6
 		opening.Entering = append(opening.Entering, entering)
 	}
 	for _, wakeup := range template.Wakeups {
-		opening.Wakeups = append(opening.Wakeups, wakeup.countedFrom(now, opener.Crew.Name))
+		opening.Wakeups = append(opening.Wakeups, wakeup.countedFrom(opener.Crew.ID, now, opener.Crew.Name))
 	}
 	return opening, nil
 }

@@ -8,6 +8,8 @@ if (!globalThis.document) installFakeDom(() => ({ body: {} }));
 const { editSeat } = await import('../../../web/js/structures/structure-edit-pure.ts');
 const { editThread } = await import('../../../web/js/structures/structure-thread-edit-pure.ts');
 const { paintSeatForm } = await import('../../../web/js/structures/structure-seat-form.ts');
+const { paintPanel } = await import('../../../web/js/structures/structure-panel.ts');
+const { opensToOutside } = await import('../../../web/js/structures/structure-model-pure.ts');
 const { crewSeat } = await import('../../../web/js/structures/structure-seat-crew.ts');
 const { paintThreadForm } = await import('../../../web/js/structures/structure-thread-form.ts');
 
@@ -161,4 +163,31 @@ test('seated agents are listed three at first, confirmed in the card head, and s
   const phone = crewSeat(crew, { key: 'billing', held_by: 6 }, { launch() {}, running: async () => [], place: async () => '' });
   assert.equal(phone.querySelectorAll('.st-seated .st-card').length, 3);
   assert.equal(act(phone, 'seat-unseat'), undefined);
+});
+
+test('a seat open to outside through a template tells the owner who may write to it, on desktop and phone', () => {
+  const outsideTemplate = { key: 'request', name: 'Demande', participants: [
+    { party: 'seat', seat: 'intake', entry: 'present', woken_by_all: true },
+    { party: 'outside', entry: 'present', woken_by_all: false },
+  ], end: { kind: 'freely' } };
+  const openSeat = { key: 'intake', name: 'Accueil', levels: { highest: 'standard' }, held_by: 2, questions_owner: false,
+    answer_within: '1h', sessions_end: 'when_delivered',
+    opens_threads: { total: 5, templates: [{ template: 'request' }], on_request_of: ['outside'] } };
+  const withOutside = { seats: [openSeat], threads: [], templates: [outsideTemplate] };
+  assert.equal(opensToOutside(openSeat, withOutside), true);
+  assert.equal(opensToOutside({ ...openSeat, opens_threads: { ...openSeat.opens_threads, total: 0 } }, withOutside), false);
+  assert.equal(opensToOutside({ ...openSeat, opens_threads: { ...openSeat.opens_threads, on_request_of: ['owner_agents'] } }, withOutside), false);
+  assert.equal(opensToOutside(openSeat, { seats: [openSeat], threads: [], templates: [{ ...outsideTemplate, participants: [outsideTemplate.participants[0]] }] }), false);
+
+  const sentence = 'Les agents des personnes avec qui tu partages un agent peuvent écrire à ce poste.';
+  const panel = document.createElement('aside');
+  paintSeatForm(panel, openSeat, () => {}, null, () => {}, withOutside);
+  assert.ok(panel.textContent.includes(sentence));
+  paintPanel(panel, openSeat, undefined, withOutside, () => {});
+  assert.ok(panel.textContent.includes(sentence));
+  const closedSeat = { ...openSeat, opens_threads: { total: 5, templates: [{ template: 'request' }], on_request_of: ['owner_agents'] } };
+  paintSeatForm(panel, closedSeat, () => {}, null, () => {}, withOutside);
+  assert.equal(panel.textContent.includes(sentence), false);
+  paintPanel(panel, closedSeat, undefined, withOutside, () => {});
+  assert.equal(panel.textContent.includes(sentence), false);
 });

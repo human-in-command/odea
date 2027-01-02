@@ -99,6 +99,21 @@ func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) 
 	case StructureGestureEnterThread, StructureGestureLeaveThread, StructureGestureQuestionOwner, StructureGestureCloseThread,
 		StructureGestureWake, StructureGestureRenameThread, StructureGestureReopenThread, StructureGestureReply, StructureGestureAlertAbove:
 	}
+	if asked.Kind == StructureGestureWake {
+		if asked.Self {
+			gesture.Self = true
+			gesture.Target = gesture.By
+			return []StructureGesture{gesture}
+		}
+		if len(asked.TargetSeats) > 0 {
+			gestures := make([]StructureGesture, 0, len(asked.TargetSeats))
+			for _, seat := range asked.TargetSeats {
+				gesture.Target = CrewMember{Party: PlanPartySeat, Seat: seat}
+				gestures = append(gestures, work.named(gesture))
+			}
+			return gestures
+		}
+	}
 	if len(asked.Targets) == 0 {
 		return []StructureGesture{gesture}
 	}

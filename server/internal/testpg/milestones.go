@@ -64,15 +64,6 @@ func milestoneTemplateName(baseName string, milestoneIdx int) string {
 	return fmt.Sprintf("%s_m%04d", baseName, milestoneIdx)
 }
 
-func sortedMilestoneKeysDesc(templates map[int]string) []int {
-	keys := make([]int, 0, len(templates))
-	for idx := range templates {
-		keys = append(keys, idx)
-	}
-	sort.Sort(sort.Reverse(sort.IntSlice(keys)))
-	return keys
-}
-
 func NewDatabaseBeforeMigration(tst *testing.T, beforePrefix string) *pgxpool.Pool {
 	tst.Helper()
 	ensureServerReady(tst)
@@ -162,50 +153,39 @@ func (srv *sharedServer) buildMilestoneTemplate(
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
+	buildFn := func(buildCtx context.Context) error {
+		sliceFS, err := migrationSliceFS(migrations.FS, sortedNames, fromIdx, toIdx)
+		if err != nil {
+			return fmt.Errorf("slice migrations [%d:%d] for %s: %w", fromIdx, toIdx, tmplName, err)
+		}
+		if err := srv.createDatabaseFromTemplate(tmplName, sourceTemplate); err != nil {
+			return fmt.Errorf("create milestone db %s: %w", tmplName, err)
+		}
+		tmplPool, err := postgres.NewPool(buildCtx, srv.dsnForDB(tmplName))
+		if err != nil {
+			return fmt.Errorf("connect milestone db %s: %w", tmplName, err)
+		}
+		migErr := postgres.MigrateFromFS(buildCtx, tmplPool, sliceFS)
+		tmplPool.Close()
+		if migErr != nil {
+			return fmt.Errorf("migrate milestone db %s [%d:%d]: %w", tmplName, fromIdx, toIdx, migErr)
+		}
+		return nil
+	}
+
 	if srv.external {
-		srv.dropTemplateIfExists(ctx, tmplName)
-	}
-	if err := srv.createDatabaseFromTemplate(tmplName, sourceTemplate); err != nil {
-		return fmt.Errorf("create milestone db %s: %w", tmplName, err)
+		return srv.ensureExternalTemplate(ctx, tmplName, buildFn)
 	}
 
-	sliceFS, err := migrationSliceFS(migrations.FS, sortedNames, fromIdx, toIdx)
-	if err != nil {
+	if err := buildFn(ctx); err != nil {
 		srv.dropDatabase(tmplName)
-		return fmt.Errorf("slice migrations [%d:%d] for %s: %w", fromIdx, toIdx, tmplName, err)
+		return err
 	}
-
-	tmplPool, err := postgres.NewPool(ctx, srv.dsnForDB(tmplName))
-	if err != nil {
-		srv.dropDatabase(tmplName)
-		return fmt.Errorf("connect milestone db %s: %w", tmplName, err)
-	}
-	migErr := postgres.MigrateFromFS(ctx, tmplPool, sliceFS)
-	tmplPool.Close()
-	if migErr != nil {
-		srv.dropDatabase(tmplName)
-		return fmt.Errorf("migrate milestone db %s [%d:%d]: %w", tmplName, fromIdx, toIdx, migErr)
-	}
-
 	if err := srv.markTemplate(ctx, tmplName); err != nil {
 		srv.dropDatabase(tmplName)
 		return err
 	}
 	return nil
-}
-
-func (srv *sharedServer) dropTemplateIfExists(ctx context.Context, dbName string) {
-	if dbName == "" {
-		return
-	}
-	adminConn, err := pgx.Connect(ctx, srv.dsnForDB(defaultAdminDB))
-	if err != nil {
-		return
-	}
-	defer func() { _ = adminConn.Close(ctx) }()
-
-	_, _ = adminConn.Exec(ctx, fmt.Sprintf(`ALTER DATABASE %q WITH IS_TEMPLATE false`, dbName))
-	_, _ = adminConn.Exec(ctx, fmt.Sprintf(`DROP DATABASE IF EXISTS %q WITH (FORCE)`, dbName))
 }
 
 func (srv *sharedServer) markTemplate(ctx context.Context, dbName string) error {

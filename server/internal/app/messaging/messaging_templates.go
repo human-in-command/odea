@@ -104,7 +104,7 @@ func (s *Service) postTemplateWakeupLine(ctx context.Context, thread domain.Thre
 	firstFire := posted.FirstFireAt.UTC().Format(time.RFC3339)
 	event, eventData, err := domain.EncodeEventFields(domain.WakeEvent{
 		Actor: domain.SystemEventActor(), Cadence: domain.WakeCadenceLabel(posted.IntervalSeconds, posted.Days), HasNumber: true,
-		NextFireAt: firstFire, Number: posted.Number, Text: posted.Body, What: domain.WakeWhatSet,
+		NextFireAt: firstFire, Number: posted.Number, Seats: posted.TargetSeats, Text: posted.Body, What: domain.WakeWhatSet,
 	})
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("encode wake-up %d of thread %d: %w", posted.Number, thread.ID, err)

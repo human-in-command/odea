@@ -4541,6 +4541,8 @@ export interface Apiv3ThreadWakeup {
   next_at: string | null;
   next_label: string | null;
   number: number;
+  seats?: string[];
+  self?: boolean;
   set_by: string | null;
   set_by_session: string | null;
   set_on: string;
@@ -5177,6 +5179,8 @@ export interface Apiv3Wakeup {
   state: Apiv3WakeupState;
   end_reason: string | null;
   finished_at: string | null;
+  seats?: string[];
+  self?: boolean;
 }
 
 /** Go: odea/shared/apiv3.WakeupSource */
@@ -8318,9 +8322,12 @@ export interface DomainWakeEvent {
   cadence?: string;
   cause?: string;
   delivered_to?: number;
+  empty_seats?: string[];
   next_fire_at?: string;
   number?: number;
   reason?: string;
+  seats?: string[];
+  self?: boolean;
   text?: string;
   what?: DomainWakeWhat;
 }
@@ -9691,11 +9698,38 @@ export interface StructuresAttentionJSON {
   constraint?: Apiv3StructureOriginConstraint;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.figureLineJSON */
+export interface StructuresFigureLineJSON {
+  agents: number;
+  waiting_requests: number;
+  current: StructuresPeriodFiguresJSON;
+  previous: StructuresPeriodFiguresJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.periodFiguresJSON */
+export interface StructuresPeriodFiguresJSON {
+  requests: number;
+  answers: number;
+  launches: number;
+  refusals: number;
+  median_answer_seconds?: number;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.replacedThreadJSON */
 export interface StructuresReplacedThreadJSON {
   id: number;
   subject: string;
   closes: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.seatFiguresJSON */
+export interface StructuresSeatFiguresJSON {
+  key: string;
+  name: string;
+  agents: number;
+  waiting_requests: number;
+  current: StructuresPeriodFiguresJSON;
+  previous: StructuresPeriodFiguresJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.seatedCrewJSON */
@@ -9758,6 +9792,13 @@ export interface StructuresStructureChangeJSON {
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangesJSON */
 export interface StructuresStructureChangesJSON {
   changes: StructuresStructureChangeJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.structureFiguresJSON */
+export interface StructuresStructureFiguresJSON {
+  days: number;
+  total: StructuresFigureLineJSON;
+  seats: StructuresSeatFiguresJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/structures.structureHistoryEntryJSON */
@@ -13082,6 +13123,7 @@ export interface Routes {
   'GET /api/v3/ui/structures': StructuresStructureListJSON;
   'GET /api/v3/ui/structures/{structure_id}': StructuresStructureJSON;
   'GET /api/v3/ui/structures/{structure_id}/changes': StructuresStructureChangesJSON;
+  'GET /api/v3/ui/structures/{structure_id}/figures': StructuresStructureFiguresJSON;
   'GET /api/v3/ui/structures/{structure_id}/versions': StructuresStructureHistoryJSON;
   'GET /api/v3/ui/structures/{structure_id}/versions/{number}': StructuresStructureJSON;
   'GET /api/v3/ui/structures/{structure_id}/versions/{number}/comparison': StructureComparisonJSON;

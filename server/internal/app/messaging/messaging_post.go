@@ -379,10 +379,14 @@ func (l *lazyPostParts) load(txCtx context.Context) ([]domain.ThreadParticipant,
 }
 
 func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, []domain.SessionRedirect, error) {
+	lockedCrews, err := s.lockAddressedCrews(txCtx, actor, author, in.RequestRecipients)
+	if err != nil {
+		return nil, nil, err
+	}
 	recipients := make([]resolvedTarget, 0, len(in.RequestRecipients))
 	seen := make(map[string]struct{}, len(in.RequestRecipients))
 	for _, raw := range in.RequestRecipients {
-		t, isSeat, err := s.resolveSeatRecipient(txCtx, actor, author, in, raw, loader)
+		t, isSeat, err := s.resolveSeatRecipient(txCtx, in, raw, lockedCrews, loader)
 		if !isSeat {
 			t, err = s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
 		}

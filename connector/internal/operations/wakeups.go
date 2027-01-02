@@ -2,6 +2,7 @@ package operations
 
 import (
 	"strconv"
+	"strings"
 
 	"odea/shared/apiv3"
 )
@@ -60,6 +61,16 @@ func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 	if n, ok := a.Int64("times"); ok {
 		body.Times = &n
 	}
+	seats := argStrings(a, "seat")
+	self := a.Bool("self")
+	if len(seats) > 0 && self {
+		return Output{}, usage("--seat and --self exclude each other",
+			"name --seat <key>, or pass --self for this session, or the one that takes over from it")
+	}
+	if len(seats) > 0 {
+		body.Seats = seats
+	}
+	body.Self = self
 	r, raw, err := answered[apiv3.CreateWakeupResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/wakeups", body)
 	if err != nil {
 		return Output{}, err
@@ -81,7 +92,17 @@ func WakeupLine(r apiv3.Wakeup) string {
 			l += " (" + *r.EndReason + ")"
 		}
 	}
-	l += " · " + r.Cadence + " · " + strconv.Itoa(r.Times) + "/" + strconv.Itoa(r.MaxTimes) + " done"
+	l += " · " + r.Cadence
+	if r.MaxTimes > 0 {
+		l += " · " + strconv.Itoa(r.Times) + "/" + strconv.Itoa(r.MaxTimes) + " done"
+	} else if r.Times > 0 {
+		l += " · " + strconv.Itoa(r.Times) + " done"
+	}
+	if len(r.Seats) > 0 {
+		l += " · seats " + strings.Join(r.Seats, ", ")
+	} else if r.Self {
+		l += " · self"
+	}
 	if r.SetBy != nil && *r.SetBy != "" {
 		l += " · set by " + *r.SetBy
 	}

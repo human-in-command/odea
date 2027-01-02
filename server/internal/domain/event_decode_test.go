@@ -395,5 +395,12 @@ func TestIssue3050TypedSystemEvents(t *testing.T) {
 		if hist.(WakeEvent).What != WakeWhatOccurrence {
 			t.Fatalf("historical wake What = %q, want occurrence", hist.(WakeEvent).What)
 		}
+		targeted, err := DecodeThreadEvent("wake", json.RawMessage(`{"what":"occurrence","number":5,"seats":["desk","billing"],"self":false,"text":"Ping"}`), "", "")
+		if err != nil {
+			t.Fatalf("DecodeThreadEvent targeted: %v", err)
+		}
+		if got := targeted.(WakeEvent); len(got.Seats) != 2 || got.Seats[0] != "desk" || got.Seats[1] != "billing" {
+			t.Fatalf("decoded targeted wake seats = %+v", got)
+		}
 	})
 }

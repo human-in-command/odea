@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -97,8 +98,8 @@ func (bench *structureBench) seatWaitRow(statusID int64) (int64, string, time.Ti
 func TestARequestKeepsTheSeatThatReceivedItPG(t *testing.T) {
 	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	plan := ledPlan(true)
-	review := plan.Seats[0]
-	review.Key, review.Name = "review", "Review"
+	review := plan.Seats[1]
+	review.Key, review.Name, review.AnswerWithin = "review", "Review", domain.PlanDuration(6*time.Hour)
 	plan.Seats = append(plan.Seats, review)
 	crew := bench.install(plan, nil)
 	removedCrew := bench.install(ledPlan(true), nil)
@@ -151,4 +152,22 @@ func TestARequestKeepsTheSeatThatReceivedItPG(t *testing.T) {
 	bench.openAt("leaver left desk, escalates from desk to lead", toLeaver, lead, true)
 	bench.openAt("unseated request stays untouched", noSeat, outside, true)
 	bench.openAt("removed crew request stays untouched", ofRemoved, inRemoved, true)
+
+	pgExec(t, bench.ctx, bench.pool, `UPDATE seat_holds SET ended_at = $2, end_reason = $3 WHERE crew_id = $1 AND ended_at IS NULL`,
+		crew, bench.now.Add(5*time.Hour), string(domain.SeatHoldFreedByOwner))
+	listed := func(want bool) {
+		t.Helper()
+		crews, err := bench.crews.ListFollowedCrews(bench.ctx)
+		if err != nil {
+			t.Fatalf("list followed crews: %v", err)
+		}
+		found := slices.ContainsFunc(crews, func(item domain.FollowedCrew) bool { return item.ID == crew })
+		if found != want {
+			t.Errorf("crew %d listed in followed crews = %t, want %t", crew, found, want)
+		}
+	}
+	listed(true)
+	pgExec(t, bench.ctx, bench.pool, `UPDATE request_statuses SET done_at = $2, result = 'done' WHERE message_id = ANY($1::bigint[])`,
+		[]int64{toMover, toLeaver}, bench.now.Add(5*time.Hour))
+	listed(false)
 }

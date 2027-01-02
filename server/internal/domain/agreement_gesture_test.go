@@ -104,7 +104,7 @@ func TestATargetOfAnotherAccountKeepsNoAddress(t *testing.T) {
 		{Asked: person.Asked, Address: "alice@" + HumanAddressSuffix},
 		{Asked: guest.Asked, Address: "visitor@gateway"},
 	}
-	if got := around.targetsOf(asked, owner); !slices.Equal(got, want) {
+	if got := around.targetsOf(asked, owner, StructurePlan{}); !slices.Equal(got, want) {
 		t.Errorf("targets = %+v, want %+v", got, want)
 	}
 	if alone := GestureAddress(GestureActor{IsGuest: true}, "visitor", "", "", ""); alone != "" {
@@ -122,5 +122,45 @@ func TestAnAgentOfAnotherAccountNeverAsksAnAgreement(t *testing.T) {
 		if stopped := work.Settle(asked, around); stopped != nil && stopped.Needed != nil {
 			t.Errorf("%s: an agent of another account asks %+v", kind, stopped.Needed)
 		}
+	}
+}
+
+func TestSeatWakeupAgreementNamesSeatsNotEveryone(t *testing.T) {
+	work := observedCrewWork()
+	work.Mode = CrewBlocks
+	work.Situation.Plan.Seats = append(work.Situation.Plan.Seats, Seat{Key: "billing", Name: "Billing desk"})
+	asked := AskedGesture{
+		Kind:        StructureGestureWake,
+		Thread:      9,
+		By:          lowActor.Asked,
+		TargetSeats: []SeatKey{"billing"},
+	}
+	around := GestureSurroundings{
+		Asked:   []GestureActor{lowActor},
+		Present: []GestureActor{lowActor},
+		Opener:  lowActor,
+		Origin:  CrewThreadOrigin{ThreadID: 9, CrewID: work.CrewID, Kind: StructureObjectThread, Key: "daily", IsKept: true},
+	}
+	stopped := work.Settle(asked, around)
+	if stopped == nil || stopped.Needed == nil {
+		t.Fatalf("stopped = %+v, want NeededAgreement", stopped)
+	}
+	wantTargets := []AgreementTarget{{Address: `seat "Billing desk"`}}
+	if !slices.Equal(stopped.Needed.Targets, wantTargets) {
+		t.Fatalf("targets = %+v, want %+v", stopped.Needed.Targets, wantTargets)
+	}
+	kept := KeptGesture{Call: KeptCallCreateWakeup, Targets: []string{stopped.Needed.Targets[0].Address}, Input: []byte(`{}`)}
+	request, err := kept.Stored()
+	if err != nil {
+		t.Fatal(err)
+	}
+	agreement := CrewAgreement{ID: 4, NeededAgreement: *stopped.Needed, Request: request}
+	act := agreement.Act(false)
+	if act != `wake seat "Billing desk" in thread 9` {
+		t.Fatalf("Act = %q, want seat name", act)
+	}
+	ask := agreement.AskLine("a@m#1", "", false)
+	if strings.Contains(ask, "everyone") || !strings.Contains(ask, `wants to wake seat "Billing desk" in thread 9`) {
+		t.Fatalf("AskLine = %q, must name seat and never everyone", ask)
 	}
 }

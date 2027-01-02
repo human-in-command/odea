@@ -20,7 +20,7 @@ type PausedWakeup struct {
 	FirstFireAt     time.Time
 	IntervalSeconds *int
 	Days            string
-	EndsAt          time.Time
+	EndsAt          *time.Time
 	NextFireAt      time.Time
 }
 
@@ -42,12 +42,11 @@ func ComputeNextWakeupFire(
 	firstFireAt time.Time,
 	intervalSeconds *int,
 	days string,
-	endsAt time.Time,
+	endsAt *time.Time,
 	now time.Time,
 	loc *time.Location,
 ) *time.Time {
 	nowUTC := now.UTC()
-	endsUTC := endsAt.UTC()
 
 	if intervalSeconds != nil && *intervalSeconds > 0 {
 		step := time.Duration(*intervalSeconds) * time.Second
@@ -57,7 +56,7 @@ func ComputeNextWakeupFire(
 			jumps := elapsed/step + 1
 			next = next.Add(jumps * step)
 		}
-		if next.After(endsUTC) {
+		if endsAt != nil && next.After(endsAt.UTC()) {
 			return nil
 		}
 		return &next
@@ -80,7 +79,7 @@ func ComputeNextWakeupFire(
 			if !candUTC.After(nowUTC) {
 				continue
 			}
-			if candUTC.After(endsUTC) {
+			if endsAt != nil && candUTC.After(endsAt.UTC()) {
 				return nil
 			}
 			iso := int(candLocal.Weekday())

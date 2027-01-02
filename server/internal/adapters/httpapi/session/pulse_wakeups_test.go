@@ -76,25 +76,25 @@ func TestPulseScheduledWakeupsScopesMaskingAndPaused(t *testing.T) {
 		wakeups: []sessionports.PulseScheduledWakeupRow{
 			{
 				ThreadID: 10, ThreadSubject: "Odea work", Number: 1, Body: "Check\n\nCI   status",
-				FirstFireAt: fire1, EndsAt: fire1, NextFireAt: &fire1,
+				FirstFireAt: fire1, EndsAt: &fire1, NextFireAt: &fire1,
 				SetByAgentID: 1, SetByName: "dev", SetByMachine: "box", SetByType: "claude-code",
 				SetByOwnerID: 7, SetByOwner: "Caller", Paused: false,
 			},
 			{
 				ThreadID: 20, ThreadSubject: "Other project", Number: 2, Body: "Nightly check",
-				FirstFireAt: fire2, IntervalSec: &intervalSec, EndsAt: ends2, NextFireAt: &fire2,
+				FirstFireAt: fire2, IntervalSec: &intervalSec, EndsAt: &ends2, NextFireAt: &fire2,
 				SetByAgentID: 2, SetByName: "secret-agent", SetByMachine: "secret-host", SetByType: "codex",
 				SetByOwnerID: 99, SetByOwner: "Alice", Paused: true,
 			},
 			{
 				ThreadID: 30, ThreadSubject: "Unjoined owner thread", Number: 3, Body: "Secret owner body",
-				FirstFireAt: fire1, EndsAt: fire1, NextFireAt: &fire1,
+				FirstFireAt: fire1, EndsAt: &fire1, NextFireAt: &fire1,
 				SetByAgentID: 1, SetByName: "dev", SetByMachine: "box", SetByType: "claude-code",
 				SetByOwnerID: 7, SetByOwner: "Caller", Paused: false,
 			},
 			{
 				ThreadID: 40, ThreadSubject: "Private foreign thread", Number: 4, Body: "Never visible",
-				FirstFireAt: fire1, EndsAt: fire1, NextFireAt: &fire1,
+				FirstFireAt: fire1, EndsAt: &fire1, NextFireAt: &fire1,
 				SetByAgentID: 2, SetByName: "secret-agent", SetByMachine: "secret-host", SetByType: "codex",
 				SetByOwnerID: 99, SetByOwner: "Alice", Paused: false,
 			},

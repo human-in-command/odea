@@ -51,21 +51,32 @@ func (bench *addressBench) mustAsk(writer domain.Actor, thread int64, replyTo *i
 	return message, sessions[0]
 }
 
+func (bench *addressBench) readTo(session, thread, message int64) {
+	bench.t.Helper()
+	if err := bench.messages().UpsertThreadReceipt(bench.ctx, domain.ThreadReceipt{
+		SessionID: session, ThreadID: thread, ReceivedUpto: message, ReceivedAt: bench.now, Mode: "poll",
+	}); err != nil {
+		bench.t.Fatalf("read thread %d up to %d for session %d: %v", thread, message, session, err)
+	}
+}
+
 func TestTwoRequestsToASeatGoToTwoSessionsPG(t *testing.T) {
 	_, bench := newAddressBench(t, domain.PlanCount{Unlimited: true})
 	daily, desk := bench.standing(bench.crew), bench.agent(bench.desk)
 	_, first := bench.mustAsk(desk, daily, nil, bench.address("reader"))
-	_, second := bench.mustAsk(desk, daily, nil, bench.address("reader"))
+	secondMsg, second := bench.mustAsk(desk, daily, nil, bench.address("reader"))
 	readers := []int64{first, second}
 	slices.Sort(readers)
 	if !slices.Equal(readers, []int64{bench.busyReader, bench.freeReader}) {
 		t.Errorf("two requests went to %v, want one for each of %d and %d", readers, bench.busyReader, bench.freeReader)
 	}
 
+	bench.readTo(second, daily, secondMsg)
 	answer, err := bench.templates().PostMessage(bench.ctx, bench.agent(second), messagingapp.PostMessageInput{ThreadID: daily, Content: "Which till?"})
 	if err != nil {
 		t.Fatalf("the reader writes: %v", err)
 	}
+	bench.readTo(bench.desk, daily, answer.ID)
 	for range 2 {
 		if _, next := bench.mustAsk(desk, daily, &answer.ID, bench.address("reader")); next != second {
 			t.Errorf("an answer to session %d went to %d", second, next)
@@ -156,7 +167,7 @@ func TestAnAwakeYoungerBeatsAStoppingOrHibernatedElderPG(t *testing.T) {
 		bench.mustAsk(desk, daily, nil, bench.address("reader"))
 		bench.id(`INSERT INTO actions (type, state, requester_kind, requester_handle, target_session_id, depth)
 			VALUES ($1, 'requested', 'operator', 'alice', $2, 1) RETURNING id`, domain.ActionTypeSessionTerminate, bench.busyReader)
-		pgExec(t, bench.ctx, bench.pool, `UPDATE request_statuses SET done_at = $2 WHERE session_id = $1`, bench.busyReader, bench.now)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE request_statuses SET done_at = $2, result = 'done' WHERE session_id = $1`, bench.busyReader, bench.now)
 		if _, chosen := bench.mustAsk(desk, daily, nil, bench.address("reader")); chosen != bench.freeReader {
 			t.Errorf("request to seat went to stopping elder %d, want non-stopping younger %d", chosen, bench.freeReader)
 		}

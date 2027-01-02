@@ -463,6 +463,8 @@
   #view-abonnements .wh-grid { grid-template-columns: 1fr; }
   #view-abonnements .wh-input { min-height: 40px; font-size: 14px; }
   #view-abonnements .ra-inter { min-height: 44px; }
+  #view-abonnements .sp-inactive-sum { flex-wrap: wrap; }
+  #view-abonnements .sp-inactive-sum .sp-matrix-hint { white-space: normal; }
 }
 #view-abonnements .sp-badge.is-ready {
   border-color: rgba(var(--live-rgb), .45);

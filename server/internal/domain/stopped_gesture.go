@@ -50,7 +50,7 @@ func (work CrewWork) Settle(asked AskedGesture, around GestureSurroundings) *Sto
 		stopped.Needed = &NeededAgreement{
 			OwnerUserID: work.Situation.Owner, CrewID: work.CrewID, StructureID: work.StructureID, Version: work.Version,
 			Gesture: asked.Kind.asJudged(), Ground: answer.Ground, Thread: asked.Thread, Asker: asker, Approver: answer.Approver, Why: answer.Why,
-			Approvers: work.Situation.ableToAgree(answer.Approver.Seat, asker), Targets: around.targetsOf(asked, work.Situation.Owner),
+			Approvers: work.Situation.ableToAgree(answer.Approver.Seat, asker), Targets: around.targetsOf(asked, work.Situation.Owner, work.Situation.Plan),
 		}
 	}
 	return stopped
@@ -58,6 +58,5 @@ func (work CrewWork) Settle(asked AskedGesture, around GestureSurroundings) *Sto
 
 func (work CrewWork) StopsUnread(asked AskedGesture) bool {
 	isOwner := asked.Person != 0 && asked.Person == work.Situation.Owner
-	isFree := isOwner || asked.isNeverStopped() || asked.Kind == StructureGestureReply || asked.Kind == StructureGestureAlertAbove
-	return work.Mode == CrewBlocks && !isFree
+	return work.Mode == CrewBlocks && !isOwner && !asked.isNeverStopped() && asked.Kind.canStop()
 }

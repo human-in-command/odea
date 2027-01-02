@@ -1,7 +1,10 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
+import { flawOf } from './structure-acts.ts';
 import { listed } from './structure-lists-pure.ts';
 import { field, head } from './structure-panel.ts';
+import { forgetReason } from './structure-shelf.ts';
+import { source } from './structure-source.ts';
 
 export interface About { name: string; purpose: string }
 export type AboutField = keyof About;
@@ -14,6 +17,23 @@ export interface Archiving {
   followers: readonly string[];
   unsaved: boolean;
   send(reason: string): Promise<string>;
+}
+
+export function archiveHost(id: number, followers: readonly string[], unsaved: boolean, afterArchive: () => Promise<void>): Archiving {
+  return {
+    followers,
+    unsaved,
+    send: async (reason) => {
+      try {
+        await source.archive(id, reason);
+      } catch (error) {
+        return flawOf(error).why;
+      }
+      forgetReason(id);
+      await afterArchive();
+      return '';
+    },
+  };
 }
 
 function archiving(on: Archiving): HTMLElement {

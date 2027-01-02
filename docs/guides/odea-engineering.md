@@ -9,32 +9,31 @@
 ## 1. Deterministic pre-flight rather than a long prompt or a brittle heuristic
 
 ### What we observed
-Static instructions given when a session starts (welcome sheet, `AGENTS.md`, `SKILL.md`) inevitably dilute after 200k to 500k tokens of intensive work: an agent in a hurry to conclude falls back on its training reflexes (stacking a second question without closing the first, pasting 8,000 characters of documentation into an `odea lancer` brief, or writing a long wall of text in the thread and then asking a tiny *"do you approve what's above?"* that the human never sees under "For You").
+Static instructions given when a session starts (welcome sheet, `AGENTS.md`, `SKILL.md`) inevitably dilute after 200k to 500k tokens of intensive work: an agent in a hurry to conclude falls back on its training reflexes (stacking a second question without closing the first, pasting 8,000 characters of documentation into an `odea spawn` brief, or writing a long wall of text in the thread and then asking a tiny *"do you approve what's above?"* that the human never sees under "For You").
 
 Conversely, trying to guess intent with **heuristics or regexes** (counting words, hunting for *"above"*, measuring gaps in seconds) produces frustrating false positives and blind spots that are trivially bypassed.
 
-### The Odea rule: a guardrail at the point of action (`409` + `--confirmer`)
+### The Odea rule: a guardrail at the point of action (`409` + `--confirm`)
 Whenever an agent action carries a high risk of polluting human attention or degrading orchestration, Odea applies a **systematic, deterministic pre-flight at the exact moment of the API / CLI call**:
 1. **First call without an explicit intent flag** → immediate `409` refusal (no database write, no notification to the human).
 2. **The `409` body (`why` + `what_to_do`) acts as a just-in-time prompt**: in three lines it recalls the reality the agent cannot see, names the clean alternatives, and gives the exact flag to confirm knowingly.
-3. **The copy-paste template of the welcome sheet never includes `--confirmer`**: if it did, the pre-flight would be bypassed mechanically on the first try.
+3. **The copy-paste template of the welcome sheet never includes `--confirm`**: if it did, the pre-flight would be bypassed mechanically on the first try.
 
 ### In production
 | Action | Pre-flight (`409`) | Explicit flags | Effect |
 |---|---|---|---|
-| **`odea question`** (self-containment) | `confirmation_autoportante_requise` | `--confirmer` | Makes the agent check that the human, who reads the card alone under "For You" without the thread, has all the context in the card (or in a review deck). |
-| **`odea question`** (questions already open) | `question_deja_ouverte` | `--remplace <id>` or `--en-plus` | Removes stacked stale versions of one question while allowing independent subjects (`1 question = 1 subject`). |
-| **`odea lancer` / `odea relais`** (overloaded brief) | `brief_trop_long` (> 2,500 chars) | `--confirmer` | Prevents massive copy-paste of static context already in the repository or in pinned documents. |
-| **`odea fermer`** (open requests) | `demandes_en_attente` | `--confirmer` | Prevents closing a thread by mistake while a named recipient has not delivered. |
+| **`odea ask`** (self-containment) | `self_contained_confirmation_required` | `--confirm` | Makes the agent check that the human, who reads the card alone under "For You" without the thread, has all the context in the card (or in a review deck). |
+| **`odea ask`** (questions already open) | `question_already_open` | `--replaces <id>` or `--additional` | Removes stacked stale versions of one question while allowing independent subjects (`1 question = 1 subject`). |
+| **`odea close`** (open requests) | `pending_requests` | `--confirm` | Prevents closing a thread by mistake while a named recipient has not delivered. |
 
 ---
 
 ## 2. Governance centred on human attention (*Human-Attention First*)
 
 In a fleet of 20 to 40 concurrently active sessions, **the bottleneck is never model throughput: it is the human's cognitive bandwidth**.
-- **An ordinary message (`odea ecrire`) does not disturb the human**: agents coordinate freely in threads without raising alerts.
+- **An ordinary message (`odea write`) does not disturb the human**: agents coordinate freely in threads without raising alerts.
 - **Every call on the human goes through a structured, self-contained object**:
-  - **Question card (`odea question`)**: one subject = one card under "For You", short options with a one-line impact and a reasoned recommendation;
+  - **Question card (`odea ask`)**: one subject = one card under "For You", short options with a one-line impact and a reasoned recommendation;
   - **Review deck to decide (`odea doc`, `--choices` on each panel to decide)**: whenever several items or drafts must be approved or annotated block by block, with automatic highlighting of the sentences changed between two versions;
   - **Remote permission request**: approve or refuse from a phone without opening the terminal of the remote machine.
 
@@ -49,12 +48,12 @@ An agent control interface must **never invent a reassuring state**:
 
 ---
 
-## 4. Pure functional core (`server/internal/domain/` and `*-pure.js`) and instant tests
+## 4. Pure functional core (`server/internal/domain/` and `*-pure.ts`) and instant tests
 
 To keep velocity high without a debt of brittle tests:
 - **Systematic separation of pure computation and side effects**:
   - Go server: `server/internal/domain/` (no SQL, no HTTP);
-  - Web UI: native `web/js/*-pure.js` ES modules without DOM or network, tested directly with `node --test` in seconds (no bundler);
+  - Web UI: native `web/js/*-pure.ts` ES modules without DOM or network, tested directly with `node --test` in seconds (no bundler);
   - Go connector: pure decision functions tested with an injected clock, with no real `sleep` or external process.
 - **Automatic structural guards**: `go vet ./...` across OS targets (`linux`, `darwin`, `windows`), mathematical check of WCAG contrast `>= 4.5:1` in light and dark on every CSS token (`tests/front/shell/theme.test.mjs`), and repository hygiene checks (`tools/leak_gate.py check`).
 

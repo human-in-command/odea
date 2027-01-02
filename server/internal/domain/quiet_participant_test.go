@@ -33,6 +33,30 @@ func TestWhatCallsAQuietParticipant(t *testing.T) {
 		}, false},
 		"someone joining, for its seat":         {QuietMessageFacts{IsSystem: true, Event: "joined", IsAimedAtIt: true, IsWokenForSeat: true}, true},
 		"remarks on another's work, for a seat": {QuietMessageFacts{IsSystem: true, Event: "document", EventData: []byte(`{"feedback":true}`), IsWokenForSeat: true}, false},
+		"self wake-up for junior session": {QuietMessageFacts{
+			IsSystem: true, Event: "wake", EventData: []byte(`{"what":"occurrence","number":3,"self":true,"target_lineages":[20]}`),
+			SessionLineageID: 20, IsAimedAtIt: true, IsWokenForSeat: true, IsLeftToColleague: true,
+		}, true},
+		"elder facing junior self wake-up": {QuietMessageFacts{
+			IsSystem: true, Event: "wake", EventData: []byte(`{"what":"occurrence","number":3,"self":true,"target_lineages":[20]}`),
+			SessionLineageID: 10, IsAimedAtIt: true, IsWokenForSeat: true, IsLeftToColleague: false,
+		}, false},
+		"elder of another seat facing seat desk wake-up": {QuietMessageFacts{
+			IsSystem: true, Event: "wake", EventData: []byte(`{"what":"occurrence","number":4,"seats":["desk"],"target_lineages":[10]}`),
+			SessionLineageID: 30, IsAimedAtIt: true, IsWokenForSeat: true, IsLeftToColleague: false,
+		}, false},
+		"elder of targeted seat facing seat desk wake-up": {QuietMessageFacts{
+			IsSystem: true, Event: "wake", EventData: []byte(`{"what":"occurrence","number":4,"seats":["desk"],"target_lineages":[10]}`),
+			SessionLineageID: 10, IsAimedAtIt: true, IsWokenForSeat: true, IsLeftToColleague: false,
+		}, true},
+		"junior of targeted seat facing seat desk wake-up": {QuietMessageFacts{
+			IsSystem: true, Event: "wake", EventData: []byte(`{"what":"occurrence","number":4,"seats":["desk"],"target_lineages":[10]}`),
+			SessionLineageID: 20, IsAimedAtIt: true, IsWokenForSeat: true, IsLeftToColleague: true,
+		}, false},
+		"chosen junior of targeted seat when elder later returns": {QuietMessageFacts{
+			IsSystem: true, Event: "wake", EventData: []byte(`{"what":"occurrence","number":4,"seats":["desk"],"target_lineages":[20]}`),
+			SessionLineageID: 20, IsAimedAtIt: true, IsWokenForSeat: true, IsLeftToColleague: true,
+		}, true},
 	} {
 		if got := example.facts.CallsParticipant(); got != example.want {
 			t.Errorf("%s calls it = %v, want %v", name, got, example.want)
