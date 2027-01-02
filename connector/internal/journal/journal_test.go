@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -67,7 +68,7 @@ func TestAppend(t *testing.T) {
 	if n := strings.Count(string(b), "\n"); n != 3 {
 		t.Errorf("%d lignes : %q", n, b)
 	}
-	if st, _ := os.Stat(j); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(j); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v", st.Mode().Perm())
 	}
 }

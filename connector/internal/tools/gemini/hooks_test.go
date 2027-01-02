@@ -5,10 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/hooks"
+	"odea/connector/internal/state"
 )
 
 func jsonEscape(s string) string {
@@ -314,7 +316,7 @@ func TestHooksInPlaceCachesStatAndInvalidatesOnInstallRemove(t *testing.T) {
 
 func TestGeminiHooksUpgradeAddsPreInvocationAndUninstallsCleanly(t *testing.T) {
 	a := trialAgent(t)
-	bin := filepath.Join(a.home, ".odea", "bin", "odea")
+	bin := state.For(a.home, runtime.GOOS).Binary
 	path := filepath.Join(a.configFolder, "hooks.json")
 	if err := os.MkdirAll(a.configFolder, 0o755); err != nil {
 		t.Fatal(err)

@@ -3,6 +3,7 @@ package cursor
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -35,7 +36,7 @@ func TestTokenReadWithoutChangingFileOrLeaking(t *testing.T) {
 	if err != nil || j != fakeAuthToken {
 		t.Fatal("jeton factice non lu", err)
 	}
-	if st, err := os.Stat(p); err != nil || st.Mode().Perm() != 0o400 {
+	if st, err := os.Stat(p); err != nil || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o400) {
 		t.Fatalf("droits modifiés : %v, %v", st, err)
 	}
 	if err := os.Chmod(p, 0o600); err != nil {
