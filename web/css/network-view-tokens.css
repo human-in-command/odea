@@ -30,6 +30,13 @@
   --partition-bridge: #8fe6cb;
   --partition-grid: rgba(255, 255, 255, 0.09);
   --partition-alone: rgba(130, 150, 215, 0.11);
+  --view-crew-stroke: #5db3f0;
+  --view-crew-ring: #7fd0ff;
+  --view-crew-line: #5f86b8;
+  --view-crew-badge-bg: #081229;
+  --view-crew-badge-text: #8ed4ff;
+  --view-crew-seat-bg: #0b152c;
+  --view-crew-seat-text: #b8dcff;
 }
 
 [data-theme="clair"] {
@@ -60,6 +67,13 @@
   --partition-bridge: #2f7d6c;
   --partition-grid: rgba(16, 20, 24, 0.1);
   --partition-alone: rgba(60, 80, 130, 0.07);
+  --view-crew-stroke: #3f5c94;
+  --view-crew-ring: #243e73;
+  --view-crew-line: #5b729c;
+  --view-crew-badge-bg: #f8f6f1;
+  --view-crew-badge-text: #243e73;
+  --view-crew-seat-bg: #f8f6f1;
+  --view-crew-seat-text: #2c416b;
 }
 :root[data-theme="sombre"][data-palette="sideral"] {
   --view-finish-rough: 0.8;
@@ -74,6 +88,13 @@
   --view-light-floor: #0e1640;
   --view-project-name-bg: rgba(8, 16, 48, .9);
   --view-tower-line: 1.5;
+  --view-crew-stroke: #5db3f0;
+  --view-crew-ring: #7fd0ff;
+  --view-crew-line: #5f86b8;
+  --view-crew-badge-bg: #081229;
+  --view-crew-badge-text: #8ed4ff;
+  --view-crew-seat-bg: #0b152c;
+  --view-crew-seat-text: #b8dcff;
 }
 :root[data-theme="sombre"][data-palette="emeraude"] {
   --view-finish-rough: 0.35;
@@ -90,6 +111,13 @@
   --view-light-sky: #cdf5e6;
   --view-light-floor: #0a2a20;
   --view-project-name-bg: rgba(4, 30, 22, .82);
+  --view-crew-stroke: #49cca0;
+  --view-crew-ring: #6ee6be;
+  --view-crew-line: #4d9a82;
+  --view-crew-badge-bg: #041d15;
+  --view-crew-badge-text: #7ef0ca;
+  --view-crew-seat-bg: #062118;
+  --view-crew-seat-text: #b2f2dc;
 }
 :root[data-theme="sombre"][data-palette="forge"] {
   --view-finish-rough: 2.2;
@@ -107,6 +135,13 @@
   --view-light-floor: #3a1c0c;
   --view-project-name-bg: rgba(36, 19, 10, .95);
   --view-tower-line: 1.9;
+  --view-crew-stroke: #6ea8c9;
+  --view-crew-ring: #8cc6e6;
+  --view-crew-line: #6b8ea3;
+  --view-crew-badge-bg: #21150f;
+  --view-crew-badge-text: #a5d5f0;
+  --view-crew-seat-bg: #261812;
+  --view-crew-seat-text: #c7e5f5;
 }
 :root[data-theme="sombre"][data-palette="obsidienne"] {
   --view-finish-rough: 6;
@@ -124,6 +159,13 @@
   --view-light-floor: #1c1c1e;
   --view-project-name-bg: #202022;
   --view-tower-line: 0.5;
+  --view-crew-stroke: #98a8c7;
+  --view-crew-ring: #b8c7e6;
+  --view-crew-line: #7e8ca6;
+  --view-crew-badge-bg: #181a20;
+  --view-crew-badge-text: #c6d4f0;
+  --view-crew-seat-bg: #1d1f26;
+  --view-crew-seat-text: #dce4f5;
 }
 :root[data-theme="sombre"][data-palette="nocturne"] {
   --view-finish-rough: 3;
@@ -142,6 +184,22 @@
   --view-light-floor: #2a2818;
   --view-project-name-bg: rgba(22, 21, 14, .92);
   --view-tower-line: 1.4;
+  --view-crew-stroke: #8e9ef0;
+  --view-crew-ring: #aebcff;
+  --view-crew-line: #7a86bd;
+  --view-crew-badge-bg: #181710;
+  --view-crew-badge-text: #bdc8ff;
+  --view-crew-seat-bg: #1e1d14;
+  --view-crew-seat-text: #d7deff;
+}
+:root[data-theme="sombre"][data-palette="editorial"] {
+  --view-crew-stroke: #6d95db;
+  --view-crew-ring: #8db2f2;
+  --view-crew-line: #6882b0;
+  --view-crew-badge-bg: #13161c;
+  --view-crew-badge-text: #a9c6f7;
+  --view-crew-seat-bg: #171b22;
+  --view-crew-seat-text: #cbdcfb;
 }
 :root[data-theme="clair"][data-palette="sideral"] {
   --view-finish-rough: 0.8;
@@ -156,6 +214,13 @@
   --view-light-floor: #7a86b0;
   --view-project-name-bg: #f7f9ff;
   --view-tower-line: 1.5;
+  --view-crew-stroke: #3559a6;
+  --view-crew-ring: #1f3f85;
+  --view-crew-line: #506ea8;
+  --view-crew-badge-bg: #f5f8ff;
+  --view-crew-badge-text: #1f3f85;
+  --view-crew-seat-bg: #f5f8ff;
+  --view-crew-seat-text: #274380;
 }
 :root[data-theme="clair"][data-palette="emeraude"] {
   --view-finish-rough: 0.35;
@@ -172,6 +237,13 @@
   --view-light-floor: #6d9486;
   --view-project-name-bg: #f2fcf7;
   --view-ground-solid: 1;
+  --view-crew-stroke: #1d755a;
+  --view-crew-ring: #115742;
+  --view-crew-line: #3a856e;
+  --view-crew-badge-bg: #f0fbf6;
+  --view-crew-badge-text: #115742;
+  --view-crew-seat-bg: #f0fbf6;
+  --view-crew-seat-text: #165e48;
 }
 :root[data-theme="clair"][data-palette="forge"] {
   --view-finish-rough: 2.2;
@@ -189,6 +261,13 @@
   --view-light-floor: #9c755a;
   --view-project-name-bg: #fdf4ea;
   --view-tower-line: 1.9;
+  --view-crew-stroke: #355b78;
+  --view-crew-ring: #1f425c;
+  --view-crew-line: #4f708a;
+  --view-crew-badge-bg: #fcf4ec;
+  --view-crew-badge-text: #1f425c;
+  --view-crew-seat-bg: #fcf4ec;
+  --view-crew-seat-text: #264963;
 }
 :root[data-theme="clair"][data-palette="obsidienne"] {
   --view-finish-rough: 6;
@@ -206,6 +285,13 @@
   --view-light-floor: #7e838f;
   --view-project-name-bg: #eef0f3;
   --view-tower-line: 0.5;
+  --view-crew-stroke: #42506b;
+  --view-crew-ring: #29354d;
+  --view-crew-line: #5b6882;
+  --view-crew-badge-bg: #eff1f5;
+  --view-crew-badge-text: #29354d;
+  --view-crew-seat-bg: #eff1f5;
+  --view-crew-seat-text: #2e3b54;
 }
 :root[data-theme="clair"][data-palette="nocturne"] {
   --view-finish-rough: 3;
@@ -223,4 +309,20 @@
   --view-light-floor: #8d82a8;
   --view-project-name-bg: #fdfbff;
   --view-tower-line: 1.4;
+  --view-crew-stroke: #474099;
+  --view-crew-ring: #2f2978;
+  --view-crew-line: #615ba6;
+  --view-crew-badge-bg: #faf8ff;
+  --view-crew-badge-text: #2f2978;
+  --view-crew-seat-bg: #faf8ff;
+  --view-crew-seat-text: #352f80;
+}
+:root[data-theme="clair"][data-palette="editorial"] {
+  --view-crew-stroke: #3f5c94;
+  --view-crew-ring: #243e73;
+  --view-crew-line: #5b729c;
+  --view-crew-badge-bg: #f8f6f1;
+  --view-crew-badge-text: #243e73;
+  --view-crew-seat-bg: #f8f6f1;
+  --view-crew-seat-text: #2c416b;
 }

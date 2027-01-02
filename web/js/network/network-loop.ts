@@ -12,6 +12,7 @@ import { HEAD_PX, headScale } from './network-labels-pure.ts';
 import { resolveCircuitNames } from './network-circuit-names.ts';
 import { stepCircuitCamera } from './network-circuit-camera.ts';
 import { drawColumnLots } from './network-circuit-batches.ts';
+import { drawCircuitCrews, placeCircuitCrewLabels } from './network-circuit-crews.ts';
 import { drawElectrons } from './network-electrons.ts';
 import { extrasScale } from './network-viz.ts';
 import { followIslands } from './network-follow.ts';
@@ -203,6 +204,7 @@ export function startSceneLoop(): void {
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     drawColumnLots();
+    drawCircuitCrews();
 
     stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
@@ -211,8 +213,11 @@ export function startSceneLoop(): void {
 
     // Resolve label collisions globally only after all labels have been projected.
     updateEnvelopes(cam, camDir, hPx, wL);
-    if (!rendered().partition) resolveCircuitNames(pending, wL, hPx * 2, hover, followIslands(cam as unknown as Parameters<typeof followIslands>[0], hPx, wL).obstacles);
-    else resolveTags(pending, wL, hPx * 2, hover);
+    if (!rendered().partition) {
+      const obstacles = followIslands(cam as unknown as Parameters<typeof followIslands>[0], hPx, wL).obstacles;
+      resolveCircuitNames(pending, wL, hPx * 2, hover, obstacles);
+      placeCircuitCrewLabels(cam, wL, hPx * 2, obstacles);
+    } else resolveTags(pending, wL, hPx * 2, hover);
 
     drawElectrons();
     drawCircuitThreads();
