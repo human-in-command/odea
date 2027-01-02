@@ -21,7 +21,7 @@ import { paintAttention, paintAttentionButton } from './structure-attention.ts';
 import { type AttentionLine, markedBlocks } from './structure-attention-pure.ts';
 import { createFigures } from './structure-figures.ts';
 import type { FiguresPanel } from './structure-figures.ts';
-import { createFillStore, runFillCrew, type FillStore } from './structure-fill.ts';
+import { createFillStore, crewInstaller, runFillCrew, type FillStore } from './structure-fill.ts';
 import { paintMini } from './structure-overview.ts';
 import { chosenCrew } from './structure-lists-pure.ts';
 import type { VersionEntry } from './structure-lists-pure.ts';
@@ -124,10 +124,9 @@ function paintList(shown: Screen): void {
     runFillCrew(crew, shown.fills[bucket], loadStructures).finally(() => { if (screen === shown && shown.list === bucket) paintList(shown); });
   if (shown.list === 'attention') return paintAttention(shown.panel, shown.view, editable(), close, () => paintList(shown), (line) => void settle(shown, line), loadStructures, shown.fills.attention, fill('attention'));
   if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
-  paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => {
-    pickCrew(shown, id);
-    paintList(shown);
-  }, close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews);
+  const install = editable() && !shown.view.archived_at ? crewInstaller(shown.view, shown.fills.crews, (id) => { crewShown = id; }, loadStructures, () => { if (screen === shown && shown.list === 'crews') paintList(shown); }) : null;
+  paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => { pickCrew(shown, id); paintList(shown); },
+    close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews, install);
 }
 
 function pickCrew(shown: Screen, id: number): void {
@@ -171,7 +170,7 @@ async function loadList(shown: Screen, name: List): Promise<void> {
   } catch {
     if (name === 'versions') shown.versionsFailed = true;
   }
-  if (shown.list === name) paintList(shown);
+  if (shown.list === name && !shown.panel.contains(document.activeElement)) paintList(shown);
 }
 
 function openList(shown: Screen, name: List | null): void {

@@ -1,11 +1,12 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { choice } from './structure-fields.ts';
 import { authorName, crewLines, followedBy, newestFirst, writtenAt } from './structure-lists-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
-import { hasEmptySeat } from './structure-fill-pure.ts';
+import { buildInstallInput, CREW_NAME_MAX, hasEmptySeat, sortedRepositories } from './structure-fill-pure.ts';
 import { fillOutcomeNode } from './structure-fill.ts';
-import type { FillOutcome, FillResults } from './structure-fill.ts';
-import { head } from './structure-panel.ts';
+import type { FillOutcome, FillResults, InstallCrew } from './structure-fill.ts';
+import { field, head } from './structure-panel.ts';
 import type { Plan } from './structure-model-pure.ts';
 import { ceilingLine, held, shapeLine, teamCeiling } from './structure-totals-pure.ts';
 import { waitingLines } from './structure-waiting-pure.ts';
@@ -56,6 +57,82 @@ function applyNow(crew: Crew, apply: ApplyWaiting): HTMLElement {
   return h('div', { class: 'st-field' }, button, failed) as HTMLElement;
 }
 
+function installBlock(repositories: Readonly<Record<number, string>>, install: InstallCrew | null): HTMLElement | null {
+  if (!install) return null;
+  const box = h('div', { class: 'st-field st-install-crew' }) as HTMLElement;
+  const closed = (): void => {
+    clear(box);
+    box.appendChild(h('button', {
+      type: 'button', class: 'btn small', dataset: { act: 'install-open' }, text: tp('structures.install_crew'), onclick: opened,
+    }));
+  };
+  const opened = (): void => {
+    let mode: 'observe' | 'block' = 'observe';
+    const name = h('input', {
+      class: 'st-entry st-grow', type: 'text', maxlength: String(CREW_NAME_MAX), required: true,
+      dataset: { field: 'install:name' }, placeholder: tp('structures.install_name_example'), 'aria-label': tp('structures.install_name'),
+    }) as HTMLInputElement;
+    const repo = h('select', {
+      class: 'st-entry st-grow', dataset: { field: 'install:repository' }, 'aria-label': tp('structures.install_repository'),
+    }, h('option', { value: '', text: tp('structures.install_no_repository') }),
+    sortedRepositories(repositories).map((item) => h('option', { value: String(item.id), text: item.name }))) as HTMLSelectElement;
+    repo.value = '';
+    const modeBox = h('div', {}) as HTMLElement;
+    const paintMode = (): void => {
+      clear(modeBox).appendChild(choice('install:mode', [
+        [tp('structures.mode_observe'), 'observe'],
+        [tp('structures.mode_block'), 'block'],
+      ] as const, mode, (picked) => {
+        mode = picked;
+        paintMode();
+      }));
+    };
+    paintMode();
+    const error = h('p', { class: 'st-note st-fill-error', role: 'status', hidden: true }) as HTMLElement;
+    const submitButton = h('button', {
+      type: 'button', class: 'btn small primary', dataset: { act: 'install-submit' }, text: tp('structures.install_confirm'),
+      onclick: () => void send(),
+    }) as HTMLButtonElement;
+    const cancelButton = h('button', {
+      type: 'button', class: 'btn small', dataset: { act: 'install-cancel' }, text: tp('common.cancel'), onclick: closed,
+    }) as HTMLButtonElement;
+    const send = async (): Promise<void> => {
+      const input = buildInstallInput(name.value, mode, repo.value);
+      if (!input) {
+        error.textContent = tp('structures.problem_crew_name');
+        error.hidden = false;
+        name.focus();
+        return;
+      }
+      submitButton.disabled = true;
+      cancelButton.disabled = true;
+      error.textContent = '';
+      error.hidden = true;
+      const why = await install(input);
+      if (!why) return;
+      error.textContent = why;
+      error.hidden = false;
+      submitButton.disabled = false;
+      cancelButton.disabled = false;
+    };
+    name.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        void send();
+      }
+    });
+    clear(box).appendChild(h('div', { class: 'st-card st-install-form' },
+      field(tp('structures.install_name'), name),
+      field(tp('structures.install_repository'), repo),
+      field(tp('structures.req_mode_label'), modeBox),
+      h('div', { class: 'st-card-acts' }, submitButton, cancelButton),
+      error));
+    name.focus();
+  };
+  closed();
+  return box;
+}
+
 export function paintVersions(panel: HTMLElement, versions: readonly VersionEntry[] | null, crews: readonly Crew[], shown: number,
   failed: boolean, onClose: () => void): void {
   clear(panel);
@@ -73,7 +150,7 @@ export function paintVersions(panel: HTMLElement, versions: readonly VersionEntr
 export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: number | undefined, repositories: Readonly<Record<number, string>>,
   onChoose: (id: number) => void, onClose: () => void, plan: Plan,
   planVersion: number | null, apply: ApplyWaiting | null,
-  fill: FillCrew | null = null, fills: FillResults = new Map()): void {
+  fill: FillCrew | null = null, fills: FillResults = new Map(), install: InstallCrew | null = null): void {
   const most = teamCeiling(plan);
   clear(panel);
   appendAll(panel, [
@@ -91,6 +168,7 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
       crew.waiting_change ? waitingLines(crew.waiting_change, new Date()).map(meta) : null),
       crew.waiting_change && apply ? applyNow(crew, apply) : null,
       fillBlock(crew, fill, fills.get(crew.id))))),
+    installBlock(repositories, install),
     crews.length > 1 ? h('p', { class: 'st-note', text: tp('structures.crews_note') }) : null,
   ]);
 }

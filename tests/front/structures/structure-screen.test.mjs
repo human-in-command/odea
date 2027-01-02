@@ -698,3 +698,119 @@ test('seat_empty attention card offers Fill for unpaused crews, shows per-seat r
     await freshSheet();
   }
 });
+
+test('Crews panel installs a crew on desktop only, sends validated_version, preserves inputs on error, and shows the fill report', async () => {
+  const { load, repositories, installCrew } = source;
+  const wide = globalThis.matchMedia;
+  let crews = [{ id: 1, name: 'Existing', mode: 'observe', version: 2, holders: { billing: 1 }, empty_seats: 0 }];
+  let archivedAt;
+  source.load = async () => ({
+    ...server.view,
+    version: 3,
+    validated_version: 2,
+    ...(archivedAt ? { archived_at: archivedAt } : {}),
+    crews,
+  });
+  source.repositories = async () => ({ 9: 'Zeta', 4: 'Alpha' });
+  const sent = [];
+  try {
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.equal(inPanel('install-open'), undefined);
+
+    globalThis.matchMedia = wide;
+    archivedAt = '2027-01-01T00:00:00Z';
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.equal(inPanel('install-open'), undefined);
+
+    archivedAt = undefined;
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.ok(inPanel('install-open'));
+    assert.equal(view.querySelector('.st-panel .st-install-form'), null);
+
+    inPanel('install-open').click();
+    const form = () => view.querySelector('.st-panel .st-install-form');
+    assert.ok(form());
+    const options = form().querySelector('select').querySelectorAll('option').map((opt) => [opt.getAttribute('value'), opt.textContent]);
+    assert.deepEqual(options, [['', tp('structures.install_no_repository')], ['4', 'Alpha'], ['9', 'Zeta']]);
+    inPanel('install-cancel').click();
+    assert.equal(form(), null);
+
+    inPanel('install-open').click();
+    inPanel('install-submit').click();
+    await tick();
+    assert.equal(sent.length, 0);
+    assert.equal(form().querySelector('.st-fill-error').textContent, tp('structures.problem_crew_name'));
+
+    const nameInput = form().querySelector('input');
+    const repoSelect = form().querySelector('select');
+    nameInput.value = 'Support Desk';
+    repoSelect.value = '4';
+    form().querySelectorAll('button').find((button) => button.dataset.field === 'install:mode:1').click();
+    source.installCrew = async (id, body) => {
+      sent.push({ id, body });
+      throw { status: 409, body: { error: 'structure_refuses', why: 'Name already taken.', what_to_do: 'Pick another.' } };
+    };
+    inPanel('install-submit').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), { id: server.view.id, body: { name: 'Support Desk', version: 2, mode: 'block', repository_id: 4 } });
+    assert.equal(form().querySelector('.st-fill-error').textContent, 'Name already taken.');
+    assert.equal(nameInput.value, 'Support Desk');
+    assert.equal(repoSelect.value, '4');
+    assert.equal(inPanel('install-submit').disabled, false);
+
+    source.installCrew = async (id, body) => {
+      sent.push({ id, body });
+      crews = [...crews, { id: 8, name: body.name, mode: body.mode, version: body.version, repository_id: body.repository_id, holders: { billing: 1 }, empty_seats: 0 }];
+      return {
+        ...server.view,
+        version: 3,
+        validated_version: 2,
+        crews,
+        fill: {
+          crew_id: 8,
+          seats: [
+            { seat: 'billing', seat_name: 'Billing', status: 'launched', machine: 'workstation', level: 'standard' },
+            { seat: 'quality', seat_name: 'Quality', status: 'failed', reason: 'no_machine' },
+          ],
+        },
+      };
+    };
+    inPanel('install-submit').click();
+    await tick();
+    await tick();
+    assert.equal(form(), null);
+    const chosen = view.querySelector('.st-panel').querySelectorAll('button').find((button) => String(button.dataset.crew) === '8');
+    assert.ok(chosen);
+    assert.equal(chosen.getAttribute('aria-pressed'), 'true');
+    const report = view.querySelector('.st-panel .st-fill-report')?.textContent || '';
+    assert.match(report, /Billing/);
+    assert.match(report, /workstation/);
+    assert.ok(report.includes(tp('structures.fill_reason_no_machine')));
+
+    inPanel('install-open').click();
+    form().querySelector('input').value = 'No Repo Crew';
+    source.installCrew = async (id, body) => {
+      sent.push({ id, body });
+      crews = [...crews, { id: 12, name: body.name, mode: body.mode, version: body.version, holders: {}, empty_seats: 1 }];
+      return { ...server.view, version: 3, validated_version: 2, crews };
+    };
+    inPanel('install-submit').click();
+    await tick();
+    await tick();
+    assert.deepEqual(sent.at(-1), { id: server.view.id, body: { name: 'No Repo Crew', version: 2, mode: 'observe' } });
+    const added = view.querySelector('.st-panel').querySelectorAll('button').find((button) => String(button.dataset.crew) === '12');
+    assert.ok(added);
+    assert.equal(added.getAttribute('aria-pressed'), 'true');
+  } finally {
+    globalThis.matchMedia = wide;
+    Object.assign(source, { load, repositories, installCrew });
+    await freshSheet();
+  }
+});
