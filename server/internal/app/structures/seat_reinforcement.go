@@ -42,6 +42,17 @@ func (follower *SeatFollower) followReinforcements(ctx context.Context, work dom
 			if err := follower.reinforcements.ClearReinforcementAlert(ctx, work.CrewID, decision.Seat.Key); err != nil {
 				failures = append(failures, fmt.Errorf("clear alert for seat %s: %w", decision.Seat.Key, err))
 			}
+		case domain.ReinforcementStepObserve:
+			recorded, err := follower.reinforcements.RecordReinforcementObservation(
+				ctx, decision.Observation(work, now), decision.CallingRequest.Request.MessageID,
+			)
+			if err != nil {
+				failures = append(failures, fmt.Errorf("observe reinforcement for seat %s: %w", decision.Seat.Key, err))
+				continue
+			}
+			if recorded {
+				acted++
+			}
 		case domain.ReinforcementStepTellAbove:
 			told, err := follower.tellAboveOnce(ctx, work, decision, decision.Reason, now)
 			if err != nil {
@@ -52,7 +63,7 @@ func (follower *SeatFollower) followReinforcements(ctx context.Context, work dom
 				acted++
 			}
 		case domain.ReinforcementStepLaunch:
-			done, err := follower.launchReinforcement(ctx, work, decision, now)
+			done, err := follower.tryLaunchReinforcement(ctx, work, decision, now)
 			if err != nil {
 				failures = append(failures, fmt.Errorf("reinforce seat %s: %w", decision.Seat.Key, err))
 				continue
@@ -63,6 +74,17 @@ func (follower *SeatFollower) followReinforcements(ctx context.Context, work dom
 		}
 	}
 	return acted, errors.Join(failures...)
+}
+
+func (follower *SeatFollower) tryLaunchReinforcement(ctx context.Context, work domain.CrewWork, decision domain.SeatReinforcement, now time.Time) (bool, error) {
+	existing, err := follower.reinforcements.GetReinforcementAlert(ctx, work.CrewID, decision.Seat.Key)
+	if err != nil {
+		return false, err
+	}
+	if existing != nil && existing.BlocksRetry(decision.PeakRequestID) {
+		return follower.tellAboveOnce(ctx, work, decision, domain.ReinforcementNoAgent, now)
+	}
+	return follower.launchReinforcement(ctx, work, decision, now)
 }
 
 func (follower *SeatFollower) launchReinforcement(ctx context.Context, work domain.CrewWork, decision domain.SeatReinforcement, now time.Time) (bool, error) {
@@ -130,7 +152,19 @@ func (follower *SeatFollower) tellAboveOnce(ctx context.Context, work domain.Cre
 	if err != nil {
 		return false, err
 	}
+	var peakPtr *int64
+	if decision.PeakRequestID > 0 {
+		peak := decision.PeakRequestID
+		peakPtr = &peak
+	}
 	if existing != nil && !existing.NeedsTell(reason, sessionID > 0) {
+		if peakPtr != nil && (existing.LastRequestID == nil || *peakPtr > *existing.LastRequestID) {
+			updated := *existing
+			updated.LastRequestID = peakPtr
+			if err := follower.reinforcements.SaveReinforcementAlert(ctx, updated); err != nil {
+				return false, err
+			}
+		}
 		return false, nil
 	}
 	if sessionID > 0 {
@@ -148,6 +182,7 @@ func (follower *SeatFollower) tellAboveOnce(ctx context.Context, work domain.Cre
 		Reason:        reason,
 		ToldAt:        now,
 		ToldSessionID: toldID,
+		LastRequestID: peakPtr,
 	}); err != nil {
 		return false, err
 	}
@@ -174,13 +209,13 @@ func (follower *SeatFollower) followReinforcementIdle(ctx context.Context, work 
 		switch step {
 		case domain.ReinforcementIdleNothing:
 		case domain.ReinforcementIdleClear:
-			if err := follower.idle.SetReinforcementIdleSince(ctx, candidate.ActionID, nil); err != nil {
-				failures = append(failures, fmt.Errorf("clear idle mark of reinforcement %d: %w", candidate.ActionID, err))
+			if err := follower.idle.SetReinforcementIdleSince(ctx, candidate.HoldID, nil); err != nil {
+				failures = append(failures, fmt.Errorf("clear idle mark of reinforcement hold %d: %w", candidate.HoldID, err))
 			}
 		case domain.ReinforcementIdleMark:
-			at := markAt
-			if err := follower.idle.SetReinforcementIdleSince(ctx, candidate.ActionID, &at); err != nil {
-				failures = append(failures, fmt.Errorf("mark idle reinforcement %d: %w", candidate.ActionID, err))
+			markTime := markAt
+			if err := follower.idle.SetReinforcementIdleSince(ctx, candidate.HoldID, &markTime); err != nil {
+				failures = append(failures, fmt.Errorf("mark idle reinforcement hold %d: %w", candidate.HoldID, err))
 			}
 		case domain.ReinforcementIdleStop:
 			if err := follower.stopper.StopSeatSession(ctx, domain.StoppingSession{

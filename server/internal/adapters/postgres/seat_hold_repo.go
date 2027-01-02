@@ -219,7 +219,7 @@ func (r *CrewRepo) ListSeatHolds(ctx context.Context, ownerUserID, crewID int64)
 		       cl.crew_id, cl.structure_id, cl.version_number, COALESCE(cl.plan_object, ''), COALESCE(cl.plan_key, ''), COALESCE(cl.plan_constraint, '')
 		FROM seat_holds h
 		LEFT JOIN session_lineages l ON l.id = h.lineage_id
-		LEFT JOIN crew_launches cl ON cl.action_id = h.action_id
+		LEFT JOIN crew_launches cl ON cl.action_id = `+holdLaunchActionIDSQL("h")+`
 		WHERE h.crew_id = $1
 		ORDER BY h.started_at, h.id
 	`, crewID); err != nil {

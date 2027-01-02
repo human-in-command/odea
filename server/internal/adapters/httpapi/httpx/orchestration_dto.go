@@ -15,6 +15,10 @@ type LaunchResultJSON = apiv3.LaunchResult
 // share the exact wire shape.
 type LevelFallbackJSON = apiv3.LevelFallbackDetail
 
+func ActionToJSONFor(actor domain.Actor, act domain.Action) apiv3.Action {
+	return ActionToJSON(act.WithOriginFor(actor))
+}
+
 func ActionToJSON(act domain.Action) apiv3.Action {
 	out := apiv3.Action{
 		ID:                   act.ID,
