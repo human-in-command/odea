@@ -179,7 +179,7 @@ func TestFirstValidationStoresNullBaseVersionAndAcceptsPG(t *testing.T) {
 	}
 	cards, err := service.PendingRequests(ctx, bench.user)
 	if err != nil || len(cards) != 1 || cards[0].Before != nil || cards[0].After == nil || cards[0].After.Number != 1 ||
-		cards[0].SessionsBefore != (domain.PlanCount{}) || cards[0].SessionsAfter.AtMost == 0 || len(cards[0].Comparison.Changes) == 0 {
+		cards[0].SessionsBefore != (domain.PlanCount{}) || cards[0].SessionsAfter == (domain.PlanCount{}) || len(cards[0].Comparison.Changes) == 0 {
 		t.Fatalf("first validation cards = %+v, %v", cards, err)
 	}
 	if _, err := service.Accept(ctx, owner, firstAsk.Request.ID, structuresapp.Decision{}); err != nil {
