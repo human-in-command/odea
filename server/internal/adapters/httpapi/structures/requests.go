@@ -84,7 +84,8 @@ func requestCardToJSON(card structuresapp.RequestCard) httpx.ForYouStructureRequ
 		Comparison: httpx.StructureComparisonOf(card.Comparison), SessionsBefore: card.SessionsBefore, SessionsAfter: card.SessionsAfter,
 		ModeBefore: card.ModeBefore, ModeAfter: card.ModeAfter,
 		Crews: httpx.StructureCrewsOf(card.Crews, card.DocumentTitles), HeldSeats: card.HeldSeats,
-		OpenThreads: httpx.StructureOpenThreadsOf(card.OpenThreads, card.Documents, card.DocumentTitles),
+		StayingThreads: card.StayingThreads,
+		OpenThreads:    httpx.StructureOpenThreadsOf(card.OpenThreads, card.Documents, card.DocumentTitles),
 	}
 	if card.RemovalPreview != nil {
 		preview := httpx.CrewRemovalPreviewOf(*card.RemovalPreview)

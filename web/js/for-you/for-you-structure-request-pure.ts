@@ -152,7 +152,8 @@ export function requestLines(card: StructureRequestCard): string[] {
     const documents = pinnedNames(card, thread.documents || []);
     return tp(documents ? 'structures.req_open_thread' : 'structures.req_open_thread_bare', { thread: thread.name, documents });
   }).join(' ');
-  return [`${whatChanges(card)} ${whatAccepting(card)}`, goneSeats(card), heldText(card), open].filter(Boolean);
+  const staying = (card.staying_threads || []).map((thread) => tp('structures.req_staying_thread', { thread })).join(' ');
+  return [`${whatChanges(card)} ${whatAccepting(card)}`, goneSeats(card), staying, heldText(card), open].filter(Boolean);
 }
 
 export const plansMissing = (card: StructureRequestCard): boolean =>

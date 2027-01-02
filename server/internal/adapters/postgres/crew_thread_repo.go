@@ -54,7 +54,7 @@ func (r *CrewRepo) listCrewThreads(ctx context.Context, whereSQL string, id int6
 		JOIN threads t ON t.id = ct.thread_id
 		JOIN structures st ON st.id = ct.structure_id
 		JOIN structure_versions v ON v.structure_id = ct.structure_id AND v.number = ct.version_number
-		WHERE `+whereSQL+`
+		WHERE (ct.plan_object <> 'thread' OR ct.left_plan_at IS NULL) AND `+whereSQL+`
 		ORDER BY ct.thread_id
 	`, id); err != nil {
 		return nil, fmt.Errorf("read the threads of a crew: %w", err)

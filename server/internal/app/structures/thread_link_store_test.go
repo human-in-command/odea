@@ -72,6 +72,10 @@ func (store *threadStore) LinkThread(ctx context.Context, link domain.ThreadLink
 	return nil
 }
 
+func (store *threadStore) KeepDetachedReaders(context.Context, int64, int64, []domain.SeatKey) error {
+	return nil
+}
+
 func (store *threadStore) KeepThreadReaders(_ context.Context, threadID int64, readers []domain.ThreadReader) error {
 	opened := store.opened[threadID-1]
 	opened.approved = slices.DeleteFunc(slices.Clone(opened.approved), func(reader domain.ThreadReader) bool { return !slices.Contains(readers, reader) })
