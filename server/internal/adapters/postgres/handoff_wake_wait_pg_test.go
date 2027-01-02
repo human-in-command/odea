@@ -39,13 +39,13 @@ func TestHibernatedWakeWaitLifecyclePG(t *testing.T) {
 		t.Fatalf("cause update RecordHibernatedWakeWait = (%v, %v), want (true, nil)", changed, err)
 	}
 
-	waiting, err := repo.ListWaitingHibernatedHandoffs(ctx, bench.user, 10)
+	waiting, err := repo.ListWaitingHibernatedHandoffs(ctx, bench.user)
 	if err != nil || len(waiting) != 1 || waiting[0].HandoffID != handoffID || waiting[0].WakeThreadID != threadA || waiting[0].Cause != domain.WakeWaitSeatLevels {
 		t.Fatalf("ListWaitingHibernatedHandoffs = (%+v, %v)", waiting, err)
 	}
 
 	pgExec(t, ctx, bench.pool, `UPDATE threads SET state = 'closed' WHERE id = $1`, threadA)
-	waiting, err = repo.ListWaitingHibernatedHandoffs(ctx, 0, 10)
+	waiting, err = repo.ListWaitingHibernatedHandoffs(ctx, 0)
 	if err != nil || len(waiting) != 1 || waiting[0].WakeThreadID != 0 {
 		t.Fatalf("after closing origin threadA (threadB=%d still open): %+v, %v (want WakeThreadID=0)", threadB, waiting, err)
 	}
@@ -54,7 +54,7 @@ func TestHibernatedWakeWaitLifecyclePG(t *testing.T) {
 	if err != nil || claimed.WakeWaitCause != "" || claimed.WakeWaitingSince != nil || claimed.WakeThreadID != nil {
 		t.Fatalf("ClaimHibernatedHandoffForLaunch left wake wait set: %+v, %v", claimed, err)
 	}
-	waiting, err = repo.ListWaitingHibernatedHandoffs(ctx, 0, 10)
+	waiting, err = repo.ListWaitingHibernatedHandoffs(ctx, 0)
 	if err != nil || len(waiting) != 0 {
 		t.Fatalf("waiting after claim = (%+v, %v), want empty", waiting, err)
 	}
