@@ -170,6 +170,7 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			CompatStatus:     it.CompatStatus,
 			VersionMajor:     it.VersionMajor,
 			UntestedMajor:    it.UntestedMajor,
+			InstalledMajors:  installedMajorInputs(it.InstalledMajors),
 
 			AvailableVersion:   it.AvailableVersion,
 			AvailableCheckedAt: it.AvailableCheckedAt,
@@ -189,6 +190,36 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		out = append(out, InstallationToJSON(inst))
 	}
 	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorInstallationsResponse{Installations: out, Items: out})
+}
+
+type rawInstalledMajor struct {
+	_                struct{} `api:"name=InstalledMajorIn"`
+	Major            string   `json:"major" api:"required,min=1,max=20"`
+	Version          string   `json:"version" api:"required,min=1,max=40"`
+	TestedMinVersion string   `json:"tested_min_version" api:"null"`
+	TestedMaxVersion string   `json:"tested_max_version" api:"null"`
+	CompatStatus     string   `json:"compat_status" api:"null"`
+	UntestedMajor    bool     `json:"untested_major" api:"default=false"`
+	IsDefault        bool     `json:"is_default" api:"default=false"`
+}
+
+func installedMajorInputs(raw []rawInstalledMajor) []toolaccountsapp.InstalledMajorInput {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make([]toolaccountsapp.InstalledMajorInput, 0, len(raw))
+	for _, m := range raw {
+		out = append(out, toolaccountsapp.InstalledMajorInput{
+			Major:            m.Major,
+			Version:          m.Version,
+			TestedMinVersion: m.TestedMinVersion,
+			TestedMaxVersion: m.TestedMaxVersion,
+			CompatStatus:     m.CompatStatus,
+			UntestedMajor:    m.UntestedMajor,
+			IsDefault:        m.IsDefault,
+		})
+	}
+	return out
 }
 
 type rawInstallation struct {
@@ -216,6 +247,7 @@ type rawInstallation struct {
 	CompatStatus       string                       `json:"compat_status" api:"null"`
 	VersionMajor       string                       `json:"version_major" api:"null,max=20"`
 	UntestedMajor      bool                         `json:"untested_major" api:"default=false"`
+	InstalledMajors    []rawInstalledMajor          `json:"installed_majors" api:"null"`
 	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"null"`
 	ParallelAccounts   *bool                        `json:"parallel_accounts"`
 	AcceptedAccess     *[]apiv3.AcceptedAccess      `json:"accepted_access" api:"items=@acceptedAccessShape,null"`

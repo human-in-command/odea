@@ -13,6 +13,7 @@ type Installation struct {
 	Version       string
 	SourceVersion string
 	Compatibility Compatibility
+	Majors        []InstalledMajor
 }
 
 // SessionID and PID are always integers, nil for absent: no Avec* flag, since nil already says it.
@@ -60,13 +61,14 @@ type Launch struct {
 	Instruction string
 	Role        string
 	// Empty for a spawn by folder. The table gives it back to the session, which cannot read it in the daemon's environment.
-	Repository    string
-	Permission    string
-	RemoteControl bool
-	Env           map[string]string
-	Args          []string
-	Binary        string
-	Model         string
+	Repository       string
+	Permission       string
+	RemoteControl    bool
+	Env              map[string]string
+	Args             []string
+	Binary           string
+	ToolVersionMajor string
+	Model            string
 	// ZCode sets it with the model, its engine requires it; a tool with no such level ignores it.
 	Reasoning      string
 	Isolation      string

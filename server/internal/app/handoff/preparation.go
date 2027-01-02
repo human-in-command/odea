@@ -42,13 +42,16 @@ type RequestHandoffInput struct {
 	ToolAccountID    int64
 	// ActorKind is who asks: the refusal of a successor's tool is worded for
 	// them. Empty for the handoffs Odea launches itself.
-	ActorKind      domain.ActorKind
-	OwnerChose     bool
-	WakeCreditWait bool
+	ActorKind       domain.ActorKind
+	OwnerChose      bool
+	WakeCreditWait  bool
+	HibernationWake bool
+	HasHandoffNote  bool
 }
 
 type preparedHandoff struct {
 	Tool              string
+	TargetMajor       string
 	Model             string
 	Reasoning         string
 	Level             string
@@ -138,6 +141,7 @@ func (s *Service) arbitrateHandoffLaunch(
 	project handoffProject,
 	reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel string,
 	targetRank, unknownRank int,
+	hibernationWake bool,
 	levelChoices []domain.LevelModelChoice,
 	levelLegacy []domain.UserLevelOverride,
 ) (handoffArbitrationResult, error) {
@@ -170,6 +174,9 @@ func (s *Service) arbitrateHandoffLaunch(
 		installations = filtered
 	}
 	installations = domain.InstallationsForProject(installations, project.accounts, project.marks)
+	if hibernationWake {
+		installations = domain.InstallationsForHibernationWake(installations, currentTool, sess.ToolVersionMajor)
+	}
 	installations = domain.WithoutInstallationsAwaitingMajorConfirmation(installations)
 	if len(installations) == 0 {
 		return handoffArbitrationResult{}, nil
@@ -228,6 +235,7 @@ type handoffAdmission struct {
 
 type admittedHandoff struct {
 	quad             launchapp.QuadrupletResolution
+	targetMajor      string
 	model, reasoning string
 }
 
@@ -245,7 +253,7 @@ func (s *Service) admitHandoffSetup(ctx context.Context, sess domain.SessionDeta
 	if ref := domain.CheckProjectTool(project.marks, targetTool, project.machine, project.accounts); ref != nil {
 		return admittedHandoff{}, ref
 	}
-	quad, err := s.prepareHandoffQuadruplet(ctx, input.ActorKind, sess, asked.reqTool, asked.reqModel, targetTool, finalModel, provider, accountID, project)
+	quad, targetMajor, err := s.prepareHandoffQuadruplet(ctx, input, sess, asked.reqTool, asked.reqModel, targetTool, finalModel, provider, accountID, project)
 	if err != nil {
 		return admittedHandoff{}, err
 	}
@@ -263,7 +271,7 @@ func (s *Service) admitHandoffSetup(ctx context.Context, sess domain.SessionDeta
 	if ref := domain.CheckProjectModel(project.marks, targetTool, finalModel, project.machine, project.accounts); ref != nil {
 		return admittedHandoff{}, ref
 	}
-	return admittedHandoff{quad: quad, model: finalModel, reasoning: finalReasoning}, nil
+	return admittedHandoff{quad: quad, targetMajor: targetMajor, model: finalModel, reasoning: finalReasoning}, nil
 }
 
 func (s *Service) prepareHandoffLaunch(
@@ -312,7 +320,7 @@ func (s *Service) prepareHandoffLaunch(
 	if sess.OwnerUserID > 0 && reqModel == "" && kept == nil {
 		arb, err = s.arbitrateHandoffLaunch(
 			ctx, sess, project, reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel,
-			targetRank, in.UnknownRank, levelChoices, levelLegacy,
+			targetRank, in.UnknownRank, in.HibernationWake, levelChoices, levelLegacy,
 		)
 		if err != nil {
 			return waiting.insteadOf(err)
@@ -364,7 +372,7 @@ func (s *Service) prepareHandoffLaunch(
 		return preparedHandoff{}, cacheRef
 	}
 	return preparedHandoff{
-		Tool: targetTool, Model: finalModel, Reasoning: finalReasoning,
+		Tool: targetTool, TargetMajor: admitted.targetMajor, Model: finalModel, Reasoning: finalReasoning,
 		Level:             handoffLevelKept(reqLevel, reqModel, reqReasoning, inheritedLevel),
 		Isolation:         domain.IsolationForSuccessor(previous.Isolation, targetTool, toolChanged),
 		PromptCacheTTL:    string(cache.TTL),

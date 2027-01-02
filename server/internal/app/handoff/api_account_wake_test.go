@@ -88,7 +88,7 @@ func TestWakeExplicitAPIAccountSetup_PreservesKeyAndNeverSwitches(t *testing.T) 
 
 	autoAPI := healthyAPI
 	autoAPI.ManualOnly = false
-	if _, handled, err := newSvc(autoAPI).wakeExplicitAPIAccountSetup(ctx, sess, handoffParams); handled || err != nil {
+	if _, handled, err := newSvc(autoAPI).wakeExplicitAPIAccountSetup(ctx, sess, handoffParams, true); handled || err != nil {
 		t.Fatalf("an API account in Auto wakes by arbitration: handled=%v err=%v", handled, err)
 	}
 }

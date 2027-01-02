@@ -14,51 +14,52 @@ import (
 
 func (s *Service) prepareHandoffQuadruplet(
 	ctx context.Context,
-	actorKind domain.ActorKind,
+	input RequestHandoffInput,
 	sess domain.SessionDetail,
 	reqTool, reqModel, targetTool, finalModel, preferredProvider string,
 	preferredAccountID *int64,
 	project handoffProject,
-) (launchapp.QuadrupletResolution, error) {
+) (launchapp.QuadrupletResolution, string, error) {
+	actorKind := input.ActorKind
 	if strings.TrimSpace(targetTool) == "" {
 		if ref := domain.CheckModelRequiresTool("", reqModel); ref != nil {
-			return launchapp.QuadrupletResolution{Refusal: ref}, nil
+			return launchapp.QuadrupletResolution{Refusal: ref}, "", nil
 		}
-		return launchapp.QuadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, nil
+		return launchapp.QuadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, "", nil
 	}
 	if sess.OwnerUserID <= 0 || sess.MachineID <= 0 {
-		return launchapp.QuadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, nil
+		return launchapp.QuadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, "", nil
 	}
 	allInstallations := project.machine
 	if len(allInstallations) == 0 {
 		var err error
 		allInstallations, err = s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
 		if err != nil {
-			return launchapp.QuadrupletResolution{}, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
+			return launchapp.QuadrupletResolution{}, "", fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
 		}
 	}
 	choices, err := s.stores.ConnectorConfig.ListInventoryChoicesByMachine(ctx, sess.MachineID)
 	if err != nil {
-		return launchapp.QuadrupletResolution{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, err)
+		return launchapp.QuadrupletResolution{}, "", fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, err)
 	}
 	ownerAccounts := project.accounts
 	if len(ownerAccounts) == 0 {
 		ownerAccounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
 		if err != nil {
-			return launchapp.QuadrupletResolution{}, fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
+			return launchapp.QuadrupletResolution{}, "", fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
 		}
 	}
 	declaredInstallations, availableInstallations, availableTools := toolaccountsapp.FilterAvailableInstallations(allInstallations, choices)
 	// A successor is launched by the same rule as a spawn, asked for or inherited.
 	if toolaccountsapp.MatchInstalledTool(targetTool, domain.NormalizeToolAlias(targetTool), availableInstallations) == nil {
 		if inst := toolaccountsapp.ConsentBlockedInstallation(targetTool, declaredInstallations, choices); inst != nil {
-			return launchapp.QuadrupletResolution{Refusal: domain.ConsentRequiredRefusal(actorKind, sess.MachineName, inst.Tool)}, nil
+			return launchapp.QuadrupletResolution{Refusal: domain.ConsentRequiredRefusal(actorKind, sess.MachineName, inst.Tool)}, "", nil
 		}
 	}
 	if reqTool != "" && len(declaredInstallations) > 0 {
 		if toolaccountsapp.MatchInstalledTool(reqTool, reqTool, availableInstallations) == nil {
 			if toolaccountsapp.MissingSubscriptionInstallation(reqTool, reqTool, declaredInstallations, choices) != nil {
-				return launchapp.QuadrupletResolution{Refusal: domain.MissingSubscriptionRefusal(reqTool, sess.MachineName)}, nil
+				return launchapp.QuadrupletResolution{Refusal: domain.MissingSubscriptionRefusal(reqTool, sess.MachineName)}, "", nil
 			}
 			why := fmt.Sprintf("Tool %q is not served by machine %q (no available tools).", reqTool, sess.MachineName)
 			whatToDo := fmt.Sprintf("Verify tool installations and exclusions on machine %q.", sess.MachineName)
@@ -74,7 +75,7 @@ func (s *Service) prepareHandoffQuadruplet(
 					whatToDo,
 					apiv3.FieldProblem{Name: "tool", Problem: "not served by target machine"},
 				),
-			}, nil
+			}, "", nil
 		}
 	}
 	quad, err := s.launches.ResolveLaunchQuadruplet(
@@ -82,12 +83,26 @@ func (s *Service) prepareHandoffQuadruplet(
 		targetTool, finalModel, preferredProvider, preferredAccountID, ownerAccounts,
 	)
 	if err != nil || quad.Refusal != nil {
-		return quad, err
+		return quad, "", err
 	}
-	if inst := toolaccountsapp.FindInstallationByIDOrTool(availableInstallations, quad.InstallationID, targetTool); inst != nil && domain.InstallationAwaitsMajorConfirmation(*inst) {
+	inst := toolaccountsapp.FindInstallationByIDOrTool(availableInstallations, quad.InstallationID, targetTool)
+	if inst == nil {
+		return quad, "", nil
+	}
+	if input.HibernationWake {
+		sameTool := strings.EqualFold(domain.NormalizeToolAlias(targetTool), domain.NormalizeToolAlias(domain.InferSessionTool(sess.Adapter, sess.AgentType)))
+		dec, ref := domain.ResolveHibernationWakeMajor(sess.ToolVersionMajor, sameTool, input.HasHandoffNote, *inst, sess.MachineName)
+		if ref != nil {
+			quad.Refusal = ref
+			return quad, "", nil
+		}
+		return quad, dec.TargetMajor, nil
+	}
+	if domain.InstallationAwaitsMajorConfirmation(*inst) {
 		quad.Refusal = domain.HandoffUntestedMajorRefusal(*inst, sess.MachineName)
+		return quad, "", nil
 	}
-	return quad, nil
+	return quad, strings.TrimSpace(inst.VersionMajor), nil
 }
 
 // Never falls back to the installation's default tool_account_id on a multi-account mismatch.
@@ -113,6 +128,9 @@ func (s *Service) handoffSpawnActionTarget(
 }
 
 func applyHandoffOptionalParams(p *apiv3.SpawnParameters, prep preparedHandoff, approvedBy int64) {
+	if prep.TargetMajor != "" {
+		p.ToolVersionMajor = prep.TargetMajor
+	}
 	if prep.Model != "" {
 		p.Model = &prep.Model
 	}

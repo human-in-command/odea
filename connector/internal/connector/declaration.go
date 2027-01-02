@@ -147,6 +147,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		c.declareAvailableVersion(&entry, name)
 	}
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))
+	applyInstalledMajors(&entry, i)
 	if mk != nil && mk.Len() > 0 {
 		entry.MissingKinds = mk
 	}

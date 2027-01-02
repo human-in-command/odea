@@ -420,6 +420,7 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 		PredecessorID:        &c.sess.SessionID,
 		PredecessorSessionID: &c.sess.SessionID,
 		Tool:                 targetInst.Tool,
+		ToolVersionMajor:     strings.TrimSpace(targetInst.VersionMajor),
 		Model:                &target.ID,
 		Instruction:          &note,
 		Role:                 &c.sess.Role,

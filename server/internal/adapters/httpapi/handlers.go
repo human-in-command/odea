@@ -420,6 +420,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	rt.wireUIOrchestrationDeps(&d)
 	if rt.deps.Machines != nil {
 		d.ToolUpdates = rt.deps.Machines
+		d.ActiveMajors = rt.deps.Machines
 	}
 	if rt.machinesHandler != nil {
 		d.LoadForYouUnapprovedRepositories = rt.machinesHandler.LoadForYouUnapprovedRepositories

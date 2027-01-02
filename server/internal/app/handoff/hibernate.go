@@ -221,7 +221,8 @@ func (s *Service) wakeSetup(
 	claimed domain.Handoff,
 	handoffParams handoffParameters,
 ) (preparedHandoff, error) {
-	if prep, handled, err := s.wakeExplicitAPIAccountSetup(ctx, sess, handoffParams); handled {
+	hasHandoffNote := strings.TrimSpace(claimed.HandoffNote) != ""
+	if prep, handled, err := s.wakeExplicitAPIAccountSetup(ctx, sess, handoffParams, hasHandoffNote); handled {
 		if err != nil {
 			return prep, err
 		}
@@ -240,14 +241,16 @@ func (s *Service) wakeSetup(
 		return preparedHandoff{}, err
 	}
 	prep, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Level:          wakeLevel,
-		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
-		Reason:         claimed.Reason,
-		TriggerKind:    claimed.TriggerKind,
-		UnknownRank:    domain.StandardRank,
-		SetupByOdea:    !handoffParams.RequesterNamed,
-		OwnerChose:     handoffParams.ownerChose(claimed),
-		WakeCreditWait: true,
+		Level:           wakeLevel,
+		PromptCacheTTL:  reprepareCacheRequest(handoffParams.PromptCacheTTL),
+		Reason:          claimed.Reason,
+		TriggerKind:     claimed.TriggerKind,
+		UnknownRank:     domain.StandardRank,
+		SetupByOdea:     !handoffParams.RequesterNamed,
+		OwnerChose:      handoffParams.ownerChose(claimed),
+		WakeCreditWait:  true,
+		HibernationWake: true,
+		HasHandoffNote:  hasHandoffNote,
 	})
 	if err != nil {
 		return preparedHandoff{}, err

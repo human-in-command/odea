@@ -26,6 +26,8 @@ type Record struct {
 	CredentialFingerprint string                  `json:"credential_fingerprint,omitempty"`
 	Model                 string                  `json:"model,omitempty"`
 	TurnModel             string                  `json:"turn_model,omitempty"`
+	ToolVersionMajor      string                  `json:"tool_version_major,omitempty"`
+	Binary                string                  `json:"binary,omitempty"`
 	SID                   int64                   `json:"session_id,omitempty"`
 	Code                  string                  `json:"code,omitempty"`
 	TurnSince             string                  `json:"turn_since,omitempty"`
@@ -321,6 +323,34 @@ func (r *Record) SetSpineLastTool(v string) {
 		return
 	}
 	r.LastTool = v
+}
+
+func (r *Record) SpineToolVersionMajor() string {
+	if r == nil {
+		return ""
+	}
+	return r.ToolVersionMajor
+}
+
+func (r *Record) SetSpineToolVersionMajor(v string) {
+	if r == nil {
+		return
+	}
+	r.ToolVersionMajor = v
+}
+
+func (r *Record) SpineBinary() string {
+	if r == nil {
+		return ""
+	}
+	return r.Binary
+}
+
+func (r *Record) SetSpineBinary(v string) {
+	if r == nil {
+		return
+	}
+	r.Binary = v
 }
 
 func NowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }

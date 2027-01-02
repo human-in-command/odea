@@ -102,6 +102,10 @@ type OverviewInstallationRow struct {
 	UntestedMajor    bool
 	MajorConfirmedBy *string
 	MajorConfirmedAt *time.Time
+	SelectedMajor    *string
+	SelectedMajorBy  *string
+	SelectedMajorAt  *time.Time
+	InstalledMajors  []domain.InstalledToolMajor
 
 	AvailableVersion   *string
 	AvailableCheckedAt *time.Time
