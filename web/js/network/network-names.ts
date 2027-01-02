@@ -6,8 +6,10 @@ import { dateOrTime, wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 import { presenceLine } from '../participants/guest-presence-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 
-import type { UiOverviewWakeup } from '../../../tests/front/types/api.generated.js';
+import type { UiOverviewThread, UiOverviewWakeup } from '../../../tests/front/types/api.generated.js';
 import { humLabel } from './network-view-names-pure.ts';
+import { shownCrewName } from './network-structure-layer-pure.ts';
+import { structureLayerActive, structureSign } from './network-structure-sign.ts';
 
 export { humLabel };
 
@@ -38,14 +40,17 @@ function labelThread(t: { subject: string }) {
   return t.subject.length > 34 ? t.subject.slice(0, 33) + '…' : t.subject;
 }
 
-export function threadTag(el: HTMLElement, t: { subject: string; next_wakeup?: UiOverviewWakeup | null }) {
+export function threadTag(el: HTMLElement, t: { subject: string; next_wakeup?: UiOverviewWakeup | null; crew?: UiOverviewThread['crew'] }) {
   const pr = armedWakeup(t);
   const whenAt = pr ? dateOrTime(pr.at) : '';
   const subject = labelThread(t);
-  const sig = `${whenAt}|${subject}`;
+  const structure = shownCrewName(t, structureLayerActive());
+  const sig = `${whenAt}|${subject}|${structure}`;
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   el.textContent = subject;
+  if (structure) el.prepend(structureSign(structure));
+  el.classList.toggle('held', !!structure);
   // Prepend wake-up badge before subject so ellipsis truncation never hides it.
   if (whenAt) {
     el.prepend(h('span', { class: 'gl-wakeup', title: wakeupTip(pr) },
