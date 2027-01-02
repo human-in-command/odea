@@ -37,6 +37,21 @@
 .pt-structure { display: grid; gap: 10px; margin-top: 10px; }
 .pt-structure-why { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 13.5px; }
 .pt-structure-why b { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.pt-structure-overview { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.pt-structure-overview dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.pt-structure-overview dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pt-p2 .pt-cbody :is(ul.pt-structure-seats, ul.pt-structure-names),
+.pt-qtext :is(ul.pt-structure-seats, ul.pt-structure-names),
+.pt-structure-seats, .pt-structure-names { list-style: none; margin: 0; padding: 0; }
+.pt-p2 .pt-cbody :is(.pt-structure-seats, .pt-structure-names) > li,
+.pt-qtext :is(.pt-structure-seats, .pt-structure-names) > li { margin-block: 0; }
+.pt-structure-seats { display: grid; gap: 4px; }
+.pt-structure-seat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.pt-structure-seat:not([data-depth="0"]) { margin-left: calc(var(--seat-depth, 0) * 14px); padding-left: 10px; border-left: 1px solid var(--line); }
+.pt-structure-seat-name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.pt-structure-seat-meta { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.pt-structure-names { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.pt-structure-names li { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font-size: 12.5px; overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box; }
 .pt-structure-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
 .pt-structure-table :is(th, td) { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .pt-structure-table :is(th, td):not(:first-child) { text-align: right; }
@@ -53,6 +68,9 @@
   .pt-fr-sys .pt-sys-go, .pt-sys-seen .link { display: inline-flex; align-items: center; min-height: 44px; }
   .pt-sys-seen .btn, .pt-sys-details summary, .pt-sys-close { min-height: 44px; }
   .pt-structure-why { grid-template-columns: minmax(0, 1fr); }
+  .pt-structure-overview { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .pt-structure-overview dt:not(:first-child) { margin-top: 6px; }
+  .pt-structure-seat:not([data-depth="0"]) { margin-left: calc(var(--seat-depth, 0) * 10px); padding-left: 8px; }
   .pt-structure-badge { padding: 4px; }
   .pt-structure-badge-text { display: none; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-side { flex: 0 1 auto; }
