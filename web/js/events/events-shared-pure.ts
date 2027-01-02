@@ -183,6 +183,9 @@ export interface EventPayload {
   number?: number;
   text?: string;
   what?: import('../../../tests/front/types/api.generated.js').DomainWakeWhat;
+  crew_id?: number;
+  crew_name?: string;
+  seats?: string[] | null;
 }
 
 type EventDataOf<K extends keyof import('../../../tests/front/types/api.generated.js').EventDataByName> =

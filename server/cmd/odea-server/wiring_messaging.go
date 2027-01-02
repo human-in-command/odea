@@ -30,6 +30,7 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		Announcements:         repos.messaging,
 		Reactions:             repos.messaging,
 		Wakeups:               repos.messaging,
+		PlanWakeups:           repos.crews,
 		Receipts:              repos.messaging,
 		MessageDelivery:       repos.messaging,
 		Conduct:               repos.messaging,
@@ -76,5 +77,6 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 	messagingSvc.SetLogger(logger)
 	messagingSvc.SetLocation(cfg.Location)
 	messagingSvc.SetSecretKeys(st.secretKeys)
+	messagingSvc.SetWakeupPauses(repos.messaging)
 	return messagingSvc
 }

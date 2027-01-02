@@ -199,11 +199,12 @@ func TestOtherContentEncryptionAll19TablesMarkerSweep(t *testing.T) {
 		t.Fatalf("seed encrypted thread_step: %v", err)
 	}
 
+	endsAt := now.Add(time.Hour)
 	wk, err := msgV1.CreateWakeup(ctx, domain.Wakeup{
 		ThreadID:    thread.ID,
 		Body:        marker + "_wakeup_body",
 		FirstFireAt: doneAt,
-		EndsAt:      now.Add(time.Hour),
+		EndsAt:      &endsAt,
 		NextFireAt:  &doneAt,
 		SetByAgent:  agentID,
 		SetAt:       now,

@@ -70,7 +70,7 @@ func (h *Handler) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActionResultResponse{
-		Action: httpx.ActionToJSON(updated),
+		Action: httpx.ActionToJSONFor(actor, updated),
 	})
 }
 

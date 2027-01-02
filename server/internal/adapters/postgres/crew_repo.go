@@ -91,14 +91,15 @@ func (r *CrewRepo) ListStructureCrews(ctx context.Context, ownerUserID, structur
 }
 
 func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, whereSQL string, whereID int64) ([]domain.CrewAtWork, error) {
+	querier := QuerierFromContext(ctx, r.pool)
 	crews := []domain.CrewAtWork{}
-	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var crew domain.CrewAtWork
-		var name, mode string
+		var name, mode, pausedBySeat string
 		var keyID *string
 		var held []byte
 		if err := rows.Scan(&crew.ID, &crew.StructureID, &crew.Version, &crew.RepositoryID, &name, &keyID, &mode, &crew.CreatedAt,
-			&held, &crew.InstalledBy); err != nil {
+			&crew.PausedAt, &pausedBySeat, &held, &crew.InstalledBy); err != nil {
 			return err
 		}
 		var err error
@@ -109,10 +110,12 @@ func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, whereSQL st
 			return fmt.Errorf("decode the held seats of crew %d: %w", crew.ID, err)
 		}
 		crew.Mode = domain.CrewMode(mode)
+		crew.PausedBySeat = domain.SeatKey(pausedBySeat)
 		crews = append(crews, crew)
 		return nil
 	}, `
 		SELECT c.id, c.structure_id, c.version_number, c.repository_id, c.name, c.content_key_id, c.mode, c.created_at,
+		       c.paused_at, COALESCE(c.paused_by_seat, ''),
 		       (SELECT COALESCE(jsonb_object_agg(held.seat_key, held.total), '{}'::jsonb)
 		        FROM (SELECT h.seat_key, count(*) AS total FROM seat_holds h
 		              WHERE h.crew_id = c.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL AND h.stops_since IS NULL
@@ -127,6 +130,9 @@ func (r *CrewRepo) listCrews(ctx context.Context, ownerUserID int64, whereSQL st
 		ORDER BY c.id
 	`, whereID, ownerUserID); err != nil {
 		return nil, fmt.Errorf("list crews: %w", err)
+	}
+	if err := attachCrewAbsences(ctx, querier, crews); err != nil {
+		return nil, err
 	}
 	return crews, nil
 }

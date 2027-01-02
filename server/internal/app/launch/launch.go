@@ -120,7 +120,7 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		}
 	}
 	return LaunchSessionResult{
-		Action:         result.action,
+		Action:         result.action.WithOriginFor(actor),
 		ThreadID:       creation.threadID,
 		BriefMessageID: result.briefMsgIDPtr,
 		ChosenTool:     sel.Tool,

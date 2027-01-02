@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -204,5 +205,100 @@ func TestALinkedThreadThatThePlanDropsIsNamedThenCloses(t *testing.T) {
 	}
 	if linked := store.opened[1]; linked.origin.IsKept || !linked.isClosed {
 		t.Errorf("the linked thread = %+v, want it closed", linked)
+	}
+}
+
+func TestLinkingThreadTransfersPlanWakeupsAndLeavesManualWakeupIntact(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		closes          bool
+		wantManualState string
+	}{
+		{name: "replaced stays open", closes: false, wantManualState: string(domain.WakeupStateActive)},
+		{name: "replaced closes", closes: true, wantManualState: string(domain.WakeupStateStopped)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service, store := linkBench(t)
+			ctx := context.Background()
+			draft := twoSeatDraft("Greet.")
+			draft.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+				{Every: domain.PlanDuration(2 * time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Active {name} wake"},
+				{Every: domain.PlanDuration(3 * time.Hour), Seats: []domain.SeatKey{"billing"}, Text: "Withdrawn {name} wake"},
+			}
+			if _, err := service.Save(ctx, alice, 1, 1, draft, false); err != nil {
+				t.Fatalf("save with wakeups: %v", err)
+			}
+			if len(store.wakeups) != 2 {
+				t.Fatalf("initial wakeups = %+v", store.wakeups)
+			}
+			keptFirst := testNow.Add(30 * time.Minute)
+			keptNext := testNow.Add(90 * time.Minute)
+			store.wakeups[0].FirstFireAt = keptFirst
+			store.wakeups[0].NextFireAt = &keptNext
+			store.wakeups[0].PausedAt, store.wakeups[0].PausedBySeat = &testNow, "desk"
+			store.wakeups[1].State = string(domain.WakeupStateWithdrawn)
+			store.wakeups[1].NextFireAt = nil
+
+			manualNext := testNow.Add(45 * time.Minute)
+			store.wakeups = append(store.wakeups, domain.Wakeup{
+				ID: 99, ThreadID: 1, Body: "Manual reminder", FirstFireAt: manualNext, NextFireAt: &manualNext,
+				State: string(domain.WakeupStateActive),
+			})
+			if !tc.closes {
+				store.links.written = []int64{1}
+			}
+
+			card, err := service.ReadThreadLinkCard(ctx, alice, 1, "daily", orders)
+			if err != nil || card.Replaced == nil || card.Replaced.Closes != tc.closes {
+				t.Fatalf("card = %+v, %v", card, err)
+			}
+			if _, err := service.LinkThread(ctx, alice, 1, "daily", approvalOf(card)); err != nil {
+				t.Fatalf("link: %v", err)
+			}
+
+			if store.wakeups[0].State != string(domain.WakeupStateStopped) {
+				t.Errorf("replaced active plan wakeup state = %q, want stopped", store.wakeups[0].State)
+			}
+			if store.wakeups[2].State != tc.wantManualState {
+				t.Errorf("manual wakeup on replaced thread state = %q, want %q", store.wakeups[2].State, tc.wantManualState)
+			}
+
+			var linkedWakeups []domain.Wakeup
+			for _, wakeup := range store.wakeups {
+				if wakeup.ThreadID == orders {
+					linkedWakeups = append(linkedWakeups, wakeup)
+				}
+			}
+			if len(linkedWakeups) != 2 {
+				t.Fatalf("linked thread wakeups = %+v, want 2 transferred wakeups", linkedWakeups)
+			}
+			if linkedWakeups[0].Body != "Active Shop wake" || linkedWakeups[0].State != string(domain.WakeupStateActive) ||
+				!linkedWakeups[0].FirstFireAt.Equal(keptFirst) || linkedWakeups[0].NextFireAt == nil || !linkedWakeups[0].NextFireAt.Equal(keptNext) {
+				t.Errorf("transferred active wakeup = %+v, want preserved FirstFireAt %v and NextFireAt %v", linkedWakeups[0], keptFirst, keptNext)
+			}
+			if linkedWakeups[0].PausedAt == nil || !linkedWakeups[0].PausedAt.Equal(testNow) || linkedWakeups[0].PausedBySeat != "desk" {
+				t.Errorf("transferred wakeup pause = %v by %q, want %v by desk", linkedWakeups[0].PausedAt, linkedWakeups[0].PausedBySeat, testNow)
+			}
+			if linkedWakeups[1].Body != "Withdrawn Shop wake" || linkedWakeups[1].State != string(domain.WakeupStateWithdrawn) ||
+				linkedWakeups[1].NextFireAt != nil || linkedWakeups[1].FinishedAt == nil || linkedWakeups[1].EndReason != "withdrawn" {
+				t.Errorf("transferred withdrawn wakeup = %+v, want withdrawn with nil NextFireAt and finished", linkedWakeups[1])
+			}
+
+			nextVersion := draft
+			nextVersion.Plan.Seats = slices.Clone(draft.Plan.Seats)
+			nextVersion.Plan.Seats[0].Brief = "Updated brief."
+			if _, err := service.Save(ctx, alice, 1, 2, nextVersion, false); err != nil {
+				t.Fatalf("save next version: %v", err)
+			}
+			linkedCount := 0
+			for _, wakeup := range store.wakeups {
+				if wakeup.ThreadID == orders {
+					linkedCount++
+				}
+			}
+			if linkedCount != 2 {
+				t.Errorf("next version recreated withdrawn wakeup on linked thread: %d wakeups", linkedCount)
+			}
+		})
 	}
 }

@@ -1,6 +1,11 @@
 package domain
 
-import "slices"
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+)
 
 type GestureSurroundings struct {
 	Asked    []GestureActor
@@ -14,6 +19,9 @@ func (around GestureSurroundings) CrewsTouchedBy(asked AskedGesture) []int64 {
 	touched := []int64{around.Reserved}
 	for _, actor := range asked.Actors() {
 		touched = append(touched, around.find(actor).Hold.CrewID)
+	}
+	if len(asked.TargetSeats) > 0 {
+		touched = append(touched, around.Origin.CrewID)
 	}
 	if !asked.concernsOnlyItsActors() {
 		touched = append(touched, around.Opener.Hold.CrewID, around.Origin.CrewID)
@@ -62,7 +70,7 @@ func (around GestureSurroundings) find(asked RecordedActor) GestureActor {
 	return found
 }
 
-func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int64) []AgreementTarget {
+func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int64, plan StructurePlan) []AgreementTarget {
 	var targets []AgreementTarget
 	for _, touched := range slices.Concat(asked.Targets, asked.Named) {
 		found := around.find(touched)
@@ -74,6 +82,14 @@ func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int6
 			target.Address, target.IsForeign = "", true
 		}
 		targets = append(targets, target)
+	}
+	for _, seat := range asked.TargetSeats {
+		if seat == "" {
+			continue
+		}
+		targets = append(targets, AgreementTarget{
+			Address: fmt.Sprintf("seat %q", cmp.Or(strings.TrimSpace(plan.NameOfSeat(seat)), string(seat))),
+		})
 	}
 	return targets
 }

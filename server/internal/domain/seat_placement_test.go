@@ -126,6 +126,18 @@ func TestJudgePlacementFollowsTheRuleInBlockMode(t *testing.T) {
 		{"block refuses full sessions_under above with 409", domain.CrewBlocks, func(work *domain.CrewWork) {
 			work.Situation.Sessions = append(work.Situation.Sessions, domain.CrewSession{Lineage: 4, Under: "left"})
 		}, "low", domain.SeatPlacement{Level: domain.CognitiveLevelStandard}, nil, apiv3.CodeStructureRefuses, "2 sessions under"},
+		{"block refuses manual pause for non-owner with 409", domain.CrewBlocks, func(work *domain.CrewWork) {
+			work.Situation.PausedManually = true
+		}, "left", domain.SeatPlacement{Level: domain.CognitiveLevelStandard}, nil, apiv3.CodeStructureRefuses, "paused"},
+		{"block allows owner placement during manual pause", domain.CrewBlocks, func(work *domain.CrewWork) {
+			work.Situation.PausedManually = true
+		}, "left", domain.SeatPlacement{ByOwner: true, Level: domain.CognitiveLevelStandard}, nil, "", ""},
+		{"block refuses non-missing seat during auto pause with 409", domain.CrewBlocks, func(work *domain.CrewWork) {
+			work.Situation.Absences = []domain.CrewAbsence{{Seat: "left"}}
+		}, "low", domain.SeatPlacement{Level: domain.CognitiveLevelStandard}, nil, apiv3.CodeStructureRefuses, "paused"},
+		{"block allows missing seat during auto pause", domain.CrewBlocks, func(work *domain.CrewWork) {
+			work.Situation.Absences = []domain.CrewAbsence{{Seat: "left"}}
+		}, "left", domain.SeatPlacement{Level: domain.CognitiveLevelStandard}, nil, "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -173,6 +185,18 @@ func TestAdmitsReturnChecksRoomAndBlockRule(t *testing.T) {
 		{"block admits unplanned helper within ceiling", domain.CrewBlocks, nil, "", "left", domain.CognitiveLevelStandard, domain.CognitiveLevelAdvanced, true},
 		{"block refuses unplanned helper above ceiling", domain.CrewBlocks, nil, "", "left", domain.CognitiveLevelExpert, domain.CognitiveLevelAdvanced, false},
 		{"block refuses unplanned helper with unknown level", domain.CrewBlocks, nil, "", "left", "", domain.CognitiveLevelAdvanced, false},
+		{"block admits returning seat during manual pause", domain.CrewBlocks, func(w *domain.CrewWork) {
+			w.Situation.PausedManually = true
+		}, "left", "", domain.CognitiveLevelStandard, "", true},
+		{"block admits returning non-missing seat during auto pause", domain.CrewBlocks, func(w *domain.CrewWork) {
+			w.Situation.Absences = []domain.CrewAbsence{{Seat: "left"}}
+		}, "low", "", domain.CognitiveLevelStandard, "", true},
+		{"block still refuses returning seat with wrong level during manual pause", domain.CrewBlocks, func(w *domain.CrewWork) {
+			w.Situation.PausedManually = true
+		}, "left", "", domain.CognitiveLevelBasic, "", false},
+		{"block still refuses returning seat when full during manual pause", domain.CrewBlocks, func(w *domain.CrewWork) {
+			w.Situation.PausedManually = true
+		}, "top", "", domain.CognitiveLevelExpert, "", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

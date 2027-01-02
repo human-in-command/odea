@@ -226,10 +226,14 @@ func (h *Handler) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	summary := fmt.Sprintf("Scheduled at %s (%d time(s))", sched.FirstFireAt.Format("2006-01-02 15:04 UTC"), sched.Count)
+	endStr := ""
+	if !sched.EndsAt.IsZero() {
+		endStr = sched.EndsAt.UTC().Format(time.RFC3339Nano)
+	}
 	httpx.WriteJSON(w, http.StatusOK, wakeupPreviewJSON{
 		Summary: summary,
 		First:   sched.FirstFireAt.Format(time.RFC3339Nano),
-		End:     sched.EndsAt.Format(time.RFC3339Nano),
+		End:     endStr,
 		Count:   sched.Count,
 	})
 }

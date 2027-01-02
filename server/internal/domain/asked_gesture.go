@@ -7,6 +7,8 @@ type AskedGesture struct {
 	Person      int64
 	Machine     int64
 	Targets     []RecordedActor
+	TargetSeats []SeatKey
+	Self        bool
 	Named       []RecordedActor
 	Seat        SeatKey
 	Template    PlanThreadKey
@@ -61,5 +63,5 @@ func (asked AskedGesture) NeedsAnswersFor(crewID int64, origin CrewThreadOrigin)
 
 func (asked AskedGesture) concernsOnlyItsActors() bool {
 	isWake := asked.Kind == StructureGestureWake || asked.Kind == StructureGestureAlertAbove
-	return asked.Kind == StructureGestureOpenThread || (isWake && len(asked.Targets) > 0)
+	return asked.Kind == StructureGestureOpenThread || (isWake && (len(asked.Targets) > 0 || asked.Self || len(asked.TargetSeats) > 0))
 }

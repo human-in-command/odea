@@ -132,6 +132,9 @@ func continueSessionLineage(ctx context.Context, db Querier, cause domain.Lineag
 			if err := moveStructureObservations(ctx, db, *own, shared); err != nil {
 				return err
 			}
+			if err := moveLineageWakeups(ctx, db, *own, shared); err != nil {
+				return err
+			}
 			if _, err := db.Exec(ctx, `DELETE FROM session_lineages WHERE id = $1`, *own); err != nil {
 				return fmt.Errorf("remove lineage %d left by session %d: %w", *own, succID, err)
 			}
@@ -151,6 +154,13 @@ func continueSessionLineage(ctx context.Context, db Querier, cause domain.Lineag
 		WHERE id = $1
 	`, succID, shared, predID); err != nil {
 		return fmt.Errorf("give session %d the code of lineage %d: %w", succID, shared, err)
+	}
+	return nil
+}
+
+func moveLineageWakeups(ctx context.Context, db Querier, from, into int64) error {
+	if _, err := db.Exec(ctx, `UPDATE wakeups SET target_lineage_id = $2 WHERE target_lineage_id = $1`, from, into); err != nil {
+		return fmt.Errorf("move wakeups of lineage %d to lineage %d: %w", from, into, err)
 	}
 	return nil
 }

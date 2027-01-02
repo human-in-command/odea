@@ -518,6 +518,9 @@ func (s *Service) reopenThreadInTx(ctx context.Context, entry domain.ThreadState
 		if err != nil {
 			return err
 		}
+		if err := s.restoreStandingThreadWakeupsOnReopen(txCtx, th.ID, now); err != nil {
+			return err
+		}
 		allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err

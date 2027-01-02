@@ -13,6 +13,7 @@ type SeatLaunch struct {
 	OwnerUserID       int64
 	CrewID            int64
 	Seat              SeatKey
+	Reinforcement     *ReinforcementLaunch
 }
 
 func (seat Seat) TakesLaunch(launcher SeatKey) (bool, error) {

@@ -29,14 +29,19 @@ func FormatWakeupClockLabel(target, now time.Time, loc *time.Location) string {
 	return targetLoc.Format("02/01 15:04")
 }
 
-func BuildWakeupPresentation(now, firstAt, endsAt time.Time, intervalSec *int, days string, nextAt, finishedAt *time.Time, loc *time.Location) WakeupPresentation {
+const WakeupEndlessEndLabel = "while the thread is open"
+
+func BuildWakeupPresentation(now, firstAt time.Time, endsAt *time.Time, intervalSec *int, days string, nextAt, finishedAt *time.Time, loc *time.Location) WakeupPresentation {
 	loc = LocationOrUTC(loc)
 	var nextLabel *string
 	if nextAt != nil {
 		label := FormatWakeupClockLabel(*nextAt, now, loc)
 		nextLabel = &label
 	}
-	endLabel := FormatWakeupClockLabel(endsAt, now, loc)
+	endLabel := WakeupEndlessEndLabel
+	if endsAt != nil {
+		endLabel = FormatWakeupClockLabel(*endsAt, now, loc)
+	}
 	var finishedLabel *string
 	if finishedAt != nil {
 		label := FormatWakeupClockLabel(*finishedAt, now, loc)
@@ -89,7 +94,11 @@ func SummarizeWakeupBody(body string, maxRunes int) string {
 	return strings.TrimRight(string(runes[:maxRunes-1]), " ") + "…"
 }
 
-func wakeupIntervalCadence(firstAt, endsAt time.Time, intervalSec int, firstLabel, endLabel string) (string, int) {
+func wakeupIntervalCadence(firstAt time.Time, endsAt *time.Time, intervalSec int, firstLabel, endLabel string) (string, int) {
+	if endsAt == nil {
+		cadence := fmt.Sprintf("every %s, from %s (%s)", formatWakeupInterval(intervalSec), firstLabel, endLabel)
+		return cadence, 0
+	}
 	maxTimes := 1
 	if endsAt.After(firstAt) {
 		maxTimes = 1 + int(endsAt.Sub(firstAt).Seconds())/intervalSec
@@ -106,9 +115,13 @@ func wakeupIntervalCadence(firstAt, endsAt time.Time, intervalSec int, firstLabe
 	return cadence, maxTimes
 }
 
-func wakeupDaysCadence(firstAt, endsAt time.Time, daysTrim string, loc *time.Location, endLabel string) (string, int) {
-	maxTimes := 1
+func wakeupDaysCadence(firstAt time.Time, endsAt *time.Time, daysTrim string, loc *time.Location, endLabel string) (string, int) {
 	wdSet := parseWakeupWeekdaySet(daysTrim)
+	if endsAt == nil {
+		cadence := fmt.Sprintf("every %s at %s (%s)", wakeupDaysLabel(wdSet), firstAt.In(loc).Format("15:04"), endLabel)
+		return cadence, 0
+	}
+	maxTimes := 1
 	if len(wdSet) > 0 && !endsAt.Before(firstAt) {
 		count := 0
 		cur := firstAt.In(loc)

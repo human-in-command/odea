@@ -84,15 +84,18 @@ func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Tim
 }
 
 func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (reason string, cause domain.HandoffAbandonCause, silent, skip, rescued bool) {
-	if h.State == domain.HandoffStateNote && h.SessionEnded {
-		// The session is already closed: silently cancel the pending
-		// handoff_note handoff without notifying the operator that it
-		// "remains in place".
-		return "Session ended before depositing its handoff note.", domain.HandoffAbandonSessionEnded, true, false, false
-	}
 	if h.State == domain.HandoffStateNote && h.NoteDeposited {
-		// Pre-compaction deposit queued for owner pace already has its note (#2412).
+		if h.SessionEnded && !domain.HandoffSurvivesSessionEnd(h.SessionEndReason) {
+			return "Session ended before launching its successor.", domain.HandoffAbandonSessionEnded, true, false, false
+		}
+		// A deposited note waiting for owner pace or seat levels stays alive,
+		// including after an involuntary stop of the outgoing session (#1860, #2412).
 		return "", "", false, false, false
+	}
+	if h.State == domain.HandoffStateNote && h.SessionEnded {
+		// The session is already closed without a note: silently cancel without
+		// notifying the operator that it "remains in place".
+		return "Session ended before depositing its handoff note.", domain.HandoffAbandonSessionEnded, true, false, false
 	}
 	if h.DueAt != nil && !h.DueAt.After(now) {
 		if h.State == domain.HandoffStateNote {
@@ -433,22 +436,24 @@ func (s *Service) publishThreadEvents(ctx context.Context, events []pendingThrea
 		if err != nil || len(busEvent.Payload) > apiv3.EventPayloadMaxBytes {
 			continue
 		}
-		for _, ch := range s.threadEventChannels(ctx, ev.ThreadID) {
+		for _, ch := range s.threadEventChannels(ctx, ev.ThreadID, !ev.SkipMachines) {
 			busEvent.Channel = ch
 			_ = s.bus.Publish(ctx, ch, busEvent)
 		}
 	}
 }
 
-func (s *Service) threadEventChannels(ctx context.Context, threadID int64) []string {
+func (s *Service) threadEventChannels(ctx context.Context, threadID int64, includeMachines bool) []string {
 	channels := []string{fmt.Sprintf("thread_%d", threadID)}
 	aud, err := s.stores.ThreadOutputs.GetThreadAudience(ctx, threadID)
 	if err != nil {
 		return channels
 	}
-	for _, mid := range aud.MachineIDs {
-		if mid > 0 {
-			channels = append(channels, fmt.Sprintf("machine_%d", mid))
+	if includeMachines {
+		for _, mid := range aud.MachineIDs {
+			if mid > 0 {
+				channels = append(channels, fmt.Sprintf("machine_%d", mid))
+			}
 		}
 	}
 	for _, uid := range aud.UserIDs {

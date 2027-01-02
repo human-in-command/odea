@@ -106,7 +106,7 @@ func (h *Handler) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 		return
 	}
 	resp := terminateLaunchActionResponseJSON{
-		Action:   httpx.ActionToJSON(act),
+		Action:   httpx.ActionToJSONFor(actor, act),
 		ActionID: act.ID,
 		Launch:   actionID,
 	}
@@ -372,7 +372,7 @@ func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body an
 		}
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, terminateSessionResponseJSON{
-		Action:    httpx.ActionToJSON(act),
+		Action:    httpx.ActionToJSONFor(actor, act),
 		ActionID:  act.ID,
 		SessionID: sessionID,
 		Mode:      mode,

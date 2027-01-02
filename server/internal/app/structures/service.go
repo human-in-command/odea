@@ -1,6 +1,8 @@
 package structures
 
 import (
+	"time"
+
 	"odea/server/internal/ports"
 	structuresports "odea/server/internal/ports/structures"
 )
@@ -22,6 +24,7 @@ type Service struct {
 	threadEntries structuresports.StandingThreadEntryRepository
 	threadLinks   structuresports.ThreadLinkRepository
 	crewDocuments structuresports.CrewDocumentRepository
+	planWakeups   structuresports.PlanWakeupRepository
 	settler       agreementSettler
 	awaited       structuresports.AttentionRepository
 	works         structuresports.CrewWorkRepository
@@ -34,9 +37,11 @@ type Service struct {
 	threadChanges structuresports.StandingThreadChangeRepository
 	occupants     structuresports.SeatOccupantRepository
 	releases      structuresports.SeatReleaseRepository
+	pauses        structuresports.CrewPauseRepository
 	stopper       structuresports.SessionStopper
 	bus           ports.EventBus
 	clock         ports.Clock
+	location      *time.Location
 	figures       structuresports.FigureRepository
 }
 
@@ -46,11 +51,19 @@ func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock 
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, loads: stores.Loads, changes: stores.Changes, callers: stores.Callers,
 		owners: stores.Owners, threadAccess: stores.ThreadAccess, threads: stores.Threads, threadEntries: stores.ThreadEntries,
 		threadLinks:   stores.ThreadLinks,
-		crewDocuments: stores.CrewDocuments, waiting: stores.Waiting, readyWaits: stores.ReadyWaits, places: stores.Places, work: stores.Work, threadChanges: stores.ThreadChanges,
+		crewDocuments: stores.CrewDocuments, planWakeups: stores.PlanWakeups, waiting: stores.Waiting, readyWaits: stores.ReadyWaits, places: stores.Places, work: stores.Work, threadChanges: stores.ThreadChanges,
 		occupants: stores.Occupants, releases: stores.Releases, bus: bus, clock: clock, figures: stores.Figures,
 		awaited: stores.Attention, works: stores.Works, agreements: stores.Agreements, readable: stores.Readable,
 		settler: agreementSettler{agreements: stores.Agreements, relays: stores.Relays, clock: clock},
 	}
 }
 
+func (s *Service) SetLocation(loc *time.Location) {
+	s.location = loc
+}
+
 func (s *Service) SetSessionStopper(stopper structuresports.SessionStopper) { s.stopper = stopper }
+
+func (s *Service) SetCrewPauses(pauses structuresports.CrewPauseRepository, location *time.Location) {
+	s.pauses, s.location = pauses, location
+}

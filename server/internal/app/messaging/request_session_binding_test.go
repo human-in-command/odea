@@ -182,7 +182,7 @@ func TestResolveAllPostRecipientsBindsAndDeduplicatesParticipatingSession(t *tes
 		}
 		svc := NewService(nil, Stores{ParticipantReads: repo}, nil, nil, nil)
 		loader := &lazyPostParts{service: svc, threadID: thread.ID}
-		got, err := svc.resolveAllPostRecipients(ctx, thread, author, loader)
+		got, err := svc.resolveAllPostRecipients(ctx, thread, author, PostMessageInput{}, loader)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -208,7 +208,7 @@ func TestResolveAllPostRecipientsBindsAndDeduplicatesParticipatingSession(t *tes
 		}
 		svc := NewService(nil, Stores{ParticipantReads: repo}, nil, nil, nil)
 		loader := &lazyPostParts{service: svc, threadID: thread.ID}
-		got, err := svc.resolveAllPostRecipients(ctx, thread, author, loader)
+		got, err := svc.resolveAllPostRecipients(ctx, thread, author, PostMessageInput{}, loader)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}

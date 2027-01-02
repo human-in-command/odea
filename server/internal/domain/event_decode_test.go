@@ -10,8 +10,8 @@ func TestClosedListsAndActorKinds(t *testing.T) {
 	t.Parallel()
 
 	kinds := AllEventKinds()
-	if len(kinds) != 43 {
-		t.Fatalf("AllEventKinds len = %d, want 43", len(kinds))
+	if len(kinds) != 44 {
+		t.Fatalf("AllEventKinds len = %d, want 44", len(kinds))
 	}
 	seen := make(map[EventKind]bool, len(kinds))
 	for _, k := range kinds {
@@ -94,6 +94,7 @@ func TestDecodeAndEncodeAllEventKinds(t *testing.T) {
 		{"answer_corrected", `{"request_id":12}`, "", "", EventKindAnswerCorrected},
 		{"answer_missing", `{"thread_id":5,"seats":["Reader"],"owner_awaited":true}`, "", "", EventKindAnswerMissing},
 		{"request_unanswered", `{"request_id":12,"cause":"seat_left"}`, "", "", EventKindRequestUnanswered},
+		{"crew_paused", `{"crew_id":4,"crew_name":"Support","seats":["Quality"]}`, "", "", EventKindCrewPaused},
 		{"reveil", `{"quoi":"pose","n":4,"qui":"op@a","texte":"Ping","cadence":"1h"}`, "", "", EventKindWake},
 		{"attente_tour", `{"session":"a@m#1","message_ids":[1,2]}`, "", "", EventKindWaitingTurn},
 		{"secret_for_human", `{"secret_id":5,"label":"API Key","qui":"a@m"}`, "", "", EventKindSecretForHuman},
@@ -394,6 +395,13 @@ func TestIssue3050TypedSystemEvents(t *testing.T) {
 		}
 		if hist.(WakeEvent).What != WakeWhatOccurrence {
 			t.Fatalf("historical wake What = %q, want occurrence", hist.(WakeEvent).What)
+		}
+		targeted, err := DecodeThreadEvent("wake", json.RawMessage(`{"what":"occurrence","number":5,"seats":["desk","billing"],"self":false,"text":"Ping"}`), "", "")
+		if err != nil {
+			t.Fatalf("DecodeThreadEvent targeted: %v", err)
+		}
+		if got := targeted.(WakeEvent); len(got.Seats) != 2 || got.Seats[0] != "desk" || got.Seats[1] != "billing" {
+			t.Fatalf("decoded targeted wake seats = %+v", got)
 		}
 	})
 }

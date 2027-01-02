@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
@@ -31,27 +30,4 @@ func sayHandoffCancelled(ctx context.Context, pool *pgxpool.Pool, crypto content
 	}
 	_, err = (&OrchestrationRepo{pool: pool, crypto: crypto}).PostHandoffStageLines(ctx, sessionID, domain.HandoffSuccessorCancelledContent(predecessor), raw, now)
 	return err
-}
-
-func sayWaitingHandoffsCancelled(ctx context.Context, pool *pgxpool.Pool, crypto contentCrypto, sessionID int64, now time.Time) error {
-	var handoffIDs []int64
-	if err := eachRow(ctx, QuerierFromContext(ctx, pool), func(rows pgx.Rows) error {
-		var handoffID int64
-		if err := rows.Scan(&handoffID); err != nil {
-			return err
-		}
-		handoffIDs = append(handoffIDs, handoffID)
-		return nil
-	}, `
-		SELECT id FROM handoffs
-		WHERE session_id = $1 AND state = 'handoff_note' AND successor_session_id IS NULL AND deposited_at IS NOT NULL
-	`, sessionID); err != nil {
-		return fmt.Errorf("find the waiting handoffs of session %d: %w", sessionID, err)
-	}
-	for _, handoffID := range handoffIDs {
-		if err := sayHandoffCancelled(ctx, pool, crypto, sessionID, handoffID, now); err != nil {
-			return err
-		}
-	}
-	return nil
 }

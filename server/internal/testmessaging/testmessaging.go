@@ -34,6 +34,7 @@ func NewWithCrews(tx ports.TxManager, repo *postgres.MessagingRepo, crews *postg
 		Announcements:         repo,
 		Reactions:             repo,
 		Wakeups:               repo,
+		PlanWakeups:           postgres.CrewRepoFromMessaging(repo),
 		Receipts:              repo,
 		MessageDelivery:       repo,
 		Conduct:               repo,

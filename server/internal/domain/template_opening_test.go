@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -74,13 +75,16 @@ func TestATemplateSaysWhatTheThreadStartsWith(t *testing.T) {
 }
 
 func TestTheLeastBusySessionEntersAwakeOrNot(t *testing.T) {
+	since := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
 	for name, tried := range map[string]struct {
 		readers []SeatedSession
 		enters  int64
 	}{
-		"only asleep":                {[]SeatedSession{{SessionID: 20, IsAway: true}}, 20},
-		"asleep with nothing to do":  {[]SeatedSession{{SessionID: 21, OpenRequests: 3}, {SessionID: 20, IsAway: true}}, 20},
-		"two asleep, the least busy": {[]SeatedSession{{SessionID: 20, IsAway: true, OpenRequests: 2}, {SessionID: 21, IsAway: true}}, 21},
+		"only asleep":                              {[]SeatedSession{{SessionID: 20, IsAway: true}}, 20},
+		"asleep with nothing to do":                {[]SeatedSession{{SessionID: 21, OpenRequests: 3}, {SessionID: 20, IsAway: true}}, 20},
+		"two asleep, the least busy":               {[]SeatedSession{{SessionID: 20, IsAway: true, OpenRequests: 2}, {SessionID: 21, IsAway: true}}, 21},
+		"awake younger over hibernated elder":      {[]SeatedSession{{SessionID: 20, IsAway: true, Since: since}, {SessionID: 21, Since: since.Add(time.Hour)}}, 21},
+		"non-stopping younger over stopping elder": {[]SeatedSession{{SessionID: 20, IsStopping: true, Since: since}, {SessionID: 21, OpenRequests: 2, Since: since.Add(time.Hour)}}, 21},
 	} {
 		opener := reviewOpener()
 		opener.Seated["reader"] = tried.readers
@@ -106,11 +110,12 @@ func TestTheWakeupsOfATemplateCountFromTheOpening(t *testing.T) {
 	}
 	once, daily := opening.Wakeups[0], opening.Wakeups[1]
 	if once.Body != "Is Shop reviewed?" || once.IntervalSeconds != nil || !once.FirstFireAt.Equal(now.Add(2*time.Hour)) ||
-		!once.NextFireAt.Equal(once.FirstFireAt) || !once.EndsAt.Equal(once.FirstFireAt) {
+		once.NextFireAt == nil || !once.NextFireAt.Equal(once.FirstFireAt) || once.EndsAt == nil || !once.EndsAt.Equal(once.FirstFireAt) ||
+		once.TargetCrewID == nil || *once.TargetCrewID != 4 || !slices.Equal(once.TargetSeats, []SeatKey{"reader"}) {
 		t.Errorf("single wake-up = %+v", once)
 	}
 	if daily.IntervalSeconds == nil || *daily.IntervalSeconds != 86400 || !daily.FirstFireAt.Equal(now.Add(24*time.Hour)) ||
-		!daily.EndsAt.After(now.AddDate(9, 0, 0)) {
+		daily.EndsAt != nil || daily.TargetCrewID == nil || *daily.TargetCrewID != 4 || !slices.Equal(daily.TargetSeats, []SeatKey{"reader"}) {
 		t.Errorf("repeated wake-up = %+v", daily)
 	}
 }

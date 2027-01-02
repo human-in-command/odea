@@ -1,6 +1,11 @@
 package domain
 
-import "strings"
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
 
 type RequestWithdrawnEvent struct {
 	Actor     EventActor `json:"actor"`
@@ -74,16 +79,104 @@ type WakeEvent struct {
 	Cadence     string     `json:"cadence,omitempty"`
 	Cause       string     `json:"cause,omitempty"`
 	DeliveredTo *int       `json:"delivered_to,omitempty"`
+	EmptySeats  []SeatKey  `json:"empty_seats,omitempty"`
 	HasNumber   bool       `json:"-"`
 	NextFireAt  string     `json:"next_fire_at,omitempty"`
 	Number      int        `json:"number,omitempty"`
 	Reason      string     `json:"reason,omitempty"`
+	Seats       []SeatKey  `json:"seats,omitempty"`
+	Self        bool       `json:"self,omitempty"`
 	Text        string     `json:"text,omitempty"`
 	What        WakeWhat   `json:"what,omitempty"`
 }
 
 func (WakeEvent) Kind() EventKind { return EventKindWake }
 func (WakeEvent) threadEvent()    {}
+
+type storedWakeTargets struct {
+	Seats          []SeatKey `json:"seats,omitempty"`
+	Self           bool      `json:"self,omitempty"`
+	TargetLineages []int64   `json:"target_lineages,omitempty"`
+	What           WakeWhat  `json:"what,omitempty"`
+}
+
+func (e storedWakeTargets) reachesLineage(lineageID int64) bool {
+	if !e.Self && len(e.Seats) == 0 && len(e.TargetLineages) == 0 {
+		return true
+	}
+	if lineageID <= 0 {
+		return false
+	}
+	return slices.Contains(e.TargetLineages, lineageID)
+}
+
+func EncodeStoredWake(wake WakeEvent, targetLineages []int64) (string, []byte, error) {
+	if len(targetLineages) == 0 {
+		return EncodeEventFields(wake)
+	}
+	if err := wake.Required(); err != nil {
+		return "", nil, err
+	}
+	raw, err := json.Marshal(struct {
+		Actor          EventActor `json:"actor"`
+		Cadence        string     `json:"cadence,omitempty"`
+		Cause          string     `json:"cause,omitempty"`
+		DeliveredTo    *int       `json:"delivered_to,omitempty"`
+		EmptySeats     []SeatKey  `json:"empty_seats,omitempty"`
+		NextFireAt     string     `json:"next_fire_at,omitempty"`
+		Number         int        `json:"number,omitempty"`
+		Reason         string     `json:"reason,omitempty"`
+		Seats          []SeatKey  `json:"seats,omitempty"`
+		Self           bool       `json:"self,omitempty"`
+		TargetLineages []int64    `json:"target_lineages,omitempty"`
+		Text           string     `json:"text,omitempty"`
+		What           WakeWhat   `json:"what,omitempty"`
+	}{
+		Actor:          wake.Actor,
+		Cadence:        wake.Cadence,
+		Cause:          wake.Cause,
+		DeliveredTo:    wake.DeliveredTo,
+		EmptySeats:     wake.EmptySeats,
+		NextFireAt:     wake.NextFireAt,
+		Number:         wake.Number,
+		Reason:         wake.Reason,
+		Seats:          wake.Seats,
+		Self:           wake.Self,
+		TargetLineages: targetLineages,
+		Text:           wake.Text,
+		What:           wake.What,
+	})
+	if err != nil {
+		return "", nil, fmt.Errorf("marshal wake event: %w", err)
+	}
+	return string(EventKindWake), raw, nil
+}
+
+func WakeReaches(event string, eventData []byte, lineageID int64) bool {
+	if event != string(EventKindWake) || len(eventData) == 0 {
+		return true
+	}
+	var e storedWakeTargets
+	if json.Unmarshal(eventData, &e) != nil || e.What != WakeWhatOccurrence {
+		return true
+	}
+	return e.reachesLineage(lineageID)
+}
+
+func FormatWakeEmptySeatsNote(content string, seats []SeatKey) string {
+	if len(seats) == 0 {
+		return content
+	}
+	names := make([]string, len(seats))
+	for i, s := range seats {
+		names[i] = string(s)
+	}
+	label := "seat"
+	if len(names) > 1 {
+		label = "seats"
+	}
+	return fmt.Sprintf("%s (no one on %s: %s)", content, label, strings.Join(names, ", "))
+}
 
 func (e WakeEvent) Required() error {
 	if !e.HasNumber && strings.TrimSpace(e.Cause) == "" {

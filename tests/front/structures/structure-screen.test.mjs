@@ -495,3 +495,25 @@ test('what needs attention is listed, marks its seat, and opens it', async () =>
   await freshSheet();
   assert.equal(named('attention').hidden, true);
 });
+
+test('crew_paused attention wraps primary Lift the pause and secondary Lower the minimum in st-card-acts and catches errors', async () => {
+  const { load, resumeCrew } = source;
+  const attention = [{ kind: 'crew_paused', next_step: 'lift_pause', since: '2027-01-01T00:00:00Z', crew_id: 4, crew_name: 'Shop', seat: 'billing' }];
+  source.load = async () => ({ ...server.view, attention });
+  await freshSheet();
+  named('attention').click();
+  const acts = view.querySelector('.st-panel .st-card-acts');
+  assert.ok(acts, 'expected .st-card-acts wrapper when secondary action is present');
+  const primary = acts.querySelector('button[data-act="settle"]');
+  const secondary = acts.querySelector('button[data-act="settle-secondary"]');
+  assert.ok(primary.classList.contains('primary'));
+  assert.ok(secondary);
+  source.resumeCrew = async () => { throw Object.assign(new Error('Refused by server'), { data: { why: 'Refused by server' } }); };
+  primary.click();
+  await tick();
+  assert.equal(view.querySelector('.st-panel [role="status"]').textContent, 'Refused by server');
+  assert.equal(primary.disabled, false);
+  source.resumeCrew = resumeCrew;
+  source.load = load;
+  await freshSheet();
+});

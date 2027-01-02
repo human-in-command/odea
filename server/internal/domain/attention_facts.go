@@ -10,4 +10,5 @@ type AttentionFacts struct {
 	Agreements   []CrewAgreement
 	Observations []StructureObservation
 	Threads      []AttentionThread
+	Handoffs     []AttentionHandoff
 }

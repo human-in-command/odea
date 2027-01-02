@@ -292,6 +292,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(launchSvc)
+	sessionSvc.SetLaunchOrigins(repos.crews)
 	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
 	gestures.SetCrewThreads(repos.crews)
 	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
@@ -496,10 +497,14 @@ func newHTTPDependencies(
 ) httpapi.Dependencies {
 	var autoAnswerNotBefore time.Time
 	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
+	structures.SetLocation(cfg.Location)
 	structures.SetSessionStopper(svcs.launches)
+	structures.SetCrewPauses(repos.crews, cfg.Location)
 	worker.svc.SetCrewChangeRunner(structures)
 	follower := structuresapp.NewSeatFollower(repos.crews, repos.observations, svcs.agreements, st.eventBus, clk)
 	follower.SetSleeperWaker(repos.crews, svcs.handoffs)
+	follower.SetReinforcer(repos.crews, repos.crews, repos.crews, svcs.launches, svcs.launches)
+	follower.SetCrewPause(repos.txMgr, repos.crews, svcs.toolAccounts, cfg.Location)
 	worker.svc.SetSeatWaitFollower(follower)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
@@ -556,7 +561,8 @@ func newStructuresService(clk ports.Clock, repos repositories, threads *messagin
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, ThreadLinks: repos.crews, CrewDocuments: repos.crews,
-		Agreements: repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
+		PlanWakeups: repos.crews,
+		Agreements:  repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
 		Waiting: repos.crews, ReadyWaits: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews, Occupants: repos.crews, Releases: repos.crews,
 		Figures: repos.crews,
 	}, bus, clk)

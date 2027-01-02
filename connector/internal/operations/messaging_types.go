@@ -279,12 +279,14 @@ type mandateRequest struct {
 }
 
 type wakeupCreateRequest struct {
-	Body          string `json:"body"`
-	In            string `json:"in,omitempty"`
-	To            string `json:"to,omitempty"`
-	At            string `json:"at,omitempty"`
-	Every         string `json:"every,omitempty"`
-	EveryInterval string `json:"every_interval,omitempty"`
-	Until         string `json:"until,omitempty"`
-	Times         *int64 `json:"times,omitempty"`
+	Body          string   `json:"body"`
+	In            string   `json:"in,omitempty"`
+	To            string   `json:"to,omitempty"`
+	At            string   `json:"at,omitempty"`
+	Every         string   `json:"every,omitempty"`
+	EveryInterval string   `json:"every_interval,omitempty"`
+	Until         string   `json:"until,omitempty"`
+	Times         *int64   `json:"times,omitempty"`
+	Seats         []string `json:"seats,omitempty"`
+	Self          bool     `json:"self,omitempty"`
 }
