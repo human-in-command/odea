@@ -54,7 +54,9 @@ func TestUpdateWithinATestedMajorIsNotANewMajor(t *testing.T) {
 func TestMajor(t *testing.T) {
 	cases := []struct{ tool, version, want string }{
 		{"codex", "0.200.0", "0"},
+		{"opencode", "1.19.6", "1"},
 		{"opencode", "2.7.0", "2"},
+		{"opencode", "3.0.0", "3"},
 		{"cursor-agent", "2027.1.1", "all"},
 		{"opencode", "dev", ""},
 		{"unlisted", "1.0.0", ""},
@@ -63,5 +65,11 @@ func TestMajor(t *testing.T) {
 		if got := Major(tc.tool, tc.version); got != tc.want {
 			t.Errorf("Major(%s, %s) = %q, want %q", tc.tool, tc.version, got, tc.want)
 		}
+	}
+	if NewMajor("opencode", "1.19.6") || NewMajor("opencode", "2.7.0") {
+		t.Error("opencode 1.x and 2.x must both be known majors")
+	}
+	if !NewMajor("opencode", "3.0.0") {
+		t.Error("opencode 3.x must stay an untested major")
 	}
 }

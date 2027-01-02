@@ -97,7 +97,8 @@ func TestSecondMajorIsNotTouched(t *testing.T) {
 	var ran []string
 	upd := testUpdater(curlInstalled, nil, &ran)
 	inst := &contract.Installation{Binary: "opencode", Version: "2.7.0"}
-	if upd.readCondition(inst) != untriedMajor || upd.updateCondition(inst) != untriedMajor {
+	wantReason := driverByMajor("2").UpdateUnavailableReason()
+	if wantReason == "" || upd.readCondition(inst) != wantReason || upd.updateCondition(inst) != wantReason {
 		t.Fatal("OpenCode 2 must be unavailable")
 	}
 	if _, err := upd.update(inst); err == nil || len(ran) != 0 {

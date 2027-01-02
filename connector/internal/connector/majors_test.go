@@ -52,24 +52,28 @@ func TestDetectAndDeclareInstalledMajors(t *testing.T) {
 			majors: []contract.InstalledMajor{
 				{Major: "1", Version: "1.19.6", Binary: "/usr/local/bin/opencode"},
 				{Major: "2", Version: "2.7.0", Binary: "/usr/local/bin/opencode2"},
+				{Major: "3", Version: "3.0.0", Binary: "/usr/local/bin/opencode3"},
 			},
 			tested: toolcompat.Tested("opencode"),
 		}
 		inst, err := detectOn(tool)
-		if err != nil || inst == nil || len(inst.Majors) != 2 {
+		if err != nil || inst == nil || len(inst.Majors) != 3 {
 			t.Fatalf("detectOn: %v %+v", err, inst)
 		}
 		entry := DeclarationInstallation{Tool: "opencode"}
 		applyTestedRange(&entry, compatibilityView(tool, inst))
 		applyInstalledMajors(&entry, inst)
-		if len(entry.InstalledMajors) != 2 {
-			t.Fatalf("expected 2 installed_majors, got %+v", entry.InstalledMajors)
+		if len(entry.InstalledMajors) != 3 {
+			t.Fatalf("expected 3 installed_majors, got %+v", entry.InstalledMajors)
 		}
 		if !entry.InstalledMajors[0].IsDefault || entry.InstalledMajors[0].UntestedMajor {
 			t.Fatalf("major 1 flags unexpected: %+v", entry.InstalledMajors[0])
 		}
-		if entry.InstalledMajors[1].IsDefault || !entry.InstalledMajors[1].UntestedMajor {
+		if entry.InstalledMajors[1].IsDefault || entry.InstalledMajors[1].UntestedMajor {
 			t.Fatalf("major 2 flags unexpected: %+v", entry.InstalledMajors[1])
+		}
+		if entry.InstalledMajors[2].IsDefault || !entry.InstalledMajors[2].UntestedMajor {
+			t.Fatalf("major 3 flags unexpected: %+v", entry.InstalledMajors[2])
 		}
 
 		conn := &Connector{installations: map[string]*contract.Installation{"opencode": inst}}
@@ -77,9 +81,9 @@ func TestDetectAndDeclareInstalledMajors(t *testing.T) {
 		if errRes != nil || bin != "/usr/local/bin/opencode2" {
 			t.Fatalf("major 2 binary: got (%q, %+v)", bin, errRes)
 		}
-		_, errRes = conn.resolveLaunchMajorBinary("opencode", "3", "/fallback")
+		_, errRes = conn.resolveLaunchMajorBinary("opencode", "4", "/fallback")
 		if errRes == nil || errRes.Status != "rejected" {
-			t.Fatalf("missing major 3 should reject, got %+v", errRes)
+			t.Fatalf("missing major 4 should reject, got %+v", errRes)
 		}
 	})
 

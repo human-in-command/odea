@@ -120,4 +120,43 @@ func TestOpenCodeDetectMajorsAndSideBySideDBIsolation(t *testing.T) {
 			t.Fatalf("missing major 1 must return empty binary, got %q", got)
 		}
 	})
+
+	t.Run("launch major feeds v1/v2 driver selector and per-binary VersionCache re-reads only on binary change", func(t *testing.T) {
+		probeCalls := map[string]int{}
+		verByBin := map[string]string{bin1: "1.19.6", bin2: "2.7.0"}
+		agent := &Agent{
+			Core:            turnspine.NewCore[*conversation](Tool, nil, &config.ToolConfig{}, func(string) {}),
+			majorCandidates: func() []string { return []string{bin1, bin2} },
+			probeVersion: func(binary string) string {
+				probeCalls[binary]++
+				return verByBin[binary]
+			},
+		}
+		if drv := agent.driverForLaunch(bin1, "1"); drv.Major() != "1" {
+			t.Fatalf("driverForLaunch(1) = %q, want 1", drv.Major())
+		}
+		if drv := agent.driverForLaunch(bin2, "2"); drv.Major() != "2" {
+			t.Fatalf("driverForLaunch(2) = %q, want 2", drv.Major())
+		}
+		if _, err := agent.DetectMajors(); err != nil {
+			t.Fatalf("first DetectMajors: %v", err)
+		}
+		if _, err := agent.DetectMajors(); err != nil {
+			t.Fatalf("second DetectMajors: %v", err)
+		}
+		if probeCalls[bin1] != 1 || probeCalls[bin2] != 1 {
+			t.Fatalf("unchanged binaries should hit VersionCache: calls=%v", probeCalls)
+		}
+		verByBin[bin2] = "2.8.1"
+		if err := os.WriteFile(bin2, []byte("updated-binary-content"), 0o600); err != nil {
+			t.Fatalf("rewrite bin2: %v", err)
+		}
+		majors, err := agent.DetectMajors()
+		if err != nil || len(majors) != 2 || majors[1].Version != "2.8.1" {
+			t.Fatalf("changed bin2 not refreshed: %v %+v", err, majors)
+		}
+		if probeCalls[bin1] != 1 || probeCalls[bin2] != 2 {
+			t.Fatalf("only changed bin2 should be re-probed: calls=%v", probeCalls)
+		}
+	})
 }

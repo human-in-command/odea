@@ -10,6 +10,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
 )
@@ -57,21 +58,24 @@ func (a *Agent) allMajorCandidates() []string {
 }
 
 func (a *Agent) readBinaryVersion(bin string) string {
-	probe := versionOf
-	if a.probeVersion != nil {
-		probe = a.probeVersion
+	probe := a.probeVersion
+	if probe == nil {
+		probe = a.readVersion
+	}
+	if probe == nil {
+		probe = versionOf
 	}
 	a.vmu.Lock()
 	defer a.vmu.Unlock()
 	if a.majorVersions == nil {
-		a.majorVersions = map[string]*versionCache{}
+		a.majorVersions = map[string]*machine.VersionCache{}
 	}
 	cache := a.majorVersions[bin]
 	if cache == nil {
-		cache = &versionCache{}
+		cache = &machine.VersionCache{}
 		a.majorVersions[bin] = cache
 	}
-	return cache.read(bin, func() string { return probe(bin) })
+	return cache.Read(bin, func() string { return probe(bin) })
 }
 
 func (a *Agent) majorOfBinary(bin string) string {
@@ -194,6 +198,13 @@ func (a *Agent) sideBySideDBSup(major string, forceIsolated bool, extra map[stri
 	return [][2]string{{"OPENCODE_DB", dbPath}}
 }
 
+func (a *Agent) driverForLaunch(bin, requestedMajor string) driver.Driver {
+	if major := strings.TrimSpace(requestedMajor); isNumericMajor(major) {
+		return driverByMajor(major)
+	}
+	return a.driverForBinary(bin)
+}
+
 func (a *Agent) pinLaunchMajorAndDBSup(conv *conversation, bin, requestedMajor string, env map[string]string) [][2]string {
 	major := strings.TrimSpace(requestedMajor)
 	if !isNumericMajor(major) {
@@ -202,6 +213,7 @@ func (a *Agent) pinLaunchMajorAndDBSup(conv *conversation, bin, requestedMajor s
 	sup := a.sideBySideDBSup(major, false, env)
 	if isNumericMajor(major) {
 		a.Mu.Lock()
+		conv.Major = driverByMajor(major).Major()
 		conv.SetSpineToolVersionMajor(major)
 		conv.SetSpineBinary(bin)
 		conv.IsolatedDB = len(sup) > 0

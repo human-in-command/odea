@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -30,19 +31,21 @@ var steerSpec = turnspine.SteerSpec{
 	ConfirmWait: steerConfirmWait,
 }
 
-// Turns go behind a server on the measured CLI (1.x); elsewhere a turn is
-// `opencode run` alone.
-func (a *Agent) serverTurns(modern bool) bool { return a.serve && !modern && a.Goos != "windows" }
+func (a *Agent) serverTurns() bool { return a.serve && a.Goos != "windows" }
 
-func (a *Agent) withServer(argv []string, modern bool) []string {
-	if !a.serverTurns(modern) || len(argv) == 0 {
+func (a *Agent) withServer(argv []string, drv driver.Driver) []string {
+	if !a.serverTurns() || len(argv) == 0 {
 		return argv
 	}
 	self, err := os.Executable()
 	if err != nil || self == "" {
 		return argv
 	}
-	return relayWrap(self, argv)
+	major := "1"
+	if drv != nil {
+		major = drv.Major()
+	}
+	return relayWrapMajor(self, major, argv)
 }
 
 // The helper's password is written 0600 for a restarted connector and given to it
@@ -100,6 +103,7 @@ func (a *Agent) dropBook(key string) {
 
 type serverPort struct {
 	hc      *http.Client
+	drv     driver.Driver
 	url     string
 	pw      string
 	sid     string
@@ -108,6 +112,13 @@ type serverPort struct {
 	errs    string
 	out     string
 	reads   *stepRead
+}
+
+func (p *serverPort) driver() driver.Driver {
+	if p != nil && p.drv != nil {
+		return p.drv
+	}
+	return driverByMajor("1")
 }
 
 // The id has the server's form (msg_ + 12 hex digits of time + 14 characters): it
@@ -141,31 +152,21 @@ type promptPayload struct {
 	Variant   string       `json:"variant,omitempty"`
 }
 
-// Model and reasoning level go with each message: without them the server picks
-// its own default.
 func promptBody(messageID, text, model, variant string) []byte {
-	body := promptPayload{
-		MessageID: messageID,
-		Parts:     []promptPart{{Type: "text", Text: text}},
-		Variant:   variant,
-	}
-	if prov, id, ok := strings.Cut(model, "/"); ok && prov != "" && id != "" {
-		body.Model = &promptModel{ProviderID: prov, ModelID: id}
-	}
-	b, _ := json.Marshal(body)
-	return b
+	return driverByMajor("1").PromptBody(messageID, text, model, variant)
 }
 
-// POST returns 204; the turn sees the message after the tool in flight. The id
-// derives from the hand: a retry is never a new message.
+// POST returns 204 (1.x) or 200 (2.x); the turn sees the message after the tool in
+// flight. The id derives from the hand: a retry is never a new message.
 func (p *serverPort) Send(hand, text string) bool {
 	end, ok := beginSend(p.errs, p.messageID(hand))
 	if !ok {
 		return false
 	}
 	defer end()
-	b := promptBody(p.messageID(hand), text, p.model, p.variant)
-	req, err := http.NewRequest(http.MethodPost, p.url+"/session/"+p.sid+"/prompt_async", bytes.NewReader(b))
+	drv := p.driver()
+	b := drv.PromptBody(p.messageID(hand), text, p.model, p.variant)
+	req, err := http.NewRequest(http.MethodPost, p.url+drv.PromptPath(p.sid), bytes.NewReader(b))
 	if err != nil {
 		return false
 	}
@@ -186,7 +187,7 @@ func (p *serverPort) Send(hand, text string) bool {
 // Known only for a definite answer: 200 (it has it) or 404 (it has not). A 5xx, a
 // 401 or a transport error tells nothing.
 func (p *serverPort) recorded(id string) (have, known bool) {
-	req, err := http.NewRequest(http.MethodGet, p.url+"/session/"+p.sid+"/message/"+id, nil)
+	req, err := http.NewRequest(http.MethodGet, p.url+p.driver().MessagePath(p.sid, id), nil)
 	if err != nil {
 		return false, false
 	}
@@ -215,14 +216,18 @@ func turnIsClosed(errs string) bool {
 }
 
 func (p *serverPort) answered() []sessionMessage {
+	drv := p.driver()
 	if p.url != "" {
-		fetch := func() ([]sessionMessage, error) { return fetchMessages(p.hc, p.url, p.pw, p.sid, pollLimit) }
+		fetch := func() ([]sessionMessage, error) {
+			msgs, _, err := fetchMessages(p.hc, drv, p.url, p.pw, p.sid, pollLimit)
+			return msgs, err
+		}
 		if p.reads == nil {
 			if msgs, err := fetch(); err == nil {
-				return answeredUsers(msgs)
+				return drv.AnsweredUsers(msgs)
 			}
 		} else if msgs, ok := p.reads.read(p.out, fetch); ok {
-			return answeredUsers(msgs)
+			return drv.AnsweredUsers(msgs)
 		}
 	}
 	return answeredInOutput(p.out)
@@ -268,7 +273,7 @@ func (a *Agent) livePort(key string) (*serverPort, *persistedTurn, *conversation
 		return nil, nil, nil
 	}
 	ev := c.SpinePersisted()
-	sid, model, variant := c.Conversation, c.Model, c.Variant
+	sid, model, variant, major := c.Conversation, c.Model, c.Variant, c.Major
 	a.Mu.Unlock()
 	if ev == nil || ev.Errors == "" || !a.alive(ev.PID, ev.Start) || turnIsClosed(ev.Errors) {
 		return nil, nil, nil
@@ -277,14 +282,15 @@ func (a *Agent) livePort(key string) (*serverPort, *persistedTurn, *conversation
 	if !ok {
 		return nil, nil, nil
 	}
+	drv := driverByMajor(major)
 	if sid == "" {
 		b, _ := os.ReadFile(ev.Output)
-		sid = ParseOutput(string(b)).Session
+		sid = ParseOutputWith(drv, string(b)).Session
 	}
 	if sid == "" {
 		return nil, nil, nil
 	}
-	return &serverPort{hc: &http.Client{Timeout: 5 * time.Second}, url: url, pw: pw, sid: sid, model: model, variant: variant, errs: ev.Errors, out: ev.Output, reads: a.readsFor(key, ev.Errors)}, ev, c
+	return &serverPort{hc: &http.Client{Timeout: 5 * time.Second}, drv: drv, url: url, pw: pw, sid: sid, model: model, variant: variant, errs: ev.Errors, out: ev.Output, reads: a.readsFor(key, ev.Errors)}, ev, c
 }
 
 // Waiting messages are handed to the turn's server; they count as received once a
@@ -356,7 +362,7 @@ func (a *Agent) watchAttach(key string) {
 // A session id exists before the run posts its launch prompt: a message handed in
 // between would race it on the same session. A failed read is "not yet".
 func launchPromptLanded(p *serverPort) bool {
-	msgs, err := fetchMessages(p.hc, p.url, p.pw, p.sid, pollLimit)
+	msgs, _, err := fetchMessages(p.hc, p.driver(), p.url, p.pw, p.sid, pollLimit)
 	return err == nil && hasUserMessage(msgs)
 }
 

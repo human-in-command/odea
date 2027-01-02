@@ -157,6 +157,11 @@ func (c *Connector) syncLoopState(state *loopState, watchdog *loopWatchdog) erro
 			state.lastOne = time.Time{}
 		}
 		watchdog.beat()
+	} else if c.detectionDue() {
+		if c.Detect() && !state.lastOne.IsZero() {
+			state.lastOne = time.Time{}
+		}
+		watchdog.beat()
 	}
 	for _, line := range c.HookConfirmedTools() {
 		c.Journal(line)
@@ -180,8 +185,16 @@ func (c *Connector) syncLoopState(state *loopState, watchdog *loopWatchdog) erro
 func (c *Connector) invalidateDiscovery(state *loopState) {
 	c.mu.Lock()
 	c.discoveredAt = time.Time{}
+	c.detectedAt = time.Time{}
 	c.mu.Unlock()
 	state.lastOne = time.Time{}
+}
+
+func (c *Connector) detectionDue() bool {
+	c.mu.Lock()
+	detected := c.detectedAt
+	c.mu.Unlock()
+	return c.toolClock.orReal().now().Sub(detected) >= DetectS
 }
 
 func (c *Connector) discoveryDue() bool {

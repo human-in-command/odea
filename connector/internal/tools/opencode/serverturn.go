@@ -1,7 +1,11 @@
 package opencode
 
-// Attached to a server, `opencode run` takes messages while it runs: a message posted to prompt_async is seen after the tool in flight (measured on 1.19.6). So the turn is a detached helper, `odea __relais-opencode`, with a per-turn password.
-// A server that does not start leaves the turn as `opencode run` alone; a connector restart does not touch the turn: it finds the server in the file.
+// Attached to a per-turn server, `opencode run` takes messages while it runs: a message
+// posted during a turn is seen after the tool in flight (OpenCode 1 via prompt_async,
+// OpenCode 2 via /api/session/<id>/prompt). So the turn is a detached helper,
+// `odea __relais-opencode`, with a per-turn password.
+// A server that does not start leaves the turn as `opencode run` alone; a connector
+// restart does not touch the turn: it finds the server in the file.
 
 import (
 	"bufio"
@@ -19,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -49,7 +54,14 @@ type serverFile struct {
 }
 
 func relayWrap(self string, runCmd []string) []string {
-	argv := []string{self, relayCommand, "--bin", runCmd[0], "--server-file", phServerFile,
+	return relayWrapMajor(self, "1", runCmd)
+}
+
+func relayWrapMajor(self, major string, runCmd []string) []string {
+	if major == "" {
+		major = "1"
+	}
+	argv := []string{self, relayCommand, "--major", major, "--bin", runCmd[0], "--server-file", phServerFile,
 		"--password-file", phPasswordFile, "--out", phOut, "--"}
 	return append(argv, runCmd[1:]...)
 }
@@ -86,30 +98,28 @@ func fillServerPaths(argv []string, errs, out string) []string {
 }
 
 func attachArgs(runArgs []string, url string) []string {
-	if len(runArgs) == 0 {
-		return runArgs
-	}
-	out := []string{runArgs[0], "--attach", url}
-	return append(out, runArgs[1:]...)
+	return driverByMajor("1").AttachArgs(runArgs, url)
 }
 
 type helperOptions struct {
-	bin, serverFile, passwordFile, out string
-	hc                                 *http.Client
-	quiet                              time.Duration
+	major, bin, serverFile, passwordFile, out string
+	hc                                        *http.Client
+	quiet                                     time.Duration
 }
 
 func readHelperArgs(argv []string) (helperOptions, []string, error) {
-	var o helperOptions
+	o := helperOptions{major: "1"}
 	var run []string
 	for i := 0; i < len(argv); i++ {
 		switch argv[i] {
-		case "--bin", "--server-file", "--password-file", "--out":
+		case "--major", "--bin", "--server-file", "--password-file", "--out":
 			if i+1 >= len(argv) {
 				return o, nil, errors.New(argv[i] + ": missing value")
 			}
 			i++
 			switch argv[i-1] {
+			case "--major":
+				o.major = argv[i]
 			case "--bin":
 				o.bin = argv[i]
 			case "--server-file":
@@ -145,6 +155,7 @@ func ServerTurnMain(argv []string) int {
 		fmt.Fprintln(os.Stderr, "opencode relay:", err)
 		return 2
 	}
+	drv := driverByMajor(o.major)
 	// Signals are taken from the very start: a turn stopped while its server comes up
 	// leaves nothing behind.
 	stop := make(chan struct{})
@@ -177,7 +188,7 @@ func ServerTurnMain(argv []string) int {
 	var srv *serverProc
 	url := ""
 	if pw != "" && o.serverFile != "" {
-		srv, url = startServer(o, pw, secrets, stop)
+		srv, url = startServer(o, drv, pw, secrets, stop)
 	}
 	select {
 	case <-stop:
@@ -186,7 +197,7 @@ func ServerTurnMain(argv []string) int {
 	default:
 	}
 	if srv != nil {
-		run = attachArgs(run, url)
+		run = drv.AttachArgs(run, url)
 	}
 	cmd := relayedRun(o.bin, run)
 	stdout, stderr := maskedWriter(os.Stdout, secrets...), maskedWriter(os.Stderr, secrets...)
@@ -204,7 +215,7 @@ func ServerTurnMain(argv []string) int {
 	_ = stdout.Close()
 	_ = stderr.Close()
 	if srv != nil {
-		finishServerWithSecrets(o, url, pw, secrets, waitErr != nil, stop)
+		finishServerWithSecrets(o, drv, url, pw, secrets, waitErr != nil, stop)
 	}
 	stopServer(srv, o)
 	if waitErr == nil {
@@ -225,13 +236,13 @@ type atomicCmd struct {
 func (a *atomicCmd) set(c *exec.Cmd) { a.mu.Lock(); a.c = c; a.mu.Unlock() }
 func (a *atomicCmd) get() *exec.Cmd  { a.mu.Lock(); defer a.mu.Unlock(); return a.c }
 
-// The line `opencode serve` prints when it listens.
+// The line `opencode serve` prints when it listens (1.x and 2.x).
 var listenLine = regexp.MustCompile(`listening on (http://127\.0\.0\.1:[0-9]+)`)
 
 // The server picks its own port (it says which). Before anything is sent it is
 // proved ours: 401 without the turn's password, 200 with it.
-func startServer(o helperOptions, pw string, secrets []string, stop <-chan struct{}) (*serverProc, string) {
-	cmd := exec.Command(o.bin, serveArgs()...)
+func startServer(o helperOptions, drv driver.Driver, pw string, secrets []string, stop <-chan struct{}) (*serverProc, string) {
+	cmd := exec.Command(o.bin, drv.ServeArgs()...)
 	logs := maskedWriter(os.Stderr, secrets...) // the server's own log never shows secrets
 	cmd.Stderr, cmd.Env = logs, append(os.Environ(), userEnv+"="+serverUser)
 	// Output goes through a pipe the command copies into: Wait returns only once every
@@ -275,7 +286,7 @@ func startServer(o helperOptions, pw string, secrets []string, stop <-chan struc
 	case <-time.After(serverReady):
 		return fail("server not ready, the turn runs without it")
 	}
-	if !ownServer(&http.Client{Timeout: 5 * time.Second}, url, pw) {
+	if !ownServer(&http.Client{Timeout: 5 * time.Second}, drv, url, pw) {
 		return fail("the answering server is not this turn's own, the turn runs without it")
 	}
 	b, _ := json.Marshal(serverFile{URL: url, PID: cmd.Process.Pid})
@@ -297,9 +308,12 @@ func (s *serverProc) closeOutputs() {
 }
 
 // Nothing else is sent to a server before it proves it knows this turn's password.
-func ownServer(hc *http.Client, url, pw string) bool {
+func ownServer(hc *http.Client, drv driver.Driver, url, pw string) bool {
+	if drv == nil {
+		drv = driverByMajor("1")
+	}
 	probe := func(auth bool) int {
-		req, err := http.NewRequest(http.MethodGet, url+"/session", nil)
+		req, err := http.NewRequest(http.MethodGet, url+drv.ServerProbePath(), nil)
 		if err != nil {
 			return 0
 		}
@@ -319,18 +333,18 @@ func ownServer(hc *http.Client, url, pw string) bool {
 // The turn is closed first, so no message is handed to it; then what the server still answers is waited for: a message posted in the last instant is answered, not killed with the server.
 // A failed run leaves nothing to wait for. The verdict is read from the output, never the run's exit code.
 func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan struct{}) {
-	finishServerWithSecrets(o, url, pw, relayMaskedSecrets(pw), runFailed, stop)
+	finishServerWithSecrets(o, driverByMajor(o.major), url, pw, relayMaskedSecrets(pw), runFailed, stop)
 }
 
-func drainServerMessages(opts helperOptions, client *http.Client, url, password, sid string, res Result, secrets []string, runFailed bool, stop <-chan struct{}) ([]sessionMessage, error, bool) {
+func drainServerMessages(opts helperOptions, drv driver.Driver, client *http.Client, url, password, sid string, res Result, secrets []string, runFailed bool, stop <-chan struct{}) ([]sessionMessage, error, bool) {
 	var msgs []sessionMessage
 	var err error
 	end := time.Now().Add(drainMax)
 	waitSendsLanded(opts.serverFile, opts.quiet, stop) // posts in flight at the closing land before we look
 	failures := 0
 	for {
-		msgs, err = fetchSince(client, url, password, sid, firstSent(opts.serverFile))
-		if err == nil && (runFailed || settled(msgs)) {
+		msgs, err = fetchSince(client, drv, url, password, sid, firstSent(opts.serverFile))
+		if err == nil && (runFailed || drv.Settled(msgs, ownHand)) {
 			return msgs, err, false
 		}
 		if err != nil {
@@ -350,7 +364,10 @@ func drainServerMessages(opts helperOptions, client *http.Client, url, password,
 	}
 }
 
-func finishServerWithSecrets(opts helperOptions, url, password string, secrets []string, runFailed bool, stop <-chan struct{}) {
+func finishServerWithSecrets(opts helperOptions, drv driver.Driver, url, password string, secrets []string, runFailed bool, stop <-chan struct{}) {
+	if drv == nil {
+		drv = driverByMajor(opts.major)
+	}
 	if opts.serverFile != "" {
 		_ = os.WriteFile(turnClosedPath(opts.serverFile), []byte("closed"), 0o600)
 	}
@@ -360,27 +377,27 @@ func finishServerWithSecrets(opts helperOptions, url, password string, secrets [
 	}
 	var res Result
 	if data, err := os.ReadFile(opts.out); err == nil {
-		res = ParseOutput(string(data))
+		res = ParseOutputWith(drv, string(data))
 	}
 	// No message posted to the turn: nothing to wait for, and no server read unless
 	// the stream missed the turn's text.
 	if !anySend(opts.serverFile) {
 		text := ""
 		if res.Session != "" && res.Steps > 0 && res.Text == "" && res.ErrMessage == "" {
-			text = maskSecret(recoveredText(opts, client, url, password, res.Session, stop), secrets...)
+			text = maskSecret(recoveredText(opts, drv, client, url, password, res.Session, stop), secrets...)
 		}
-		appendAnswered(opts.out, res.Session, nil, text)
+		appendAnswered(opts.out, drv, res.Session, nil, text)
 		return
 	}
 	sid := res.Session
 	if sid == "" {
 		return
 	}
-	msgs, err, stopped := drainServerMessages(opts, client, url, password, sid, res, secrets, runFailed, stop)
+	msgs, err, stopped := drainServerMessages(opts, drv, client, url, password, sid, res, secrets, runFailed, stop)
 	if stopped {
 		return
 	}
-	if err != nil || (!runFailed && !settled(msgs)) {
+	if err != nil || (!runFailed && !drv.Settled(msgs, ownHand)) {
 		// No complete record: the hands stay held, neither acknowledged nor given back,
 		// since the model may have received them. The text read back is still saved.
 		appendRecoveredText(opts.out, sid, res, secrets, msgs, err)
@@ -390,16 +407,16 @@ func finishServerWithSecrets(opts helperOptions, url, password string, secrets [
 	if res.Text == "" && res.ErrMessage == "" && completedAnswer(msgs) {
 		text = maskSecret(lastAssistantText(msgs), secrets...)
 	}
-	appendAnswered(opts.out, sid, msgs, text)
+	appendAnswered(opts.out, drv, sid, msgs, text)
 }
 
-func recoveredText(o helperOptions, hc *http.Client, url, pw, sid string, stop <-chan struct{}) string {
+func recoveredText(o helperOptions, drv driver.Driver, hc *http.Client, url, pw, sid string, stop <-chan struct{}) string {
 	pause := o.quiet
 	if pause <= 0 {
 		pause = recoverPause
 	}
 	for i := 0; i < recoverTries; i++ {
-		if msgs, err := fetchMessages(hc, url, pw, sid, pollLimit); err == nil && completedAnswer(msgs) {
+		if msgs, _, err := fetchMessages(hc, drv, url, pw, sid, pollLimit); err == nil && completedAnswer(msgs) {
 			return lastAssistantText(msgs)
 		}
 		if i+1 == recoverTries {
@@ -432,14 +449,14 @@ func appendRecoveredText(out, sid string, r Result, secrets []string, msgs []ses
 	_, _ = f.WriteString(odeaTextLine(sid, text) + "\n")
 }
 
-func appendAnswered(out, sid string, msgs []sessionMessage, text string) {
+func appendAnswered(out string, drv driver.Driver, sid string, msgs []sessionMessage, text string) {
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return
 	}
 	defer func() { _ = f.Close() }()
 	w := bufio.NewWriter(f)
-	for _, line := range enteredLines(sid, msgs) {
+	for _, line := range enteredLinesWith(drv, sid, msgs) {
 		_, _ = w.WriteString(line + "\n")
 	}
 	if text != "" {
@@ -449,10 +466,8 @@ func appendAnswered(out, sid string, msgs []sessionMessage, text string) {
 	_ = w.Flush()
 }
 
-// Local only; its log goes to the error output at the level the quota refusals
-// are read from.
 func serveArgs() []string {
-	return []string{"serve", "--hostname", "127.0.0.1", "--port", "0", "--print-logs", "--log-level", "ERROR"}
+	return driverByMajor("1").ServeArgs()
 }
 
 func writeFileAtomic(path string, b []byte) error {

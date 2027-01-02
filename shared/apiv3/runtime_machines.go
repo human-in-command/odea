@@ -316,9 +316,10 @@ type MachineOverview struct {
 	Owner               *string                    `json:"owner,omitempty"`
 	LaunchesElsewhere   *bool                      `json:"launches_elsewhere,omitempty"`
 	Unread              []UnreadPart               `json:"unread,omitempty"`
-	// Scopes: the systemd scopes no living session owns, on the caller's own
-	// machines only.
+	// Scopes (unowned systemd scopes) and Linger (user systemd linger) are
+	// served on the caller's own machines only.
 	Scopes *MachineScopes `json:"scopes,omitempty"`
+	Linger LingerState    `json:"linger,omitempty"`
 	Load   *MachineLoad   `json:"load,omitempty"`
 
 	PendingProjectCommands int `json:"pending_project_commands,omitempty"`

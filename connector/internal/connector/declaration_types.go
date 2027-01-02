@@ -80,6 +80,7 @@ type DeclarationBodyPayload struct {
 	// present and empty.
 	LocalAllowedGlobalMCPs *[]string            `json:"local_allowed_global_mcps,omitempty"`
 	Scopes                 *apiv3.MachineScopes `json:"scopes,omitempty"`
+	Linger                 apiv3.LingerState    `json:"linger,omitempty"`
 }
 
 type LaunchedData struct {

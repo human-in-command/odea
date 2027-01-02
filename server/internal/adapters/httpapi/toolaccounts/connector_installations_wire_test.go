@@ -154,3 +154,53 @@ func TestConnectorWireHoldsOnlyFieldsTheServerReads(t *testing.T) {
 		t.Fatal("the fixture must keep a launch consent, the field this test guards")
 	}
 }
+
+type wireRoutingRepo struct {
+	caps []byte
+}
+
+func (r *wireRoutingRepo) UpdateMachineDeclaration(_ context.Context, _ int64, capabilities, _ []byte) error {
+	r.caps = capabilities
+	return nil
+}
+
+func TestConnectorWireLingerPersistence(t *testing.T) {
+	t.Parallel()
+	run := func(body []byte) apiv3.LingerState {
+		t.Helper()
+		routing := &wireRoutingRepo{}
+		svc := toolaccountsapp.NewService(stubTxManager{}, toolaccountsapp.Stores{
+			Installations:   &wireInstallationRepo{},
+			InstallAccounts: wireAccountsRepo{},
+			Routing:         routing,
+		}, nil, nil, nil, stubClock{now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)})
+		h := NewHandler(Deps{
+			DBReady:      true,
+			Clock:        stubClock{now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)},
+			Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+			ToolAccounts: svc,
+		})
+		mux := http.NewServeMux()
+		h.registerRoutes(mux)
+
+		actor := domain.Actor{Kind: domain.ActorMachine, MachineID: 7, MachineName: "poste"}
+		req := httptest.NewRequest(http.MethodPut, "/api/v3/connector/installations", bytes.NewReader(body))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PUT installations = %d, want 200: %s", rec.Code, rec.Body.String())
+		}
+		return domain.ReadCapabilities(routing.caps).Linger
+	}
+
+	if got := run(readDeclarationWire(t)); got != apiv3.LingerInactive {
+		t.Fatalf("wire linger = %q, want %q", got, apiv3.LingerInactive)
+	}
+	if got := run([]byte(`{"contract":3,"installations":[]}`)); got != "" {
+		t.Fatalf("absent linger stored %q", got)
+	}
+	if got := run([]byte(`{"contract":3,"linger":"maybe","installations":[]}`)); got != "" {
+		t.Fatalf("unknown linger stored %q", got)
+	}
+}

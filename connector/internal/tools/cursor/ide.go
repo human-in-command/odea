@@ -37,7 +37,7 @@ type IDE struct {
 	candidates   func() []string
 
 	vmu     sync.Mutex
-	version versionCache
+	version machine.VersionCache
 
 	deliveries deliveries.Deliveries
 
@@ -121,7 +121,7 @@ func (i *IDE) DetectInstallation() (*contract.Installation, error) {
 	inst := &contract.Installation{Tool: IDETool, Binary: b}
 	script := versionScript(b, i.machine.Name())
 	i.vmu.Lock()
-	v := i.version.read(script, func() string { return versionOf(script) })
+	v := i.version.Read(script, func() string { return versionOf(script) })
 	i.vmu.Unlock()
 	if v != "" {
 		inst.Version, inst.SourceVersion = v, "cursor --version"
