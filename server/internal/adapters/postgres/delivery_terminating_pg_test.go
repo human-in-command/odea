@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
 )
 
@@ -53,8 +54,8 @@ func TestDeliverySessionStateTerminatingPG18(t *testing.T) {
 
 	checkHeld("no terminate action", false)
 
-	actionID := insert(`INSERT INTO actions (machine_id, type, target_session_id, state, requested_at)
-		VALUES ($1, 'session.terminate', $2, 'requested', $3) RETURNING id`, machineID, sessionID, now)
+	actionID := insert(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
+		VALUES ($1, $2, 'operator', 'termown@odea', 1, 'requested', $3) RETURNING id`, domain.ActionTypeSessionTerminate, sessionID, now)
 	checkHeld("requested terminate", true)
 
 	if _, err := pool.Exec(ctx, `UPDATE actions SET state = 'in_progress' WHERE id = $1`, actionID); err != nil {
