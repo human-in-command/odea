@@ -22,11 +22,12 @@ export interface AttentionSource {
   name: string;
   attention: readonly Attention[];
   seats: readonly { key: string; name: string; above?: string }[];
+  pausedCrews?: ReadonlySet<number>;
 }
 
 export interface AttentionAct {
   label: string;
-  target: { seat: string; crew: number } | { thread: number } | { crew: number; lift_pause: true };
+  target: { seat: string; crew: number } | { thread: number } | { crew: number; lift_pause: true } | { crew: number; fill_crew: true };
 }
 
 export interface AttentionLine {
@@ -86,9 +87,15 @@ function actOf(found: Attention, editable: boolean): AttentionAct | null {
   return { label: tp(label), target: { seat: found.seat, crew: found.crew_id } };
 }
 
-function secondaryActOf(found: Attention, editable: boolean): AttentionAct | null {
+const isPaused = (found: Attention, source: AttentionSource): boolean =>
+  Boolean(source.pausedCrews?.has(found.crew_id)) || source.attention.some((item) => item.kind === 'crew_paused' && item.crew_id === found.crew_id);
+
+function secondaryActOf(found: Attention, source: AttentionSource, editable: boolean): AttentionAct | null {
   if (found.next_step === 'lift_pause' && found.seat && editable) {
     return { label: tp('structures.attention_lower_minimum'), target: { seat: found.seat, crew: found.crew_id } };
+  }
+  if (found.kind === 'seat_empty' && !isPaused(found, source)) {
+    return { label: tp('structures.fill'), target: { crew: found.crew_id, fill_crew: true } };
   }
   return null;
 }
@@ -109,7 +116,7 @@ function lineOf(found: Attention, source: AttentionSource, now: Date, editable: 
   const thread = found.kind === 'thread_crowded' ? found.thread_subject || '' : '';
   const title = tp((thread ? 'structures.attention_thread_named' : kind) || 'structures.attention_other', { seat, above, rule, thread, gesture: named(GESTURES, 'gesture', found.gesture), count: found.count || 0 });
   const unnamed = title.includes(seat) ? '' : seat;
-  const secondary = secondaryActOf(found, editable);
+  const secondary = secondaryActOf(found, source, editable);
   return {
     structure: source.structure,
     title,

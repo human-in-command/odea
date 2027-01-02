@@ -517,3 +517,192 @@ test('crew_paused attention wraps primary Lift the pause and secondary Lower the
   source.load = load;
   await freshSheet();
 });
+
+test('crew card shows Fill only when empty_seats > 0, disables when paused, and keeps the per-seat report across reload', async () => {
+  const { load, fillCrew } = source;
+  const wide = globalThis.matchMedia;
+  let crews = [
+    { id: 4, name: 'Shop', mode: 'block', version: 1, holders: { lead: 1 }, empty_seats: 2 },
+    { id: 5, name: 'Full', mode: 'block', version: 1, holders: { lead: 1 }, empty_seats: 0 },
+    { id: 6, name: 'Paused', mode: 'block', version: 1, holders: {}, empty_seats: 1, paused: true },
+  ];
+  let structureId = server.view.id;
+  source.load = async () => ({ ...server.view, id: structureId, crews });
+  const fillCalls = [];
+  source.fillCrew = async (crew) => {
+    fillCalls.push(crew);
+    crews = crews.map((item) => (item.id === crew ? { ...item, holders: { lead: 1, billing: 1 }, empty_seats: 0 } : item));
+    return {
+      ...server.view,
+      id: structureId,
+      crews,
+      fill: {
+        crew_id: crew,
+        seats: [
+          { seat: 'billing', seat_name: 'Billing', status: 'launched', machine: 'workstation', level: 'standard' },
+          { seat: 'quality', seat_name: 'Quality', status: 'failed', reason: 'no_machine' },
+        ],
+      },
+    };
+  };
+  try {
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    const fillButton = (id) => view.querySelector('.st-panel').querySelectorAll('button')
+      .find((button) => button.dataset.act === 'fill-crew' && String(button.dataset.crew) === String(id));
+    assert.ok(fillButton(4));
+    assert.equal(fillButton(4).disabled, false);
+    assert.equal(fillButton(5), undefined, 'full crew must not render a Fill button');
+    assert.ok(fillButton(6));
+    assert.equal(fillButton(6).disabled, true);
+    assert.ok(view.querySelector('.st-panel').textContent.includes(tp('structures.fill_paused')));
+
+    // Also usable on phone.
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.ok(fillButton(4));
+    assert.equal(fillButton(4).disabled, false);
+
+    // Clicking Fill reloads and renders the per-seat report, which survives another reload even after the button hides.
+    fillButton(4).click();
+    await tick();
+    await tick();
+    assert.deepEqual(fillCalls, [4]);
+    assert.equal(fillButton(4), undefined);
+    const reportText = () => view.querySelector('.st-panel .st-fill-report')?.textContent || '';
+    assert.match(reportText(), /Billing/);
+    assert.match(reportText(), /workstation/);
+    assert.match(reportText(), /Quality/);
+    assert.ok(reportText().includes(tp('structures.fill_reason_no_machine')));
+
+    await loadStructures();
+    assert.match(reportText(), /Billing/);
+
+    // A second click resets the previous report and replaces it with the new one.
+    crews = crews.map((item) => (item.id === 4 ? { ...item, empty_seats: 1 } : item));
+    await loadStructures();
+    source.fillCrew = async (crew) => {
+      fillCalls.push(crew);
+      crews = crews.map((item) => (item.id === crew ? { ...item, empty_seats: 0 } : item));
+      return {
+        ...server.view,
+        id: structureId,
+        crews,
+        fill: { crew_id: crew, seats: [{ seat: 'quality', seat_name: 'Quality', status: 'launched', machine: 'box', level: 'expert' }] },
+      };
+    };
+    fillButton(4).click();
+    await tick();
+    await tick();
+    assert.deepEqual(fillCalls, [4, 4]);
+    assert.doesNotMatch(reportText(), /Billing/);
+    assert.match(reportText(), /Quality/);
+    assert.match(reportText(), /box/);
+
+    // Switching structure clears the stored fill report.
+    structureId = server.view.id + 100;
+    await loadStructures();
+    named('crews').click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel .st-fill-report'), null);
+  } finally {
+    globalThis.matchMedia = wide;
+    Object.assign(source, { load, fillCrew });
+    await freshSheet();
+  }
+});
+
+test('crew card Fill displays a 409 pause refusal via flawOf(error).why', async () => {
+  const { load, fillCrew } = source;
+  source.load = async () => ({
+    ...server.view,
+    crews: [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: {}, empty_seats: 1 }],
+  });
+  source.fillCrew = async () => {
+    throw { status: 409, body: { error: 'structure_refuses', why: 'Crew is paused on server.', what_to_do: 'Resume it.' } };
+  };
+  try {
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    inPanel('fill-crew').click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel .st-fill-error').textContent, 'Crew is paused on server.');
+    assert.equal(inPanel('fill-crew').disabled, false);
+  } finally {
+    Object.assign(source, { load, fillCrew });
+    await freshSheet();
+  }
+});
+
+test('seat_empty attention card offers Fill for unpaused crews, shows per-seat report or 409 error, and hides Fill when paused', async () => {
+  const { load, fillCrew } = source;
+  let crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: {}, empty_seats: 2 }];
+  let attention = [{ kind: 'seat_empty', next_step: 'place_session', since: '2027-01-01T00:00:00Z', crew_id: 4, crew_name: 'Shop', seat: 'billing' }];
+  source.load = async () => ({ ...server.view, attention, crews });
+  try {
+    await freshSheet();
+    named('attention').click();
+    assert.ok(inPanel('fill-crew'));
+    assert.ok(inPanel('settle'));
+
+    // 409 error shows inside the Attention card.
+    source.fillCrew = async () => {
+      throw { status: 409, body: { error: 'structure_refuses', why: 'Crew paused meanwhile.', what_to_do: 'Lift pause.' } };
+    };
+    inPanel('fill-crew').click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel .st-card .st-fill-error').textContent, 'Crew paused meanwhile.');
+
+    // Successful partial fill keeps the Attention card and shows the per-seat report inside it.
+    source.fillCrew = async (crew) => ({
+      ...server.view,
+      attention,
+      crews,
+      fill: {
+        crew_id: crew,
+        seats: [
+          { seat: 'billing', seat_name: 'Billing', status: 'launched', machine: 'workstation', level: 'expert' },
+          { seat: 'quality', seat_name: 'Quality', status: 'failed', reason: 'level_max' },
+        ],
+      },
+    });
+    inPanel('fill-crew').click();
+    await tick();
+    await tick();
+    const cardText = view.querySelector('.st-panel .st-card').textContent;
+    assert.match(cardText, /Billing/);
+    assert.match(cardText, /workstation/);
+    assert.ok(cardText.includes(tp('structures.fill_reason_level_max')));
+    assert.ok(inPanel('settle'));
+
+    // Full fill clears seat_empty from attention yet keeps the report visible in the panel.
+    source.fillCrew = async (crew) => {
+      attention = [];
+      return {
+        ...server.view,
+        attention,
+        crews,
+        fill: { crew_id: crew, seats: [{ seat: 'quality', seat_name: 'Quality', status: 'launched', machine: 'box', level: 'standard' }] },
+      };
+    };
+    inPanel('fill-crew').click();
+    await tick();
+    await tick();
+    assert.match(view.querySelector('.st-panel .st-fill-report').textContent, /Quality.*box/);
+
+    // When crew is paused, Fill is not offered on seat_empty.
+    attention = [{ kind: 'seat_empty', next_step: 'place_session', since: '2027-01-01T00:00:00Z', crew_id: 4, crew_name: 'Shop', seat: 'billing' }];
+    crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: {}, empty_seats: 2, paused: true }];
+    await freshSheet();
+    named('attention').click();
+    assert.equal(inPanel('fill-crew'), undefined);
+    assert.ok(inPanel('settle'));
+  } finally {
+    Object.assign(source, { load, fillCrew });
+    await freshSheet();
+  }
+});

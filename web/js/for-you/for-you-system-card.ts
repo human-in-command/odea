@@ -11,7 +11,7 @@ import { reconnectZone } from './for-you-system-reconnect.ts';
 import { providerName, toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
 import { noChoiceHeld, systemViews, viewSignature } from './for-you-system-pure.ts';
-import { sendAnswer } from './for-you-structure-request-pure.ts';
+import { installFillToast, sendAnswer } from './for-you-structure-request-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
 export type Row = import('./for-you-frieze-pure.ts').Row;
@@ -96,8 +96,15 @@ function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
     try {
       if (view.kind !== 'structure') answer = await api('POST', choice.path, body);
       else {
-        const outcome = await sendAnswer((sent) => api('POST', choice.path, sent), body);
+        const outcome = await sendAnswer(async (sent) => {
+          answer = await api('POST', choice.path, sent);
+          return answer;
+        }, body);
         if (outcome !== 'done') showForYouToast(tp(`structures.req_${outcome}`));
+        else {
+          const toast = installFillToast((view.item as { gesture?: string } | null)?.gesture, choice.id, answer);
+          if (toast) showForYouToast(toast);
+        }
       }
     } finally {
       hooks.onFlight(false);
