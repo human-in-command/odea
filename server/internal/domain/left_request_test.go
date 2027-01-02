@@ -188,3 +188,60 @@ func TestARemovedCrewSettlesOnlyWhatNobodyHolds(t *testing.T) {
 		t.Errorf("the owner asked: closed: %+v", receiver)
 	}
 }
+
+func TestAPastRequestKeptByAFreedSessionFollowsPastRules(t *testing.T) {
+	t.Parallel()
+	work := CrewWork{CrewID: 7, Situation: waitSituation(waitSession(10, "billing"), waitSession(11, "billing"), waitSession(20, "office"), waitSession(30, "lead"))}
+	agent := GestureActor{Asked: RecordedActor{Agent: 3, Session: 90}, Session: 90, Account: 1, Lineage: 90}
+	owner := GestureActor{Asked: RecordedActor{Agent: 2}, Account: 1, IsPerson: true}
+
+	past := followedRequest(10, 90, "billing", "billing", "")
+	past.Requester, past.Past = agent, PastRequestAccess{IsBeforeLink: true}
+	freed := RequestMove{Work: work, Request: past, Open: map[int64]int{}, Cause: RequestMoveSeatFreed}
+	if receiver := freed.Receiver(); !freed.IsKeptByHolder(receiver) {
+		t.Errorf("freed with only unapproved seats: receiver = %+v, want kept by holder", receiver)
+	}
+	withApprovedLead := past
+	withApprovedLead.Past.ApprovedSeats = []SeatKey{"lead"}
+	if receiver := (RequestMove{Work: work, Request: withApprovedLead, Open: map[int64]int{}, Cause: RequestMoveSeatFreed}).Receiver(); receiver.Seat != "lead" || receiver.Lineage != 30 {
+		t.Errorf("freed with approved lead: receiver = %+v, want lead", receiver)
+	}
+	withReaderColleague := past
+	withReaderColleague.Past.ReaderLineages = []int64{11}
+	if receiver := (RequestMove{Work: work, Request: withReaderColleague, Open: map[int64]int{}, Cause: RequestMoveSeatFreed}).Receiver(); receiver.Seat != "billing" || receiver.Lineage != 11 {
+		t.Errorf("freed with colleague already reading: receiver = %+v, want colleague 11", receiver)
+	}
+
+	endedWork := CrewWork{CrewID: 7, Situation: waitSituation(waitSession(11, "billing"), waitSession(20, "office"))}
+	movesUp := RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}
+
+	agentEnded := past
+	agentEnded.IsHolderGone, agentEnded.Holder.Hold.Seat = true, ""
+	if got := endedWork.FollowRequest(agentEnded, map[int64]int{}, seatWaitStart); got != movesUp {
+		t.Fatalf("ended freed agent past request: %+v, want %+v", got, movesUp)
+	}
+	agentMove := RequestMove{Work: endedWork, Request: agentEnded, Open: map[int64]int{}, Cause: RequestMoveSessionEnded}
+	if receiver := agentMove.Receiver(); receiver.Party != PlanPartyOwner || receiver.IsRequester {
+		t.Errorf("ended freed agent past request goes to %+v, want owner", receiver)
+	}
+
+	ownerWait := agentEnded
+	ownerWait.Requester, ownerWait.Past.ApprovedSeats = owner, []SeatKey{"lead"}
+	if got := endedWork.FollowRequest(ownerWait, map[int64]int{}, seatWaitStart); got != movesUp {
+		t.Fatalf("ended freed owner past request with empty approved lead: %+v, want %+v", got, movesUp)
+	}
+	waitMove := RequestMove{Work: endedWork, Request: ownerWait, Open: map[int64]int{}, Cause: RequestMoveSessionEnded}
+	if receiver := waitMove.Receiver(); waitMove.ClosesUnlessHanded(receiver) || waitMove.WaitWithoutReceiver().Seat != "lead" {
+		t.Errorf("ended freed owner past request: receiver=%+v closes=%t seat=%s", receiver, waitMove.ClosesUnlessHanded(receiver), waitMove.WaitWithoutReceiver().Seat)
+	}
+
+	ownerClosed := agentEnded
+	ownerClosed.Requester = owner
+	if got := endedWork.FollowRequest(ownerClosed, map[int64]int{}, seatWaitStart); got != movesUp {
+		t.Fatalf("ended freed owner past request without approval: %+v, want %+v", got, movesUp)
+	}
+	closeMove := RequestMove{Work: endedWork, Request: ownerClosed, Open: map[int64]int{}, Cause: RequestMoveSessionEnded}
+	if receiver := closeMove.Receiver(); !closeMove.ClosesUnlessHanded(receiver) || closeMove.Unanswered().Cause != RequestUnansweredPastClosed {
+		t.Errorf("ended freed owner past request without approval: receiver=%+v closes=%t cause=%s", receiver, closeMove.ClosesUnlessHanded(receiver), closeMove.Unanswered().Cause)
+	}
+}
