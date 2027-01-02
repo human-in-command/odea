@@ -9,6 +9,36 @@ import {
 } from './thread-sections-pure.ts';
 
 const CMP_STORE = 'odea.cmp.';
+const SEEN_KEY = 'odea.vu';
+const SECTIONS_PREFIX = 'odea.sections.';
+
+let cachedStorage: Storage | null = null;
+let seenCache: Record<string, number> | null = null;
+const sectionsCache = new Map<string, Record<string, boolean>>();
+const boundStorageTargets = new WeakSet<object>();
+
+function currentStorage(): Storage | null {
+  try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; }
+}
+
+function onStorageEvent(ev: StorageEvent): void {
+  if (!ev.key || ev.key === SEEN_KEY) seenCache = null;
+  if (!ev.key) sectionsCache.clear();
+  else if (ev.key.startsWith(SECTIONS_PREFIX)) sectionsCache.delete(ev.key.slice(SECTIONS_PREFIX.length));
+}
+
+function syncStorageCache(): void {
+  const storage = currentStorage();
+  if (storage !== cachedStorage) {
+    cachedStorage = storage;
+    seenCache = null;
+    sectionsCache.clear();
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !boundStorageTargets.has(window)) {
+    boundStorageTargets.add(window);
+    window.addEventListener('storage', onStorageEvent);
+  }
+}
 
 export function threadDraft(tid: number): string {
   try { return localStorage.getItem(CMP_STORE + tid) || ''; } catch (e) { return ''; }
@@ -29,16 +59,21 @@ function writeJson(key: string, v: unknown) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
 }
 
+function readSeen(): Record<string, number> {
+  syncStorageCache();
+  if (seenCache === null) seenCache = (readJson(SEEN_KEY, {}) as Record<string, number>);
+  return seenCache;
+}
+
 function seenUpTo(tid: number): number {
-  const seen = (readJson('odea.vu', {}) as Record<string, number>);
-  return seen[tid] || 0;
+  return readSeen()[tid] || 0;
 }
 
 export function markSeen(tid: number, mid: number) {
   if (!mid) return;
-  const seen = (readJson('odea.vu', {}) as Record<string, number>);
+  const seen = readSeen();
   const after = seenAfterReading(seen[tid], mid);
-  if (after !== (seen[tid] || 0)) { seen[tid] = after; writeJson('odea.vu', seen); }
+  if (after !== (seen[tid] || 0)) { seen[tid] = after; writeJson(SEEN_KEY, seen); }
 }
 
 export function markRead(tid: number, mid: number) { markSeen(tid, mid); }
@@ -76,10 +111,19 @@ export function newPill(tid: number, threadOrId: object | number | null | undefi
   });
 }
 
-function prefsSections(screen: string): Record<string, boolean> { return readJson('odea.sections.' + screen, {}); }
+function prefsSections(screen: string): Record<string, boolean> {
+  syncStorageCache();
+  const cached = sectionsCache.get(screen);
+  if (cached) return cached;
+  const loaded = readJson<Record<string, boolean>>(SECTIONS_PREFIX + screen, {});
+  sectionsCache.set(screen, loaded);
+  return loaded;
+}
 
 export function saveFold(screen: string, key: string, folded: boolean): void {
-  writeJson('odea.sections.' + screen, { ...prefsSections(screen), [key]: folded });
+  const next = { ...prefsSections(screen), [key]: folded };
+  sectionsCache.set(screen, next);
+  writeJson(SECTIONS_PREFIX + screen, next);
 }
 
 export function foldedSection(s: { key: string, foldedByDefault?: boolean }, screen: string): boolean { return isFolded(s, prefsSections(screen)); }
@@ -135,9 +179,7 @@ export function sectionHeader(s: { key: string, title?: string, foldedByDefault?
   s.key === 'calmes' ? h('span', { class: 'fsec-hint', text: '> 24 h' }) : null);
   b.addEventListener('click', () => {
     if (shown) { shown.press(); return; }
-    const p = prefsSections(screen);
-    p[s.key] = !folded;
-    writeJson('odea.sections.' + screen, p);
+    saveFold(screen, s.key, !folded);
     after();
   });
   return b;

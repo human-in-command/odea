@@ -14,7 +14,7 @@ import { createMessageCardRenderer, deliveryEl,
 import { authorName, createEventPills } from './messages-events.ts';
 import { createMarkdownEngine } from './messages-markdown.ts';
 import { createMessageStream } from './messages-stream.ts';
-import { adjustScale } from './messages-scale.ts';
+import { adjustScale, scaleWideBlocks } from './messages-scale.ts';
 
 export { adjustScale };
 
@@ -377,18 +377,11 @@ function wireLargeDiagram(block: HTMLElement) {
 
 const PHONE = window.matchMedia('(max-width: 640px)');
 const wideBlocksObs: ResizeObserver | null = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entryList) => {
-  for (const e of entryList) {
-    const el = (e.target as HTMLElement);
-    if (!el.isConnected) { wideBlocksObs?.unobserve(el); continue; }
-    if (el.clientWidth <= 0 || el.closest('.doc-body') || el.closest('#view-pourtoi')) continue;
-    if (PHONE.matches) {
-      const target: HTMLElement | SVGElement | null = el.classList.contains('table-wrap') ? el.querySelector('table')
-        : el.classList.contains('mermaid-block') ? el.querySelector('svg') : null;
-      if (target) target.style.zoom = '';
-    } else {
-      adjustScale(el);
-    }
-  }
+  scaleWideBlocks(
+    entryList.map((e) => (e.target as HTMLElement)),
+    PHONE.matches,
+    (el) => wideBlocksObs?.unobserve(el),
+  );
 });
 
 function renderLazyBlocks(root: Element) {

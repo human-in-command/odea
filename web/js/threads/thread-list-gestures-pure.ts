@@ -47,11 +47,13 @@ type ShownRules<T, P> = {
   search: string, nowMs: number, nameOf: (participant: P) => string[],
   takesPart: (thread: T) => boolean, isUnread: (thread: T) => boolean,
   folded: (section: { key: string, foldedByDefault?: boolean }) => boolean,
+  filtered?: boolean,
 };
 
 export function shownSections<P, T extends Sectioned & { participants?: P[] | null }>(items: T[], rules: ShownRules<T, P>) {
   const searching = normalizeQuery(rules.search) !== '';
-  return classifyThreads(filterThreads(items, rules.search, rules.nameOf), rules)
+  const visible = rules.filtered ? items : filterThreads(items, rules.search, rules.nameOf);
+  return classifyThreads(visible, rules)
     .map((section) => ({ ...section, folded: !searching && rules.folded(section) }));
 }
 
