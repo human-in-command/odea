@@ -136,7 +136,14 @@ func TestWakeWaitingHandoffLine(t *testing.T) {
 		t.Fatalf("owner seat_levels content = %q, want neutral seat message without credit", ownerSeat)
 	}
 
-	for _, cause := range []WakeWaitCause{WakeWaitNoCredit, WakeWaitSeatLevels} {
+	causes := AllWakeWaitCauses()
+	if len(causes) != 2 {
+		t.Fatalf("AllWakeWaitCauses() = %v, want 2 causes", causes)
+	}
+	for _, cause := range causes {
+		if !cause.Valid() {
+			t.Fatalf("AllWakeWaitCauses() returned invalid cause %q", cause)
+		}
 		event := InvitedEvent{
 			Cause: InviteCauseHandoff,
 			Handoff: &HandoffDetail{
