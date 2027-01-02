@@ -74,7 +74,7 @@ func (r *Reencryptor) reencryptAttachment(ctx context.Context, att domain.Attach
 		return nil
 	}
 	if r.objects == nil {
-		return errors.New("ODEA_S3_ENDPOINT is required to re-encrypt attachment files")
+		return errors.New("ODEA_S3_ENDPOINT or ODEA_ATTACHMENTS_DIR is required to re-encrypt attachment files")
 	}
 	src, meta, err := r.objects.Get(ctx, att.ObjectKey)
 	if err != nil {

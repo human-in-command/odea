@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testattach"
 	"odea/server/internal/testpg"
 )
 
@@ -297,4 +298,8 @@ func TestS3Integration(t *testing.T) {
 	if err := store.Delete(ctx, encKey); err != nil {
 		t.Fatalf("Delete encrypted: %v", err)
 	}
+
+	testattach.RunObjectStoreContract(t, func(*testing.T) ports.ObjectStore {
+		return store
+	}, testattach.ObjectStoreContractOptions{PresignSupported: true})
 }

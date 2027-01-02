@@ -7,10 +7,8 @@ import (
 	"log/slog"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/adapters/s3"
 	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 const reencryptCommand = "reencrypt"
@@ -63,22 +61,11 @@ func reencryptDatabase(ctx context.Context, cfg config, ring domain.SecretKeyRin
 	}
 	target := domain.ResolveContentReencryptTarget(effectiveMode, cfg.ContentEncryptionExplicit)
 
-	var objects ports.ObjectStore
-	if cfg.S3Endpoint != "" {
-		s3Store, err := s3.NewObjectStore(s3.Config{
-			Endpoint:  cfg.S3Endpoint,
-			AccessKey: cfg.S3AccessKey,
-			SecretKey: cfg.S3SecretKey,
-			Bucket:    cfg.S3Bucket,
-			Region:    cfg.S3Region,
-			UseSSL:    cfg.S3UseSSL,
-		})
-		if err != nil {
-			return contentapp.ReencryptReport{}, fmt.Errorf("init s3 object store: %w", err)
-		}
-		defer s3Store.CloseIdleConnections()
-		objects = s3Store
+	objects, closeObjects, err := openReencryptObjectStore(cfg)
+	if err != nil {
+		return contentapp.ReencryptReport{}, err
 	}
+	defer closeObjects()
 
 	repo := postgres.NewContentRepo(pool).WithContentEncryption(effectiveMode, ring)
 	pass := contentapp.NewReencryptor(postgres.NewTxManager(pool), repo, ring).

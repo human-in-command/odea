@@ -39,6 +39,7 @@ type config struct {
 	S3Bucket                  string
 	S3Region                  string
 	S3UseSSL                  bool
+	AttachmentsDir            string
 	SecretKeyHex              string
 	SecretKeyID               string
 	SecretFormerKeys          string
@@ -154,10 +155,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	}
 	defaultPasskeyRPID := getenv("ODEA_PASSKEY_RP_ID")
 	defaultPublicURL := getenv("ODEA_PUBLIC_URL")
-	defaultStaticDir := getenv("ODEA_STATIC_DIR")
-	defaultBinariesDir := getenv("ODEA_BINARIES_DIR")
-	defaultModelsDir := getenv("ODEA_MODELS_DIR")
-	defaultThumbnailCacheDir := getenv("ODEA_THUMBNAIL_CACHE_DIR")
+	dirDefaults := readDirSettings(getenv)
 	defaultMigrate := parseBoolEnv(getenv("ODEA_AUTO_MIGRATE"))
 
 	durations, err := readDurationDefaults(getenv)
@@ -181,10 +179,11 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	valkeyFlag := fs.String("valkey-addr", defaultValkey, "Valkey address (cluster profile)")
 	passkeyRPIDFlag := fs.String("passkey-rp-id", defaultPasskeyRPID, "optional WebAuthn passkey relying party ID")
 	publicURLFlag := fs.String("public-url", defaultPublicURL, "optional public base URL (guest entry links and WebAuthn passkey origin)")
-	staticDirFlag := fs.String("static-dir", defaultStaticDir, "optional directory of web UI static files")
-	binariesDirFlag := fs.String("binaries-dir", defaultBinariesDir, "optional directory of published connector binaries and manifests")
-	modelsDirFlag := fs.String("models-dir", defaultModelsDir, "optional directory of the instance's own model files (docs/reference/models.md)")
-	thumbnailCacheDirFlag := fs.String("thumbnail-cache-dir", defaultThumbnailCacheDir, "optional directory for persisted attachment thumbnails")
+	staticDirFlag := fs.String("static-dir", dirDefaults.staticDir, "optional directory of web UI static files")
+	binariesDirFlag := fs.String("binaries-dir", dirDefaults.binariesDir, "optional directory of published connector binaries and manifests")
+	modelsDirFlag := fs.String("models-dir", dirDefaults.modelsDir, "optional directory of the instance's own model files (docs/reference/models.md)")
+	thumbnailCacheDirFlag := fs.String("thumbnail-cache-dir", dirDefaults.thumbnailCacheDir, "optional directory for persisted attachment thumbnails")
+	attachmentsDirFlag := fs.String("attachments-dir", dirDefaults.attachmentsDir, "optional directory for persistent local attachment storage")
 	migrateFlag := fs.Bool("auto-migrate", defaultMigrate, "apply SQL migrations on startup")
 	shutdownFlag := fs.Duration("shutdown-timeout", durations.shutdown, "graceful shutdown timeout")
 	workerFastFlag := fs.Duration("worker-fast-interval", durations.workerFast, "optional fast worker loop interval override")
@@ -212,6 +211,10 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		return config{}, err
 	}
 
+	if err := validateStorageConflict(s3Settings.endpoint, *attachmentsDirFlag); err != nil {
+		return config{}, err
+	}
+
 	return config{
 		Mode:                      mode,
 		Profile:                   profile,
@@ -224,6 +227,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		S3Bucket:                  s3Settings.bucket,
 		S3Region:                  s3Settings.region,
 		S3UseSSL:                  s3Settings.useSSL,
+		AttachmentsDir:            strings.TrimSpace(*attachmentsDirFlag),
 		SecretKeyHex:              secretKeys.active,
 		SecretKeyID:               secretKeys.activeID,
 		SecretFormerKeys:          secretKeys.former,
@@ -245,6 +249,27 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		Location:                  location,
 		TimezoneExplicit:          strings.TrimSpace(*timezoneFlag) != "",
 	}, nil
+}
+
+type dirEnvSettings struct {
+	staticDir, binariesDir, modelsDir, thumbnailCacheDir, attachmentsDir string
+}
+
+func readDirSettings(getenv func(string) string) dirEnvSettings {
+	return dirEnvSettings{
+		staticDir:         getenv("ODEA_STATIC_DIR"),
+		binariesDir:       getenv("ODEA_BINARIES_DIR"),
+		modelsDir:         getenv("ODEA_MODELS_DIR"),
+		thumbnailCacheDir: getenv("ODEA_THUMBNAIL_CACHE_DIR"),
+		attachmentsDir:    getenv("ODEA_ATTACHMENTS_DIR"),
+	}
+}
+
+func validateStorageConflict(s3Endpoint, attachmentsDir string) error {
+	if strings.TrimSpace(s3Endpoint) != "" && strings.TrimSpace(attachmentsDir) != "" {
+		return errors.New("ODEA_S3_ENDPOINT and ODEA_ATTACHMENTS_DIR cannot both be set")
+	}
+	return nil
 }
 
 type s3EnvSettings struct {

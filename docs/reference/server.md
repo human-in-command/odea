@@ -11,7 +11,7 @@ Standalone Go implementation of the Odea `/api/v3/` server, organized around hex
 | **Durable State** | PostgreSQL 17 | PostgreSQL 17 |
 | **Real-Time Event Bus** | PostgreSQL `LISTEN` / `NOTIFY` | Valkey 8 Pub/Sub (`PUBLISH` / `SUBSCRIBE`) |
 | **Ephemeral State** (presence, rate limits, locks) | PostgreSQL `UNLOGGED` tables | Valkey 8 TTL keys |
-| **Object Storage** (attachments) | S3 / MinIO (or in-memory fallback for dev) | S3 / MinIO |
+| **Object Storage** (attachments) | S3 / MinIO, local directory (`ODEA_ATTACHMENTS_DIR`), or in-memory fallback for dev | S3 / MinIO |
 | **Topology** | Single instance (`--mode=all`) | N stateless API nodes (`--mode=api`) + worker node(s) (`--mode=worker`) behind a reverse proxy |
 
 ### Execution Modes (`--mode` / `ODEA_MODE`)
@@ -45,10 +45,11 @@ All settings can be supplied via environment variables; core runtime options als
 | `ODEA_LISTEN_ADDR` (alias `ODEA_LISTEN`) | `--listen` | `127.0.0.1:8080` | TCP address for the HTTP listener (`0.0.0.0:8080` in Docker). |
 | `ODEA_VALKEY_ADDR` | `--valkey-addr` | *(empty)* | Comma-separated Valkey `host:port` addresses (required when `ODEA_PROFILE=cluster`). |
 | `ODEA_AUTO_MIGRATE` | `--auto-migrate` | `false` | Apply embedded PostgreSQL migrations automatically on startup (`1`/`true`). |
-| `ODEA_SHUTDOWN_TIMEOUT` | `--shutdown-timeout` | `10s` | Graceful HTTP shutdown timeout on `SIGINT`/`SIGTERM`. |
+| `ODEA_SHUTDOWN_TIMEOUT` | `--shutdown-timeout` | `10s` | Graceful HTTP shutdown timeout on `SIGINT`/`SIGTERM` (or console control events and the owner-only `Local\odea-server-stop-<pid>` event on Windows). |
 | `ODEA_UPDATE_CHECK` | — | `false` | Ask GitHub once a day, for the whole cluster, for the latest stable release and show it on `/admin` (`1`/`true`). Off: no outgoing request. The request carries nothing about the instance. |
 | `ODEA_GOAL_REVIEW_REFUSE_AT` | `--goal-review-refuse-at` | `10` | Ignored stale goal reminders after which the pilot's messages and requests get `409 goal_review_required` until the goal is changed or confirmed; `0` turns the refusal off. |
-| `ODEA_S3_ENDPOINT` | — | *(empty)* | S3 / MinIO endpoint (`host:port`). Falls back to in-memory storage if unset. |
+| `ODEA_ATTACHMENTS_DIR` | `--attachments-dir` | *(empty)* | Local directory for persistent attachment storage (atomic writes, owner-only permissions). Mutually exclusive with `ODEA_S3_ENDPOINT`; also used by `odea-server reencrypt`. Falls back to in-memory storage if neither is set. |
+| `ODEA_S3_ENDPOINT` | — | *(empty)* | S3 / MinIO endpoint (`host:port`). Mutually exclusive with `ODEA_ATTACHMENTS_DIR`; falls back to in-memory storage if neither is set. |
 | `ODEA_S3_ACCESS_KEY` | — | *(empty)* | S3 / MinIO access key. |
 | `ODEA_S3_SECRET_KEY` | — | *(empty)* | S3 / MinIO secret key. |
 | `ODEA_S3_BUCKET` | — | `agora-attachments` | Target bucket name (created automatically if missing). |
@@ -60,6 +61,17 @@ All settings can be supplied via environment variables; core runtime options als
 | `ODEA_CONTENT_ENCRYPTION` | — | `on` *(new installs with durable key)* / `off` *(existing installs)* | Encrypt stored content and attachments at rest (`on` or `off`). Requires a durable `ODEA_SECRET_KEY` when `on`. Setting `off` explicitly decrypts stored content back to plain text before downgrading. |
 | `ODEA_STATIC_DIR` | — | *(empty)* | Optional directory containing prebuilt frontend static assets when serving the web UI alongside `/api/v3/`. |
 | `ODEA_MODELS_DIR` | `--models-dir` | *(empty)* | Optional directory of the instance's own model files, read at startup over the shipped ones ([docs/reference/models.md](./models.md)). |
+
+### Connector Signing Subcommand (`publish-connector`)
+
+`odea-server publish-connector` generates Ed25519 PKCS#8 PEM signing keys (`0600`) and signs or verifies connector binaries in pure Go without Python or OpenSSL, producing the same `manifeste.json` (format 1) expected by `GET /api/v3/onboarding/agora/versions` and `odea` self-updates:
+
+```bash
+odea-server publish-connector create-key --key /path/to/ed25519.pem
+odea-server publish-connector public-key --key /path/to/ed25519.pem
+odea-server publish-connector publish 1.6.0 --key /path/to/ed25519.pem --dest "$ODEA_BINARIES_DIR" --from-dir ./dist
+odea-server publish-connector verify 1.6.0 --key /path/to/ed25519.pem --dest "$ODEA_BINARIES_DIR"
+```
 
 ---
 
