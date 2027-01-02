@@ -13,6 +13,7 @@ import (
 
 func oversizedLaunchBench(t *testing.T) (*Claude, *simulatedCLI, contract.Launch) {
 	t.Helper()
+	noApprovalPause(t)
 	b := newBench(t)
 	trialCheckedRepo(b.c)
 	cli := &simulatedCLI{}

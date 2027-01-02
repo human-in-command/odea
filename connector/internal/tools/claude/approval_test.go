@@ -320,6 +320,13 @@ func trialCheckedRepo(c *Claude) *Claude {
 	return c
 }
 
+func noApprovalPause(t *testing.T) {
+	t.Helper()
+	prevPause := pause
+	pause = func(time.Duration) {}
+	t.Cleanup(func() { pause = prevPause })
+}
+
 func launching(folder string) contract.Launch {
 	return contract.Launch{Folder: folder, Name: "n", Instruction: "Accueil", Permission: "bypassPermissions",
 		Binary: "/nulle/part/claude"}
