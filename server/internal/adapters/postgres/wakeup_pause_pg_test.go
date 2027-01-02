@@ -288,4 +288,48 @@ func TestMessagingServiceWakeupPauseEndToEndPG(t *testing.T) {
 			t.Fatalf("non-owner team operator err = %v, want neutral 403", err)
 		}
 	}
+
+	strangerMachine := bench.id(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('peer-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, bench.stranger, bench.now)
+	strangerAgent := bench.id(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'peer-claude', 'claude-code', 'web', $2, $2) RETURNING id`, strangerMachine, bench.now)
+	unadmittedSess := bench.session(strangerAgent, "", nil)
+	liaisonSess := bench.session(strangerAgent, "", nil)
+	pgExec(t, ctx, bench.pool, `INSERT INTO availabilities (agent_id, team_id, direction, granted_by, granted_at, liaison_session_id) VALUES ($1, $2, 'both', $3, $4, $5)`,
+		strangerAgent, teamID, bench.stranger, bench.now, liaisonSess)
+
+	unadmittedActor := domain.Actor{Kind: domain.ActorSession, UserID: bench.stranger, AgentID: strangerAgent, SessionID: unadmittedSess}
+	liaisonActor := domain.Actor{Kind: domain.ActorSession, UserID: bench.stranger, AgentID: strangerAgent, SessionID: liaisonSess}
+	assertWakeupNotFound := func(label string, actor domain.Actor, threadID int64, wakeupNum int) {
+		t.Helper()
+		for _, action := range []struct {
+			name string
+			run  func() error
+		}{
+			{"pause", func() error { _, err := svc.PauseWakeup(ctx, actor, threadID, wakeupNum); return err }},
+			{"resume", func() error { _, err := svc.ResumeWakeup(ctx, actor, threadID, wakeupNum); return err }},
+		} {
+			gotErr := action.run()
+			var refusal *domain.Refusal
+			if !errors.As(gotErr, &refusal) || refusal.Status != http.StatusNotFound {
+				t.Fatalf("%s (%s) err = %v, want 404", label, action.name, gotErr)
+			}
+		}
+	}
+
+	assertWakeupNotFound("unadmitted session outside crew on open team thread", unadmittedActor, structuredTeamThread, structuredWk.Number)
+	pgExec(t, ctx, bench.pool, `UPDATE threads SET state = 'archived', archived_at = $2 WHERE id = $1`, structuredTeamThread, bench.now)
+	assertWakeupNotFound("unadmitted session outside crew on archived team thread", unadmittedActor, structuredTeamThread, structuredWk.Number)
+
+	privateTeamThread := bench.id(`INSERT INTO threads (subject, created_by, created_at, last_activity_at, scope, team_id, team_visibility)
+		VALUES ('Private ops', $1, $2, $2, 'team', $3, 'participants') RETURNING id`, bench.claude, bench.now, teamID)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
+		privateTeamThread, bench.claude, dev, bench.now)
+	privateWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
+		ThreadID: privateTeamThread, Body: "Private ops check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create private team wakeup: %v", err)
+	}
+	assertWakeupNotFound("non-participant liaison on open participants-only team thread", liaisonActor, privateTeamThread, privateWk.Number)
+	pgExec(t, ctx, bench.pool, `UPDATE threads SET state = 'archived', archived_at = $2 WHERE id = $1`, privateTeamThread, bench.now)
+	assertWakeupNotFound("non-participant liaison on archived participants-only team thread", liaisonActor, privateTeamThread, privateWk.Number)
 }

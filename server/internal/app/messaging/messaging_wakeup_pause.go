@@ -110,18 +110,14 @@ func (s *Service) authorizeWakeupPause(
 	number int,
 	isResume bool,
 ) (domain.Thread, messagingports.WakeupPauseContext, error) {
-	thread, err := s.loadThreadForWakeupPause(txCtx, actor, threadID)
+	thread, concealIfUnauthorized, err := s.loadThreadForWakeupPause(txCtx, actor, threadID)
 	if err != nil {
 		return domain.Thread{}, messagingports.WakeupPauseContext{}, err
 	}
-	if thread.ArchivedAt != nil || thread.State == domain.ThreadStateArchived {
-		return domain.Thread{}, messagingports.WakeupPauseContext{}, domain.Conflict(
-			apiv3.CodeThreadArchived,
-			"Cannot pause or resume a wake-up on an archived thread.",
-			"Restore or open a new thread instead.",
-		)
-	}
 	if actor.Kind != domain.ActorOperator && (actor.Kind != domain.ActorSession || actor.SessionID <= 0) {
+		if concealIfUnauthorized {
+			return domain.Thread{}, messagingports.WakeupPauseContext{}, threadNotFound(threadID)
+		}
 		return domain.Thread{}, messagingports.WakeupPauseContext{}, domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"You cannot pause or resume this wake-up.",
@@ -145,34 +141,58 @@ func (s *Service) authorizeWakeupPause(
 		actor, ownerID, pauseCtx.ThreadHasCrew, pauseCtx.Caller, pauseCtx.Plan, pauseCtx.ThreadCrewID, pauseCtx.TargetSeats,
 		isResume, pauseCtx.WakeupPaused, pauseCtx.WakeupPausedBySeat,
 	); refusal != nil {
+		if concealIfUnauthorized {
+			return domain.Thread{}, messagingports.WakeupPauseContext{}, threadNotFound(threadID)
+		}
 		return domain.Thread{}, messagingports.WakeupPauseContext{}, refusal
+	}
+	if thread.ArchivedAt != nil || thread.State == domain.ThreadStateArchived {
+		return domain.Thread{}, messagingports.WakeupPauseContext{}, domain.Conflict(
+			apiv3.CodeThreadArchived,
+			"Cannot pause or resume a wake-up on an archived thread.",
+			"Restore or open a new thread instead.",
+		)
 	}
 	return thread, pauseCtx, nil
 }
 
-func (s *Service) loadThreadForWakeupPause(txCtx context.Context, actor domain.Actor, threadID int64) (domain.Thread, error) {
+func (s *Service) loadThreadForWakeupPause(txCtx context.Context, actor domain.Actor, threadID int64) (domain.Thread, bool, error) {
 	if actor.Kind != domain.ActorSession {
 		thread, _, err := s.loadAuthorizedThread(txCtx, actor, threadID, false)
-		return thread, err
+		return thread, false, err
 	}
 	thread, err := s.loadThreadForAuthorization(txCtx, threadID)
 	if err != nil {
-		return domain.Thread{}, err
+		return domain.Thread{}, false, err
 	}
 	admitted, err := s.sessionThreadAdmitted(txCtx, actor, thread)
 	if err != nil {
-		return domain.Thread{}, err
+		return domain.Thread{}, false, err
 	}
+	concealIfUnauthorized := !admitted
 	if !admitted {
 		sees, seeErr := s.operatorSeesThread(txCtx, actor, thread)
 		if seeErr != nil {
-			return domain.Thread{}, seeErr
+			return domain.Thread{}, false, seeErr
 		}
 		if !sees {
-			return domain.Thread{}, threadNotFound(threadID)
+			return domain.Thread{}, false, threadNotFound(threadID)
+		}
+	} else if thread.Scope == domain.ThreadScopeTeam && thread.TeamVisibility == "participants" {
+		isParticipant := false
+		if actor.AgentID > 0 && actor.SessionID > 0 {
+			sid := actor.SessionID
+			_, found, findErr := s.stores.ParticipantReads.FindParticipant(txCtx, thread.ID, actor.AgentID, &sid)
+			if findErr != nil {
+				return domain.Thread{}, false, findErr
+			}
+			isParticipant = found
+		}
+		if !isParticipant {
+			concealIfUnauthorized = true
 		}
 	}
-	return thread, nil
+	return thread, concealIfUnauthorized, nil
 }
 
 func invalidWakeupNumber() *domain.Refusal {

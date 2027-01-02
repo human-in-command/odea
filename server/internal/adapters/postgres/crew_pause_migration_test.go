@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestCrewPauseMigration000182(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000182_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000182_")); err != nil {
-		t.Fatalf("migrate pre-000182: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	holder := seed.session(seed.claude, "", nil)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
@@ -29,7 +27,7 @@ func TestCrewPauseMigration000182(t *testing.T) {
 	handoff := seed.id(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at)
 		VALUES ($1, $2, 'handoff_note', 'human', 'owner', $3, now()) RETURNING id`, holder, seed.claude, seed.user)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000182_")); err != nil {
 		t.Fatalf("migrate 000182: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000182_crew_pause.sql")

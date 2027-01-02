@@ -109,6 +109,7 @@ func TestCrewPauseAndResumeHTTPRoutes(t *testing.T) {
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store,
 		Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store,
 		CrewDocuments: store, Waiting: store, Places: store, Work: store, ThreadChanges: store,
+		Occupants: store, Releases: store,
 		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
 	}, nil, fixedClock{})
 	svc.SetCrewPauses(store, time.UTC)
