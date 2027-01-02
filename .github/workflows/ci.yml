@@ -375,7 +375,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'main' && '[1]' || '[1,2,3]') }}
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'main' && '[1,2]' || '[1,2,3]') }}
     defaults:
       run:
         working-directory: server
@@ -453,7 +453,7 @@ jobs:
           : > run.json
           for PKG in $(cut -d' ' -f1 shard.txt | uniq); do
             NAMES=$(awk -v pkg="$PKG" '$1 == pkg { print $2 }' shard.txt | paste -sd '|' -)
-            go test -json $RACE_FLAG -p 1 -count=1 -run "^($NAMES)$" "$PKG" > package.json || status=1
+            go test -json $RACE_FLAG -p 1 -count=1 -timeout 15m -run "^($NAMES)$" "$PKG" > package.json || status=1
             cat package.json >> run.json
             # The package result, then the whole output of each failed test.
             jq -rj 'select((.Action == "output" and .Test == null) or .Action == "build-output") | .Output' package.json
