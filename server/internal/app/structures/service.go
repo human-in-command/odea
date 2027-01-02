@@ -38,6 +38,8 @@ type Service struct {
 	occupants     structuresports.SeatOccupantRepository
 	releases      structuresports.SeatReleaseRepository
 	pauses        structuresports.CrewPauseRepository
+	fillSources   structuresports.CrewFillSourceRepository
+	launcher      structuresports.SeatReinforcementLauncher
 	stopper       structuresports.SessionStopper
 	bus           ports.EventBus
 	clock         ports.Clock
@@ -66,4 +68,8 @@ func (s *Service) SetSessionStopper(stopper structuresports.SessionStopper) { s.
 
 func (s *Service) SetCrewPauses(pauses structuresports.CrewPauseRepository, location *time.Location) {
 	s.pauses, s.location = pauses, location
+}
+
+func (s *Service) SetCrewFiller(sources structuresports.CrewFillSourceRepository, launcher structuresports.SeatReinforcementLauncher) {
+	s.fillSources, s.launcher = sources, launcher
 }

@@ -65,7 +65,9 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	card.HeldSeats = domain.HeldSeatsOf(moves)
 	card.Crews = make([]domain.CrewAtWork, 0, len(moves))
 	for _, move := range moves {
-		card.Crews = append(card.Crews, move.Crew)
+		crew := move.Crew
+		crew.EmptySeats = crew.CountEmptySeats(move.Before.Structure.Plan)
+		card.Crews = append(card.Crews, crew)
 	}
 	shownDocuments, err := s.loadCrewDocuments(ctx, card.Crews)
 	if err != nil {

@@ -70,9 +70,15 @@ func renderWelcomeBirth(b WelcomeBirth, role string, cmd bool, sid int64) string
 	}
 }
 
-func renderWelcomeFinish(b WelcomeBirth, humanName string) string {
+func renderWelcomeFinish(b WelcomeBirth, held *WelcomeSeat, humanName string) string {
 	switch b.Kind {
 	case "launched", "successor":
+		if held != nil && b.Signer == SystemEventActorName {
+			if seat, planned := held.Plan.SeatOf(held.Seat); planned && seat.SessionsEnd == SeatSessionEndsWhenDelivered {
+				return "Finishing: follow your brief and the rules of your seat; once your work is delivered, your session ends."
+			}
+			return "Finishing: follow your brief and the rules of your seat, then stay listening until you are stopped."
+		}
 		var threadID *int64
 		if b.Kind == "launched" && b.Thread != nil {
 			id := b.Thread.ID

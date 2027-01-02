@@ -437,7 +437,7 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 	if d.TaskContract != nil {
 		finish = renderWelcomeTaskContractFinish(d.Birth, d.TaskContract, cmd, tok, header, d.BaseURL, d.SecretProtected)
 	} else if !d.Short {
-		finish = renderWelcomeFinish(d.Birth, humanName)
+		finish = renderWelcomeFinish(d.Birth, d.Seat, humanName)
 	}
 	return renderWelcomeWritesAndFinish(lines, d, cmd, ps, sid, code, tok, psPath, finish)
 }

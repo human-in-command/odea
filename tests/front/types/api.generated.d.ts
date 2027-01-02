@@ -6872,6 +6872,12 @@ export type DomainCrewChangeGesture = 'archive' | 'edit_draft' | 'install' | 're
 /** Go: odea/server/internal/domain.CrewChangeState */
 export type DomainCrewChangeState = 'applied' | 'replaced' | 'waiting';
 
+/** Go: odea/server/internal/domain.CrewFillReason */
+export type DomainCrewFillReason = 'launch_failed' | 'level_max' | 'no_agent' | 'no_machine' | 'no_place';
+
+/** Go: odea/server/internal/domain.CrewFillStatus */
+export type DomainCrewFillStatus = 'failed' | 'launched';
+
 /** Go: odea/server/internal/domain.CrewHeldSeat */
 export interface DomainCrewHeldSeat {
   key: string;
@@ -9594,6 +9600,7 @@ export interface StructureCrewJSON {
   version: number;
   mode: DomainCrewMode;
   holders: Record<string, number> | null;
+  empty_seats?: number;
   documents?: Record<string, StructureDocumentJSON>;
   waiting_change?: CrewWaitingChangeJSON;
   paused?: boolean;
@@ -9726,6 +9733,21 @@ export interface StructuresAttentionJSON {
   wait_cause?: DomainHandoffWaitCause;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.crewFillJSON */
+export interface StructuresCrewFillJSON {
+  crew_id: number;
+  seats: StructuresCrewFillSeatJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.crewFillSeatJSON */
+export interface StructuresCrewFillSeatJSON {
+  seat: string;
+  name: string;
+  status: DomainCrewFillStatus;
+  reason?: DomainCrewFillReason;
+  action_id?: number;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.figureLineJSON */
 export interface StructuresFigureLineJSON {
   agents: number;
@@ -9768,6 +9790,7 @@ export interface StructuresSeatedCrewJSON {
   version: number;
   mode: DomainCrewMode;
   holders: Record<string, number> | null;
+  empty_seats?: number;
   documents?: Record<string, StructureDocumentJSON>;
   waiting_change?: CrewWaitingChangeJSON;
   paused?: boolean;
@@ -9862,6 +9885,7 @@ export interface StructuresStructureJSON {
   missing?: StructuresStructureMissingJSON;
   crews: StructuresSeatedCrewJSON[] | null;
   attention?: StructuresAttentionJSON[];
+  fill?: StructuresCrewFillJSON;
   archived_at?: string;
 }
 
@@ -13405,6 +13429,7 @@ export interface Routes {
   'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
   'POST /api/v3/ui/availabilities': UiAvailabilityWithLaunchJSON;
   'POST /api/v3/ui/crews/{crew_id}/apply': StructuresStructureJSON;
+  'POST /api/v3/ui/crews/{crew_id}/fill': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/mode': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/pause': StructuresStructureJSON;
   'POST /api/v3/ui/crews/{crew_id}/remove': StructuresStructureJSON;

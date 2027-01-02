@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -11,7 +12,29 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	launchports "odea/server/internal/ports/launch"
 )
+
+var _ launchports.SeatReleaseRepository = (*OrchestrationRepo)(nil)
+
+func (r *OrchestrationRepo) UnclaimedSeatOwner(ctx context.Context, actionID int64) (int64, error) {
+	var ownerUserID int64
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT st.owner_user_id
+		FROM seat_holds h
+		JOIN crews c ON c.id = h.crew_id
+		JOIN structures st ON st.id = c.structure_id
+		WHERE h.action_id = $1 AND h.lineage_id IS NULL AND h.ended_at IS NULL
+		LIMIT 1
+	`, actionID).Scan(&ownerUserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read unclaimed seat owner for launch %d: %w", actionID, err)
+	}
+	return ownerUserID, nil
+}
 
 func freeEndedSeats(ctx context.Context, crews *CrewRepo, now time.Time, sessionIDs ...int64) error {
 	return freeSeatsOfEnded(ctx, crews, now, sessionIDs, false)

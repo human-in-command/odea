@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 )
@@ -34,7 +35,11 @@ func renderWelcomePlace(held *WelcomeSeat, humanName string) []string {
 	if seat.isOpenToOutside() {
 		lines = append(lines, welcomeSeatOutside)
 	}
-	return append(lines, welcomeSeatAbove(held, humanName))
+	lines = append(lines, welcomeSeatAbove(held, humanName))
+	if under := welcomeSeatUnder(held); under != "" {
+		lines = append(lines, under)
+	}
+	return lines
 }
 
 func (seat Seat) isOpenToOutside() bool {
@@ -128,16 +133,37 @@ func welcomeSeatAbove(held *WelcomeSeat, humanName string) string {
 	nearest, _ := held.Plan.SeatOf(above[0])
 	for rank, key := range above {
 		holders := held.Holders[key]
-		if len(holders) == 0 {
-			continue
+		if len(holders) > 0 {
+			if rank == 0 {
+				return fmt.Sprintf("Above you: %q, held by %s.", nearest.Name, welcomeSeatHolders(holders))
+			}
+			seat, _ := held.Plan.SeatOf(key)
+			return fmt.Sprintf("Above you: %q, held by nobody; turn to %q, held by %s.", nearest.Name, seat.Name, welcomeSeatHolders(holders))
 		}
-		if rank == 0 {
-			return fmt.Sprintf("Above you: %q, held by %s.", nearest.Name, welcomeSeatHolders(holders))
+		if held.PendingHolders[key] > 0 {
+			if rank == 0 {
+				return fmt.Sprintf("Above you: %q (launch in progress).", nearest.Name)
+			}
+			seat, _ := held.Plan.SeatOf(key)
+			return fmt.Sprintf("Above you: %q, held by nobody; turn to %q (launch in progress).", nearest.Name, seat.Name)
 		}
-		seat, _ := held.Plan.SeatOf(key)
-		return fmt.Sprintf("Above you: %q, held by nobody; turn to %q, held by %s.", nearest.Name, seat.Name, welcomeSeatHolders(holders))
 	}
 	return fmt.Sprintf("Above you: %q, held by nobody, like every seat above it; turn to %s.", nearest.Name, humanName)
+}
+
+func welcomeSeatUnder(held *WelcomeSeat) string {
+	var direct []string
+	for _, candidate := range held.Plan.Seats {
+		if candidate.Above != held.Seat {
+			continue
+		}
+		name := cmp.Or(strings.TrimSpace(candidate.Name), string(candidate.Key))
+		direct = append(direct, fmt.Sprintf("%q (--seat %s)", name, candidate.Key))
+	}
+	if len(direct) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Under you: %s.", strings.Join(direct, ", "))
 }
 
 func welcomeSeatHolders(holders []string) string {
