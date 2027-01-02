@@ -23,6 +23,8 @@ type sessionCapsStubRepo struct {
 	quotasErr  error
 	launched   []sessionports.SessionLaunchedActionRow
 	launchErr  error
+	seat       *sessionports.SessionSeatRow
+	seatErr    error
 }
 
 func (r *sessionCapsStubRepo) GetSessionCapabilitiesRow(_ context.Context, _ int64) (sessionports.SessionCapabilitiesRow, error) {
@@ -58,6 +60,13 @@ func (r *sessionCapsStubRepo) ListSessionLaunchedActions(_ context.Context, _ in
 		return nil, r.launchErr
 	}
 	return r.launched, nil
+}
+
+func (r *sessionCapsStubRepo) GetSessionSeat(_ context.Context, _ int64, _ domain.Actor) (*sessionports.SessionSeatRow, error) {
+	if r.seatErr != nil {
+		return nil, r.seatErr
+	}
+	return r.seat, nil
 }
 
 func TestGetSessionCapabilitiesSnapshotUnauthenticated(t *testing.T) {
@@ -157,5 +166,54 @@ func TestGetSessionCapabilitiesSnapshotHappyPath(t *testing.T) {
 	if len(snap.DeclaredModelsRaw) != 1 || len(snap.Quotas) != 1 || len(snap.Launched) != 1 {
 		t.Fatalf("unexpected snapshot slices: models=%d quotas=%d launched=%d",
 			len(snap.DeclaredModelsRaw), len(snap.Quotas), len(snap.Launched))
+	}
+}
+
+func TestGetSessionCapabilitiesSnapshotSeatAudience(t *testing.T) {
+	t.Parallel()
+	baseRow := sessionports.SessionCapabilitiesRow{
+		SessionID:   42,
+		Code:        "abcde",
+		AgentName:   "dev",
+		AgentType:   "claude-code",
+		MachineID:   5,
+		MachineName: "workstation",
+		OwnerUserID: 10,
+	}
+	makeSeat := func(holdsSeat bool) *sessionports.SessionSeatRow {
+		return &sessionports.SessionSeatRow{
+			CrewID:        8,
+			CrewName:      "Support",
+			StructureID:   3,
+			StructureName: "Desk",
+			Key:           "dev",
+			Name:          "Developer",
+			Audience:      domain.CrewAudience{OwnerUserID: 10, HoldsSeat: holdsSeat},
+		}
+	}
+
+	for _, tc := range []struct {
+		name     string
+		actor    domain.Actor
+		seat     *sessionports.SessionSeatRow
+		wantSeat bool
+	}{
+		{"owner operator sees seat", domain.Actor{Kind: domain.ActorOperator, UserID: 10}, makeSeat(false), true},
+		{"target session itself sees seat", domain.Actor{Kind: domain.ActorSession, UserID: 10, SessionID: 42}, makeSeat(true), true},
+		{"crew colleague sees seat", domain.Actor{Kind: domain.ActorSession, UserID: 10, SessionID: 99}, makeSeat(true), true},
+		{"outside session of same owner does not see seat", domain.Actor{Kind: domain.ActorSession, UserID: 10, SessionID: 100}, makeSeat(false), false},
+		{"non-structure session has nil seat", domain.Actor{Kind: domain.ActorSession, UserID: 10, SessionID: 42}, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			svc := NewService(nil, Stores{Capabilities: &sessionCapsStubRepo{row: baseRow, seat: tc.seat}}, nil, nil, "test")
+			snap, err := svc.GetSessionCapabilitiesSnapshot(context.Background(), tc.actor, 42)
+			if err != nil {
+				t.Fatalf("GetSessionCapabilitiesSnapshot: %v", err)
+			}
+			if (snap.Seat != nil) != tc.wantSeat {
+				t.Fatalf("wantSeat=%v, got seat=%+v", tc.wantSeat, snap.Seat)
+			}
+		})
 	}
 }

@@ -121,3 +121,39 @@ func served(t *testing.T, key, j string) *pyjson.Object {
 	v := pyjson.Obj(v3fake.Reply(t, sheet, pyjson.O(key, object(t, j))))
 	return pyjson.Obj(v.Get(v.Keys()[0]))
 }
+
+func TestWhoamiSeatOutput(t *testing.T) {
+	ops := testOps(t, func(method, path string, _ any) (any, error) {
+		if method == "GET" && path == "/api/v3/sessions/61/capabilities" {
+			return v3fake.Reply(t, sheet, pyjson.O("seat", object(t, `{
+				"crew_id": 8,
+				"crew_name": "Support",
+				"structure_id": 3,
+				"structure_name": "Desk",
+				"key": "dev",
+				"name": "Developer"
+			}`))), nil
+		}
+		return nil, nil
+	})
+	ops.sid = 61
+	ops.ident.SessionID = 61
+	ops.ident.Code = "abcde"
+	ops.ident.Handle = "dev@nomade"
+	ops.ident.AgentType = "gemini"
+	ops.ident.Source = "env"
+	ops.ident.Detail = "ODEA_SESSION_ID"
+
+	out, err := ops.self(A{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLine := `seat: Developer (dev) · crew #8 "Support" · structure #3 "Desk"`
+	if !strings.Contains(out.Text, wantLine) {
+		t.Errorf("whoami text missing seat line:\n got: %s\nwant substring: %s", out.Text, wantLine)
+	}
+	raw, ok := out.Raw.(selfRawOutput)
+	if !ok || raw.Seat == nil || raw.Seat.CrewID != 8 || raw.Seat.Key != "dev" {
+		t.Errorf("whoami raw seat mismatch: %+v", out.Raw)
+	}
+}

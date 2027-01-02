@@ -26,13 +26,14 @@ func escapedRaw(raw json.RawMessage) json.RawMessage {
 }
 
 type selfRawOutput struct {
-	SessionID int64           `json:"session_id"`
-	Code      *string         `json:"code"`
-	AgentType *string         `json:"agent_type"`
-	Source    string          `json:"source"`
-	Detail    string          `json:"detail"`
-	Metrics   json.RawMessage `json:"mesures"`
-	Launched  json.RawMessage `json:"lancees,omitempty"`
+	SessionID int64              `json:"session_id"`
+	Code      *string            `json:"code"`
+	AgentType *string            `json:"agent_type"`
+	Source    string             `json:"source"`
+	Detail    string             `json:"detail"`
+	Metrics   json.RawMessage    `json:"mesures"`
+	Launched  json.RawMessage    `json:"lancees,omitempty"`
+	Seat      *apiv3.SessionSeat `json:"seat,omitempty"`
 }
 
 func metricFieldsOf(m apiv3.SessionMetricsView) (state, reason, nature, model string, used, maxWin, pct, age *int, inTurn *bool, stale, ok bool) {
@@ -127,8 +128,19 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 		}
 	}
 	var launchedList []apiv3.SessionLaunchedItem
+	var seatLine string
+	var seatOut *apiv3.SessionSeat
 	if self != nil {
 		launchedList = self.Launched
+		if self.Seat != nil {
+			seatOut = self.Seat
+			seatLabel := self.Seat.Key
+			if self.Seat.Name != "" && self.Seat.Name != self.Seat.Key {
+				seatLabel = fmt.Sprintf("%s (%s)", self.Seat.Name, self.Seat.Key)
+			}
+			seatLine = fmt.Sprintf("\nseat: %s · crew #%d %q · structure #%d %q",
+				seatLabel, self.Seat.CrewID, self.Seat.CrewName, self.Seat.StructureID, self.Seat.StructureName)
+		}
 	}
 	raw := selfRawOutput{
 		SessionID: i.SessionID,
@@ -137,11 +149,12 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 		Source:    i.Source,
 		Detail:    i.Detail,
 		Metrics:   mesuresRaw,
+		Seat:      seatOut,
 	}
 	if len(bytes.TrimSpace(rawLaunched)) > 0 {
 		raw.Launched = rawLaunched
 	}
-	return Output{Text: l + "\n" + contextLineFor(m, err, canMeasure) + launchedLinesWithRaw(launchedList, rawLaunched), Raw: raw}, nil
+	return Output{Text: l + "\n" + contextLineFor(m, err, canMeasure) + seatLine + launchedLinesWithRaw(launchedList, rawLaunched), Raw: raw}, nil
 }
 
 func sourceWord(source string) string {

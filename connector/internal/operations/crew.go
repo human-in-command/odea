@@ -13,6 +13,8 @@ const (
 	crewReplaceUse = `odea crew replace <crew> <structure> --reason "<why>"`
 	crewRemoveUse  = `odea crew remove <crew> --reason "<why>"`
 	crewReadyUse   = `odea crew ready <crew> [--seat <seat>] [--confirm]`
+	crewPauseUse   = `odea crew pause <crew>`
+	crewResumeUse  = `odea crew resume <crew>`
 )
 
 type crewInstallBody struct {
@@ -72,6 +74,8 @@ func (g *Operations) crew(args A, _ *string) (Output, error) {
 			return Output{}, err
 		}
 		return g.crewChange(target, operation, crewReplaceUse, crewChangeBody{StructureID: structureID, Reason: args.String("reason")})
+	case "pause", "resume":
+		return g.crewPauseResume(operation, target, value, args)
 	}
 	if value != "" {
 		return Output{}, usage("remove takes one crew, by its number", crewRemoveUse)
@@ -88,6 +92,24 @@ func (g *Operations) crewChange(target, gesture, form string, body crewChangeBod
 		return Output{}, usage("--reason is missing: the owner reads it to decide", form)
 	}
 	return g.structureCall("POST", crewsPath+"/"+number+"/"+gesture, body)
+}
+
+func (g *Operations) crewPauseResume(operation, target, value string, args A) (Output, error) {
+	form := crewPauseUse
+	if operation == "resume" {
+		form = crewResumeUse
+	}
+	number, err := crewNumber(target, form)
+	if err != nil {
+		return Output{}, err
+	}
+	if value != "" {
+		return Output{}, usage(operation+" takes one crew, by its number", form)
+	}
+	if args.Has("reason") {
+		return Output{}, usage("--reason does not go with odea crew "+operation, form)
+	}
+	return g.structureCall("POST", crewsPath+"/"+number+"/"+operation, nil)
 }
 
 func (g *Operations) crewReady(target, value string, args A) (Output, error) {

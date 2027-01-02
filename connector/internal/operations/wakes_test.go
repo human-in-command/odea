@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
@@ -168,6 +169,41 @@ func TestWakeRemove(t *testing.T) {
 	}
 	if output.Text != "ok wake-up 3 of thread 88 removed" {
 		t.Errorf("sortie : %q", output.Text)
+	}
+}
+
+func TestWakePauseAndResume(t *testing.T) {
+	ops, seenSet := fakeOperations(json.RawMessage(`{"wakeup":{"id":4,"thread_id":88,"number":3,"state":"active","paused":true}}`), nil)
+	output, err := ops.pauseWake(A{"thread": grammar.Int64(88), "n": grammar.Int64(3)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if (*seenSet)[0].method != "POST" || (*seenSet)[0].path != "/api/v3/threads/88/wakeups/3/pause" {
+		t.Errorf("pause call: %+v", (*seenSet)[0])
+	}
+	if output.Text != "ok wake-up 3 of thread 88 paused" {
+		t.Errorf("pause output: %q", output.Text)
+	}
+
+	ops, seenSet = fakeOperations(json.RawMessage(`{"wakeup":{"id":4,"thread_id":88,"number":3,"state":"active"}}`), nil)
+	output, err = ops.resumeWake(A{"thread": grammar.Int64(88), "n": grammar.Int64(3)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if (*seenSet)[0].method != "POST" || (*seenSet)[0].path != "/api/v3/threads/88/wakeups/3/resume" {
+		t.Errorf("resume call: %+v", (*seenSet)[0])
+	}
+	if output.Text != "ok wake-up 3 of thread 88 resumed" {
+		t.Errorf("resume output: %q", output.Text)
+	}
+
+	ops, _ = fakeOperations(json.RawMessage(`{"wakeup":{"id":4,"thread_id":88,"number":3,"state":"active"},"missed_report_message_id":777}`), nil)
+	output, err = ops.resumeWake(A{"thread": grammar.Int64(88), "n": grammar.Int64(3)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if output.Text != "ok wake-up 3 of thread 88 resumed (missed report message #777)" {
+		t.Errorf("resume with missed report output: %q", output.Text)
 	}
 }
 
