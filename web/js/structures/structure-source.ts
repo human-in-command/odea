@@ -5,6 +5,7 @@ import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
 import { shownStructure } from './structure-catalog-pure.ts';
 import type { Attention } from './structure-attention-pure.ts';
+import type { FiguresDays, StructureFigures } from './structure-figures-pure.ts';
 import { linkApproval } from './structure-link-pure.ts';
 import type { LinkCard, OpenThread } from './structure-link-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
@@ -33,6 +34,7 @@ export interface StructureSource {
   saveLayout(view: Loaded, layout: Required<SheetLayout>): Promise<void>;
   version(id: number, number: number): Promise<Loaded>;
   versions(view: Loaded): Promise<VersionEntry[]>;
+  figures(id: number, days: FiguresDays): Promise<StructureFigures>;
   repositories(): Promise<Record<number, string>>;
   archive(id: number, reason: string): Promise<void>;
   restore(id: number): Promise<void>;
@@ -102,6 +104,7 @@ export const source: StructureSource = {
     const answer: StructuresStructureHistoryJSON = await api('GET', `${ROOT}/${view.id}/versions`);
     return answer.versions || [];
   },
+  figures: async (id, days) => await api('GET', `${ROOT}/${id}/figures?days=${days}`) as StructureFigures,
   repositories: async () => {
     const answer: Apiv3ProjectListResponse = await api('GET', unfilteredPath('/api/v3/ui/projects'));
     return Object.fromEntries((answer.items || []).map((project) => [project.id, project.display_name]));

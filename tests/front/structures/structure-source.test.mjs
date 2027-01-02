@@ -39,3 +39,9 @@ test('the read keeps the state and the reason of a request on the version shown'
   delete answer.request;
   assert.equal((await source.load()).request, undefined);
 });
+
+test('figures asks the structure figures route for the chosen period', async () => {
+  await source.figures(7, 30);
+  assert.equal(sent.at(-1).method, 'GET');
+  assert.equal(sent.at(-1).path, '/api/v3/ui/structures/7/figures');
+});

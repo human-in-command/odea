@@ -16,6 +16,7 @@ Object.assign(source, {
     return server.followed || server.view;
   },
   versions: async () => [],
+  figures: async (_, days) => ({ days, total: { agents: 0, waiting_requests: 0, current: { requests: 0, answers: 0, launches: 0, refusals: 0 }, previous: { requests: 0, answers: 0, launches: 0, refusals: 0 } }, seats: [] }),
   repositories: async () => ({}),
   archive: async (id, reason) => { server.calls.push(`archive ${id} ${reason}`); },
   restore: async (id) => { server.calls.push(`restore ${id}`); },
