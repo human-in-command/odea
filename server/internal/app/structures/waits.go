@@ -146,15 +146,15 @@ func (s *Service) hasPastRequests(ctx context.Context, move domain.CrewMove, pla
 	return len(domain.SeatWork{Requests: requests}.RequestsBeforeLink()) > 0, err
 }
 
-func (s *Service) finish(ctx context.Context, ownerUserID int64, held heldWait) ([]domain.MissedWakeupNotice, error) {
+func (s *Service) finish(ctx context.Context, ownerUserID int64, held heldWait) ([]domain.MissedWakeupNotice, *resumedCrewNotice, error) {
 	move := held.wait.Move
 	if err := s.waiting.SettleCrewChange(ctx, held.waiting.ChangeID, move.Crew.ID, domain.CrewChangeApplied, s.clock.Now()); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	missed, err := s.move(ctx, ownerUserID, held.waiting.Gesture, move, held.target)
+	missed, resumed, err := s.move(ctx, ownerUserID, held.waiting.Gesture, move, held.target)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	applied := crewChange{record: domain.StructureChangeRecord{StructureID: held.waiting.StructureID}, moves: []domain.CrewMove{move}}
-	return missed, s.closeOutdated(ctx, ownerUserID, applied)
+	return missed, resumed, s.closeOutdated(ctx, ownerUserID, applied)
 }

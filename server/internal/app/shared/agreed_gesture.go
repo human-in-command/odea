@@ -21,3 +21,14 @@ func agreementsGivenTo(ctx context.Context) []domain.GivenAgreement {
 	kept, _ := ctx.Value(agreedGesture{}).(domain.KeptGesture)
 	return kept.Given
 }
+
+type deferredObservation struct{}
+
+func DeferObservation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, deferredObservation{}, true)
+}
+
+func IsObservationDeferred(ctx context.Context) bool {
+	deferred, _ := ctx.Value(deferredObservation{}).(bool)
+	return deferred
+}

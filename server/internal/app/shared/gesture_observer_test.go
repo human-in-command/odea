@@ -335,3 +335,43 @@ func TestAnUnreadPlanLeavesNoLevelsOnlyForACrewThatObserves(t *testing.T) {
 		}
 	}
 }
+
+func TestDeferredObservationNeverAsksPrematureAgreement(t *testing.T) {
+	store := blockingCrew()
+	store.works[40] = domain.CrewWork{
+		CrewID: 40, StructureID: 4, Version: 2, Mode: domain.CrewBlocks,
+		Situation: domain.CrewSituation{
+			Owner: 7,
+			Plan: domain.StructurePlan{
+				Seats:   []domain.Seat{{Key: "desk"}, {Key: "other"}},
+				Threads: []domain.PlanThread{{Key: "daily", Participants: []domain.PlanParticipant{{Party: domain.PlanPartySeat, Seat: "other", Entry: domain.PlanParticipantPresent}}}},
+			},
+		},
+	}
+	desk := &askedDesk{}
+	service := NewGestureObserver(directTx{}, store, fixedClock{}, slog.New(slog.DiscardHandler))
+	service.SetAgreementDesk(desk)
+	service.SetCrewThreads(fakeCrewThreads{origin: domain.CrewThreadOrigin{ThreadID: 9, CrewID: 40, Key: "daily", IsKept: true}})
+
+	asked := domain.AskedGesture{
+		Kind:   domain.StructureGestureEnterThread,
+		Thread: 9,
+		By:     domain.RecordedActor{Agent: 1, Session: 2},
+	}
+	kept := domain.KeptGesture{Asker: domain.Actor{Kind: domain.ActorSession, AgentID: 1, SessionID: 2}, Call: domain.KeptCallSetThreadGoal}
+	confirmErr := domain.PreFlightRequired("pending_requests", "confirm", "pass --confirm")
+
+	_, err := MakeGesture(context.Background(), service, kept, asked,
+		func(ctx context.Context, _ domain.Actor, asked domain.AskedGesture) (bool, error) {
+			if err := service.ObserveGesture(DeferObservation(ctx), asked); err != nil {
+				return false, err
+			}
+			return false, confirmErr
+		})
+	if !errors.Is(err, confirmErr) {
+		t.Fatalf("expected 409 --confirm before agreement, got %v", err)
+	}
+	if len(desk.needed) != 0 {
+		t.Fatalf("expected 0 premature agreements under DeferObservation, got %d", len(desk.needed))
+	}
+}

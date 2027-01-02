@@ -3,14 +3,15 @@ package domain
 import "slices"
 
 type StructureGesture struct {
-	Kind     StructureGestureKind
-	By       CrewMember
-	Target   CrewMember
-	Self     bool
-	Thread   CrewThread
-	Template PlanThreadKey
-	Named    []CrewMember
-	Level    CognitiveLevel
+	Kind              StructureGestureKind
+	By                CrewMember
+	Target            CrewMember
+	Self              bool
+	Thread            CrewThread
+	Template          PlanThreadKey
+	Named             []CrewMember
+	Level             CognitiveLevel
+	DeferUnknownLevel bool
 }
 
 func (gesture StructureGesture) subject() CrewMember {

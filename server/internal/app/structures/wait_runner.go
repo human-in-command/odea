@@ -50,19 +50,23 @@ func (s *Service) advance(ctx context.Context, change domain.WaitingCrewChange) 
 		return s.followReady(ctx, change, *seen)
 	}
 	var missed []domain.MissedWakeupNotice
+	var resumed *resumedCrewNotice
 	err = s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		held, err := s.lockWait(txCtx, change.OwnerUserID, change.CrewID)
 		if err != nil {
 			return err
 		}
 		if held.wait.IsOver() {
-			missed, err = s.finish(txCtx, change.OwnerUserID, *held)
+			missed, resumed, err = s.finish(txCtx, change.OwnerUserID, *held)
 			return err
 		}
 		return s.askSeats(txCtx, held.waiting.ChangeID, held.wait)
 	})
 	if err == nil {
 		publishMissedWakeups(ctx, s.bus, s.clock, change.OwnerUserID, missed)
+		if resumed != nil {
+			s.tellResumedCrews(ctx, []resumedCrewNotice{*resumed}, s.clock.Now().UTC())
+		}
 	}
 	return true, err
 }

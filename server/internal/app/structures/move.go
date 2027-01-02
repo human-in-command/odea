@@ -26,7 +26,7 @@ func (s *Service) movesTo(ctx context.Context, ownerUserID int64, crews []domain
 	return moves, nil
 }
 
-func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.CrewChangeGesture, move domain.CrewMove, target domain.StructureVersion) ([]domain.MissedWakeupNotice, error) {
+func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.CrewChangeGesture, move domain.CrewMove, target domain.StructureVersion) ([]domain.MissedWakeupNotice, *resumedCrewNotice, error) {
 	next := move.Crew.Crew
 	wasPausedForWakeups := move.Crew.Mode == domain.CrewBlocks && move.Crew.IsPaused()
 	switch gesture {
@@ -39,33 +39,36 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 		next.StructureID, next.Version = target.StructureID, target.Number
 	}
 	if err := s.crews.UpdateCrew(ctx, next); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var missed []domain.MissedWakeupNotice
 	if gesture == domain.CrewChangeSwitchMode {
+		var resumed *resumedCrewNotice
 		if next.Mode == domain.CrewObserves && s.pauses != nil {
 			if err := s.pauses.ClearCrewPause(ctx, next.ID); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if wasPausedForWakeups {
 				var err error
 				if missed, err = s.pauses.ResumeCrewOverdueWakeups(ctx, next.ID, s.clock.Now().UTC(), s.location); err != nil {
-					return nil, err
+					return nil, nil, err
 				}
+				resumed = &resumedCrewNotice{crewID: next.ID, crewName: next.Name, plan: move.Before.Structure.Plan}
 			}
 		}
-		return missed, nil
+		return missed, resumed, nil
 	}
 	if gesture == domain.CrewChangeRemove {
-		return s.dissolve(ctx, ownerUserID, next, move, wasPausedForWakeups)
+		missed, err := s.dissolve(ctx, ownerUserID, next, move, wasPausedForWakeups)
+		return missed, nil, err
 	}
 	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, target); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return missed, s.settler.raisePending(ctx, move)
+	return missed, nil, s.settler.raisePending(ctx, move)
 }
 
 func (s *Service) dissolve(ctx context.Context, ownerUserID int64, crew domain.Crew, move domain.CrewMove, wasPausedForWakeups bool) ([]domain.MissedWakeupNotice, error) {

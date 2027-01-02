@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
@@ -227,11 +228,10 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 		return result, domain.RefuseNothingToLeave(threadID)
 	}
 	if len(remaining) == 0 {
-		return result, domain.Conflict(
-			apiv3.CodeLastParticipant,
-			"The last participant cannot leave a thread.",
-			"Close the thread instead.",
-		)
+		return result, domain.Conflict(apiv3.CodeLastParticipant, "The last participant cannot leave a thread.", "Close the thread instead.")
+	}
+	if err := s.observeGesture(shared.DeferObservation(txCtx), domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor)); err != nil {
+		return result, err
 	}
 	closedReqs, err := s.guardAndCloseLeaveRequestsInTx(txCtx, actor, threadID, ident, !agentStillPresent, confirm, now)
 	if err != nil {

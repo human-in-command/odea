@@ -47,6 +47,29 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		role:           strings.TrimSpace(in.Role),
 		machineName:    prepared.machineName,
 	}
+	if err := s.launchCheckLiaison(ctx, actor, earlyRC, prepared.sel); err != nil {
+		return LaunchSessionResult{}, domain.ReadFailed(err)
+	}
+	targetThreadWritable, inTeamThread, err := s.launchCheckTargetThread(ctx, actor, in, earlyRC, prepared.sel)
+	if err != nil {
+		return LaunchSessionResult{}, domain.ReadFailed(err)
+	}
+	rc := launchRefusalContext{
+		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
+		originThreadID: prepared.originThreadID,
+		role:           strings.TrimSpace(in.Role),
+		machineName:    prepared.machineName,
+	}
+	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
+		return LaunchSessionResult{}, err
+	}
+	rank, err := s.launchValidateInput(ctx, in, prepared, rc)
+	if err != nil {
+		return LaunchSessionResult{}, err
+	}
+	if err := s.observeLaunchBeforePreflights(ctx, actor, in, prepared, rank); err != nil {
+		return LaunchSessionResult{}, err
+	}
 	// #1007 C: while a launch chain of this requester is alive for this thread
 	// and role, a new ask for the same role is a 409, not a double launch. Its
 	// own confirmation flag (confirm_running) passes, as for the other 409s.
@@ -57,25 +80,12 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	if chainRef != nil {
 		return LaunchSessionResult{}, chainRef
 	}
-	if err := s.launchCheckLiaison(ctx, actor, earlyRC, prepared.sel); err != nil {
-		return LaunchSessionResult{}, domain.ReadFailed(err)
-	}
-	targetThreadWritable, inTeamThread, err := s.launchCheckTargetThread(ctx, actor, in, earlyRC, prepared.sel)
-	if err != nil {
-		return LaunchSessionResult{}, domain.ReadFailed(err)
-	}
 	replacedID, takeoverRef, takeoverErr := s.checkPausedRole(ctx, actor, in)
 	if takeoverErr != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(takeoverErr)
 	}
 	if takeoverRef != nil {
 		return LaunchSessionResult{}, takeoverRef
-	}
-	rc := launchRefusalContext{
-		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
-		originThreadID: prepared.originThreadID,
-		role:           strings.TrimSpace(in.Role),
-		machineName:    prepared.machineName,
 	}
 	plan, err := s.planLaunch(ctx, actor, in, prepared, rc, nil)
 	if err != nil {
@@ -88,9 +98,6 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		if inst := toolaccounts.FindInstallationByIDOrTool(snap.installations, sel.InstallationID, sel.Tool); inst == nil || !domain.InstallationOffersStarter(inst.Capabilities) {
 			return LaunchSessionResult{}, domain.StarterUnavailableRefusal(mach.Name, sel.Tool)
 		}
-	}
-	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
-		return LaunchSessionResult{}, err
 	}
 	if err := s.checkOwnerSeat(ctx, actor, in); err != nil {
 		return LaunchSessionResult{}, err
@@ -429,21 +436,28 @@ func (s *Service) launchCheckThreadParticipant(ctx context.Context, actor domain
 
 // launchCheckRequest refuses what a launch refuses whatever its machine, and
 // returns the rank asked.
-func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, error) {
-	rank, ref := domain.ParseLevel(in.Level)
+func (s *Service) launchValidateInput(ctx context.Context, input LaunchSessionInput, prepared launchPrepared, refCtx launchRefusalContext) (int, error) {
+	rank, ref := domain.ParseLevel(input.Level)
 	if ref != nil {
-		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
+		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
 		return 0, ref
 	}
-	if ref := domain.CheckLevelWithoutExplicitChoice(in.Level, prepared.rawTool, prepared.sel.Model); ref != nil {
-		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
+	if ref := domain.CheckLevelWithoutExplicitChoice(input.Level, prepared.rawTool, prepared.sel.Model); ref != nil {
+		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
 		return 0, ref
 	}
 	if ref := domain.CheckModelRequiresTool(prepared.rawTool, prepared.sel.Model); ref != nil {
-		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
+		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
 		return 0, ref
 	}
-	// An agent's pre-flight: a plain 409 before anything is created or posted.
+	return rank, nil
+}
+
+func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, error) {
+	rank, err := s.launchValidateInput(ctx, in, prepared, rc)
+	if err != nil {
+		return 0, err
+	}
 	if ref := domain.CheckSpawnChoice(actor, in.AvailabilityID != nil && *in.AvailabilityID > 0,
 		in.Level, prepared.rawTool, prepared.sel.Model, in.Reasoning, in.Because, in.ApprovedBy); ref != nil {
 		return 0, ref
