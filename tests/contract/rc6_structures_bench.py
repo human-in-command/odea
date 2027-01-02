@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import shlex
 import statistics
 import subprocess
 import sys
@@ -74,29 +75,38 @@ def call(method, path, body=None, raw=None, session=None, machine=False, anonymo
     return (status, payload) if not ok else payload
 
 
-def odea_cli(sid, *args, stdin=None, ok=True, as_json=False):
-    env = {
-        "HOME": str(HOME),
-        "PATH": f"{ODEA / 'bin'}:/usr/bin:/bin",
-        "ODEA_SOCKET": str(HOME / "s.sock"),
-        "ODEA_URL": BASE,
-        "ODEA_SESSION_ID": str(sid),
-    }
-    cmd = [str(ODEA / "bin/odea"), *args]
+def odea_cli(agent, *args, stdin=None, ok=True, as_json=False):
+    ctx["cli_n"] = ctx.get("cli_n", 0) + 1
+    name = f"cmd-{ctx['cli_n']}"
+    in_file = STATE / f"in-{name}.txt"
+    out_file = STATE / f"out-{name}.txt"
+    err_file = STATE / f"err-{name}.txt"
+    rc_file = STATE / f"rc-{name}.txt"
+    in_file.write_text(stdin if stdin is not None else "")
+    cmd = ["odea", *map(str, args)]
     if as_json and "--json" not in cmd:
         cmd.append("--json")
-    done = subprocess.run(cmd, cwd=REPO, env=env, input=(stdin if stdin is not None else ""), capture_output=True, text=True, timeout=60)
-    combined = (done.stdout or "") + (done.stderr or "")
-    print(f"CLI(sid={sid}) {' '.join(args)} -> rc={done.returncode} {combined.strip()[:400]}", flush=True)
-    if ok and done.returncode != 0:
-        raise AssertionError(f"odea {' '.join(args)} -> rc={done.returncode}: {combined[:400]}")
-    if as_json and done.returncode == 0:
-        out = done.stdout.strip()
-        start = out.find("{")
+    quoted = " ".join(shlex.quote(part) for part in cmd)
+    script = f"{quoted} <{shlex.quote(str(in_file))} >{shlex.quote(str(out_file))} 2>{shlex.quote(str(err_file))}; printf '%s\\n' \"$?\" >{shlex.quote(str(rc_file))}\n"
+    (STATE / f"run-{name}.sh").write_text(script)
+    since = mark()
+    call("POST", f"/api/v3/threads/{agent['thread']}/messages", {"content": f"E2E-RUN:{name}"})
+    await_(f"cli {name} on sid={agent['sid']}", lambda: (
+        f"ran {name} sid={agent['sid']}\n" in turns(since) and rc_file.exists()), 90)
+    rc = int(rc_file.read_text().strip())
+    stdout = out_file.read_text() if out_file.exists() else ""
+    stderr = err_file.read_text() if err_file.exists() else ""
+    combined = stdout + stderr
+    print(f"CLI(sid={agent['sid']}) {' '.join(map(str, args))} -> rc={rc} {combined.strip()[:400]}", flush=True)
+    if ok and rc != 0:
+        raise AssertionError(f"odea {' '.join(map(str, args))} -> rc={rc}: {combined[:400]}")
+    if as_json and rc == 0:
+        source = stdout if "{" in stdout else combined
+        start = source.find("{")
         if start < 0:
-            raise AssertionError(f"expected JSON from odea {' '.join(args)}, got: {out[:300]}")
-        return json.loads(out[start:])
-    return (done.returncode, combined) if not ok else combined
+            raise AssertionError(f"expected JSON from odea {' '.join(map(str, args))}, got: {combined[:300]}")
+        return json.loads(source[start:])
+    return (rc, combined) if not ok else combined
 
 
 def await_(what, ready_fn, timeout=120):
@@ -429,6 +439,7 @@ def main():
 
     desk = launch("e2e-desk", model="e2e-large")
     orders1 = launch("e2e-orders-1", model="e2e-small")
+    agent_for_sid = {desk["sid"]: desk, orders1["sid"]: orders1}
     owner("POST", f"/api/v3/ui/crews/{crew}/seats/desk/sessions", {"session_id": desk["sid"]})
     owner("POST", f"/api/v3/ui/crews/{crew}/seats/orders/sessions", {"session_id": orders1["sid"]})
 
@@ -439,15 +450,16 @@ def main():
     orders_req_ids: list[int] = []
 
     def ask_empty_seat_refused():
-        rc, out = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/packing",
+        rc, out = odea_cli(desk, "request", str(pf_orders_tid), "--to", f"crew:{crew}/packing",
                            stdin="Empty packing seat request", ok=False)
-        assert rc != 0, f"expected refusal on empty seat in thread, got rc=0: {out}"
+        assert rc != 0 and "session_proof_required" not in out and "unreadable_address" in out, (
+            f"expected unreadable_address refusal on empty seat in thread, got rc={rc}: {out}")
         return out.strip().splitlines()[-1][:200]
 
     check("#2607 requesting empty seat in thread is refused without joining", ask_empty_seat_refused)
 
     def ask_self_alone_refused():
-        rc, out = odea_cli(orders1["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+        rc, out = odea_cli(orders1, "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
                            stdin="Orders asking itself", ok=False)
         assert rc != 0 and "self_target" in out, f"expected self_target refusal, got rc={rc}: {out}"
         return out.strip().splitlines()[-1][:200]
@@ -455,7 +467,7 @@ def main():
     check("#2607 sole holder addressing own seat refused with 409 self_target", ask_self_alone_refused)
 
     def ask_orders_seat_works():
-        res = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+        res = odea_cli(desk, "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
                        stdin="Order #1 via seat address", as_json=True)
         msg_id = (res.get("message") or res)["id"]
         orders_req_ids.append(msg_id)
@@ -472,7 +484,7 @@ def main():
 
     def trigger_reinforcement():
         since = mark()
-        res = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+        res = odea_cli(desk, "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
                        stdin="Order #2 triggering automatic reinforcement", as_json=True)
         msg_id = (res.get("message") or res)["id"]
         orders_req_ids.append(msg_id)
@@ -488,19 +500,24 @@ def main():
         sids_after = await_("request handed to reinforcement", lambda: (
             new_sid in request_status_sids(pf_orders_tid, msg_id) and True), 60)
         assert sids_after
-        return f"reinforcement sid={new_sid} launched into orders ({ids}) and received req #{msg_id}"
+        new_code = next(s["code"] for s in machine_view()["sessions"] if s["session_id"] == new_sid)
+        ctrl_tid = owner("POST", "/api/v3/threads", {
+            "subject": "ctrl-orders-2", "participants": ["#" + new_code],
+        })["id"]
+        agent_for_sid[new_sid] = {"sid": new_sid, "code": new_code, "role": "orders-2", "thread": ctrl_tid}
+        return f"reinforcement sid={new_sid} ({new_code}) launched into orders ({ids}) and received req #{msg_id}"
 
     check("#3517 2nd open request triggers automatic reinforcement into orders", trigger_reinforcement)
 
     def multi_holder_single_target():
-        res1 = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+        res1 = odea_cli(desk, "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
                         stdin="Order #3 to multi-holder seat address", as_json=True)
         m1 = (res1.get("message") or res1)["id"]
         orders_req_ids.append(m1)
         sids1 = request_status_sids(pf_orders_tid, m1)
         assert len(sids1) == 1 and sids1[0] in (orders1["sid"], orders2_box["sid"]), f"expected 1 orders holder, got {sids1}"
 
-        res2 = odea_cli(desk["sid"], "request", str(pf_orders_tid),
+        res2 = odea_cli(desk, "request", str(pf_orders_tid),
                         stdin="Order #4 standing thread broadcast spares seat colleague", as_json=True)
         m2 = (res2.get("message") or res2)["id"]
         orders_req_ids.append(m2)
@@ -523,7 +540,7 @@ def main():
     def answer_request(req_id, label):
         sids = request_status_sids(pf_orders_tid, req_id)
         assert sids, f"no assignee for req #{req_id}"
-        odea_cli(sids[0], "write", str(pf_orders_tid), "--reply-to", str(req_id),
+        odea_cli(agent_for_sid[sids[0]], "write", str(pf_orders_tid), "--reply-to", str(req_id),
                  stdin=f"Answered {label}", as_json=True)
 
     def figures_under_five():
@@ -540,7 +557,7 @@ def main():
     check("#2608 figures with 4 answers hide median_answer_seconds", figures_under_five, needs=len(orders_req_ids) >= 4)
 
     def figures_five_and_more():
-        res = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+        res = odea_cli(desk, "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
                        stdin="Order #5 for median threshold", as_json=True)
         m5 = (res.get("message") or res)["id"]
         answer_request(m5, "r5")
@@ -559,10 +576,10 @@ def main():
     wake_nums: dict = {}
 
     def create_seat_and_self_wakeups():
-        w_self = odea_cli(desk["sid"], "wake", str(pf_morning_tid), "--in", "1m", "--self",
-                          "SELF-WAKE-PING", as_json=True)
-        w_seat = odea_cli(desk["sid"], "wake", str(pf_morning_tid), "--in", "1m", "--seat", "orders",
-                          "SEAT-WAKE-PING", as_json=True)
+        w_self = odea_cli(desk, "wake", str(pf_morning_tid), "SELF-WAKE-PING", "--in", "1m", "--self",
+                          as_json=True)
+        w_seat = odea_cli(desk, "wake", str(pf_morning_tid), "SEAT-WAKE-PING", "--in", "1m", "--seat", "orders",
+                          as_json=True)
         wake_nums["self"] = (w_self.get("wakeup") or w_self)["number"]
         wake_nums["seat"] = (w_seat.get("wakeup") or w_seat)["number"]
         listed = owner("GET", f"/api/v3/ui/threads/{pf_morning_tid}/wakeups")
@@ -608,17 +625,16 @@ def main():
     pf2_orders_tid = find_thread_id("PF Orders", exclude={pf_orders_tid})
 
     def manual_pause_and_self_wakeup():
+        ws = odea_cli(desk, "wake", str(pf_orders_tid), "PAUSE-SELF-WAKE", "--in", "1m", "--self",
+                      as_json=True)
+        wt = odea_cli(desk, "wake", str(pf_orders_tid), "PAUSE-SEAT-WAKE", "--in", "1m", "--seat", "orders",
+                      as_json=True)
         since = mark()
-        ws = odea_cli(desk["sid"], "wake", str(pf_orders_tid), "--in", "1m", "--self",
-                      "PAUSE-SELF-WAKE", as_json=True)
-        wt = odea_cli(desk["sid"], "wake", str(pf_orders_tid), "--in", "1m", "--seat", "orders",
-                      "PAUSE-SEAT-WAKE", as_json=True)
         paused_view = owner("POST", f"/api/v3/ui/crews/{crew}/pause", {})
         c0 = next(c for c in paused_view["crews"] if c["id"] == crew)
         assert c0.get("paused") is True and c0.get("paused_manually") is True, c0
 
-        rc, out = odea_cli(desk["sid"], "open", "--template", "task-thread",
-                           "--with", "#" + orders1["code"], "Blocked during pause", ok=False)
+        rc, out = odea_cli(desk, "open", "Blocked during pause", "--template", "task-thread", ok=False)
         assert rc != 0 and "structure_refuses" in out and "pause" in out.lower(), f"expected pause refusal, got rc={rc}: {out}"
 
         await_("self wakeup firing during pause", lambda: "PAUSE-SELF-WAKE" in turns(since), 120)
