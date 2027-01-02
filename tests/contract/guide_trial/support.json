@@ -1,0 +1,48 @@
+{
+  "name": "Support",
+  "purpose": "Answers the customers of a shop.",
+  "plan": {
+    "seats": [
+      {
+        "key": "desk",
+        "name": "Front desk",
+        "brief": "Sort the requests of {name}.",
+        "levels": {"highest": "advanced"},
+        "held_by": 1,
+        "questions_owner": true,
+        "sessions_end": "when_stopped"
+      },
+      {
+        "key": "billing",
+        "name": "Billing",
+        "above": "desk",
+        "levels": {"highest": "standard"},
+        "held_by": 2,
+        "questions_owner": false,
+        "sessions_end": "when_stopped"
+      }
+    ],
+    "threads": [
+      {
+        "key": "owner",
+        "name": "With the owner",
+        "goal": "Report and decide.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "owner", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true}
+        ]
+      },
+      {
+        "key": "daily",
+        "name": "Day to day",
+        "goal": "Follow the work.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "billing", "entry": "present", "woken_by_all": true}
+        ]
+      }
+    ]
+  }
+}
