@@ -46,6 +46,13 @@ func TestSettleStandingThreads(t *testing.T) {
 	if staying := ThreadsStayingOpen([]CrewMove{wait.Move}); !reflect.DeepEqual(staying, []string{"Log"}) {
 		t.Errorf("staying = %v", staying)
 	}
+	wait.Move.ClosedLinked = []PlanThreadKey{"linked_gone"}
+	if line := wait.whatGoes("desk", false); line != `What goes: the thread "Gone" closes; the thread "Log" leaves the plan.` {
+		t.Errorf("closed line = %s", line)
+	}
+	if staying := ThreadsStayingOpen([]CrewMove{wait.Move}); len(staying) != 0 {
+		t.Errorf("closed staying = %v", staying)
+	}
 	dissolved := SettleDissolvedThreads(known)
 	if len(dissolved.Opened) != 0 ||
 		!reflect.DeepEqual(dissolved.Left, []int64{1, 2, 5, 6}) ||

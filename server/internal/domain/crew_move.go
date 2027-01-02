@@ -16,13 +16,17 @@ type CrewMove struct {
 	Mode          CrewMode
 	TakenOver     map[SeatKey]int
 	Linked        []PlanThreadKey
+	ClosedLinked  []PlanThreadKey
 }
 
 func (move CrewMove) WithLinkedThreads(known []CrewThreadOrigin) CrewMove {
-	move.Linked = nil
+	move.Linked, move.ClosedLinked = nil, nil
 	for _, origin := range known {
 		if origin.Kind == StructureObjectThread && origin.IsKept && origin.LinkedAt != nil {
 			move.Linked = append(move.Linked, origin.Key)
+			if origin.IsClosed {
+				move.ClosedLinked = append(move.ClosedLinked, origin.Key)
+			}
 		}
 	}
 	return move
@@ -36,7 +40,7 @@ func ThreadsStayingOpen(moves []CrewMove) []string {
 	names := []string{}
 	for _, move := range moves {
 		for _, thread := range move.Before.Structure.Plan.Threads {
-			if move.staysOpen(thread.Key) {
+			if move.staysOpen(thread.Key) && !slices.Contains(move.ClosedLinked, thread.Key) {
 				names = append(names, FillCrewName(thread.Name, move.Crew.Name))
 			}
 		}
