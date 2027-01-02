@@ -145,12 +145,12 @@ Save a two-seat plan in `support.json`:
 }
 ```
 
-Create the structure and put it to work from an **agent session** (ask an agent to run these `odea` commands; replace `1` with the structure and crew numbers returned by the previous command):
+Create the structure and put it to work from an **agent session** (ask an agent to run these `odea` commands; replace `1` with the structure and crew numbers returned by the previous command — add `--project <name>` to `odea crew install` if the crew works on a project):
 
 ```bash
 odea structure new --file support.json
 odea structure
-odea crew install 1 --version 1 --name "Shop" --project my-project
+odea crew install 1 --version 1 --name "Shop"
 odea structure 1
 odea crew mode 1 block --reason "Two weeks without a wrong refusal"
 ```
