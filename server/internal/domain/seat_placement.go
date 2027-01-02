@@ -45,11 +45,6 @@ func (work CrewWork) AdmitsReturn(seat, countsFor SeatKey, level, ceiling Cognit
 	if seat == "" {
 		return isLevelWithin(level, SeatLevels{Highest: firstKnownLevel(ceiling)})
 	}
-	answer := JudgeStructureGesture(work.Situation, StructureGesture{
-		Kind:   StructureGestureLaunchSession,
-		By:     CrewMember{Party: PlanPartySeat, Seat: seat},
-		Target: CrewMember{Party: PlanPartySeat, Seat: seat},
-		Level:  level,
-	})
-	return answer.Verdict == StructureVerdictYes
+	planned, known := work.Situation.Plan.seat(seat)
+	return known && isLevelWithin(level, planned.Levels)
 }

@@ -32,6 +32,7 @@ type wakeupPauseTestRepo struct {
 	pausedBySeat domain.SeatKey
 	isTeamMember map[int64]bool
 	hasGrant     map[int64]bool
+	liaisonAvail map[int64]bool
 	participants map[int64]bool
 	readCalls    int
 }
@@ -70,8 +71,8 @@ func (r *wakeupPauseTestRepo) HasActiveThreadAgentGrant(_ context.Context, _ int
 	return r.hasGrant[agentID], nil
 }
 
-func (r *wakeupPauseTestRepo) HasActiveLiaisonAvailability(context.Context, int64, int64, *int64, string) (bool, error) {
-	return false, nil
+func (r *wakeupPauseTestRepo) HasActiveLiaisonAvailability(_ context.Context, _ int64, _ int64, sessionID *int64, _ string) (bool, error) {
+	return sessionID != nil && r.liaisonAvail[*sessionID], nil
 }
 
 func (r *wakeupPauseTestRepo) ReadWakeupPauseContext(context.Context, int64, int, int64, *int64) (messagingports.WakeupPauseContext, error) {
@@ -145,6 +146,7 @@ func TestPauseAndResumeWakeupAuthorityAndIsolation(t *testing.T) {
 		participants: map[int64]bool{20: true, 25: true},
 		isTeamMember: map[int64]bool{ownerID: true, 88: true},
 		hasGrant:     map[int64]bool{100: true},
+		liaisonAvail: map[int64]bool{35: true},
 	}
 	svc := NewService(wakeupPauseTestTx{}, Stores{
 		ThreadQueries:    repo,
@@ -230,4 +232,50 @@ func TestPauseAndResumeWakeupAuthorityAndIsolation(t *testing.T) {
 	if !errors.As(err, &refusal) || refusal.Status != http.StatusConflict {
 		t.Fatalf("archived thread = %v, want 409 conflict", err)
 	}
+
+	assertNotFound := func(label string, actor domain.Actor) {
+		t.Helper()
+		for _, action := range []struct {
+			name string
+			run  func() error
+		}{
+			{"pause", func() error { _, err := svc.PauseWakeup(context.Background(), actor, 55, 1); return err }},
+			{"resume", func() error { _, err := svc.ResumeWakeup(context.Background(), actor, 55, 1); return err }},
+		} {
+			gotErr := action.run()
+			var gotRefusal *domain.Refusal
+			if !errors.As(gotErr, &gotRefusal) || gotRefusal.Status != http.StatusNotFound {
+				t.Fatalf("%s (%s) = %v, want 404", label, action.name, gotErr)
+			}
+		}
+	}
+
+	unadmittedOutsideCrew := domain.Actor{Kind: domain.ActorSession, UserID: 88, AgentID: 200, SessionID: 30}
+	liaisonNonParticipant := domain.Actor{Kind: domain.ActorSession, UserID: 88, AgentID: 201, SessionID: 35}
+	repo.pctx = messagingports.WakeupPauseContext{
+		OwnerUserID:   ownerID,
+		ThreadCrewID:  9,
+		ThreadHasCrew: true,
+		Plan:          plan,
+		TargetSeats:   []domain.SeatKey{"dev"},
+	}
+
+	repo.thread = domain.Thread{
+		ID: 55, Scope: domain.ThreadScopeTeam, TeamID: &teamID, TeamVisibility: "team", State: domain.ThreadStateOpen,
+	}
+	assertNotFound("unadmitted outside crew on open team thread", unadmittedOutsideCrew)
+
+	repo.thread.ArchivedAt = &archivedAt
+	repo.thread.State = domain.ThreadStateArchived
+	assertNotFound("unadmitted outside crew on archived team thread", unadmittedOutsideCrew)
+
+	repo.thread = domain.Thread{
+		ID: 55, Scope: domain.ThreadScopeTeam, TeamID: &teamID, TeamVisibility: "participants", State: domain.ThreadStateOpen,
+	}
+	repo.pctx.Caller = domain.StructureCaller{IsLiaison: true}
+	assertNotFound("non-participant liaison on open participants-only team thread", liaisonNonParticipant)
+
+	repo.thread.ArchivedAt = &archivedAt
+	repo.thread.State = domain.ThreadStateArchived
+	assertNotFound("non-participant liaison on archived participants-only team thread", liaisonNonParticipant)
 }
