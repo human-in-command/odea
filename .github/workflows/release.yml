@@ -349,6 +349,58 @@ jobs:
           name: odea-server-bundles
           path: dist
 
+      - name: Stage one-line installer scripts and verify signing key parity
+        env:
+          ODEA_RELEASE_SIGNING_KEY: ${{ secrets.ODEA_RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ODEA_RELEASE_SIGNING_KEY}" ]; then
+            echo "::error::ODEA_RELEASE_SIGNING_KEY repository secret is required to publish signed Odea releases"
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/release-signing.pem"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && printf '%s\n' "$ODEA_RELEASE_SIGNING_KEY" > "$KEY")
+          chmod 600 "$KEY"
+
+          python3 - "$KEY" <<'PY'
+          import base64, hashlib, re, sys
+          from pathlib import Path
+          sys.path.insert(0, "tools")
+          import release_manifest
+
+          pub_raw = release_manifest.public_raw_from_private_pem(Path(sys.argv[1]))
+          secret_pub = base64.b64encode(pub_raw).decode("ascii")
+          secret_kid = release_manifest.key_id_of(pub_raw)
+
+          go_text = Path("connector/internal/localserver/release_key.go").read_text(encoding="utf-8")
+          sh_text = Path("deploy/install.sh").read_text(encoding="utf-8")
+          ps1_text = Path("deploy/install.ps1").read_text(encoding="utf-8")
+
+          go_pub = re.search(r'ReleaseSigningPublicKey\s*=\s*"([^"]+)"', go_text)
+          sh_pub = re.search(r"^ODEA_RELEASE_PUBLIC_KEY='([^']+)'$", sh_text, re.MULTILINE)
+          sh_kid = re.search(r"^ODEA_RELEASE_KEY_ID='([^']+)'$", sh_text, re.MULTILINE)
+          ps1_pub = re.search(r"\$ReleasePublicKey\s*=\s*'([^']+)'", ps1_text)
+          ps1_kid = re.search(r"\$ReleaseKeyId\s*=\s*'([^']+)'", ps1_text)
+
+          checks = [
+              ("release_key.go public key", go_pub and go_pub.group(1), secret_pub),
+              ("deploy/install.sh public key", sh_pub and sh_pub.group(1), secret_pub),
+              ("deploy/install.sh key_id", sh_kid and sh_kid.group(1), secret_kid),
+              ("deploy/install.ps1 public key", ps1_pub and ps1_pub.group(1), secret_pub),
+              ("deploy/install.ps1 key_id", ps1_kid and ps1_kid.group(1), secret_kid),
+          ]
+          for label, got, want in checks:
+              if got != want:
+                  raise SystemExit(f"signing key parity mismatch for {label}: got {got!r}, want {want!r}")
+          print(f"Verified signing key parity across release_key.go, install.sh, install.ps1, and secret ({secret_kid})")
+          PY
+
+          cp deploy/install.sh dist/install.sh
+          cp deploy/install.ps1 dist/install.ps1
+          chmod 755 dist/install.sh
+          chmod 644 dist/install.ps1
+
       - name: Build, sign, and verify canonical release manifest
         env:
           ODEA_RELEASE_SIGNING_KEY: ${{ secrets.ODEA_RELEASE_SIGNING_KEY }}
@@ -372,7 +424,12 @@ jobs:
             --output-sig dist/release-manifest.json.sig \
             --output-sha256sums dist/SHA256SUMS
 
-          (cd dist && sha256sum -c SHA256SUMS)
+          (
+            cd dist
+            sha256sum install.sh install.ps1 >> SHA256SUMS
+            LC_ALL=C sort -k2,2 SHA256SUMS -o SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
 
           python3 tools/release_manifest.py verify \
             --manifest dist/release-manifest.json \
@@ -396,6 +453,8 @@ jobs:
             dist/odea-server-*.tar.gz
             dist/odea-server-*.zip
             dist/release-manifest.json
+            dist/install.sh
+            dist/install.ps1
 
       - name: Generate changelog.json and apply PR release labels
         id: notes

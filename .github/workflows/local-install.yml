@@ -13,6 +13,10 @@ on:
       - 'connector/internal/machine/**'
       - 'connector/internal/update/**'
       - 'deploy/postgresql-pin.json'
+      - 'deploy/install.sh'
+      - 'deploy/install.ps1'
+      - 'tests/installer/**'
+      - 'tests/contract/fake-tool/**'
       - 'tools/odea-publish'
       - 'tools/release_manifest.py'
       - 'tools/postgresql_pin.py'
@@ -29,6 +33,10 @@ on:
       - 'connector/internal/machine/**'
       - 'connector/internal/update/**'
       - 'deploy/postgresql-pin.json'
+      - 'deploy/install.sh'
+      - 'deploy/install.ps1'
+      - 'tests/installer/**'
+      - 'tests/contract/fake-tool/**'
       - 'tools/odea-publish'
       - 'tools/release_manifest.py'
       - 'tools/postgresql_pin.py'
@@ -783,3 +791,441 @@ jobs:
           grep -Fq "sentinel-connector-token-99" "$WORK/u/.odea/token"
           grep -Fq "other.example.test" "$WORK/u/.odea/config.json"
           echo "ALL 3-OS LOCAL SERVER CHECKS PASSED (${TARGET})"
+
+  one-line-installer-e2e:
+    name: One-Line Installer Non-Admin E2E (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-amd64
+            ext: tar.gz
+            bin_ext: ""
+          - os: macos-latest
+            target: darwin-arm64
+            ext: tar.gz
+            bin_ext: ""
+          - os: windows-latest
+            target: windows-amd64
+            ext: zip
+            bin_ext: ".exe"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: connector/go.mod
+          cache-dependency-path: connector/go.sum
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Run targeted installer script and fake-tool tests (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest -v tests/installer/install_sh_test.py
+          (cd tests/contract && GOWORK=off go test -count=1 -v ./fake-tool)
+
+      - name: Run targeted installer script and fake-tool tests (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/installer/install_ps1_test.ps1
+          (cd tests/contract && GOWORK=off go test -count=1 -v ./fake-tool)
+
+      - name: Read PostgreSQL 17 pin metadata
+        id: pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY_BIN="python3"
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then PY_BIN="python"; fi
+          "$PY_BIN" tools/postgresql_pin.py github-outputs deploy/postgresql-pin.json --output-file "$GITHUB_OUTPUT"
+
+      - name: Cache minimal PostgreSQL 17 archive
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/pg-cache
+          key: local-install-pg-v1-${{ matrix.target }}-${{ hashFiles('deploy/postgresql-pin.json') }}
+
+      - name: Download and verify pinned PostgreSQL 17 archive
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+          PG_VERSION: ${{ steps.pin.outputs.pg_version }}
+          PG_RELEASE_TAG: ${{ steps.pin.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          RTEMP="$RUNNER_TEMP"
+          IS_WIN=false
+          PY_BIN="python3"
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")"; IS_WIN=true; PY_BIN="python" ;; esac
+          PG_CACHE="$RTEMP/pg-cache"
+          mkdir -p "$PG_CACHE"
+          ARCHIVE="$PG_CACHE/odea-pg-${PG_VERSION}-${TARGET}.${EXT}"
+          PINNED_SHA="$("$PY_BIN" -c 'import json,sys; d=json.load(open("deploy/postgresql-pin.json")); print(d["targets"][sys.argv[1]]["sha256"])' "$TARGET")"
+          test -n "$PINNED_SHA"
+          if [ ! -s "$ARCHIVE" ]; then
+            URL="https://github.com/human-in-command/odea/releases/download/${PG_RELEASE_TAG}/odea-pg-${PG_VERSION}-${TARGET}.${EXT}"
+            curl -fsSL --retry 3 "$URL" -o "$ARCHIVE"
+          fi
+          ACTUAL_SHA="$("$PY_BIN" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$(if [ "$IS_WIN" = true ]; then cygpath -m "$ARCHIVE"; else printf '%s' "$ARCHIVE"; fi)")"
+          if [ "$ACTUAL_SHA" != "$PINNED_SHA" ]; then
+            echo "ERROR: PostgreSQL archive digest mismatch ($ACTUAL_SHA != $PINNED_SHA)" >&2
+            exit 1
+          fi
+
+      - name: Stage local signed feed and fake-tool
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+          BIN_EXT: ${{ matrix.bin_ext }}
+          PG_VERSION: ${{ steps.pin.outputs.pg_version }}
+          PG_RELEASE_TAG: ${{ steps.pin.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          RTEMP="$RUNNER_TEMP"
+          IS_WIN=false
+          PY_BIN="python3"
+          STAGE="/tmp/odea-e2e-3780"
+          case "$(uname -s)" in
+            MINGW*|MSYS*|CYGWIN*)
+              RTEMP="$(cygpath -u "$RUNNER_TEMP")"
+              IS_WIN=true
+              PY_BIN="python"
+              STAGE="/c/odea-e2e-3780"
+              ;;
+          esac
+          to_native() {
+            if [ "$IS_WIN" = true ]; then cygpath -m "$1"; else printf '%s' "$1"; fi
+          }
+
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/feed/download/${PG_RELEASE_TAG}" "$STAGE/feed/download/v1.6.0-ci.1" "$STAGE/feed/latest/download" "$STAGE/bins" "$STAGE/fake-tool"
+          PG_ARCHIVE="$RTEMP/pg-cache/odea-pg-${PG_VERSION}-${TARGET}.${EXT}"
+          test -s "$PG_ARCHIVE"
+
+          KEY_PEM="$RTEMP/ephemeral-3780.pem"
+          (umask 077 && openssl genpkey -algorithm ed25519 -out "$KEY_PEM")
+          chmod 600 "$KEY_PEM" 2>/dev/null || true
+          KEY_OUT="$("$PY_BIN" tools/release_manifest.py public-key --key "$(to_native "$KEY_PEM")")"
+          PUB_B64="$(printf '%s\n' "$KEY_OUT" | sed -n 's/^public_key=//p' | tr -d '\r\n')"
+          KEY_ID="$(printf '%s\n' "$KEY_OUT" | sed -n 's/^key_id=//p' | tr -d '\r\n')"
+          test -n "$PUB_B64" && test -n "$KEY_ID"
+
+          SERVER_BIN="$STAGE/bins/odea-server${BIN_EXT}"
+          ODEA_SIGNED="$STAGE/bins/odea-signed${BIN_EXT}"
+          (cd server && CGO_ENABLED=0 go build -ldflags "-X main.ServerVersion=1.6.0-ci.1" -o "$(to_native "$SERVER_BIN")" ./cmd/odea-server)
+          (cd connector && CGO_ENABLED=0 go build -ldflags "-X odea/connector/internal/version.Version=1.6.0-ci.1 -X odea/connector/internal/localserver.ReleaseSigningPublicKey=${PUB_B64}" -o "$(to_native "$ODEA_SIGNED")" ./cmd/odea)
+
+          if [ "$IS_WIN" = true ]; then
+            (cd tests/contract && GOWORK=off go build -o "$(to_native "$STAGE/fake-tool/vibe.exe")" ./fake-tool)
+          else
+            cp tests/contract/fake-tool/vibe "$STAGE/fake-tool/vibe"
+            chmod 755 "$STAGE/fake-tool/vibe"
+          fi
+          cp tests/installer/e2e_journey.py "$STAGE/e2e_journey.py"
+
+          PG_DIST="$STAGE/feed/download/${PG_RELEASE_TAG}"
+          REL_DIST="$STAGE/feed/download/v1.6.0-ci.1"
+          for tgt in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
+            arc_ext="tar.gz"
+            c_ext=""
+            if [[ "$tgt" == windows-* ]]; then arc_ext="zip"; c_ext=".exe"; fi
+            if [ "$tgt" = "$TARGET" ]; then
+              cp "$PG_ARCHIVE" "$PG_DIST/odea-pg-${PG_VERSION}-${tgt}.${arc_ext}"
+              cp "$ODEA_SIGNED" "$REL_DIST/odea-${tgt}${c_ext}"
+              "$PY_BIN" tools/release_manifest.py pack-server-bundle \
+                --target "$tgt" \
+                --version "1.6.0-ci.1" \
+                --server-bin "$(to_native "$SERVER_BIN")" \
+                --connector-bin "$(to_native "$ODEA_SIGNED")" \
+                --web-dir web \
+                --license LICENSE \
+                --pin deploy/postgresql-pin.json \
+                --output "$(to_native "$REL_DIST/odea-server-1.6.0-ci.1-${tgt}.${arc_ext}")"
+            else
+              printf 'placeholder-pg-%s' "$tgt" > "$PG_DIST/odea-pg-${PG_VERSION}-${tgt}.${arc_ext}"
+              printf 'placeholder-conn-%s' "$tgt" > "$REL_DIST/odea-${tgt}${c_ext}"
+              printf 'placeholder-bundle-%s' "$tgt" > "$REL_DIST/odea-server-1.6.0-ci.1-${tgt}.${arc_ext}"
+            fi
+          done
+
+          "$PY_BIN" tools/release_manifest.py build-postgresql \
+            --pin deploy/postgresql-pin.json \
+            --dist "$(to_native "$PG_DIST")" \
+            --key "$(to_native "$KEY_PEM")" \
+            --tag "${PG_RELEASE_TAG}" \
+            --output-manifest "$(to_native "$PG_DIST/postgresql-manifest.json")" \
+            --output-sig "$(to_native "$PG_DIST/postgresql-manifest.json.sig")"
+
+          TMP_PIN="$RTEMP/postgresql-pin-3780.json"
+          cp deploy/postgresql-pin.json "$TMP_PIN"
+          "$PY_BIN" tools/postgresql_pin.py apply-manifest \
+            --pin "$(to_native "$TMP_PIN")" \
+            --manifest "$(to_native "$PG_DIST/postgresql-manifest.json")" \
+            --write
+
+          "$PY_BIN" tools/release_manifest.py build-release \
+            --pin "$(to_native "$TMP_PIN")" \
+            --dist "$(to_native "$REL_DIST")" \
+            --key "$(to_native "$KEY_PEM")" \
+            --tag "v1.6.0-ci.1" \
+            --output-manifest "$(to_native "$REL_DIST/release-manifest.json")" \
+            --output-sig "$(to_native "$REL_DIST/release-manifest.json.sig")"
+          rm -f "$KEY_PEM"
+
+          cp "$REL_DIST/release-manifest.json" "$STAGE/feed/latest/download/release-manifest.json"
+          cp "$REL_DIST/release-manifest.json.sig" "$STAGE/feed/latest/download/release-manifest.json.sig"
+          cp deploy/install.sh "$STAGE/feed/latest/download/install-shipped.sh"
+          cp deploy/install.ps1 "$STAGE/feed/latest/download/install-shipped.ps1"
+
+          "$PY_BIN" - "$(to_native "$STAGE/feed/latest/download")" "$PUB_B64" "$KEY_ID" <<'PY'
+          import re, sys
+          from pathlib import Path
+          out_dir, pub_b64, kid = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          sh_src = Path("deploy/install.sh").read_text(encoding="utf-8")
+          sh_patched = re.sub(r"^ODEA_RELEASE_PUBLIC_KEY='[^']+'$", f"ODEA_RELEASE_PUBLIC_KEY='{pub_b64}'", sh_src, count=1, flags=re.MULTILINE)
+          sh_patched = re.sub(r"^ODEA_RELEASE_KEY_ID='[^']+'$", f"ODEA_RELEASE_KEY_ID='{kid}'", sh_patched, count=1, flags=re.MULTILINE)
+          (out_dir / "install.sh").write_text(sh_patched, encoding="utf-8")
+
+          ps_src = Path("deploy/install.ps1").read_text(encoding="utf-8")
+          ps_patched = re.sub(r"\$ReleasePublicKey\s*=\s*'[^']+'", f"$ReleasePublicKey = '{pub_b64}'", ps_src, count=1)
+          ps_patched = re.sub(r"\$ReleaseKeyId\s*=\s*'[^']+'", f"$ReleaseKeyId = '{kid}'", ps_patched, count=1)
+          (out_dir / "install.ps1").write_text(ps_patched, encoding="utf-8")
+          PY
+
+          if [ "$IS_WIN" = true ]; then
+            icacls "C:\\odea-e2e-3780" /grant "*S-1-5-32-545:(OI)(CI)RX" /T >/dev/null
+          else
+            chmod -R a+rX "$STAGE"
+          fi
+
+      - name: Run non-admin one-line installer E2E up to fake-tool reply (Linux/macOS)
+        if: runner.os != 'Windows'
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="/tmp/odea-e2e-3780"
+          FEED_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+          python3 -u -m http.server "$FEED_PORT" --bind 127.0.0.1 --directory "$STAGE/feed" > "$RUNNER_TEMP/feed-3780.log" 2>&1 &
+          FEED_PID=$!
+          trap 'kill "$FEED_PID" >/dev/null 2>&1 || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:${FEED_PORT}/latest/download/install.sh" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "${RUNNER_OS}" = "Linux" ]; then
+            sudo useradd -m -s /bin/sh odeatest
+            TEST_HOME="/home/odeatest"
+            INSTALL_PATH="/usr/local/bin:/usr/bin:/bin"
+          else
+            MAC_PASS="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18) + "Aa1!")')"
+            sudo sysadminctl -addUser odeatest -fullName "Odea Test" -password "$MAC_PASS" -home /Users/odeatest
+            unset MAC_PASS
+            if dseditgroup -o checkmember -m odeatest admin >/dev/null 2>&1; then
+              echo "ERROR: odeatest must not be a member of admin" >&2
+              exit 1
+            fi
+            TEST_HOME="/Users/odeatest"
+            INSTALL_PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+          fi
+
+          if sudo -u odeatest sudo -n true >/dev/null 2>&1; then
+            echo "ERROR: odeatest must not have passwordless sudo" >&2
+            exit 1
+          fi
+          TEST_UID="$(sudo -u odeatest id -u)"
+          test "$TEST_UID" -ne 0
+
+          echo "== 1. Shipped release key refuses ephemeral-key feed with 0 writes =="
+          if sudo -u odeatest -H env -i HOME="$TEST_HOME" USER=odeatest PATH="$INSTALL_PATH" \
+            ODEA_RELEASE_URL="http://127.0.0.1:${FEED_PORT}" ODEA_BROWSER=none ODEA_NO_SYSTEMCTL=1 \
+            sh -c 'curl -fsSL "http://127.0.0.1:'"${FEED_PORT}"'/latest/download/install-shipped.sh" | sh' > "$RUNNER_TEMP/shipped-3780.log" 2>&1; then
+            echo "ERROR: shipped install.sh unexpectedly accepted ephemeral key" >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/shipped-3780.log"
+          grep -Fq "signature verification failed" "$RUNNER_TEMP/shipped-3780.log"
+          sudo test ! -e "$TEST_HOME/.odea"
+          sudo test ! -e "$TEST_HOME/.odea-server"
+
+          echo "== 2. Run piped one-line installer as non-admin user odeatest =="
+          sudo -u odeatest -H env -i HOME="$TEST_HOME" USER=odeatest PATH="$INSTALL_PATH" \
+            ODEA_RELEASE_URL="http://127.0.0.1:${FEED_PORT}" ODEA_BROWSER=none ODEA_NO_SYSTEMCTL=1 \
+            sh -c 'curl -fsSL "http://127.0.0.1:'"${FEED_PORT}"'/latest/download/install.sh" | sh'
+
+          echo "== 3. Complete non-admin journey up to first fake-tool reply =="
+          PY_EXE="$(command -v python3)"
+          if ! sudo -u odeatest "$PY_EXE" -c 'import sys' >/dev/null 2>&1; then
+            for cand in /usr/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+              if [ -x "$cand" ] && sudo -u odeatest "$cand" -c 'import sys' >/dev/null 2>&1; then
+                PY_EXE="$cand"
+                break
+              fi
+            done
+          fi
+          sudo -u odeatest "$PY_EXE" -c 'import sys' >/dev/null
+          GIT_DIR="$(dirname "$(command -v git)")"
+          sudo -u odeatest -H env -i HOME="$TEST_HOME" USER=odeatest PATH="${TEST_HOME}/.odea/bin:${GIT_DIR}:/usr/bin:/bin:/usr/sbin:/sbin" \
+            ODEA_BROWSER=none ODEA_NO_SYSTEMCTL=1 \
+            "$PY_EXE" "$STAGE/e2e_journey.py" --base-url "http://127.0.0.1:7820" --fake-tool "$STAGE/fake-tool/vibe" --expect-user odeatest
+
+      - name: Run non-admin one-line installer E2E up to fake-tool reply (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = 'C:\odea-e2e-3780'
+          $pyExe = (Get-Command python).Source
+          $gitDir = Split-Path (Get-Command git).Source
+          $pyDir = Split-Path $pyExe
+
+          $feedPort = & $pyExe -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()"
+          $feedProc = Start-Process -FilePath $pyExe -ArgumentList @('-u', '-m', 'http.server', $feedPort, '--bind', '127.0.0.1', '--directory', (Join-Path $stage 'feed')) -PassThru -WindowStyle Hidden
+          try {
+            $feedBase = "http://127.0.0.1:$feedPort"
+            for ($i = 0; $i -lt 30; $i++) {
+              try {
+                $r = Invoke-WebRequest -UseBasicParsing -Uri "$feedBase/latest/download/install.ps1" -TimeoutSec 2
+                if ($r.StatusCode -eq 200) { break }
+              } catch {
+                Start-Sleep -Milliseconds 300
+              }
+            }
+
+            $svc = Get-Service -Name seclogon -ErrorAction SilentlyContinue
+            if ($null -ne $svc -and $svc.Status -ne 'Running') {
+              Set-Service -Name seclogon -StartupType Manual -ErrorAction SilentlyContinue
+              Start-Service -Name seclogon
+            }
+
+            $userPass = [Guid]::NewGuid().ToString('N') + 'Aa1!'
+            & net.exe user odeatest $userPass /add /y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to create non-admin user odeatest' }
+            $admins = (& net.exe localgroup Administrators) -join "`n"
+            if ($admins -match '(?m)^odeatest$') { throw 'odeatest must not be in Administrators' }
+
+            $childScript = Join-Path $stage 'run-nonadmin.ps1'
+            @"
+          Set-StrictMode -Version Latest
+          `$ErrorActionPreference = 'Stop'
+          `$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+          `$env:HOME = `$env:USERPROFILE
+          `$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+          `$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+          `$env:TEMP = Join-Path `$env:USERPROFILE 'AppData\Local\Temp'
+          `$env:TMP = `$env:TEMP
+          New-Item -ItemType Directory -Force -Path `$env:TEMP | Out-Null
+
+          `$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+          if (`$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'ERROR: process is unexpectedly running as Administrator'
+          }
+          Write-Host "Running as non-admin user: `$([Environment]::UserName) (profile: `$env:USERPROFILE)"
+
+          `$env:ODEA_RELEASE_URL = '$feedBase'
+          `$env:ODEA_BROWSER = 'none'
+          `$env:ODEA_NO_SYSTEMCTL = '1'
+
+          Write-Host '== 1. Shipped release key refuses ephemeral-key feed with 0 writes =='
+          `$shippedFailed = `$false
+          try {
+            Invoke-RestMethod -UseBasicParsing '$feedBase/latest/download/install-shipped.ps1' | Invoke-Expression
+          } catch {
+            if (`$_.Exception.Message -like '*signature verification failed*') {
+              `$shippedFailed = `$true
+              Write-Host "Shipped refusal verified: `$(`$_.Exception.Message)"
+            } else {
+              throw
+            }
+          }
+          if (-not `$shippedFailed) { throw 'ERROR: shipped install.ps1 unexpectedly accepted ephemeral key' }
+          if (Test-Path (Join-Path `$env:USERPROFILE '.odea')) { throw 'ERROR: .odea created on shipped refusal' }
+          if (Test-Path (Join-Path `$env:USERPROFILE '.odea-server')) { throw 'ERROR: .odea-server created on shipped refusal' }
+
+          Write-Host '== 2. Run piped one-line installer as non-admin user odeatest in PowerShell 5.1 =='
+          Invoke-RestMethod -UseBasicParsing '$feedBase/latest/download/install.ps1' | Invoke-Expression
+          `$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (`$userPath -notlike '*\.odea\bin*') { throw "ERROR: user Path not updated: `$userPath" }
+
+          Write-Host '== 3. Complete non-admin journey up to first fake-tool reply =='
+          `$env:Path = "`$(Join-Path `$env:USERPROFILE '.odea\bin');$gitDir;$pyDir;`$env:Path"
+          & '$pyExe' '$stage\e2e_journey.py' --base-url 'http://127.0.0.1:7820' --fake-tool '$stage\fake-tool\vibe.exe' --expect-user 'odeatest'
+          if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }
+          "@ | Set-Content -Path $childScript -Encoding UTF8
+            icacls $childScript /grant "*S-1-5-32-545:RX" | Out-Null
+
+            $securePass = ConvertTo-SecureString $userPass -AsPlainText -Force
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+            $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$childScript`""
+            $psi.WorkingDirectory = $stage
+            $psi.UserName = 'odeatest'
+            $psi.Password = $securePass
+            $psi.LoadUserProfile = $true
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $outTask = $proc.StandardOutput.ReadToEndAsync()
+            $errTask = $proc.StandardError.ReadToEndAsync()
+            $proc.WaitForExit()
+            $stdout = $outTask.GetAwaiter().GetResult()
+            $stderr = $errTask.GetAwaiter().GetResult()
+            if ($stdout) { Write-Host $stdout }
+            if ($stderr) { Write-Host $stderr }
+            if ($proc.ExitCode -ne 0) {
+              throw "Non-admin Windows E2E failed with exit code $($proc.ExitCode)"
+            }
+          } finally {
+            if ($null -ne $feedProc -and -not $feedProc.HasExited) {
+              Stop-Process -Id $feedProc.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Clean up non-admin test user and staging files
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          if [ "${RUNNER_OS}" = "Linux" ]; then
+            sudo pkill -9 -u odeatest 2>/dev/null || true
+            sudo userdel -r odeatest 2>/dev/null || true
+            rm -rf /tmp/odea-e2e-3780
+          elif [ "${RUNNER_OS}" = "macOS" ]; then
+            sudo pkill -9 -u odeatest 2>/dev/null || true
+            sudo sysadminctl -deleteUser odeatest 2>/dev/null || true
+            sudo rm -rf /Users/odeatest /tmp/odea-e2e-3780
+          else
+            powershell.exe -NoProfile -Command '
+              Get-CimInstance Win32_Process | ForEach-Object {
+                try {
+                  $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner -ErrorAction Stop
+                  if ($o.User -eq "odeatest") { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+                } catch {}
+              }
+              net.exe user odeatest /delete 2>$null | Out-Null
+              Remove-Item -Recurse -Force -Path "C:\odea-e2e-3780", "C:\Users\odeatest" -ErrorAction SilentlyContinue
+            '
+          fi
