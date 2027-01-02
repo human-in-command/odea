@@ -20,12 +20,6 @@ type PlanWakeupRecord struct {
 	State           WakeupState
 }
 
-type PlanWakeupsChange struct {
-	KeepIDs []int64
-	StopIDs []int64
-	Create  []Wakeup
-}
-
 func planWeekdaysMask(days []PlanWeekday) (string, map[int]bool) {
 	toISO := map[PlanWeekday]int{
 		PlanMonday: 1, PlanTuesday: 2, PlanWednesday: 3, PlanThursday: 4,
@@ -110,31 +104,31 @@ func isSamePlanWakeup(existing PlanWakeupRecord, desired PlanWakeup, crewName st
 		if existing.IntervalSeconds != nil || existing.Days != PlanWeekdayCSV(desired.Days) {
 			return false
 		}
-		h, m, ok := parseClockHHMM(desired.At)
+		hour, minute, ok := parseClockHHMM(desired.At)
 		if !ok {
 			return false
 		}
 		loc = LocationOrUTC(loc)
-		return existing.FirstFireAt.In(loc).Format("15:04") == fmt.Sprintf("%02d:%02d", h, m)
+		return existing.FirstFireAt.In(loc).Format("15:04") == fmt.Sprintf("%02d:%02d", hour, minute)
 	}
 	return false
 }
 
-func isSamePlanWakeupSpec(a, b PlanWakeup, crewName string) bool {
-	if FillCrewName(a.Text, crewName) != FillCrewName(b.Text, crewName) || !isSameSet(a.Seats, b.Seats) {
+func isSamePlanWakeupSpec(first, second PlanWakeup, crewName string) bool {
+	if FillCrewName(first.Text, crewName) != FillCrewName(second.Text, crewName) || !isSameSet(first.Seats, second.Seats) {
 		return false
 	}
-	if a.Every != 0 || b.Every != 0 {
-		return a.Every != 0 && b.Every != 0 &&
-			int(time.Duration(a.Every).Seconds()) == int(time.Duration(b.Every).Seconds()) &&
-			len(a.Days) == 0 && len(b.Days) == 0
+	if first.Every != 0 || second.Every != 0 {
+		return first.Every != 0 && second.Every != 0 &&
+			int(time.Duration(first.Every).Seconds()) == int(time.Duration(second.Every).Seconds()) &&
+			len(first.Days) == 0 && len(second.Days) == 0
 	}
-	if len(a.Days) > 0 && len(b.Days) > 0 {
-		if PlanWeekdayCSV(a.Days) != PlanWeekdayCSV(b.Days) {
+	if len(first.Days) > 0 && len(second.Days) > 0 {
+		if PlanWeekdayCSV(first.Days) != PlanWeekdayCSV(second.Days) {
 			return false
 		}
-		ha, ma, oka := parseClockHHMM(a.At)
-		hb, mb, okb := parseClockHHMM(b.At)
+		ha, ma, oka := parseClockHHMM(first.At)
+		hb, mb, okb := parseClockHHMM(second.At)
 		return oka && okb && ha == hb && ma == mb
 	}
 	return false

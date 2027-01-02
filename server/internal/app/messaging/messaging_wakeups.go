@@ -105,12 +105,12 @@ func (s *Service) makeWakeup(ctx context.Context, actor domain.Actor, in CreateW
 	}, nil
 }
 
-func (s *Service) validateCreateWakeupInput(actor domain.Actor, in CreateWakeupInput) (string, []domain.SeatKey, bool, domain.WakeupScheduleResult, *domain.Refusal) {
-	body, ref := domain.ValidateWakeupBody(in.Body)
+func (s *Service) validateCreateWakeupInput(actor domain.Actor, input CreateWakeupInput) (string, []domain.SeatKey, bool, domain.WakeupScheduleResult, *domain.Refusal) {
+	body, ref := domain.ValidateWakeupBody(input.Body)
 	if ref != nil {
 		return "", nil, false, domain.WakeupScheduleResult{}, ref
 	}
-	targetSeats, targetSelf, ref := domain.ValidateWakeupTargets(in.Seats, in.Self)
+	targetSeats, targetSelf, ref := domain.ValidateWakeupTargets(input.Seats, input.Self)
 	if ref != nil {
 		return "", nil, false, domain.WakeupScheduleResult{}, ref
 	}
@@ -123,13 +123,13 @@ func (s *Service) validateCreateWakeupInput(actor domain.Actor, in CreateWakeupI
 		)
 	}
 	sched, ref := domain.ParseWakeupScheduleSpec(domain.WakeupScheduleSpec{
-		In:            in.In,
-		To:            in.To,
-		At:            in.At,
-		Every:         in.Every,
-		EveryInterval: in.EveryInterval,
-		Until:         in.Until,
-		Times:         in.Times,
+		In:            input.In,
+		To:            input.To,
+		At:            input.At,
+		Every:         input.Every,
+		EveryInterval: input.EveryInterval,
+		Until:         input.Until,
+		Times:         input.Times,
 		Location:      s.location,
 	}, s.clock.Now().UTC())
 	if ref != nil {
@@ -138,15 +138,15 @@ func (s *Service) validateCreateWakeupInput(actor domain.Actor, in CreateWakeupI
 	return body, targetSeats, targetSelf, sched, nil
 }
 
-func checkWakeupThreadState(th domain.Thread) error {
-	if th.State == domain.ThreadStateClosed {
+func checkWakeupThreadState(thread domain.Thread) error {
+	if thread.State == domain.ThreadStateClosed {
 		return domain.Conflict(
 			apiv3.CodeThreadClosed,
 			"Cannot schedule a wakeup on a closed thread.",
 			"Reopen the thread first.",
 		)
 	}
-	if th.State == domain.ThreadStateArchived {
+	if thread.State == domain.ThreadStateArchived {
 		return domain.Conflict(
 			apiv3.CodeThreadArchived,
 			"Cannot schedule a wakeup on an archived thread.",
@@ -207,23 +207,23 @@ func seatWakeupUnavailableRefusal() *domain.Refusal {
 	)
 }
 
-func wakeupSetContent(th domain.Thread, wk domain.Wakeup, handle string) string {
-	content := fmt.Sprintf("Wakeup #%d scheduled for %s.", wk.Number, wk.FirstFireAt.UTC().Format(time.RFC3339))
-	if th.TeamID == nil && handle != "" {
-		content = fmt.Sprintf("Wakeup #%d scheduled for %s by %s.", wk.Number, wk.FirstFireAt.UTC().Format(time.RFC3339), handle)
+func wakeupSetContent(thread domain.Thread, wakeup domain.Wakeup, handle string) string {
+	content := fmt.Sprintf("Wakeup #%d scheduled for %s.", wakeup.Number, wakeup.FirstFireAt.UTC().Format(time.RFC3339))
+	if thread.TeamID == nil && handle != "" {
+		content = fmt.Sprintf("Wakeup #%d scheduled for %s by %s.", wakeup.Number, wakeup.FirstFireAt.UTC().Format(time.RFC3339), handle)
 	}
 	return content
 }
 
-func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, actor domain.Actor, ident resolvedActorIdentity, wk domain.Wakeup, body string, now time.Time) (domain.Message, error) {
+func (s *Service) postWakeupSetLine(txCtx context.Context, thread domain.Thread, actor domain.Actor, ident resolvedActorIdentity, wakeup domain.Wakeup, body string, now time.Time) (domain.Message, error) {
 	wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
 		Actor:      domain.EventActorOf(actor, ident.handle),
-		Cadence:    domain.WakeCadenceLabel(wk.IntervalSeconds, wk.Days),
+		Cadence:    domain.WakeCadenceLabel(wakeup.IntervalSeconds, wakeup.Days),
 		HasNumber:  true,
-		NextFireAt: wk.FirstFireAt.UTC().Format(time.RFC3339),
-		Number:     wk.Number,
-		Seats:      wk.TargetSeats,
-		Self:       wk.TargetLineageID != nil,
+		NextFireAt: wakeup.FirstFireAt.UTC().Format(time.RFC3339),
+		Number:     wakeup.Number,
+		Seats:      wakeup.TargetSeats,
+		Self:       wakeup.TargetLineageID != nil,
 		Text:       body,
 		What:       domain.WakeWhatSet,
 	})
@@ -231,13 +231,13 @@ func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, act
 		return domain.Message{}, err
 	}
 	return s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
-		ThreadID:        th.ID,
-		OwnerUserID:     th.OwnerUserID,
-		TeamID:          th.TeamID,
+		ThreadID:        thread.ID,
+		OwnerUserID:     thread.OwnerUserID,
+		TeamID:          thread.TeamID,
 		Kind:            domain.MessageKindSystem,
 		CausedByAgent:   &ident.agentID,
 		CausedBySession: ident.sessionID,
-		Content:         wakeupSetContent(th, wk, ident.handle),
+		Content:         wakeupSetContent(thread, wakeup, ident.handle),
 		Event:           wakeEvent,
 		EventData:       wakeData,
 		CreatedAt:       now,

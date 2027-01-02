@@ -107,22 +107,22 @@ func TestWithdrawnPlanWakeupStaysWithdrawnUntilVersionChangesIt(t *testing.T) {
 		t.Fatalf("NameDocuments recreated withdrawn wakeup: %+v", store.wakeups)
 	}
 
-	v2 := draft
-	v2.Plan.Seats = slices.Clone(draft.Plan.Seats)
-	v2.Plan.Seats[0].Brief = "Greet nicely."
-	if _, err := service.Save(ctx, alice, structure, 1, v2, false); err != nil {
+	versionTwo := draft
+	versionTwo.Plan.Seats = slices.Clone(draft.Plan.Seats)
+	versionTwo.Plan.Seats[0].Brief = "Greet nicely."
+	if _, err := service.Save(ctx, alice, structure, 1, versionTwo, false); err != nil {
 		t.Fatalf("Save v2: %v", err)
 	}
 	if len(store.wakeups) != 1 {
 		t.Fatalf("unchanged wakeup recreated in v2: %+v", store.wakeups)
 	}
 
-	v3 := v2
-	v3.Plan.Threads = slices.Clone(v2.Plan.Threads)
-	v3.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+	versionThree := versionTwo
+	versionThree.Plan.Threads = slices.Clone(versionTwo.Plan.Threads)
+	versionThree.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
 		{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Check queue"},
 	}
-	if _, err := service.Save(ctx, alice, structure, 2, v3, false); err != nil {
+	if _, err := service.Save(ctx, alice, structure, 2, versionThree, false); err != nil {
 		t.Fatalf("Save v3: %v", err)
 	}
 	if len(store.wakeups) != 2 || store.wakeups[1].State != string(domain.WakeupStateActive) {

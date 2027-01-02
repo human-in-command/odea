@@ -172,8 +172,8 @@ func TestWakeRemove(t *testing.T) {
 }
 
 func TestWakeTargetsAndEndlessLine(t *testing.T) {
-	g, seenSet := fakeOperations(v3fake.WakeupCreated("wake-up 1 set in thread 88: once"), nil)
-	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"),
+	ops, seenSet := fakeOperations(v3fake.WakeupCreated("wake-up 1 set in thread 88: once"), nil)
+	if _, err := ops.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"),
 		"seat": grammar.StrList("desk", "billing")}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -181,8 +181,8 @@ func TestWakeTargetsAndEndlessLine(t *testing.T) {
 		t.Errorf("seats body = %s", got)
 	}
 
-	g, seenSet = fakeOperations(v3fake.WakeupCreated("wake-up 2 set in thread 88: once"), nil)
-	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"),
+	ops, seenSet = fakeOperations(v3fake.WakeupCreated("wake-up 2 set in thread 88: once"), nil)
+	if _, err := ops.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"),
 		"self": grammar.Bool(true)}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -200,8 +200,8 @@ func TestWakeTargetsAndEndlessLine(t *testing.T) {
 	selfWk.Cadence = "every 30 min, from 09:00 (while the thread is open)"
 	selfWk.Times, selfWk.MaxTimes = 2, 0
 	selfWk.Self = true
-	g, _ = fakeOperations(v3fake.WakeupList(planWk, selfWk), nil)
-	output, err := g.wakes(A{"thread": grammar.Int64(88)}, nil)
+	ops, _ = fakeOperations(v3fake.WakeupList(planWk, selfWk), nil)
+	output, err := ops.wakes(A{"thread": grammar.Int64(88)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

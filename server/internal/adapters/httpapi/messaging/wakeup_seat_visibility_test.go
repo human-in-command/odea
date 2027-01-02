@@ -157,9 +157,9 @@ func newSeatVisibilityHandler() *Handler {
 
 func TestThreadDetailFiltersWakeupSeatsByCrewAudience(t *testing.T) {
 	t.Parallel()
-	h := newSeatVisibilityHandler()
+	handler := newSeatVisibilityHandler()
 	for _, tc := range seatVisibilityActors() {
-		active, ended, err := h.loadThreadWakeups(t.Context(), tc.actor, 10, nil)
+		active, ended, err := handler.loadThreadWakeups(t.Context(), tc.actor, 10, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
@@ -180,13 +180,13 @@ func TestThreadDetailFiltersWakeupSeatsByCrewAudience(t *testing.T) {
 
 func TestListWakeupsRouteFiltersSeatsByCrewAudience(t *testing.T) {
 	t.Parallel()
-	h := newSeatVisibilityHandler()
+	handler := newSeatVisibilityHandler()
 	for _, tc := range seatVisibilityActors() {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads/10/wakeups?all=true", nil)
 		req.SetPathValue("thread_id", "10")
 		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, tc.actor))
 		rec := httptest.NewRecorder()
-		h.handleListWakeups(rec, req)
+		handler.handleListWakeups(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: status=%d body=%s", tc.name, rec.Code, rec.Body.String())
 		}
@@ -210,7 +210,7 @@ func TestListWakeupsRouteFiltersSeatsByCrewAudience(t *testing.T) {
 
 func TestMessagesPageFiltersWakeEventSeatsByCrewAudience(t *testing.T) {
 	t.Parallel()
-	h := newSeatVisibilityHandler()
+	handler := newSeatVisibilityHandler()
 	_, raw, err := domain.EncodeStoredWake(domain.WakeEvent{
 		Actor:     domain.SystemEventActor(),
 		HasNumber: true,
@@ -235,7 +235,7 @@ func TestMessagesPageFiltersWakeEventSeatsByCrewAudience(t *testing.T) {
 		Total: 1,
 	}
 	for _, tc := range seatVisibilityActors() {
-		resp, err := h.buildMessagesPageJSON(t.Context(), tc.actor, 10, page)
+		resp, err := handler.buildMessagesPageJSON(t.Context(), tc.actor, 10, page)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
@@ -259,7 +259,7 @@ func TestMessagesPageFiltersWakeEventSeatsByCrewAudience(t *testing.T) {
 
 func TestMessagesPageEnrichesEmptySeatWakeContentByCrewAudience(t *testing.T) {
 	t.Parallel()
-	h := newSeatVisibilityHandler()
+	handler := newSeatVisibilityHandler()
 	zero := 0
 	one := 1
 	_, emptyRaw, err := domain.EncodeEventFields(domain.WakeEvent{
@@ -332,7 +332,7 @@ func TestMessagesPageEnrichesEmptySeatWakeContentByCrewAudience(t *testing.T) {
 		Total: 3,
 	}
 	for _, tc := range seatVisibilityActors() {
-		resp, err := h.buildMessagesPageJSON(t.Context(), tc.actor, 10, page)
+		resp, err := handler.buildMessagesPageJSON(t.Context(), tc.actor, 10, page)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}

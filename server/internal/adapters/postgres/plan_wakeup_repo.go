@@ -140,7 +140,7 @@ func (r *CrewRepo) StopCrewWakeups(ctx context.Context, crewID int64, reason str
 	return r.stopCrewWakeupsWhere(ctx, `w.state = 'active' AND EXISTS (SELECT 1 FROM crew_wakeups cw WHERE cw.wakeup_id = w.id AND cw.crew_id = ANY($1::bigint[]))`, []int64{crewID}, reason, at)
 }
 
-func (r *CrewRepo) stopCrewWakeupsWhere(ctx context.Context, whereSQL string, ids []int64, reason string, at time.Time) error {
+func (r *CrewRepo) stopCrewWakeupsWhere(ctx context.Context, whereSQL string, ids []int64, reason string, stoppedAt time.Time) error {
 	querier := QuerierFromContext(ctx, r.pool)
 	rows, err := querier.Query(ctx, `
 		SELECT w.id, w.thread_id, w.body, w.content_key_id
@@ -192,7 +192,7 @@ func (r *CrewRepo) stopCrewWakeupsWhere(ctx context.Context, whereSQL string, id
 			    next_fire_at = NULL,
 			    finished_at = $5
 			WHERE id = $1 AND state = 'active'
-		`, row.id, sealed.body, sealed.endReason, sealed.keyID, at); err != nil {
+		`, row.id, sealed.body, sealed.endReason, sealed.keyID, stoppedAt); err != nil {
 			return fmt.Errorf("stop plan wakeup %d: %w", row.id, err)
 		}
 	}

@@ -96,30 +96,30 @@ func (r *WorkerRepo) scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRo
 	return out, rows.Err()
 }
 
-func (r *WorkerRepo) ResolveWakeupRecipients(ctx context.Context, w workerports.WakeupRow) (workerports.WakeupRecipients, error) {
-	q := QuerierFromContext(ctx, r.pool)
+func (r *WorkerRepo) ResolveWakeupRecipients(ctx context.Context, wakeup workerports.WakeupRow) (workerports.WakeupRecipients, error) {
+	querier := QuerierFromContext(ctx, r.pool)
 	var standingCrewID int64
-	if err := q.QueryRow(ctx, `
+	if err := querier.QueryRow(ctx, `
 		SELECT crew_id FROM crew_threads
 		WHERE thread_id = $1 AND plan_object = 'thread' AND left_plan_at IS NULL
-	`, w.ThreadID).Scan(&standingCrewID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return workerports.WakeupRecipients{}, fmt.Errorf("check standing crew of thread %d: %w", w.ThreadID, err)
+	`, wakeup.ThreadID).Scan(&standingCrewID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return workerports.WakeupRecipients{}, fmt.Errorf("check standing crew of thread %d: %w", wakeup.ThreadID, err)
 	}
 
 	switch {
-	case w.TargetLineageID != nil:
-		return resolveSelfWakeupRecipients(ctx, q, w.ThreadID, *w.TargetLineageID)
-	case len(w.TargetSeats) > 0 && w.TargetCrewID != nil:
-		return resolveSeatWakeupRecipients(ctx, q, w.ThreadID, *w.TargetCrewID, w.TargetSeats, standingCrewID > 0)
+	case wakeup.TargetLineageID != nil:
+		return resolveSelfWakeupRecipients(ctx, querier, wakeup.ThreadID, *wakeup.TargetLineageID)
+	case len(wakeup.TargetSeats) > 0 && wakeup.TargetCrewID != nil:
+		return resolveSeatWakeupRecipients(ctx, querier, wakeup.ThreadID, *wakeup.TargetCrewID, wakeup.TargetSeats, standingCrewID > 0)
 	case standingCrewID > 0:
-		return resolveStandingCrewWakeupRecipients(ctx, q, w.ThreadID, standingCrewID)
+		return resolveStandingCrewWakeupRecipients(ctx, querier, wakeup.ThreadID, standingCrewID)
 	default:
-		return resolveThreadWakeupRecipients(ctx, q, w.ThreadID)
+		return resolveThreadWakeupRecipients(ctx, querier, wakeup.ThreadID)
 	}
 }
 
-func resolveSelfWakeupRecipients(ctx context.Context, q Querier, threadID, lineageID int64) (workerports.WakeupRecipients, error) {
-	targets, err := collectWakeupTargets(ctx, q, `
+func resolveSelfWakeupRecipients(ctx context.Context, querier Querier, threadID, lineageID int64) (workerports.WakeupRecipients, error) {
+	targets, err := collectWakeupTargets(ctx, querier, `
 		SELECT DISTINCT s.id, COALESCE(s.lineage_id, 0)
 		FROM thread_participants tp
 		JOIN agents a ON a.id = tp.agent_id
@@ -206,8 +206,8 @@ func resolveSeatWakeupRecipients(ctx context.Context, querier Querier, threadID,
 	return workerports.WakeupRecipients{Targets: targets, EmptySeats: emptySeats, Targeted: true}, nil
 }
 
-func resolveStandingCrewWakeupRecipients(ctx context.Context, q Querier, threadID, standingCrewID int64) (workerports.WakeupRecipients, error) {
-	targets, err := collectWakeupTargets(ctx, q, `
+func resolveStandingCrewWakeupRecipients(ctx context.Context, querier Querier, threadID, standingCrewID int64) (workerports.WakeupRecipients, error) {
+	targets, err := collectWakeupTargets(ctx, querier, `
 		SELECT id, lineage_id FROM (
 			SELECT DISTINCT ON (h.seat_key) s.id, COALESCE(s.lineage_id, 0) AS lineage_id
 			FROM seat_holds h
@@ -245,8 +245,8 @@ func resolveStandingCrewWakeupRecipients(ctx context.Context, q Querier, threadI
 	return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
 }
 
-func resolveThreadWakeupRecipients(ctx context.Context, q Querier, threadID int64) (workerports.WakeupRecipients, error) {
-	targets, err := collectWakeupTargets(ctx, q, `
+func resolveThreadWakeupRecipients(ctx context.Context, querier Querier, threadID int64) (workerports.WakeupRecipients, error) {
+	targets, err := collectWakeupTargets(ctx, querier, `
 		SELECT DISTINCT s.id, COALESCE(s.lineage_id, 0)
 		FROM thread_participants tp
 		JOIN agents a ON a.id = tp.agent_id
@@ -262,8 +262,8 @@ func resolveThreadWakeupRecipients(ctx context.Context, q Querier, threadID int6
 	return workerports.WakeupRecipients{Targets: targets, Targeted: false}, err
 }
 
-func collectWakeupTargets(ctx context.Context, q Querier, query string, args ...any) ([]workerports.WakeupRecipientTarget, error) {
-	rows, err := q.Query(ctx, query, args...)
+func collectWakeupTargets(ctx context.Context, querier Querier, query string, args ...any) ([]workerports.WakeupRecipientTarget, error) {
+	rows, err := querier.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("resolve wakeup recipients: %w", err)
 	}

@@ -156,7 +156,7 @@ var listOpenCreditSessionsSQL = `
 	
 `
 
-func (r *WorkerRepo) fillCreditWaitingMessages(ctx context.Context, q Querier, sessions []workerports.CreditSession, sessionLineage map[int64]int64) error {
+func (r *WorkerRepo) fillCreditWaitingMessages(ctx context.Context, querier Querier, sessions []workerports.CreditSession, sessionLineage map[int64]int64) error {
 	if len(sessions) == 0 {
 		return nil
 	}
@@ -171,7 +171,7 @@ func (r *WorkerRepo) fillCreditWaitingMessages(ctx context.Context, q Querier, s
 		}
 		byID[sessions[i].SessionID] = &sessions[i]
 	}
-	rows, err := q.Query(ctx, `
+	rows, err := querier.Query(ctx, `
 		SELECT s.id, msg.thread_id, COALESCE(tp.session_id = s.id, FALSE), msg.created_at,
 		       COALESCE(msg.event, ''),
 		       CASE WHEN msg.event = 'wake' THEN msg.event_data END,
@@ -210,13 +210,13 @@ func (r *WorkerRepo) fillCreditWaitingMessages(ctx context.Context, q Querier, s
 		if !reaches {
 			continue
 		}
-		cs := byID[sessID]
-		if cs.WaitingSince == nil || createdAt.After(*cs.WaitingSince) {
+		session := byID[sessID]
+		if session.WaitingSince == nil || createdAt.After(*session.WaitingSince) {
 			ts := createdAt
-			cs.WaitingSince = &ts
+			session.WaitingSince = &ts
 		}
-		if direct && !slices.Contains(cs.WaitingThreadIDs, threadID) {
-			cs.WaitingThreadIDs = append(cs.WaitingThreadIDs, threadID)
+		if direct && !slices.Contains(session.WaitingThreadIDs, threadID) {
+			session.WaitingThreadIDs = append(session.WaitingThreadIDs, threadID)
 		}
 	}
 	return rows.Err()

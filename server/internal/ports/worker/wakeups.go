@@ -31,17 +31,6 @@ type WakeupRow struct {
 	TargetLineageID *int64
 }
 
-type WakeupRecipientTarget struct {
-	SessionID int64
-	LineageID int64
-}
-
-type WakeupRecipients struct {
-	Targets    []WakeupRecipientTarget
-	EmptySeats []domain.SeatKey
-	Targeted   bool
-}
-
 type WakeupRepository interface {
 	ListWakeupsOnClosedThreads(ctx context.Context) ([]WakeupRow, error)
 	ClaimDueWakeups(ctx context.Context, now time.Time, limit int) ([]WakeupRow, error)
