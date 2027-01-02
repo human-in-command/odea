@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/trial-3784-crew-fill.yml
       - tests/contract/trial_3784_crew_fill_bench.py
+      - tests/contract/fake-tool/bench/**
 
 permissions:
   contents: read
@@ -21,11 +22,11 @@ jobs:
 
       - name: Build trial image from branch tree
         run: |
-          docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.7-trial -t ghcr.io/human-in-command/odea:1.5.0-rc.7-trial .
+          docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.7.trial -t ghcr.io/human-in-command/odea:1.5.0-rc.7.trial .
 
       - name: Run the trial
         timeout-minutes: 40
         shell: bash
         run: |
           python3 -I tests/contract/redact_logs.py --self-test
-          ODEA_TRIAL_VERSION=1.5.0-rc.7-trial python3 tests/contract/trial_3784_crew_fill_bench.py 2>&1 | python3 -I tests/contract/redact_logs.py --filter
+          ODEA_TRIAL_VERSION=1.5.0-rc.7.trial python3 tests/contract/trial_3784_crew_fill_bench.py 2>&1 | python3 -I tests/contract/redact_logs.py --filter

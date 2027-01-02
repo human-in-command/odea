@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = os.environ.get("ODEA_TRIAL_VERSION", "1.5.0-rc.7-trial")
+VERSION = os.environ.get("ODEA_TRIAL_VERSION", "1.5.0-rc.7.trial")
 REPOSITORY = "ghcr.io/human-in-command/odea"
 BASE = "http://127.0.0.1:7820"
 ROOT = Path(__file__).resolve().parents[2]
@@ -152,7 +152,14 @@ def ready():
     def probe():
         with urllib.request.urlopen(BASE + "/readyz", timeout=5) as response:
             return response.status == 200
-    await_("/readyz", probe, 180)
+    try:
+        await_("/readyz", probe, 180)
+    except Exception:
+        print("::group::docker compose ps + odea logs on startup failure")
+        print(sh("docker", "compose", "ps", "-a", check=False))
+        print(sh("docker", "compose", "logs", "--no-color", "--tail", "120", "odea", check=False))
+        print("::endgroup::")
+        raise
 
 
 def running_version():
@@ -602,6 +609,8 @@ def main():
             if VIBE_WRAP_OFF.exists() and not VIBE_WRAP.exists():
                 VIBE_WRAP_OFF.rename(VIBE_WRAP)
 
+        await_("vibe available after restore", lambda: any(
+            i["tool"] == "vibe" and i.get("credential_missing") is not True for i in machine_view()["installations"]), 60)
         since = mark()
         retry = owner("POST", f"/api/v3/ui/crews/{crew2}/fill", {})
         by_seat2 = {s["seat"]: s for s in (retry.get("fill") or {}).get("seats") or []}
@@ -643,7 +652,7 @@ def main():
 
     def case3a_agent_draft_stays_empty():
         created = odea_cli(outsider, "structure", "new", stdin=json.dumps(draft_plan_two_seats()), as_json=True)
-        draft_id = (created.get("structure") or created)["id"]
+        draft_id = created["id"]
         out = odea_cli(outsider, "crew", "install", str(draft_id), "--version", "1", "--name", "Draft Stall")
         assert "No agent was started: this draft crew stays empty until the owner fills it." in out, out
         view = owner("GET", f"/api/v3/ui/structures/{draft_id}")
