@@ -24,6 +24,7 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 	mux.HandleFunc("POST /api/v3/structures/{structure_id}/versions", handler.handleAgentSave)
 	mux.HandleFunc("POST /api/v3/structures/{structure_id}/versions/{number}/validate", handler.handleAgentValidate)
 	mux.HandleFunc("POST /api/v3/structures/{structure_id}/crews", handler.handleAgentInstall)
+	mux.HandleFunc("POST /api/v3/structures/{structure_id}/archive", handler.handleAgentArchive)
 	mux.HandleFunc("POST /api/v3/crews/{crew_id}/mode", handler.handleAgentSwitchMode)
 	mux.HandleFunc("POST /api/v3/crews/{crew_id}/replace", handler.handleAgentReplace)
 	mux.HandleFunc("POST /api/v3/crews/{crew_id}/remove", handler.handleAgentRemove)

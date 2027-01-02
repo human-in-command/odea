@@ -13155,6 +13155,7 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
   'POST /api/v3/structures': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/archive': StructuresAgentStructureJSON;
   'POST /api/v3/structures/{structure_id}/crews': StructuresAgentStructureJSON;
   'POST /api/v3/structures/{structure_id}/versions': StructuresAgentStructureJSON;
   'POST /api/v3/structures/{structure_id}/versions/{number}/validate': StructuresAgentStructureJSON;
