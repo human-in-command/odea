@@ -32925,6 +32925,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -33231,6 +33232,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -34257,6 +34259,24 @@ components:
             $ref: '#/components/schemas/Apiv3OnboardingTarget'
         version:
           type: string
+    Apiv3OpenSeatEntry:
+      type: object
+      required:
+        - address
+        - crew_name
+        - seat
+        - seat_name
+      properties:
+        address:
+          type: string
+        crew_name:
+          type: string
+        seat:
+          type: string
+        seat_name:
+          type: string
+        structure_purpose:
+          type: string
     Apiv3OutOfCreditResponse:
       type: object
       required:
@@ -35004,8 +35024,63 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Apiv3ProjectMachine'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         summary:
           $ref: '#/components/schemas/Apiv3ProjectListSummary'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_seats
+              - open_sessions
+              - project_commands
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - scheduled_wakeups
+              - session_actions
+              - session_activity
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - structure_crews
+              - structure_requests
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     Apiv3ProjectListSummary:
       type: object
       required:
@@ -35438,6 +35513,10 @@ components:
           type:
             - string
             - 'null'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         scheduled_wakeups:
           type: array
           items:
@@ -35486,6 +35565,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -38450,6 +38530,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -38827,6 +38908,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40316,6 +40398,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40578,6 +40661,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40953,6 +41037,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -41895,6 +41980,10 @@ components:
           type:
             - string
             - 'null'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         results:
           type:
             - array
@@ -41903,6 +41992,57 @@ components:
             $ref: '#/components/schemas/Apiv3WhoHandlesResult'
         topic:
           type: string
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_seats
+              - open_sessions
+              - project_commands
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - scheduled_wakeups
+              - session_actions
+              - session_activity
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - structure_crews
+              - structure_requests
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     Apiv3WhoHandlesResult:
       type: object
       required:
@@ -43162,6 +43302,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -47934,6 +48075,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -49084,6 +49226,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -49844,6 +49987,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -50034,6 +50178,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -50380,6 +50525,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -51108,6 +51254,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -51322,6 +51469,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52648,6 +52796,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52749,6 +52898,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -53142,6 +53292,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -54745,6 +54896,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -56315,6 +56467,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -57974,6 +58127,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -58660,6 +58814,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -59781,6 +59936,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -60986,6 +61142,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -61141,6 +61298,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -61653,6 +61811,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -62180,6 +62339,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index

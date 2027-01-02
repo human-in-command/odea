@@ -417,4 +417,5 @@ const (
 	UnreadPartLaunchThreads    UnreadPart = "launch_threads"
 	UnreadPartSessionActivity  UnreadPart = "session_activity"
 	UnreadPartScheduledWakeups UnreadPart = "scheduled_wakeups"
+	UnreadPartOpenSeats        UnreadPart = "open_seats"
 )

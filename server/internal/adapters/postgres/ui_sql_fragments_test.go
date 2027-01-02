@@ -24,6 +24,8 @@ func TestUIUserSeesThreadSQLFragments(t *testing.T) {
 		"th.scope = 'team'",
 		"AND th.team_id IS NOT NULL",
 		"WHERE tp.thread_id = th.id",
+		"WHERE cth.thread_id = th.id",
+		"tm.team_id = th.team_id",
 	} {
 		if !strings.Contains(thSQL, want) {
 			t.Fatalf("uiUserSeesThreadAliasSQL(\"th\") missing %q", want)
@@ -39,6 +41,7 @@ func TestUIUserSeesThreadSQLFragments(t *testing.T) {
 		"AND tm.user_id = $3",
 		"AND pa.user_id = $3",
 		"AND pm.owner_user_id = $3",
+		"AND str.owner_user_id = $3",
 	} {
 		if !strings.Contains(p3SQL, want) {
 			t.Fatalf("uiUserSeesThreadUserParamSQL(\"$3\") missing %q", want)

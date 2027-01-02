@@ -44,7 +44,7 @@ func (work CrewWork) answers(asked AskedGesture, around GestureSurroundings) []S
 	var observed []StructureObservation
 	isAgreed := work.isAgreed(asked, around)
 	for _, gesture := range work.gesturesOf(asked, around) {
-		answer := JudgeStructureGesture(work.Situation, gesture)
+		answer := JudgeStructureGesture(work.situation(), gesture)
 		isMadeOnAgreement := isAgreed && answer.Verdict == StructureVerdictAgreement
 		if answer.Reason == StructureReasonNotConcerned || isMadeOnAgreement {
 			continue
@@ -69,7 +69,7 @@ func (work CrewWork) Judge(asked AskedGesture, around GestureSurroundings) Struc
 }
 
 func (work CrewWork) judgeBlocking(asked AskedGesture, around GestureSurroundings) StructureAnswer {
-	return JudgeStructureGestures(work.Situation, work.gesturesOf(asked, around))
+	return JudgeStructureGestures(work.situation(), work.gesturesOf(asked, around))
 }
 
 func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) []StructureGesture {
@@ -83,9 +83,12 @@ func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) 
 			gesture.Named = append(gesture.Named, around.find(named).memberOf(work.CrewID))
 		}
 		gesture.Template, gesture.Thread = gesture.Thread.Key, CrewThread{}
-		if work.Situation.baseSeat(gesture.By) != "" {
+		switch {
+		case work.Situation.baseSeat(gesture.By) != "":
 			gesture.Template = cmp.Or(asked.Template, gesture.Template)
-		} else {
+		case asked.Addressed.CrewID == work.CrewID:
+			gesture.Named, gesture.Target = nil, CrewMember{Party: PlanPartySeat, Seat: asked.Addressed.Key}
+		default:
 			gesture.Target = work.Situation.Plan.seatAskedToOpen(gesture.Named)
 		}
 		return []StructureGesture{gesture}
@@ -166,4 +169,10 @@ func (plan StructurePlan) seatAskedToOpen(named []CrewMember) CrewMember {
 		}
 	}
 	return asked
+}
+
+func (work CrewWork) situation() CrewSituation {
+	situation := work.Situation
+	situation.CrewID = work.CrewID
+	return situation
 }

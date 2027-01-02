@@ -25,10 +25,10 @@ func (r *WorkerRepo) FindThreadEnding(ctx context.Context, threadID int64) (doma
 	}
 	var ownerUserID int64
 	if err := querier.QueryRow(ctx, `
-		SELECT st.owner_user_id, ct.quiet_told_at IS NOT NULL
-		FROM crew_threads ct JOIN structures st ON st.id = ct.structure_id
+		SELECT st.owner_user_id, ct.quiet_told_at IS NOT NULL, t.team_id IS NOT NULL
+		FROM crew_threads ct JOIN structures st ON st.id = ct.structure_id JOIN threads t ON t.id = ct.thread_id
 		WHERE ct.thread_id = $1
-	`, threadID).Scan(&ownerUserID, &ending.IsTold); err != nil {
+	`, threadID).Scan(&ownerUserID, &ending.IsTold, &ending.IsForOutside); err != nil {
 		return ending, false, fmt.Errorf("read whether thread %d was told quiet: %w", threadID, err)
 	}
 	plan, isWorking, err := readCrewPlan(ctx, querier, r.crypto, ownerUserID, origin.CrewID)

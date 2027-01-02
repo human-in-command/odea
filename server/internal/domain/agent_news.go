@@ -77,6 +77,7 @@ var agentNews = []AgentNews{
 	{60, "odea structure (newer connector) lists your owner's structures; odea structure <n> shows its seats, holders, threads and crews. With a fact that calls for it, propose a change: odea structure edit, or odea crew for a team at work. Read odea help structure-text first."},
 	{61, "A change that takes something from a held seat of your crew now waits until that seat is ready. When it is yours, Odea tells you what goes: finish what is in progress, then run odea crew ready <crew> (newer connector)."},
 	{62, "Under a structure set to block, what it forbids is refused with the reason. What it does not foresee waits: Odea asks the seat above, does it once agreed and tells you: do not repeat it. odea agreement lists what waits for you; odea agreement <n> yes / no --reason \"...\" answers (newer connector)."},
+	{63, "odea open \"<subject>\" --with crew:<n>/<seat> now opens a thread with a seat of a crew: Odea picks who holds it. Give this address alone and invite the others afterwards. odea projects, odea who-handles and odea pulse list the open seats of your account (newer connector)."},
 }
 
 func AgentNewsCatalog() []AgentNews {

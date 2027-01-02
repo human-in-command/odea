@@ -226,16 +226,14 @@ func TestAnAwaitedThreadWithNobodyAboveSaysSoOncePG(t *testing.T) {
 	bench.isOpen(ordinary.ID, false)
 }
 
-func TestASleepingReaderEntersWhenNobodyElseHoldsTheSeatPG(t *testing.T) {
+func TestTheLeastBusyReaderEntersEvenAsleepPG(t *testing.T) {
 	_, bench := newReviewBench(t)
-	sleep := func(session int64) {
-		bench.pending(session, "hibernated")
-		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, session, bench.now)
-	}
-	sleep(bench.busyReader)
+	thread := bench.openFrom("plain")
+	bench.present(thread, bench.desk, bench.busyReader)
+	bench.ask(thread, "web-claude@laptop#ccccc")
+	bench.pending(bench.freeReader, "hibernated")
+	pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, bench.freeReader, bench.now)
 	bench.present(bench.openFrom("plain"), bench.desk, bench.freeReader)
-	sleep(bench.freeReader)
-	bench.present(bench.openFrom("plain"), bench.desk, bench.busyReader)
 }
 
 func TestTheLastMessageOfAThreadFromATemplateDoesNotGoBackPG(t *testing.T) {

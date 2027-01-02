@@ -154,12 +154,38 @@ func (r *StructureObservationRepo) ReadCrewWork(ctx context.Context, crewID int6
 	if work.Situation.Sessions, err = readCrewSessions(ctx, querier, crewID, asked.Repeats, work.Choices); err != nil {
 		return work, false, err
 	}
+	if work.Situation.IsShared, err = isSharedWithOwner(ctx, querier, asked.By.Session, work.Situation.Owner); err != nil {
+		return work, false, err
+	}
 	if asked.NeedsOpenThreads() {
 		if work.Situation.Threads, err = readCrewOpenThreads(ctx, querier, crewID, asked.Thread); err != nil {
 			return work, false, err
 		}
 	}
 	return work, true, nil
+}
+
+func isSharedWithOwner(ctx context.Context, querier Querier, writerSessionID, ownerUserID int64) (bool, error) {
+	if writerSessionID == 0 {
+		return false, nil
+	}
+	var isShared bool
+	if err := querier.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			JOIN availabilities mine ON mine.agent_id = s.agent_id AND mine.liaison_session_id = s.id
+			WHERE s.id = $1 AND m.owner_user_id <> $2
+			  AND mine.revoked_at IS NULL AND (mine.expires_at IS NULL OR mine.expires_at > now())
+			  AND mine.direction IN ('open', 'both')
+			  AND mine.team_id IN (`+sharingTeamsSQL("m.owner_user_id", "$2")+`)
+		)
+	`, writerSessionID, ownerUserID).Scan(&isShared); err != nil {
+		return false, fmt.Errorf("read whether session %d shares an agent with account %d: %w", writerSessionID, ownerUserID, err)
+	}
+	return isShared, nil
 }
 
 func readReservedCrew(ctx context.Context, querier Querier, actionID int64) (int64, error) {

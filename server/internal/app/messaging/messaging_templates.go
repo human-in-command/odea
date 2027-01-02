@@ -11,7 +11,10 @@ import (
 
 func prepareTemplateInput(input CreateThreadInput) (CreateThreadInput, error) {
 	if input.Template == "" {
-		return input, nil
+		return prepareSeatInput(input)
+	}
+	if namesSeat(input.Participants) {
+		return prepareSeatInput(input)
 	}
 	if refusal := domain.RefuseTemplateMix(input.WithoutMe, input.TeamID != nil && *input.TeamID > 0); refusal != nil {
 		return input, refusal
@@ -23,6 +26,9 @@ func prepareTemplateInput(input CreateThreadInput) (CreateThreadInput, error) {
 }
 
 func (s *Service) readTemplateOpening(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, input CreateThreadInput, goal string, now time.Time) (domain.TemplateOpening, error) {
+	if namesSeat(input.Participants) {
+		return s.readSeatOpening(ctx, actor, creator, input, goal, now)
+	}
 	if input.Template == "" {
 		return domain.TemplateOpening{Goal: goal}, nil
 	}
@@ -51,6 +57,9 @@ func (s *Service) readTemplateOpening(ctx context.Context, actor domain.Actor, c
 
 func withTemplateParticipants(input CreateThreadInput, opening domain.TemplateOpening) CreateThreadInput {
 	input.Participants = slices.Clone(input.Participants)
+	if opening.Addressed.CrewID != 0 {
+		input.Participants, input.TeamID = nil, opening.TeamID
+	}
 	for _, entering := range opening.Entering {
 		input.Participants = append(input.Participants, entering.Address)
 	}
@@ -101,7 +110,7 @@ func (s *Service) postTemplateWakeupLine(ctx context.Context, thread domain.Thre
 		return domain.Message{}, fmt.Errorf("encode wake-up %d of thread %d: %w", posted.Number, thread.ID, err)
 	}
 	return s.stores.MessageWrites.CreateMessage(ctx, domain.Message{
-		ThreadID: thread.ID, OwnerUserID: thread.OwnerUserID, Kind: domain.MessageKindSystem,
+		ThreadID: thread.ID, OwnerUserID: thread.OwnerUserID, TeamID: thread.TeamID, Kind: domain.MessageKindSystem,
 		Content: wakeupSetContent(thread, posted, ""), Event: event, EventData: eventData, CreatedAt: now,
 	})
 }

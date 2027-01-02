@@ -13,7 +13,7 @@ func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.U
 	return NewWithCrews(tx, repo, nil, auth, bus, clk)
 }
 
-func NewWithCrews(tx ports.TxManager, repo *postgres.MessagingRepo, templates messagingports.CrewTemplateRepository, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
+func NewWithCrews(tx ports.TxManager, repo *postgres.MessagingRepo, crews *postgres.CrewRepo, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
 	return messagingapp.NewService(tx, messagingapp.Stores{
 		TeamMembership:        repo,
 		ThreadGrants:          repo,
@@ -70,7 +70,8 @@ func NewWithCrews(tx ports.TxManager, repo *postgres.MessagingRepo, templates me
 		UIPostContext:         repo,
 		PublicAgentNames:      repo,
 		ThreadZDR:             repo,
-		CrewTemplates:         templates,
+		CrewTemplates:         crews,
+		SeatAddresses:         crews,
 		QuestionTiming:        repo,
 	}, auth, bus, clk)
 }
