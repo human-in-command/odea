@@ -87,6 +87,9 @@ type Claude struct {
 	rateLimitsAt time.Time
 	now          func() time.Time
 
+	vmu     sync.Mutex
+	version machine.VersionCache
+
 	Journal func(string)
 
 	watchMu   sync.Mutex

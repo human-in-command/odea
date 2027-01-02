@@ -29,6 +29,7 @@ import (
 
 const (
 	RedeclareS = 3600 * time.Second
+	DetectS    = 60 * time.Second
 	WaitS      = 25
 	// Back to 5 minutes: Anthropic's usage API answered 429 at this pace before the server began
 	// granting reading slots, and OpenRouter's day counter needs this cadence. Adjustable by
@@ -157,6 +158,7 @@ type Connector struct {
 	repos             map[string]repos
 	perimes           map[string][]stale.Finding
 	discoveredAt      time.Time
+	detectedAt        time.Time
 	declaredConsents  map[string]apiv3.LaunchConsentState
 	declaredMCP       map[string]*apiv3.InstallationMCP
 	probes            map[string]bool

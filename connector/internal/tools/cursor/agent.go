@@ -48,7 +48,7 @@ type Agent struct {
 	attachments  string
 
 	vmu     sync.Mutex
-	version versionCache
+	version machine.VersionCache
 
 	readModels    func(bin string) (string, error)
 	mmu           sync.Mutex
@@ -172,7 +172,7 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	}
 	inst := &contract.Installation{Tool: AgentTool, Binary: b}
 	a.vmu.Lock()
-	v := a.version.read(b, func() string { return versionOf(b) })
+	v := a.version.Read(b, func() string { return versionOf(b) })
 	a.vmu.Unlock()
 	if v != "" {
 		inst.Version, inst.SourceVersion = v, "cursor-agent --version"

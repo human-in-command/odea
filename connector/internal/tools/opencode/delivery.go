@@ -48,6 +48,7 @@ var (
 	_ contract.ReportsScopedExhaustedPlan = (*Agent)(nil)
 	_ contract.AccountSecretConsumer      = (*Agent)(nil)
 	_ contract.ModelCatalog               = (*Agent)(nil)
+	_ contract.ModelsRefresher            = (*Agent)(nil)
 	_ contract.MultiAccountCatalog        = (*Agent)(nil)
 	_ contract.ParallelAccounts           = (*Agent)(nil)
 	_ contract.TurnsInFlight              = (*Agent)(nil)

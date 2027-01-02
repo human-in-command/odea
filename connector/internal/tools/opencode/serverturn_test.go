@@ -299,13 +299,13 @@ func TestOwnServerNeedsThePassword(t *testing.T) {
 			return &http.Response{StatusCode: 401, Body: io.NopCloser(strings.NewReader(""))}, nil
 		})}
 	}
-	if !ownServer(hc(false), "http://127.0.0.1:5000", "secret") {
+	if !ownServer(hc(false), driverByMajor("1"), "http://127.0.0.1:5000", "secret") {
 		t.Fatal("our server")
 	}
-	if ownServer(hc(true), "http://127.0.0.1:5000", "secret") {
+	if ownServer(hc(true), driverByMajor("1"), "http://127.0.0.1:5000", "secret") {
 		t.Fatal("a server that answers without a password is not ours")
 	}
-	if ownServer(hc(false), "http://127.0.0.1:5000", "other") {
+	if ownServer(hc(false), driverByMajor("1"), "http://127.0.0.1:5000", "other") {
 		t.Fatal("a wrong password is refused")
 	}
 }

@@ -15,7 +15,7 @@ Source: `shared/toolcompat/compatibility.json` (see [compatibility.md](compatibi
 | `dsh` | `0.3.0-rc.3` | `0.99.99` | - |
 | `gemini` | `1.5.0` | `1.99.99` | - |
 | `grok` | `1.0.0` | `1.99.99` | - |
-| `opencode` | `1.0.0` | `1.99.99` | - |
+| `opencode` | `1.0.0` | `2.99.99` | - |
 | `pi` | `1.10.0` | `1.99.99` | - |
 | `vibe` | `2.22.0` | `3.99.99` | `builtin_models` below `3.1.5` |
 | `zcode` | `0.16.0` | `0.29.99` | - |

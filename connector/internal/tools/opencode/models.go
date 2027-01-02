@@ -5,16 +5,15 @@ package opencode
 // Requesty follow the same rule (see ZeroCostModel).
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -93,179 +92,41 @@ func ModelAllowedFor(model string, freeOnly bool) error {
 	return nil
 }
 
-type verboseModel struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Cost *struct {
-		Input  float64 `json:"input"`
-		Output float64 `json:"output"`
-	} `json:"cost"`
-	Limit struct {
-		Context int `json:"context"`
-	} `json:"limit"`
-	Capabilities struct {
-		ToolCall bool `json:"toolcall"`
-	} `json:"capabilities"`
-}
-
 // Stable order: the largest window first, then the identifier. A truncated output
 // (incomplete trailing JSON) is an error.
 func VerboseModels(output string) ([]contract.CatalogModel, error) {
 	return VerboseModelsFor(FreeProvider, output, true)
 }
 
-// With freeOnly, the provider's zero-cost rule applies; OpenCode Zen goes by its
-// announced cost alone.
 func VerboseModelsFor(provider, output string, freeOnly bool) ([]contract.CatalogModel, error) {
-	if provider == "" {
-		provider = FreeProvider
-	}
-	zeroCost := freeOnly && (provider == FreeProvider || provider == KiloProvider ||
-		provider == RequestyProvider || provider == KeylessProvider)
-	var out []contract.CatalogModel
-	seen := map[string]bool{}
-	lines := strings.Split(output, "\n")
-	for n := 0; n < len(lines); n++ {
-		id := strings.TrimSpace(lines[n])
-		if !strings.HasPrefix(id, provider+"/") || strings.ContainsAny(id, " {") {
-			continue
-		}
-		block, end, closed := verboseBlock(lines, n)
-		n = end
-		var v verboseModel
-		if !closed || json.Unmarshal([]byte(block), &v) != nil {
-			if !closed || !hasNonBlankLine(lines[end+1:]) {
-				return nil, fmt.Errorf("truncated output: incomplete JSON block for %s", id)
-			}
-			continue
-		}
-		if seen[id] || ModelAllowedFor(id, freeOnly) != nil || !v.usable(zeroCost) {
-			continue
-		}
-		seen[id] = true
-		out = append(out, v.catalogModel(id))
-	}
-	if last := lastNonBlankLine(lines); last != "" && last != "}" {
-		return nil, fmt.Errorf("truncated output: listing does not end with a closed JSON block")
-	}
-	return widestFirst(out), nil
+	return driverByMajor("1").ParseModels(provider, output, freeOnly, ModelAllowedFor)
 }
 
-func verboseBlock(lines []string, start int) (string, int, bool) {
-	var block strings.Builder
-	end := start + 1
-	for ; end < len(lines); end++ {
-		block.WriteString(lines[end])
-		block.WriteByte('\n')
-		if strings.HasPrefix(lines[end], "}") {
-			return block.String(), end, true
-		}
-	}
-	return block.String(), end, false
-}
-
-func (model verboseModel) usable(zeroCost bool) bool {
-	if !model.Capabilities.ToolCall {
-		return false
-	}
-	return !zeroCost || model.Cost != nil && model.Cost.Input == 0 && model.Cost.Output == 0
-}
-
-func (model verboseModel) catalogModel(id string) contract.CatalogModel {
-	window := model.Limit.Context
-	if window < 0 || window > contract.MaxModelWindow {
-		window = 0
-	}
-	label := strings.Join(strings.Fields(model.Name), " ")
-	return contract.CatalogModel{ID: id,
-		Label:  strings.TrimSpace(contract.Truncate(label, contract.MaxModelLabel)),
-		Window: window}
-}
-
-func widestFirst(models []contract.CatalogModel) []contract.CatalogModel {
-	sort.SliceStable(models, func(left, right int) bool {
-		if models[left].Window != models[right].Window {
-			return models[left].Window > models[right].Window
-		}
-		return models[left].ID < models[right].ID
-	})
-	if len(models) > contract.MaxModels {
-		models = models[:contract.MaxModels]
-	}
-	if len(models) > 0 {
-		models[0].Default = true
-	}
+func PlainModelsFor(provider, output string, freeOnly bool) []contract.CatalogModel {
+	models, _ := driverByMajor("2").ParseModels(provider, output, freeOnly, ModelAllowedFor)
 	return models
 }
 
 // Reads the output of 1.x (verbose JSON objects) or 2.x (plain `provider/id` lines).
 func ModelsFor(provider, output string, freeOnly bool) ([]contract.CatalogModel, error) {
-	for _, l := range strings.Split(output, "\n") {
-		if strings.TrimSpace(l) == "{" {
+	for _, line := range strings.Split(output, "\n") {
+		if strings.TrimSpace(line) == "{" {
 			return VerboseModelsFor(provider, output, freeOnly)
 		}
 	}
 	return PlainModelsFor(provider, output, freeOnly), nil
 }
 
-// The 2.x listing announces no cost: with freeOnly the zero-cost rule goes by
-// identifier (OpenCode Zen: ids ending in `-free`).
-func PlainModelsFor(provider, output string, freeOnly bool) []contract.CatalogModel {
+// Stdout goes to a temporary file, not a pipe: OpenCode (Bun) can exit 0 before
+// a pipe is drained, truncating the catalog (GH #436).
+func readCLIModelsForDriver(bin, provider string, env []string, drv driver.Driver) (string, error) {
 	if provider == "" {
 		provider = KeylessProvider
 	}
-	var out []contract.CatalogModel
-	seen := map[string]bool{}
-	for _, raw := range strings.Split(output, "\n") {
-		id := strings.TrimSpace(raw)
-		if !strings.HasPrefix(id, provider+"/") || strings.ContainsAny(id, " \t{") || seen[id] || ModelAllowedFor(id, freeOnly) != nil {
-			continue
-		}
-		if freeOnly && provider == KeylessProvider && !strings.HasSuffix(id, "-free") && !strings.HasSuffix(id, freeSuffix) {
-			continue
-		}
-		seen[id] = true
-		out = append(out, contract.CatalogModel{ID: id})
+	if drv == nil {
+		drv = driverByMajor("1")
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	if len(out) > contract.MaxModels {
-		out = out[:contract.MaxModels]
-	}
-	if len(out) > 0 {
-		out[0].Default = true
-	}
-	return out
-}
-
-func hasNonBlankLine(lines []string) bool {
-	for _, l := range lines {
-		if strings.TrimSpace(l) != "" {
-			return true
-		}
-	}
-	return false
-}
-
-func lastNonBlankLine(lines []string) string {
-	for i := len(lines) - 1; i >= 0; i-- {
-		if s := strings.TrimSpace(lines[i]); s != "" {
-			return s
-		}
-	}
-	return ""
-}
-
-// Stdout goes to a temporary file, not a pipe: OpenCode 1.19.6 (Bun) can exit 0
-// before a pipe is drained, truncating the catalog (GH #436).
-func readCLIModelsWithEnv(bin, provider string, env []string) (string, error) {
-	if provider == "" {
-		provider = KeylessProvider
-	}
-	// 2.x: `models` takes no option and lists every provider's `provider/id`.
-	args := []string{"models", provider, "--verbose"}
-	if ModernCLI(versionOf(bin)) {
-		args = []string{"models"}
-	}
+	args := drv.ModelsArgs(provider)
 	return readStdoutViaTempFile("", func(stdout *os.File) error {
 		cmd, end := machine.CommandWithTimeout(60*time.Second, bin, args...)
 		defer end()
@@ -278,12 +139,19 @@ func readCLIModelsWithEnv(bin, provider string, env []string) (string, error) {
 	})
 }
 
-func (a *Agent) readCatalogOutput(bin, provider string, env []string) (string, error) {
+func (a *Agent) hasCatalogReader() bool {
+	return a.readModels != nil || a.readModelsWithEnv != nil || a.readModelsWithDriver != nil
+}
+
+func (a *Agent) readCatalogOutput(bin, provider string, env []string, drv driver.Driver) (string, error) {
 	if a.readModels != nil {
 		return a.readModels(bin, provider)
 	}
 	if a.readModelsWithEnv != nil {
 		return a.readModelsWithEnv(bin, provider, env)
+	}
+	if a.readModelsWithDriver != nil {
+		return a.readModelsWithDriver(bin, provider, env, drv)
 	}
 	return "", nil
 }
@@ -315,9 +183,20 @@ func readStdoutViaTempFile(tempDir string, run func(stdout *os.File) error) (str
 type providerCatalogCache struct {
 	output  string
 	models  []contract.CatalogModel
-	binary  string
-	modTime time.Time
+	major   string
+	stamp   machine.BinaryStamp
+	hasBin  bool
 	triedAt time.Time
+}
+
+func (a *Agent) RefreshModels() {
+	a.mmu.Lock()
+	a.modelsRead = nil
+	a.modelsByProvider = nil
+	a.apiModelsByProvider = nil
+	a.modelsTriedAt = time.Time{}
+	a.modelsProvider = ""
+	a.mmu.Unlock()
 }
 
 func (a *Agent) WireAccountProvider(provider string) {
@@ -394,10 +273,8 @@ func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogMod
 		return kept
 	}
 	bin := a.binary("")
-	var modTime time.Time
-	if st, err := os.Stat(bin); bin != "" && err == nil {
-		modTime = st.ModTime()
-	}
+	stamp, hasBin := machine.StampBinary(bin)
+	drv := a.driverForBinary(bin)
 	a.mmu.Lock()
 	defer a.mmu.Unlock()
 	if a.modelsByProvider == nil {
@@ -412,15 +289,15 @@ func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogMod
 	if provider == a.modelsProvider && !a.modelsTriedAt.IsZero() && (triedAt.IsZero() || a.modelsTriedAt.Before(triedAt)) {
 		triedAt = a.modelsTriedAt
 	}
-	changed := bin != entry.binary || !modTime.Equal(entry.modTime)
+	changed := hasBin != entry.hasBin || !stamp.Equal(entry.stamp) || entry.major != drv.Major()
 	freshEnough := len(entry.models) > 0 && !changed && time.Since(triedAt) < modelsFreshness
-	if bin != "" && !freshEnough && (changed || time.Since(triedAt) >= modelsRetry) && (a.readModels != nil || a.readModelsWithEnv != nil) {
+	if bin != "" && !freshEnough && (changed || time.Since(triedAt) >= modelsRetry) && a.hasCatalogReader() {
 		baseEnv := stripEnvKeys(a.turnEnv(a.confEnv(), ""), a.managedAPIKeyEnvVars(), a.Goos == "windows")
-		output, err := a.readCatalogOutput(bin, provider, baseEnv)
+		output, err := a.readCatalogOutput(bin, provider, baseEnv, drv)
 		var l []contract.CatalogModel
 		var parseErr error
 		if err == nil {
-			l, parseErr = listedModels(provider, output)
+			l, parseErr = listedModels(drv, provider, output)
 		}
 		if err == nil && parseErr == nil && len(l) > 0 {
 			entry.output, entry.models = output, l
@@ -430,22 +307,29 @@ func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogMod
 			a.SpineJournal("models not re-read (opencode models: %s, %d readable model(s) for %s)", turnspine.ExitCode(err), len(l), provider)
 		}
 		now := time.Now()
-		entry.binary, entry.modTime, entry.triedAt = bin, modTime, now
-		a.binaryModels, a.modelsModTime, a.modelsTriedAt, a.modelsProvider, a.modelsRead = bin, modTime, now, provider, entry.models
+		entry.stamp, entry.hasBin, entry.major, entry.triedAt = stamp, hasBin, drv.Major(), now
+		a.binaryModels, a.modelsModTime, a.modelsTriedAt, a.modelsProvider, a.modelsRead = bin, stamp.ModTime, now, provider, entry.models
 	}
 	return entry.catalog(provider, freeOnly)
 }
 
-func listedModels(provider, output string) ([]contract.CatalogModel, error) {
-	free, err := ModelsFor(provider, output, true)
+func listedModels(drv driver.Driver, provider, output string) ([]contract.CatalogModel, error) {
+	free, err := drv.ParseModels(provider, output, true, ModelAllowedFor)
 	if err != nil {
 		return nil, err
 	}
-	all, err := ModelsFor(provider, output, false)
+	all, err := drv.ParseModels(provider, output, false, ModelAllowedFor)
 	return append(free, all...), err
 }
 
 func (entry *providerCatalogCache) catalog(provider string, freeOnly bool) []contract.CatalogModel {
+	if entry.major != "" {
+		models, err := driverByMajor(entry.major).ParseModels(provider, entry.output, freeOnly, ModelAllowedFor)
+		if err != nil {
+			return nil
+		}
+		return models
+	}
 	models, err := ModelsFor(provider, entry.output, freeOnly)
 	if err != nil {
 		return nil

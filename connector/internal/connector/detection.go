@@ -95,16 +95,28 @@ func (c *Connector) Detect() bool {
 		}
 		newOnesList[o.Name()] = i
 	}
+	var changedTools []contract.Tool
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	change := len(newOnesList) != len(c.installations)
-	for k, v := range newOnesList {
-		a, ok := c.installations[k]
-		if !ok || (a == nil) != (v == nil) || (a != nil && *a != *v) {
+	for name, found := range newOnesList {
+		prev, ok := c.installations[name]
+		if !ok || (prev == nil) != (found == nil) || (prev != nil && *prev != *found) {
 			change = true
+			if prev != nil && found != nil && (prev.Binary != found.Binary || prev.Version != found.Version) {
+				if tool := c.tool(name); tool != nil {
+					changedTools = append(changedTools, tool)
+				}
+			}
 		}
 	}
 	c.installations = newOnesList
+	c.detectedAt = c.toolClock.orReal().now()
+	c.mu.Unlock()
+	for _, tool := range changedTools {
+		if refresher, ok := tool.(contract.ModelsRefresher); ok {
+			refresher.RefreshModels()
+		}
+	}
 	return change
 }
 

@@ -49,29 +49,29 @@ func TestModelsForKeepsTheVerboseListingOfTheLegacyCLI(t *testing.T) {
 	}
 }
 
-func TestModernCLI(t *testing.T) {
-	for v, want := range map[string]bool{"": false, "1.19.6": false, "2.6.3": true, "10.0.0": true, "x": false} {
-		if got := ModernCLI(v); got != want {
-			t.Errorf("ModernCLI(%q) = %v, want %v", v, got, want)
+func TestDriverSelectionByMajor(t *testing.T) {
+	for version, wantMajor := range map[string]string{"": "1", "1.19.6": "1", "2.6.3": "2", "2.7.0": "2", "10.0.0": "1", "x": "1"} {
+		if got := driverFor(version).Major(); got != wantMajor {
+			t.Errorf("driverFor(%q).Major() = %q, want %q", version, got, wantMajor)
 		}
 	}
 }
 
-func TestModernTurnArgsDropDirAndVariant(t *testing.T) {
+func TestV2TurnArgsDropDirAndCarryVariantInModel(t *testing.T) {
 	argv, err := OpenCodeCommand("linux", "/bin/opencode", Turn{Invite: "hi", Folder: "/r", Model: "opencode/big-pickle",
-		Variant: "high", Resumption: "ses_abc12345", Modern: true})
+		Variant: "high", Resumption: "ses_abc12345", Major: "2"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	line := " " + joinArgs(argv) + " "
-	for _, bad := range []string{" --dir ", " --variant ", " --model ", " --session "} {
+	for _, bad := range []string{" --dir ", " --variant ", " --model ", " --session ", " --attach "} {
 		if contains(line, bad) {
-			t.Errorf("modern command carries %q: %v", bad, argv)
+			t.Errorf("v2 command carries %q: %v", bad, argv)
 		}
 	}
-	for _, want := range []string{" -m opencode/big-pickle ", " -s ses_abc12345 ", " --auto ", " --format json "} {
+	for _, want := range []string{" --standalone ", " -m opencode/big-pickle#high ", " -s ses_abc12345 ", " --auto ", " --format json "} {
 		if !contains(line, want) {
-			t.Errorf("modern command misses %q: %v", want, argv)
+			t.Errorf("v2 command misses %q: %v", want, argv)
 		}
 	}
 }
@@ -87,9 +87,9 @@ func TestVersionIn(t *testing.T) {
 	}
 }
 
-func TestLogLevelIsLowercaseOnlyForTheModernCLI(t *testing.T) {
-	level := func(modern bool) string {
-		argv, err := OpenCodeCommand("linux", "/bin/opencode", Turn{Invite: "hi", Folder: "/r", Modern: modern})
+func TestLogLevelIsLowercaseOnlyForV2(t *testing.T) {
+	level := func(major string) string {
+		argv, err := OpenCodeCommand("linux", "/bin/opencode", Turn{Invite: "hi", Folder: "/r", Major: major})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,10 +100,10 @@ func TestLogLevelIsLowercaseOnlyForTheModernCLI(t *testing.T) {
 		}
 		return ""
 	}
-	if got := level(true); got != "error" {
-		t.Errorf("modern --log-level = %q, want error", got)
+	if got := level("2"); got != "error" {
+		t.Errorf("v2 --log-level = %q, want error", got)
 	}
-	if got := level(false); got != "ERROR" {
-		t.Errorf("legacy --log-level = %q, want ERROR", got)
+	if got := level("1"); got != "ERROR" {
+		t.Errorf("v1 --log-level = %q, want ERROR", got)
 	}
 }

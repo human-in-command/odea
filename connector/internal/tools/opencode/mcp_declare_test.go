@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
@@ -56,11 +55,9 @@ func TestRefusedGlobalMCPKeepsTheOpenCodeSessionWaiting(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("stub"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st, err := os.Stat(bin)
-	if err != nil {
-		t.Fatal(err)
+	if !a.version.Seed(bin, "1.19.6") {
+		t.Fatal("seed version cache failed")
 	}
-	a.version = versionCache{binary: bin, modTime: st.ModTime(), readOne: time.Now(), version: "1.19.6"}
 	a.FileState = filepath.Join(a.Home, "state.json")
 	a.Candidates = func() []string { return []string{bin} }
 	a.GitRoot = func(string) string { return repo }
