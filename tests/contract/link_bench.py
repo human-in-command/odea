@@ -382,12 +382,13 @@ def main():
     plan["plan"]["threads"].append({"key": "nights", "name": "Nights", "goal": "Keep watch.", "end": {"kind": "never"},
                                     "participants": [{"party": "seat", "seat": s, "entry": "present", "woken_by_all": True}
                                                      for s in ("desk", "night")]})
-    made = as_session(witness, "/api/v3/structures", plan)
-    structure = (made.get("structure") or made).get("id") or 1
+    made = owner("POST", "/api/v3/ui/structures", plan)
+    structure = made["id"]
     crew_view = check("the owner validates and installs", lambda: (
         owner("POST", f"/api/v3/ui/structures/{structure}/versions/1/validate", {"validated_version": 0}),
         owner("POST", f"/api/v3/ui/structures/{structure}/crews", {"name": "Shop", "version": 1, "mode": "observe"}))[1])
-    card_path = f"/api/v3/ui/crews/1/threads/daily/link"
+    crew = crew_view["crews"][0]["id"] if crew_view and crew_view.get("crews") else 1
+    card_path = f"/api/v3/ui/crews/{crew}/threads/daily/link"
     card = check("the card", lambda: owner("GET", f"{card_path}?thread_id={thread}"), bool(crew_view))
     if card:
         print("::group::card")
@@ -411,7 +412,7 @@ def main():
     ctx["phase"] = "C. who reads the past"
     for seat, session in (("billing", billing), ("night", night)):
         check(f"a session is placed on {seat}", lambda s=seat, x=session: owner(
-            "POST", f"/api/v3/ui/crews/1/seats/{s}/sessions", {"session_id": x["sid"]}) and "placed")
+            "POST", f"/api/v3/ui/crews/{crew}/seats/{s}/sessions", {"session_id": x["sid"]}) and "placed")
     check("the session not seated for this thread is invited with the history, by an agent", lambda: json.dumps(as_session(
         witness, f"/api/v3/threads/{thread}/participants",
         {"agent": "#" + night["code"], "history": True, "reason": "to help"}))[:250])
@@ -424,12 +425,12 @@ def main():
 
     ctx["phase"] = "D. blocking, then the crew removed"
     check("the owner switches to block", lambda: owner(
-        "POST", "/api/v3/ui/crews/1/mode", {"mode": "block", "reason": "trial"}) and "block")
+        "POST", f"/api/v3/ui/crews/{crew}/mode", {"mode": "block", "reason": "trial"}) and "block")
     check("the participant present before still writes", lambda: "run rc=0" in run_in(
         witness, old_hand, "old-writes", [f"echo still-here | odea write {thread}"]) or (_ for _ in ()).throw(
             AssertionError("write refused")))
     check("the owner removes the crew", lambda: owner(
-        "POST", "/api/v3/ui/crews/1/remove", {"reason": "trial", "apply_now": True}) and "removed")
+        "POST", f"/api/v3/ui/crews/{crew}/remove", {"reason": "trial", "apply_now": True}) and "removed")
     time.sleep(30)
     check("night after the removal", reads(witness, night, "night-after", thread, False))
     check("old hand after the removal", reads(witness, old_hand, "old-after", thread, True))
