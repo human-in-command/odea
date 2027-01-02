@@ -10,16 +10,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestUsageScreenCountsTheSameOnceMinutesAreHours(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000166_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000166_")); err != nil {
-		t.Fatalf("migrate pre-000166: %v", err)
-	}
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000166: %v", err)
 	}

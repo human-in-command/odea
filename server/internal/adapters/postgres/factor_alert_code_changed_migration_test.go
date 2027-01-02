@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestFactorAlertCodeChangedMigration000089(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000089_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000089_")); err != nil {
-		t.Fatalf("migrate pre-000089: %v", err)
-	}
 	var userID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email)
@@ -42,7 +40,7 @@ func TestFactorAlertCodeChangedMigration000089(t *testing.T) {
 		t.Fatal("changed accepted before 000089")
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000089_")); err != nil {
 		t.Fatalf("migrate 000089: %v", err)
 	}
 	if err := insert("changed", "code"); err != nil {

@@ -8,16 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestThreadStepsInProgressIndexMigration000129(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000129_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000129_")); err != nil {
-		t.Fatalf("migrate pre-000129: %v", err)
-	}
 
 	var userID, machineID, agentID, threadA, threadB int64
 	seed := func(dest *int64, query string, args ...any) {
@@ -44,7 +41,7 @@ func TestThreadStepsInProgressIndexMigration000129(t *testing.T) {
 	seed(&bFirst, `INSERT INTO thread_steps (thread_id, body, status, added_by, status_at) VALUES ($1, 'Same time first', 'in_progress', $2, $3) RETURNING id`, threadB, agentID, newer)
 	seed(&bSecond, `INSERT INTO thread_steps (thread_id, body, status, added_by, status_at) VALUES ($1, 'Same time second', 'in_progress', $2, $3) RETURNING id`, threadB, agentID, newer)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000129_")); err != nil {
 		t.Fatalf("migrate 000129: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000129_thread_steps_in_progress_index.sql")
@@ -107,7 +104,7 @@ func TestThreadStepsInProgressIndexMigration000129(t *testing.T) {
 		t.Fatalf("insert to_discuss step after 000129: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000129_")); err != nil {
 		t.Fatalf("second migrate run: %v", err)
 	}
 }

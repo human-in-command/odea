@@ -9,6 +9,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
@@ -255,12 +256,9 @@ func TestUnplannedSessionFollowsItsLauncherPG(t *testing.T) {
 }
 
 func TestLaunchedSeatsMigration000165(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000165_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000165_")); err != nil {
-		t.Fatalf("migrate pre-000165: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
 	pgExec(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 1, 'Support', 'Answers customers', '{}')`, structure)
@@ -268,7 +266,7 @@ func TestLaunchedSeatsMigration000165(t *testing.T) {
 	action := seed.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth) VALUES ('session_spawn', $1, 'human', 'alice', 1) RETURNING id`, seed.session(seed.claude, "", nil))
 	kept := seed.id(`INSERT INTO seat_holds (crew_id, seat_key, action_id, started_at) VALUES ($1, 'desk', $2, $3) RETURNING id`, crew, action, seed.now)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000165_")); err != nil {
 		t.Fatalf("migrate 000165: %v", err)
 	}
 	body, err := migrations.FS.ReadFile("000165_launched_seats.sql")

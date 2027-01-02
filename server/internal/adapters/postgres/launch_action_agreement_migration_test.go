@@ -9,16 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestLaunchActionAgreementMigration000176(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000176_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000176_")); err != nil {
-		t.Fatalf("migrate pre-000176: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	before := seed.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
 		VALUES ($1, $2, 'agent', 'alice', 1, 'requested', now()) RETURNING id`,

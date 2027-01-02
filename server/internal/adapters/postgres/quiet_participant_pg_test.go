@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/domain"
 	runtimeports "odea/server/internal/ports/runtime"
 	workerports "odea/server/internal/ports/worker"
+	"odea/server/internal/testpg"
 )
 
 type quietBench struct {
@@ -294,15 +295,12 @@ func TestEveryEndOfASessionNotesThatItWasQuietPG17(t *testing.T) {
 }
 
 func TestQuietParticipantsMigration000172(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000172_")
 	ctx := context.Background()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000172_")); err != nil {
-		t.Fatalf("migrate pre-000172: %v", err)
-	}
 	bench := &quietBench{lineageSeed: newLineageSeed(t, ctx, pool)}
 	thread := bench.newThread()
 	kept := bench.id(`INSERT INTO thread_participants (thread_id, agent_id, role) VALUES ($1, $2, 'member') RETURNING id`, thread, bench.claude)
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000172_")); err != nil {
 		t.Fatalf("migrate 000172: %v", err)
 	}
 	body, err := migrations.FS.ReadFile("000172_quiet_participants.sql")

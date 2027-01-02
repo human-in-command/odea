@@ -87,4 +87,8 @@ func TestNewDatabaseOptOutSkipInCI(t *testing.T) {
 		NewDatabase(t)
 		t.Fatal("expected NewDatabase to skip when ODEA_TEST_PG_SKIP=1")
 	})
+	t.Run("NewDatabaseBeforeMigration opt-out skips even when CI is set", func(t *testing.T) {
+		NewDatabaseBeforeMigration(t, "000050_")
+		t.Fatal("expected NewDatabaseBeforeMigration to skip when ODEA_TEST_PG_SKIP=1")
+	})
 }

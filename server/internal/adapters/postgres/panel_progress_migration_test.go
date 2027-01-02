@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestPanelProgressMigration000127(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000127_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000127_")); err != nil {
-		t.Fatalf("migrate pre-000127: %v", err)
-	}
 	var userID, machineID, agentID, sessionID, threadID, deckID, blockID int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()
@@ -34,7 +32,7 @@ func TestPanelProgressMigration000127(t *testing.T) {
 	seed(&blockID, `INSERT INTO blocks (deck_id, thread_id, position, round, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at)
 		VALUES ($1, $2, 1, 1, 'text', 'Body', NULL, 1, $3, $3, $3, now(), now()) RETURNING id`, deckID, threadID, agentID)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000127_")); err != nil {
 		t.Fatalf("migrate 000127: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000127_panel_progress.sql")
@@ -55,7 +53,7 @@ func TestPanelProgressMigration000127(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE blocks SET writer_session = $1 WHERE id = $2`, sessionID+1000, blockID); err == nil {
 		t.Error("a writer that is no session was accepted")
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000127_")); err != nil {
 		t.Fatalf("second migrate run: %v", err)
 	}
 }

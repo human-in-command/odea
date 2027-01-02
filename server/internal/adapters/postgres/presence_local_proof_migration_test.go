@@ -5,18 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestPresenceLocalProofMigration000073(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000073_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000073_")); err != nil {
-		t.Fatalf("migrate pre-000073: %v", err)
-	}
 	var userID, machID, repoID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email)
@@ -42,7 +39,7 @@ func TestPresenceLocalProofMigration000073(t *testing.T) {
 		t.Fatalf("seed legacy presence: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000073_")); err != nil {
 		t.Fatalf("migrate 000073: %v", err)
 	}
 	var proof *string
@@ -58,7 +55,7 @@ func TestPresenceLocalProofMigration000073(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE repository_presences SET local_proof = '' WHERE repository_id = $1`, repoID); err == nil {
 		t.Fatalf("empty proof accepted, want check violation")
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000073_")); err != nil {
 		t.Fatalf("second migrate run: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT local_proof FROM repository_presences WHERE repository_id = $1`, repoID).Scan(&proof); err != nil || proof == nil || *proof != "64769:131" {
