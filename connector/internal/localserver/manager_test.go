@@ -121,6 +121,7 @@ func (s *fakeServiceController) Status(_ Layout) (ServiceStatus, string, string)
 type fakeProcessController struct {
 	alive             map[int]bool
 	foreign           map[int]bool
+	unidentified      map[int]bool
 	serverStopSignals []int
 	supStopSignals    []int
 	killed            []int
@@ -128,8 +129,15 @@ type fakeProcessController struct {
 	onServerStop      func()
 }
 
-func (p *fakeProcessController) Alive(pid int, _ processIdentity) bool {
-	return p.alive[pid] && !p.foreign[pid]
+func (p *fakeProcessController) State(pid int, _ processIdentity) processState {
+	switch {
+	case !p.alive[pid] || p.foreign[pid]:
+		return processGone
+	case p.unidentified[pid]:
+		return processUnidentified
+	default:
+		return processOurs
+	}
 }
 
 func (p *fakeProcessController) SignalServerStop(pid int) error {

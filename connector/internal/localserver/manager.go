@@ -129,7 +129,9 @@ func (m Manager) Start(ctx context.Context, output io.Writer) error {
 	}
 
 	if !m.isSupervisorRunning() {
-		m.cleanOrphansBeforeStart(ctx)
+		if err := m.cleanOrphansBeforeStart(ctx); err != nil {
+			return err
+		}
 		if err := m.portChecker().CheckAvailable(cfg.ListenAddr); err != nil {
 			return err
 		}
@@ -163,27 +165,13 @@ func (m Manager) Stop(ctx context.Context, output io.Writer) error {
 	}
 
 	procs := m.processes()
-	if supPID := readPIDFile(m.Layout.SupervisorPIDPath); supPID > 0 && procs.Alive(supPID, supervisorIdentity) {
-		_ = procs.SignalSupervisorStop(supPID)
-		m.waitPIDExit(ctx, supPID, supervisorIdentity, stopWaitTimeout)
-		if procs.Alive(supPID, supervisorIdentity) {
-			_ = procs.ForceKill(supPID)
-			m.waitPIDExit(ctx, supPID, supervisorIdentity, 5*time.Second)
-		}
-	}
-	_ = os.Remove(m.Layout.SupervisorPIDPath)
-
-	if srvPID := readPIDFile(m.Layout.ServerPIDPath); srvPID > 0 && procs.Alive(srvPID, serverIdentity) {
-		_ = procs.SignalServerStop(srvPID)
-		m.waitPIDExit(ctx, srvPID, serverIdentity, serverStopGracePeriod)
-		if procs.Alive(srvPID, serverIdentity) {
-			_ = procs.ForceKill(srvPID)
-			m.waitPIDExit(ctx, srvPID, serverIdentity, 5*time.Second)
-		}
-	}
-	_ = os.Remove(m.Layout.ServerPIDPath)
-
-	if err := m.postgresController().Stop(ctx, m.Layout); err != nil {
+	stopper := m.stopper()
+	err := errors.Join(
+		stopper.stopRecorded(ctx, m.Layout.SupervisorPIDPath, supervisorIdentity, procs.SignalSupervisorStop, stopWaitTimeout),
+		stopper.stopRecorded(ctx, m.Layout.ServerPIDPath, serverIdentity, procs.SignalServerStop, serverStopGracePeriod),
+		m.postgresController().Stop(ctx, m.Layout),
+	)
+	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(out, "Odea local server stopped.")
@@ -214,10 +202,10 @@ func (m Manager) Status(ctx context.Context) StatusReport {
 	report.PGVersion = cfg.PGVersion
 
 	procs := m.processes()
-	if supPID := readPIDFile(m.Layout.SupervisorPIDPath); supPID > 0 && procs.Alive(supPID, supervisorIdentity) {
+	if supPID := readPIDFile(m.Layout.SupervisorPIDPath); procs.State(supPID, supervisorIdentity) != processGone {
 		report.SupervisorPID = supPID
 	}
-	if srvPID := readPIDFile(m.Layout.ServerPIDPath); srvPID > 0 && procs.Alive(srvPID, serverIdentity) {
+	if srvPID := readPIDFile(m.Layout.ServerPIDPath); procs.State(srvPID, serverIdentity) != processGone {
 		report.ServerPID = srvPID
 	}
 	if pgRunning, pgPID := m.postgresController().IsRunning(m.Layout); pgRunning {
@@ -242,7 +230,9 @@ func (m Manager) Status(ctx context.Context) StatusReport {
 
 func (m Manager) Uninstall(ctx context.Context, opts UninstallOptions) error {
 	out := writerOrDiscard(opts.Output)
-	_ = m.Stop(ctx, io.Discard)
+	if err := m.Stop(ctx, io.Discard); err != nil {
+		return fmt.Errorf("nothing removed, the server could not be stopped: %w", err)
+	}
 
 	svcMsg, err := m.serviceController().Remove(m.Layout)
 	if err != nil {
@@ -312,22 +302,15 @@ func (m Manager) installAndStart(ctx context.Context, cfg ServerConfig, noServic
 	return serviceInstallOutcome{detail: detail + "; started directly in background"}
 }
 
-func (m Manager) cleanOrphansBeforeStart(ctx context.Context) {
-	procs := m.processes()
-	if srvPID := readPIDFile(m.Layout.ServerPIDPath); srvPID > 0 {
-		if procs.Alive(srvPID, serverIdentity) {
-			_ = procs.SignalServerStop(srvPID)
-			m.waitPIDExit(ctx, srvPID, serverIdentity, serverStopGracePeriod)
-			if procs.Alive(srvPID, serverIdentity) {
-				_ = procs.ForceKill(srvPID)
-				m.waitPIDExit(ctx, srvPID, serverIdentity, 5*time.Second)
-			}
-		}
-		_ = os.Remove(m.Layout.ServerPIDPath)
+func (m Manager) cleanOrphansBeforeStart(ctx context.Context) error {
+	if err := m.stopper().stopRecorded(ctx, m.Layout.ServerPIDPath, serverIdentity, m.processes().SignalServerStop, serverStopGracePeriod); err != nil {
+		return err
 	}
-	if pgRunning, _ := m.postgresController().IsRunning(m.Layout); pgRunning {
-		_ = m.postgresController().Stop(ctx, m.Layout)
-	}
+	return m.postgresController().Stop(ctx, m.Layout)
+}
+
+func (m Manager) stopper() processStopper {
+	return processStopper{processes: m.processes(), sleep: m.sleep, now: m.Deps.resolvedNow}
 }
 
 func (m Manager) launchDetachedSupervisor() error {
@@ -366,26 +349,16 @@ func (m Manager) waitForReady(ctx context.Context, listenAddr string, timeout ti
 	}
 }
 
-func (m Manager) waitPIDExit(ctx context.Context, pid int, identity processIdentity, timeout time.Duration) {
-	procs := m.processes()
-	deadline := m.Deps.resolvedNow().Add(timeout)
-	for procs.Alive(pid, identity) && m.Deps.resolvedNow().Before(deadline) {
-		if err := m.sleep(ctx, 100*time.Millisecond); err != nil {
-			return
-		}
-	}
-}
-
 func (m Manager) isSupervisorRunning() bool {
 	pid := readPIDFile(m.Layout.SupervisorPIDPath)
-	return pid > 0 && m.processes().Alive(pid, supervisorIdentity)
+	return m.processes().State(pid, supervisorIdentity) != processGone
 }
 
 func (m Manager) isAnyProcessRunning() bool {
 	if m.isSupervisorRunning() {
 		return true
 	}
-	if srvPID := readPIDFile(m.Layout.ServerPIDPath); srvPID > 0 && m.processes().Alive(srvPID, serverIdentity) {
+	if srvPID := readPIDFile(m.Layout.ServerPIDPath); m.processes().State(srvPID, serverIdentity) != processGone {
 		return true
 	}
 	pgRunning, _ := m.postgresController().IsRunning(m.Layout)

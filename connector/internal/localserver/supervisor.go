@@ -58,7 +58,9 @@ func (s Supervisor) Run(parentCtx context.Context) error {
 	defer stopSignals()
 
 	postgres := s.postgresController()
-	s.cleanOrphans(ctx, postgres)
+	if err := s.cleanOrphans(ctx, postgres); err != nil {
+		return err
+	}
 
 	if err := s.portChecker().CheckAvailable(cfg.ListenAddr); err != nil {
 		return err
@@ -85,17 +87,13 @@ func (s Supervisor) ensureRunDirs() error {
 	return nil
 }
 
-func (s Supervisor) cleanOrphans(ctx context.Context, postgres PostgresController) {
+func (s Supervisor) cleanOrphans(ctx context.Context, postgres PostgresController) error {
 	procs := s.processes()
-	if oldPID := readPIDFile(s.Layout.ServerPIDPath); oldPID > 0 {
-		if procs.Alive(oldPID, serverIdentity) {
-			s.stopPIDWithFallback(ctx, oldPID, procs.SignalServerStop)
-		}
-		_ = os.Remove(s.Layout.ServerPIDPath)
+	stopper := processStopper{processes: procs, sleep: s.sleep, now: s.Deps.resolvedNow}
+	if err := stopper.stopRecorded(ctx, s.Layout.ServerPIDPath, serverIdentity, procs.SignalServerStop, serverStopGracePeriod); err != nil {
+		return err
 	}
-	if running, _ := postgres.IsRunning(s.Layout); running {
-		_ = postgres.Stop(ctx, s.Layout)
-	}
+	return postgres.Stop(ctx, s.Layout)
 }
 
 func (s Supervisor) superviseLoop(ctx context.Context, postgres PostgresController, cfg ServerConfig, sec ServerSecrets) error {
@@ -105,14 +103,12 @@ func (s Supervisor) superviseLoop(ctx context.Context, postgres PostgresControll
 
 	for {
 		if ctx.Err() != nil {
-			s.shutdownPostgres(postgres)
-			return nil
+			return s.shutdownPostgres(postgres)
 		}
 		if running, _ := postgres.IsRunning(s.Layout); !running {
 			if err := postgres.Start(ctx, s.Layout, cfg); err != nil {
 				if waitErr := s.sleep(ctx, backoff); waitErr != nil {
-					s.shutdownPostgres(postgres)
-					return nil
+					return s.shutdownPostgres(postgres)
 				}
 				backoff = nextBackoff(backoff)
 				continue
@@ -124,8 +120,7 @@ func (s Supervisor) superviseLoop(ctx context.Context, postgres PostgresControll
 		serverPID, exitCh, err := s.startServerChild(ctx, serverEnv)
 		if err != nil {
 			if waitErr := s.sleep(ctx, backoff); waitErr != nil {
-				s.shutdownPostgres(postgres)
-				return nil
+				return s.shutdownPostgres(postgres)
 			}
 			backoff = nextBackoff(backoff)
 			continue
@@ -133,17 +128,17 @@ func (s Supervisor) superviseLoop(ctx context.Context, postgres PostgresControll
 		_ = writePIDFile(s.Layout.ServerPIDPath, serverPID)
 
 		stoppedByCtx := s.watchChild(ctx, postgres, cfg, serverPID, exitCh, &notifiedReady)
-		_ = os.Remove(s.Layout.ServerPIDPath)
+		if s.processes().State(serverPID, serverIdentity) == processGone {
+			_ = os.Remove(s.Layout.ServerPIDPath)
+		}
 		if stoppedByCtx {
-			s.shutdownPostgres(postgres)
-			return nil
+			return s.shutdownPostgres(postgres)
 		}
 		if s.Deps.resolvedNow().Sub(startedAt) >= supervisorHealthyReset {
 			backoff = supervisorInitialBackoff
 		}
 		if waitErr := s.sleep(ctx, backoff); waitErr != nil {
-			s.shutdownPostgres(postgres)
-			return nil
+			return s.shutdownPostgres(postgres)
 		}
 		backoff = nextBackoff(backoff)
 	}
@@ -205,7 +200,7 @@ func (s Supervisor) stopChildGracefully(serverPID int, exitCh <-chan struct{}) {
 		return
 	case <-graceCtx.Done():
 	}
-	if procs.Alive(serverPID, serverIdentity) {
+	if procs.State(serverPID, serverIdentity) == processOurs {
 		_ = procs.ForceKill(serverPID)
 	}
 	killCtx, killCancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -216,24 +211,10 @@ func (s Supervisor) stopChildGracefully(serverPID int, exitCh <-chan struct{}) {
 	}
 }
 
-func (s Supervisor) stopPIDWithFallback(ctx context.Context, pid int, signalFn func(int) error) {
-	procs := s.processes()
-	_ = signalFn(pid)
-	deadline := s.Deps.resolvedNow().Add(serverStopGracePeriod)
-	for procs.Alive(pid, serverIdentity) && s.Deps.resolvedNow().Before(deadline) {
-		if err := s.sleep(ctx, 100*time.Millisecond); err != nil {
-			break
-		}
-	}
-	if procs.Alive(pid, serverIdentity) {
-		_ = procs.ForceKill(pid)
-	}
-}
-
-func (s Supervisor) shutdownPostgres(postgres PostgresController) {
+func (s Supervisor) shutdownPostgres(postgres PostgresController) error {
 	stopCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	_ = postgres.Stop(stopCtx, s.Layout)
+	return postgres.Stop(stopCtx, s.Layout)
 }
 
 func (s Supervisor) startServerChild(ctx context.Context, env []string) (int, <-chan struct{}, error) {

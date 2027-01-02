@@ -99,16 +99,26 @@ func RenderLaunchdPlist(binaryPath, homeDir string, layout Layout) string {
 	}, "\n")
 }
 
-func RenderWindowsTaskXML(binaryPath, sid, conhostPath, homeDir string, layout Layout) string {
+func quoteWindowsArg(value string) string {
+	trailing := len(value) - len(strings.TrimRight(value, `\`))
+	return `"` + value + strings.Repeat(`\`, trailing) + `"`
+}
+
+func RenderWindowsTaskXML(binaryPath, sid, conhostPath, homeDir string, layout Layout) (string, error) {
+	for _, value := range []string{binaryPath, sid, conhostPath, layout.Root} {
+		if strings.ContainsAny(value, "\"\r\n\x00") {
+			return "", fmt.Errorf("path cannot be written in a scheduled task: %q", value)
+		}
+	}
 	extraArg := ""
 	if homeDir != "" && filepath.Clean(layout.Root) != filepath.Clean(DefaultRootDir(homeDir)) {
-		extraArg = ` --root "` + layout.Root + `"`
+		extraArg = " --root " + quoteWindowsArg(layout.Root)
 	}
 	command := binaryPath
 	arguments := "server run" + extraArg
 	if conhostPath != "" {
 		command = conhostPath
-		arguments = `--headless "` + binaryPath + `" server run` + extraArg
+		arguments = "--headless " + quoteWindowsArg(binaryPath) + " server run" + extraArg
 	}
 	userBlock := ""
 	if sid != "" {
@@ -159,5 +169,5 @@ func RenderWindowsTaskXML(binaryPath, sid, conhostPath, homeDir string, layout L
     </Exec>
   </Actions>
 </Task>
-`
+`, nil
 }

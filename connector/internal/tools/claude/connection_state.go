@@ -45,7 +45,7 @@ func (c *Claude) readAuthStatus() (*authStatus, error) {
 	if bin == "" {
 		bin = "claude"
 	}
-	env := os.Environ()
+	env := machine.StripServerSecrets(os.Environ())
 	if c.root != machine.Expand("~/.claude") {
 		env = append(env, "CLAUDE_CONFIG_DIR="+c.root)
 	}

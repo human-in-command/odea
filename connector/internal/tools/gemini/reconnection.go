@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 )
 
 var (
@@ -93,6 +95,7 @@ type loginProcess struct {
 func startLoginProcess(bin string) (loginProcess, error) {
 	cmdl := loginCommand(bin)
 	cmd := exec.Command(cmdl[0], cmdl[1:]...)
+	cmd.Env = machine.StripServerSecrets(os.Environ())
 	outReader, outWriter := io.Pipe()
 	cmd.Stdout, cmd.Stderr = outWriter, outWriter
 	entry, err := cmd.StdinPipe()

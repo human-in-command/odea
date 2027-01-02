@@ -117,7 +117,7 @@ type claudeLogin struct {
 func (c *Claude) Reconnect() (contract.Login, error) {
 	cmdl := loginCommand(c)
 	cmd := exec.Command(cmdl[0], cmdl[1:]...)
-	env := os.Environ()
+	env := machine.StripServerSecrets(os.Environ())
 	if c.root != machine.Expand("~/.claude") {
 		env = append(env, "CLAUDE_CONFIG_DIR="+c.root)
 	}

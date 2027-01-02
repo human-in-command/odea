@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+
+	"odea/connector/internal/machine"
 )
 
 type execProgramRun struct {
@@ -20,6 +22,7 @@ func execProgram(program string, args []string, dir string) (startedProgram, err
 	ctx, cancel := context.WithTimeout(context.Background(), secretProgramTimeout)
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = dir
+	cmd.Env = machine.StripServerSecrets(cmd.Environ())
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()

@@ -96,6 +96,8 @@ func forceKillProcess(pid int) error {
 	return windows.TerminateProcess(handle, 1)
 }
 
+func ownedByAnotherUser(_ int) bool { return false }
+
 func notifySupervisorStopContext(parent context.Context) (context.Context, func()) {
 	sigCtx, sigStop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	stopEvent, err := createSupervisorOwnerOnlyEvent(windowsSupervisorStopEventName(os.Getpid()))

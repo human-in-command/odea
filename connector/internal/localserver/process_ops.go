@@ -9,7 +9,7 @@ import (
 )
 
 type ProcessController interface {
-	Alive(pid int, identity processIdentity) bool
+	State(pid int, identity processIdentity) processState
 	SignalServerStop(pid int) error
 	SignalSupervisorStop(pid int) error
 	ForceKill(pid int) error
@@ -22,16 +22,11 @@ func NewProcessController() ProcessController {
 	return osProcessController{}
 }
 
-func (osProcessController) Alive(pid int, identity processIdentity) bool {
-	if pid <= 1 {
-		return false
+func (osProcessController) State(pid int, identity processIdentity) processState {
+	if pid > 1 && ownedByAnotherUser(pid) {
+		return processGone
 	}
-	host := machine.LocalePath()
-	if alive, err := host.ProcessAlive(pid, ""); err != nil || !alive {
-		return false
-	}
-	argv, err := host.CommandLine(pid)
-	return err != nil || identity.matches(argv)
+	return readProcessState(machine.LocalePath(), pid, identity)
 }
 
 func (osProcessController) SignalServerStop(pid int) error {

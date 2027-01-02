@@ -4,10 +4,12 @@ package gemini
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 )
 
 var (
@@ -67,7 +69,9 @@ func (a *Agent) readLoginStatus() (int, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), statusTimeout)
 	defer cancel()
-	err := exec.CommandContext(ctx, bin, "login", "--status").Run() // output never read
+	cmd := exec.CommandContext(ctx, bin, "login", "--status") // output never read
+	cmd.Env = machine.StripServerSecrets(os.Environ())
+	err := cmd.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && ctx.Err() == nil {
 		return ee.ExitCode(), nil

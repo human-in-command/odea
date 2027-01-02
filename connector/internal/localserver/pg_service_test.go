@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"odea/connector/internal/machine"
 )
 
 func TestPostgresHardenedConfigsAndSQL(t *testing.T) {
@@ -139,10 +141,32 @@ func TestServiceTemplatesAcrossThreeOS(t *testing.T) {
 	}
 
 	winLayout := NewLayout(`C:\Users\example\.odea-server`, "windows")
-	taskXML := RenderWindowsTaskXML(winLayout.ConnectorBinary, "S-1-5-21-1000", `C:\Windows\System32\conhost.exe`, `C:\Users\example`, winLayout)
+	taskXML, err := RenderWindowsTaskXML(winLayout.ConnectorBinary, "S-1-5-21-1000", `C:\Windows\System32\conhost.exe`, `C:\Users\example`, winLayout)
+	if err != nil {
+		t.Fatalf("RenderWindowsTaskXML: %v", err)
+	}
 	for _, want := range []string{"<LogonTrigger>", "<UserId>S-1-5-21-1000</UserId>", "<RunLevel>LeastPrivilege</RunLevel>", "server run", "--headless"} {
 		if !strings.Contains(taskXML, want) {
 			t.Fatalf("windows task XML missing %q:\n%s", want, taskXML)
+		}
+	}
+}
+
+func TestWindowsTaskArgumentsCannotBeSplit(t *testing.T) {
+	const binary, conhost, home = `C:\odea bin\odea.exe`, `C:\Windows\System32\conhost.exe`, `C:\Users\example`
+	taskXML, err := RenderWindowsTaskXML(binary, "S-1-5-21-1000", conhost, home, Layout{Root: `D:\`})
+	if err != nil {
+		t.Fatalf("RenderWindowsTaskXML: %v", err)
+	}
+	if want := machine.XMLEscape(`--headless "C:\odea bin\odea.exe" server run --root "D:\\"`); !strings.Contains(taskXML, want) {
+		t.Fatalf("task XML misses %q:\n%s", want, taskXML)
+	}
+	for _, bad := range []string{`C:\a" --evil "`, "C:\\a\rb", "C:\\a\nb", "C:\\a\x00b"} {
+		if _, err := RenderWindowsTaskXML(bad, "", conhost, home, Layout{Root: `D:\data`}); err == nil {
+			t.Fatalf("expected binary path %q to be refused", bad)
+		}
+		if _, err := RenderWindowsTaskXML(binary, "", conhost, home, Layout{Root: bad}); err == nil {
+			t.Fatalf("expected root %q to be refused", bad)
 		}
 	}
 }

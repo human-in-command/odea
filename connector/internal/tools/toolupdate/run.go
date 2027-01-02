@@ -20,7 +20,7 @@ type Run func(name string, args ...string) error
 func Execute(name string, args ...string) error {
 	cmd, end := machine.CommandWithTimeout(updateTimeout, name, args...)
 	defer end()
-	cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(name)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cmd.Env = append(machine.StripServerSecrets(os.Environ()), "PATH="+filepath.Dir(name)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		return nil

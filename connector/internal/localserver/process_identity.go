@@ -18,7 +18,7 @@ var (
 
 func (i processIdentity) matches(argv []string) bool {
 	if len(argv) == 0 {
-		return true
+		return false
 	}
 	if i.program != "" {
 		base := argv[0][strings.LastIndexAny(argv[0], `/\`)+1:]

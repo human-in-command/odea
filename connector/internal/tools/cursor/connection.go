@@ -11,6 +11,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/loginpilot"
+	"odea/connector/internal/machine"
 )
 
 type cursorStatusResponse struct {
@@ -169,7 +170,7 @@ func (a *Agent) Reconnect() (contract.Login, error) {
 	}
 	return loginpilot.Start(&a.guard, loginpilot.Spec{
 		Name: "cursor-agent login", Argv: []string{bin, "login"},
-		Env: append(os.Environ(), "NO_OPEN_BROWSER=1"), Hosts: loginHosts,
+		Env: append(machine.StripServerSecrets(os.Environ()), "NO_OPEN_BROWSER=1"), Hosts: loginHosts,
 		LinkTimeout: loginLinkTimeout, Timeout: loginTimeout,
 		Conclude: func(_ string, _ bool) contract.LoginOutcome { return a.concludeLogin() },
 	})

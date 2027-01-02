@@ -43,7 +43,10 @@ func (c windowsServiceController) Install(binaryPath string, layout Layout) (str
 	if err != nil {
 		return "", fmt.Errorf("read current user SID: %w", err)
 	}
-	xmlText := RenderWindowsTaskXML(binaryPath, sid, windowsConhostPath(), machine.PersonalFolder(), layout)
+	xmlText, err := RenderWindowsTaskXML(binaryPath, sid, windowsConhostPath(), machine.PersonalFolder(), layout)
+	if err != nil {
+		return "", err
+	}
 	if err := machine.WriteAtomic(layout.WindowsTaskXMLPath, machine.UTF16LE(xmlText), 0o600); err != nil {
 		return "", fmt.Errorf("write %s: %w", layout.WindowsTaskXMLPath, err)
 	}

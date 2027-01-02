@@ -40,6 +40,10 @@ func forceKillProcess(pid int) error {
 	return err
 }
 
+func ownedByAnotherUser(pid int) bool {
+	return errors.Is(syscall.Kill(pid, 0), syscall.EPERM)
+}
+
 func notifySupervisorStopContext(parent context.Context) (context.Context, func()) {
 	return signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
 }

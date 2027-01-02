@@ -21,7 +21,7 @@ func TestProcessIdentityMatchesOnlyItsOwnProgram(t *testing.T) {
 		{"connector service reusing the supervisor pid", supervisorIdentity, []string{"/home/alice/.local/bin/odea", "connector"}, false},
 		{"bare command reusing the supervisor pid", supervisorIdentity, []string{"bash"}, false},
 		{"editor reusing the postmaster pid", postgresIdentity, []string{"/usr/bin/vim", "postgres"}, false},
-		{"unreadable command line stays alive", postgresIdentity, nil, true},
+		{"empty command line", postgresIdentity, nil, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -32,12 +32,12 @@ func TestProcessIdentityMatchesOnlyItsOwnProgram(t *testing.T) {
 	}
 }
 
-func TestAliveRejectsReusedPID(t *testing.T) {
+func TestStateRejectsReusedPID(t *testing.T) {
 	procs := NewProcessController()
-	if !procs.Alive(os.Getpid(), processIdentity{}) {
-		t.Fatal("the running test process must be alive")
+	if procs.State(os.Getpid(), processIdentity{}) != processOurs {
+		t.Fatal("the running test process must be identified")
 	}
-	if procs.Alive(os.Getpid(), postgresIdentity) {
+	if procs.State(os.Getpid(), postgresIdentity) != processGone {
 		t.Fatal("the test process must not pass for a postmaster")
 	}
 }
