@@ -50,25 +50,34 @@ func TestNothingIsShownWhenAllIsWell(t *testing.T) {
 func TestAnEmptySeatIsShownOnlyWhenItIsMissed(t *testing.T) {
 	facts := attentionFacts()
 	facts.Holds = []SeatHold{{Seat: "lead"}}
-	if found := facts.Attention(attentionNow); len(found) != 0 {
-		t.Fatalf("nobody waits: %+v", found)
+	found := facts.Attention(attentionNow)
+	if len(found) != 1 || found[0].Kind != AttentionSeatEmpty || found[0].NextStep != AttentionPlaceSession || found[0].Seat != "billing" || found[0].Since != facts.Crew.CreatedAt {
+		t.Fatalf("never held seat: %+v", found)
 	}
 	asked := ago(time.Minute)
 	facts.Agreements = []CrewAgreement{{ID: 7, State: CrewAgreementPending, CreatedAt: asked,
 		NeededAgreement: NeededAgreement{Approver: CrewMember{Party: PlanPartySeat, Seat: "billing"}}}}
-	found := facts.Attention(attentionNow)
+	found = facts.Attention(attentionNow)
 	if len(found) != 1 || found[0].NextStep != AttentionPlaceSession || found[0].Since != asked || found[0].CrewID != 4 {
 		t.Fatalf("an agreement waits: %+v", found)
 	}
 	left := ago(3 * time.Hour)
 	facts.Agreements = nil
-	facts.Holds = []SeatHold{{Seat: "lead"}, {Seat: "billing", EndedAt: &left}}
+	facts.Holds = []SeatHold{{Seat: "lead"}, {Seat: "billing", EndedAt: &left, End: SeatHoldEndedByItself}}
 	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].Since != left {
 		t.Fatalf("its holder left: %+v", found)
 	}
 	facts.Plan.Seats[1].SessionsEnd = SeatSessionEndsWhenDelivered
 	if found := facts.Attention(attentionNow); len(found) != 0 {
-		t.Errorf("a seat that ends when delivered: %+v", found)
+		t.Errorf("a seat that ends when delivered after normal completion: %+v", found)
+	}
+	facts.Holds = []SeatHold{{Seat: "lead"}, {Seat: "billing", EndedAt: &left, End: SeatHoldLaunchFailed}}
+	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].Kind != AttentionSeatEmpty || found[0].Seat != "billing" || found[0].Since != left {
+		t.Errorf("when_delivered seat with launch_failed: %+v", found)
+	}
+	facts.Holds = nil
+	if found := facts.Attention(attentionNow); len(found) != 2 || found[0].Kind != AttentionSeatEmpty || found[1].Kind != AttentionSeatEmpty {
+		t.Errorf("fully empty crew: %+v", found)
 	}
 	facts.Crew.RemovedAt = &left
 	facts.Plan.Seats[1].SessionsEnd = ""

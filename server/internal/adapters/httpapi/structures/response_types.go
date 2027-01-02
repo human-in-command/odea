@@ -21,6 +21,7 @@ type structureJSON struct {
 	Missing          *structureMissingJSON                                  `json:"missing,omitempty"`
 	Crews            []seatedCrewJSON                                       `json:"crews"`
 	Attention        []attentionJSON                                        `json:"attention,omitempty"`
+	Fill             *crewFillJSON                                          `json:"fill,omitempty"`
 	ArchivedAt       *time.Time                                             `json:"archived_at,omitempty"`
 }
 
@@ -74,7 +75,7 @@ func structureToJSON(view structuresapp.StructureView, seated map[int64]map[doma
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
 		Structure: shown, Documents: httpx.StructureDocumentsOf(view.Version.Documents, view.DocumentTitles), Missing: missingToJSON(view.Missing),
 		Crews: seatedCrewsOf(httpx.StructureCrewsOf(view.Crews, view.DocumentTitles), seated), Attention: attentionToJSON(view.Attention),
-		ArchivedAt: utcOrNil(view.Record.ArchivedAt),
+		Fill: crewFillToJSON(view.Fill), ArchivedAt: utcOrNil(view.Record.ArchivedAt),
 	}
 }
 

@@ -17,7 +17,7 @@ func (s *Service) InstallForAgent(ctx context.Context, actor domain.Actor, setup
 		return domain.StructureSheet{}, err
 	}
 	view, err := s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: setup.StructureID, Number: setup.Version})
-	view.Request, view.Installed = installed.Request, installed.Installed
+	view.Request, view.Installed, view.Fill = installed.Request, installed.Installed, installed.Fill
 	return s.writtenSheet(ctx, actor, editor, caller, view, setup.Version, err)
 }
 

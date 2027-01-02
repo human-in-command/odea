@@ -62,6 +62,39 @@ func (r *OrchestrationRepo) reserveReinforcementSeat(ctx context.Context, querie
 	return reserved, nil
 }
 
+func (r *OrchestrationRepo) reserveFillSeat(ctx context.Context, querier Querier, launch domain.SeatLaunch, now time.Time) (*domain.LaunchedSeat, error) {
+	if err := lockOwnedCrew(ctx, querier, launch.OwnerUserID, launch.CrewID); err != nil {
+		return nil, err
+	}
+	observations := StructureObservationRepo{pool: r.pool, crypto: r.crypto, levels: r}
+	work, isWorking, err := observations.ReadCrewWork(ctx, launch.CrewID, domain.AskedGesture{})
+	if err != nil {
+		return nil, err
+	}
+	if !isWorking {
+		return nil, domain.ErrCrewFillNotNeeded
+	}
+	if err := work.CheckFillSeat(launch.Seat); err != nil {
+		return nil, err
+	}
+	origin := domain.CrewFillOrigin(work, launch.Seat)
+	reserved := &domain.LaunchedSeat{SeatHold: domain.SeatHold{
+		CrewID: launch.CrewID, Seat: launch.Seat, ActionID: &launch.ActionID, StructureOrigin: &origin, StartedAt: now,
+	}}
+	holdID, err := insertSeatHold(ctx, querier, reserved.SeatHold)
+	if err != nil {
+		return nil, err
+	}
+	reserved.ID = holdID
+	if _, err := querier.Exec(ctx, `
+		INSERT INTO crew_launches (action_id, crew_id, structure_id, version_number, plan_object, plan_key, plan_constraint, calling_request_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NULL)
+	`, launch.ActionID, origin.CrewID, origin.StructureID, origin.Version, string(origin.Kind), origin.Key, origin.Constraint); err != nil {
+		return nil, fmt.Errorf("record structure origin of fill launch %d: %w", launch.ActionID, err)
+	}
+	return reserved, nil
+}
+
 func findReinforcementDecision(decisions []domain.SeatReinforcement, seat domain.SeatKey) (*domain.SeatReinforcement, error) {
 	for index := range decisions {
 		if decisions[index].Seat.Key != seat {

@@ -22,6 +22,7 @@ type StructureView struct {
 	VersionRequest *domain.StructureChangeRecord
 	Attention      []domain.Attention
 	Installed      *domain.Crew
+	Fill           *domain.CrewFillResult
 }
 
 func (s *Service) tellScreens(ctx context.Context, ownerUserID int64) {
@@ -52,6 +53,9 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
 	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
+		return shown, err
+	}
+	if err := s.populateEmptySeats(ctx, editor.OwnerUserID, version, shown.Crews); err != nil {
 		return shown, err
 	}
 	if shown.Occupants, err = s.occupantsOf(ctx, editor, shown.Crews); err != nil {
@@ -115,4 +119,28 @@ func (s *Service) seenCrews(ctx context.Context, editor domain.StructureEditor, 
 		}
 	}
 	return seen, len(every) - len(seen), nil
+}
+
+func (s *Service) populateEmptySeats(ctx context.Context, ownerUserID int64, shownVersion domain.StructureVersion, crews []domain.CrewAtWork) error {
+	if len(crews) == 0 {
+		return nil
+	}
+	plans := map[int]domain.StructurePlan{shownVersion.Number: shownVersion.Plan}
+	for index := range crews {
+		crewVersion := crews[index].Version
+		if crewVersion == 0 {
+			crewVersion = shownVersion.Number
+		}
+		plan, known := plans[crewVersion]
+		if !known {
+			followed, err := s.versions.GetStructureVersion(ctx, ownerUserID, crews[index].StructureID, crewVersion)
+			if err != nil {
+				return err
+			}
+			plan = followed.Plan
+			plans[crewVersion] = plan
+		}
+		crews[index].EmptySeats = crews[index].CountEmptySeats(plan)
+	}
+	return nil
 }

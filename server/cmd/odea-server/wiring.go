@@ -501,6 +501,7 @@ func newHTTPDependencies(
 	structures.SetLocation(cfg.Location)
 	structures.SetSessionStopper(svcs.launches)
 	structures.SetCrewPauses(repos.crews, cfg.Location)
+	structures.SetCrewFiller(repos.crews, svcs.launches)
 	worker.svc.SetCrewChangeRunner(structures)
 	follower := structuresapp.NewSeatFollower(repos.crews, repos.observations, svcs.agreements, st.eventBus, clk)
 	follower.SetSleeperWaker(repos.crews, svcs.handoffs)

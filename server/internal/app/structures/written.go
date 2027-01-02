@@ -41,5 +41,6 @@ func (s *Service) writtenSheet(ctx context.Context, actor domain.Actor, editor d
 		sheet = domain.StructureSheet{Record: view.Record, Version: view.Version, Request: view.Request, Unread: err}
 	}
 	sheet.Installed = view.Installed
+	sheet.Fill = view.Fill
 	return sheet, nil
 }

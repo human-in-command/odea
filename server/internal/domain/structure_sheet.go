@@ -13,6 +13,7 @@ type StructureSheet struct {
 	Request        *StructureChangeRecord
 	VersionRequest *StructureChangeRecord
 	Installed      *Crew
+	Fill           *CrewFillResult
 	Unread         error
 	Human          WelcomeAskHuman
 }

@@ -53,6 +53,9 @@ func (r *SessionRepo) GetWelcomeSeat(ctx context.Context, ownerUserID, sessionID
 	if held.Holders, err = listSeatHolders(ctx, querier, crewID); err != nil {
 		return nil, err
 	}
+	if held.PendingHolders, err = listPendingSeatHolders(ctx, querier, crewID); err != nil {
+		return nil, err
+	}
 	if held.Load, err = readSeatLoad(ctx, querier, lineageID, since); err != nil {
 		return nil, err
 	}
@@ -81,4 +84,25 @@ func listSeatHolders(ctx context.Context, querier Querier, crewID int64) (map[do
 		return nil, fmt.Errorf("list who holds the seats of crew %d: %w", crewID, err)
 	}
 	return holders, nil
+}
+
+func listPendingSeatHolders(ctx context.Context, querier Querier, crewID int64) (map[domain.SeatKey]int, error) {
+	pending := map[domain.SeatKey]int{}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var seat string
+		var count int
+		if err := rows.Scan(&seat, &count); err != nil {
+			return err
+		}
+		pending[domain.SeatKey(seat)] = count
+		return nil
+	}, `
+		SELECT h.seat_key, count(*)::int
+		FROM seat_holds h
+		WHERE h.crew_id = $1 AND h.seat_key IS NOT NULL AND h.lineage_id IS NULL AND h.action_id IS NOT NULL AND h.ended_at IS NULL
+		GROUP BY h.seat_key
+	`, crewID); err != nil {
+		return nil, fmt.Errorf("list pending seat launches of crew %d: %w", crewID, err)
+	}
+	return pending, nil
 }

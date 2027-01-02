@@ -124,7 +124,7 @@ func TestACrewSetUpByAnAgentObserves(t *testing.T) {
 	if err != nil || store.crews[0].Mode != domain.CrewObserves {
 		t.Errorf("installed = %+v, %v", store.crews, err)
 	}
-	if text := domain.RenderStructureInstalled(sheet); !strings.HasPrefix(text, "The crew \"Shop\" (#1) is installed, and observes.\n\nStructure #1 ") {
+	if text := domain.RenderStructureInstalled(sheet); !strings.HasPrefix(text, "The crew \"Shop\" (#1) is installed, and observes.\nNo agent was started: this draft crew stays empty until the owner fills it.\n\nStructure #1 ") {
 		t.Errorf("the answer does not start with the crew:\n%s", text)
 	}
 }
@@ -149,7 +149,7 @@ func TestWhatIsWrittenIsToldEvenWhenItIsNotReadBack(t *testing.T) {
 		t.Errorf("saved = %v\n%s", err, told)
 	}
 	installed, err := service.InstallForAgent(ctx, helper, CrewSetup{StructureID: 1, Version: 2, Name: "Shop"})
-	if told := domain.RenderStructureInstalled(installed); err != nil || len(store.crews) != 1 || told != "The crew \"Shop\" (#1) is installed, and observes.\n\n"+done {
+	if told := domain.RenderStructureInstalled(installed); err != nil || len(store.crews) != 1 || told != "The crew \"Shop\" (#1) is installed, and observes.\nNo agent was started: this draft crew stays empty until the owner fills it.\n\n"+done {
 		t.Errorf("installed = %v\n%s", err, told)
 	}
 	store.caller.CrewID = 1
