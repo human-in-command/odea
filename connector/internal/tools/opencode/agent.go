@@ -359,7 +359,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	resend := resendBrief(l.Thread, l.BriefMsg)
 	instruction, _ := firstPrompt("", nil, l.Instruction, resend, a.Goos)
 	args := append(a.confArgs(), l.Args...)
-	drv := a.driverForBinary(bin)
+	drv := a.driverForLaunch(bin, l.ToolVersionMajor)
 	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Major: drv.Major(), PaidKey: !l.Access().FreeOnly()}
 	if _, err := OpenCodeCommand(a.Goos, bin, turn); err != nil {
 		return nil, contract.NewRefusal("%v", err)

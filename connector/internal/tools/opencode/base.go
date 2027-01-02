@@ -137,8 +137,15 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		parts = append(parts, e.Text)
 	}
 	invite := strings.Join(parts, "\n\n")
-	drv := driverByMajor(id.Major)
-	if id.Major == "" {
+	major := strings.TrimSpace(id.SpineToolVersionMajor())
+	if major == "" {
+		major = strings.TrimSpace(id.Major)
+	}
+	if major == "" {
+		major = a.majorOfBinary(bin)
+	}
+	drv := driverByMajor(major)
+	if major == "" {
 		drv = a.driverForBinary(bin)
 	}
 	argv, err := OpenCodeCommand(a.Goos, bin, Turn{Invite: invite, Folder: folder,
@@ -153,10 +160,6 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}
 	sup := turnspine.Identity(&a.Core, c)
-	major := strings.TrimSpace(id.SpineToolVersionMajor())
-	if major == "" {
-		major = a.majorOfBinary(bin)
-	}
 	sup = append(sup, a.sideBySideDBSup(major, id.IsolatedDB, a.confEnv())...)
 	env, err := a.accessEnv(folder, a.confEnv(), id.SpineRole(), id.SpineAccess(), lease, sup...)
 	if err != nil {
