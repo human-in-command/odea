@@ -24268,7 +24268,7 @@ components:
         reason:
           anyOf:
             - type: string
-              maxLength: 200
+              maxLength: 4000
             - type: 'null'
           title: Reason
       additionalProperties: false
@@ -26934,7 +26934,7 @@ components:
           title: Answer
         reason:
           type: string
-          maxLength: 500
+          maxLength: 4000
           title: Reason
       additionalProperties: false
       type: object
@@ -26945,7 +26945,7 @@ components:
       properties:
         reason:
           type: string
-          maxLength: 500
+          maxLength: 4000
           title: Reason
         apply_now:
           type: boolean
@@ -26957,7 +26957,7 @@ components:
       properties:
         reason:
           type: string
-          maxLength: 500
+          maxLength: 4000
           title: Reason
       additionalProperties: false
       type: object

@@ -6,21 +6,26 @@ import (
 )
 
 func TestOnlyAPlainYesOrNoDecidesAnAgreement(t *testing.T) {
-	for _, tc := range []struct {
+	sessionActor := Actor{Kind: ActorSession, UserID: 1, SessionID: 10}
+	operatorActor := Actor{Kind: ActorOperator, UserID: 1}
+	for _, example := range []struct {
+		actor              Actor
 		said, reason       string
 		isRead, isAccepted bool
 	}{
-		{"yes", "", true, true},
-		{"no", "Still in use.", true, false},
-		{"no", strings.Repeat("é", 500), true, false},
-		{"no", strings.Repeat("é", 501), false, false},
-		{"oui", "fine with me", false, false},
-		{"YES", "fine with me", false, false},
-		{"", "fine with me", false, false},
+		{sessionActor, "yes", "", true, true},
+		{sessionActor, "no", "Still in use.", true, false},
+		{sessionActor, "no", strings.Repeat("é", AgreementReasonMax), true, false},
+		{sessionActor, "no", strings.Repeat("é", AgreementReasonMax+1), false, false},
+		{operatorActor, "no", strings.Repeat("é", OperatorAgreementReasonMax), true, false},
+		{operatorActor, "no", strings.Repeat("é", OperatorAgreementReasonMax+1), false, false},
+		{sessionActor, "oui", "fine with me", false, false},
+		{sessionActor, "YES", "fine with me", false, false},
+		{sessionActor, "", "fine with me", false, false},
 	} {
-		answer, refusal := ReadAgreementAnswer(tc.said, tc.reason)
-		if (refusal == nil) != tc.isRead || answer.IsAccepted != tc.isAccepted {
-			t.Errorf("%q gives %+v, %v", tc.said, answer.IsAccepted, refusal)
+		answer, refusal := ReadAgreementAnswer(example.actor, example.said, example.reason)
+		if (refusal == nil) != example.isRead || answer.IsAccepted != example.isAccepted {
+			t.Errorf("%v %q gives %+v, %v", example.actor.Kind, example.said, answer.IsAccepted, refusal)
 		}
 	}
 }

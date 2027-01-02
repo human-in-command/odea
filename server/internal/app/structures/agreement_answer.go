@@ -12,7 +12,7 @@ import (
 )
 
 func (desk *AgreementDesk) AnswerAgreement(ctx context.Context, actor domain.Actor, agreementID int64, answer domain.AgreementAnswer) (domain.CrewAgreement, error) {
-	if refusal := answer.Check(); refusal != nil {
+	if refusal := answer.Check(actor); refusal != nil {
 		return domain.CrewAgreement{}, refusal
 	}
 	found, err := desk.agreements.FindAgreement(ctx, agreementID)

@@ -286,6 +286,32 @@ func TestARefusedAgreementNeedsAReason(t *testing.T) {
 	}
 }
 
+func TestAgreementRefusalReasonLimitDependsOnActorKind(t *testing.T) {
+	ctx := context.Background()
+	operatorMax := strings.Repeat("é", domain.OperatorAgreementReasonMax)
+	operatorTooLong := strings.Repeat("é", domain.OperatorAgreementReasonMax+1)
+	sessionMax := strings.Repeat("é", domain.AgreementReasonMax)
+	sessionTooLong := strings.Repeat("é", domain.AgreementReasonMax+1)
+
+	desk, _, _ := newDesk(t)
+	_ = desk.AskAgreement(ctx, bySeat(), closer)
+	_, err := desk.AnswerAgreement(ctx, alice, 1, domain.AgreementAnswer{Reason: operatorTooLong})
+	wantRefusal(t, "operator >4000", err, apiv3.CodeInvalidField)
+	settled, err := desk.AnswerAgreement(ctx, alice, 1, domain.AgreementAnswer{Reason: operatorMax})
+	if err != nil || settled.State != domain.CrewAgreementRefused || settled.AnswerReason != operatorMax {
+		t.Fatalf("operator 4000 runes = %+v, %v", settled, err)
+	}
+
+	agentDesk, _, _ := newDesk(t)
+	_ = agentDesk.AskAgreement(ctx, bySeat(), closer)
+	_, err = agentDesk.AnswerAgreement(ctx, lead, 1, domain.AgreementAnswer{Reason: sessionTooLong})
+	wantRefusal(t, "session >500", err, apiv3.CodeInvalidField)
+	agentSettled, err := agentDesk.AnswerAgreement(ctx, lead, 1, domain.AgreementAnswer{Reason: sessionMax})
+	if err != nil || agentSettled.State != domain.CrewAgreementRefused || agentSettled.AnswerReason != sessionMax {
+		t.Fatalf("session 500 runes = %+v, %v", agentSettled, err)
+	}
+}
+
 func TestTheAgreementFallsWhenNobodyTookOver(t *testing.T) {
 	desk, store, maker := newDesk(t)
 	_ = desk.AskAgreement(context.Background(), bySeat(), closer)

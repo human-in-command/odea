@@ -107,7 +107,7 @@ type peopleCodeBody struct {
 
 type uiRejectJoinBody struct {
 	_      struct{} `api:"name=UiRejectJoinBody"`
-	Reason string   `json:"reason" api:"null,max=200"`
+	Reason string   `json:"reason" api:"null,max=4000"`
 }
 
 type choiceBody struct {

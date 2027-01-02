@@ -9,26 +9,48 @@ import (
 	"odea/shared/apiv3"
 )
 
-const maxAgreementReason = 500
+const (
+	AgreementReasonMax         = 500
+	OperatorAgreementReasonMax = 4000
+)
 
 type AgreementAnswer struct {
 	IsAccepted bool
 	Reason     string
 }
 
-func ReadAgreementAnswer(said, reason string) (AgreementAnswer, *Refusal) {
+func agreementReasonLimit(actor Actor) int {
+	if actor.Kind == ActorOperator {
+		return OperatorAgreementReasonMax
+	}
+	return AgreementReasonMax
+}
+
+func ReadAgreementAnswer(actor Actor, said, reason string) (AgreementAnswer, *Refusal) {
 	if said != "yes" && said != "no" {
 		return AgreementAnswer{}, InvalidInput(apiv3.CodeInvalidField, "The answer is yes or no.", "Send yes or no: nothing was decided.")
 	}
-	if utf8.RuneCountInString(reason) > maxAgreementReason {
-		return AgreementAnswer{}, InvalidInput(apiv3.CodeInvalidField, fmt.Sprintf("The reason is longer than %d characters.", maxAgreementReason), "Shorten it: nothing was decided.")
+	answer := AgreementAnswer{IsAccepted: said == "yes", Reason: reason}
+	if refusal := answer.checkReasonLength(actor); refusal != nil {
+		return AgreementAnswer{}, refusal
 	}
-	return AgreementAnswer{IsAccepted: said == "yes", Reason: reason}, nil
+	return answer, nil
 }
 
-func (answer AgreementAnswer) Check() *Refusal {
+func (answer AgreementAnswer) Check(actor Actor) *Refusal {
+	if refusal := answer.checkReasonLength(actor); refusal != nil {
+		return refusal
+	}
 	if !answer.IsAccepted && strings.TrimSpace(answer.Reason) == "" {
 		return InvalidInput(apiv3.CodeInvalidField, "A refusal needs a reason.", "Say why: odea agreement <n> no --reason \"...\".")
+	}
+	return nil
+}
+
+func (answer AgreementAnswer) checkReasonLength(actor Actor) *Refusal {
+	limit := agreementReasonLimit(actor)
+	if utf8.RuneCountInString(answer.Reason) > limit {
+		return InvalidInput(apiv3.CodeInvalidField, fmt.Sprintf("The reason is longer than %d characters.", limit), "Shorten it: nothing was decided.")
 	}
 	return nil
 }
