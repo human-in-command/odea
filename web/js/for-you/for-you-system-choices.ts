@@ -1,6 +1,8 @@
 import { clear, errorBox, h } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { lengthWarning } from '../composer/composer.ts';
+import { SYSTEM_REASON_MAX } from './for-you-system-kinds-pure.ts';
 
 export type Option = {
   id: string;
@@ -13,7 +15,8 @@ export type Option = {
 export function choiceBlock<T extends Option>(options: T[], { held, send }: {held: {id: string|null, reason: string}, send: (option: T, reason: string) => Promise<void>}) {
   const stat = h('div', { class: 'pt-qstat' });
   const button = h('button', { class: 'btn primary', type: 'button', text: tp('pt.send') });
-  const reason = h('input', { class: 'pt-permission-reason', type: 'text', maxlength: '200', hidden: true });
+  const reason = h('textarea', { class: 'pt-permission-reason', rows: '2', hidden: true });
+  const warning = lengthWarning(reason, SYSTEM_REASON_MAX);
   let inFlight = false;
   const chosen = () => options.find((o) => o.id === held.id);
   const lacksReason = () => !!chosen()?.reason?.required && !reason.value.trim();
@@ -33,6 +36,8 @@ export function choiceBlock<T extends Option>(options: T[], { held, send }: {hel
     reason.placeholder = wanted?.placeholder || '';
     reason.setAttribute('aria-label', wanted?.placeholder || '');
     reason.disabled = inFlight;
+    warning.hidden = !wanted;
+    warning.refresh();
     button.disabled = inFlight || !chosen() || lacksReason();
   };
   const submit = async () => {
@@ -56,13 +61,16 @@ export function choiceBlock<T extends Option>(options: T[], { held, send }: {hel
   reason.value = held.reason;
   reason.addEventListener('input', () => { held.reason = reason.value; paint(); });
   reason.addEventListener('keydown', (ev: KeyboardEvent) => {
-    if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ev.repeat) {
+      ev.preventDefault();
+      submit();
+    }
   });
   button.addEventListener('click', submit);
   paint();
   return {
     answers: h('div', { class: 'pt-copts' }, buttons),
-    side: h('div', { class: 'pt-free' }, reason, h('div', { class: 'pt-reply' }, button), stat),
+    side: h('div', { class: 'pt-free' }, reason, h('div', { class: 'pt-reply' }, button), warning, stat),
     chosen: () => buttons[options.findIndex((o) => o.id === held.id)] || null,
   };
 }
