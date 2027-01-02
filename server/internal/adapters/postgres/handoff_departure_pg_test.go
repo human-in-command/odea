@@ -106,7 +106,7 @@ func TestHandoffOldSessionArrivalAndDepartureSuppressedPG(t *testing.T) {
 	succID := bench.createWorkerSession(t, "new01")
 	threadID := bench.insertID(`
 		INSERT INTO threads (subject, owner_user_id, scope, access, created_by, created_session, mandate_mode, mandate_holder, mandate_session, mandate_since, last_activity_at)
-		VALUES ('Handoff thread', $1, 'personal', 'free', $2, $3, 'held', $2, $3, $4, $4)
+		VALUES ('Handoff thread', $1, 'personal', 'free', $2, $3, 'fixed', $2, $3, $4, $4)
 		RETURNING id
 	`, bench.userID, bench.agentID, predID, bench.now)
 	bench.execQuery(`
@@ -171,7 +171,7 @@ func TestNormalSessionDepartureStillEmittedPG(t *testing.T) {
 	normalID := bench.createWorkerSession(t, "norm1")
 	threadID := bench.insertID(`
 		INSERT INTO threads (subject, owner_user_id, scope, access, created_by, created_session, mandate_mode, mandate_holder, mandate_session, mandate_since, last_activity_at)
-		VALUES ('Normal thread', $1, 'personal', 'free', $2, $3, 'held', $2, $3, $4, $4)
+		VALUES ('Normal thread', $1, 'personal', 'free', $2, $3, 'fixed', $2, $3, $4, $4)
 		RETURNING id
 	`, bench.userID, bench.agentID, normalID, bench.now)
 	bench.execQuery(`
