@@ -340,6 +340,7 @@ const MODULES = [
   'messages/messages-card.ts',
   'messages/messages-events.ts',
   'messages/messages-markdown.ts',
+  'messages/messages-scale-pure.ts',
   'messages/messages-scale.ts',
   'messages/messages-stream.ts',
   'messages/messages.ts',
