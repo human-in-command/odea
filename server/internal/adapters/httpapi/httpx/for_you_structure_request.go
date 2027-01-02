@@ -25,4 +25,5 @@ type ForYouStructureRequestJSON struct {
 	Crews          []StructureCrewJSON       `json:"crews"`
 	HeldSeats      []domain.CrewHeldSeats    `json:"held_seats"`
 	OpenThreads    []StructureOpenThreadJSON `json:"open_threads"`
+	RemovalPreview *CrewRemovalPreviewJSON   `json:"removal_preview,omitempty"`
 }

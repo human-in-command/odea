@@ -13,10 +13,7 @@ func (move CrewMove) lossesOf(key SeatKey) []crewLoss {
 	before, after := move.Before.Structure.Plan, move.After.Structure.Plan
 	var losses []crewLoss
 	if _, kept := after.seat(key); !kept {
-		losses = append(losses, crewLoss{Seat: key})
-		if !move.IsRemoval {
-			losses = append(losses, crewLoss{Seat: key, IsStopped: true})
-		}
+		losses = append(losses, crewLoss{Seat: key}, crewLoss{Seat: key, IsStopped: true})
 	}
 	for _, thread := range before.Threads {
 		if !thread.hasSeat(key) {

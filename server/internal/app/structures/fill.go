@@ -23,7 +23,15 @@ func (s *Service) FillCrew(ctx context.Context, actor domain.Actor, crewID int64
 	if err != nil {
 		return StructureView{}, err
 	}
-	if refusal := domain.CheckCrewFill(crew.IsPaused()); refusal != nil {
+	waitingRemoval := false
+	if s.waiting != nil {
+		waiting, err := s.waiting.GetWaitingChange(ctx, crewID)
+		if err != nil {
+			return StructureView{}, err
+		}
+		waitingRemoval = waiting != nil && waiting.Gesture == domain.CrewChangeRemove
+	}
+	if refusal := domain.CheckCrewFill(crew.IsPaused(), waitingRemoval); refusal != nil {
 		return StructureView{}, refusal
 	}
 	fill, err := s.fillCrewSeats(ctx, editor.OwnerUserID, crewID)
@@ -43,7 +51,7 @@ func (s *Service) fillCrewSeats(ctx context.Context, ownerUserID, crewID int64) 
 	if !isWorking {
 		return nil, domain.ErrNotFound
 	}
-	if refusal := domain.CheckCrewFill(work.Situation.IsPaused()); refusal != nil {
+	if refusal := domain.CheckCrewFill(work.Situation.IsPaused(), work.WaitingRemoval); refusal != nil {
 		return nil, refusal
 	}
 	result := &domain.CrewFillResult{CrewID: crewID, Seats: []domain.CrewFillSeat{}}
@@ -117,8 +125,11 @@ func (s *Service) tryFillTargets(
 		if errors.Is(launchErr, domain.ErrCrewFillNotNeeded) {
 			return nil, true, nil
 		}
+		if errors.Is(launchErr, domain.ErrCrewFillWaitingRemoval) {
+			return nil, false, domain.CheckCrewFill(false, true)
+		}
 		if errors.Is(launchErr, domain.ErrCrewFillPaused) {
-			return nil, false, domain.CheckCrewFill(true)
+			return nil, false, domain.CheckCrewFill(true, false)
 		}
 		if errors.Is(launchErr, domain.ErrCrewFillNoPlace) || errors.Is(launchErr, domain.ErrReinforcementNoPlace) {
 			return &domain.CrewFillSeat{Seat: seat.Key, Name: seat.Name, Status: domain.CrewFillFailed, Reason: domain.CrewFillNoPlace}, false, nil

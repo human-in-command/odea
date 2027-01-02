@@ -87,6 +87,43 @@ func (handler *Handler) handleApplyWaiting(resp http.ResponseWriter, req *http.R
 	handler.answer(resp, req, http.StatusOK, view, err)
 }
 
+func (handler *Handler) handleCancelWaiting(resp http.ResponseWriter, req *http.Request) {
+	actor, err := httpx.RequireUIOperator(req)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	view, err := handler.svc.CancelWaiting(req.Context(), actor, crewID)
+	handler.answer(resp, req, http.StatusOK, view, err)
+}
+
+type crewRemovalPreviewJSON = httpx.CrewRemovalPreviewJSON
+
+func (handler *Handler) handleRemovalPreview(resp http.ResponseWriter, req *http.Request) {
+	actor, err := httpx.RequireUIOperator(req)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	preview, err := handler.svc.RemovalPreview(req.Context(), actor, crewID)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	out := crewRemovalPreviewJSON(httpx.CrewRemovalPreviewOf(preview))
+	httpx.WriteJSON(resp, http.StatusOK, out)
+}
+
 func (handler *Handler) handleSwitchMode(resp http.ResponseWriter, req *http.Request) {
 	actor, err := httpx.RequireUIOperator(req)
 	if err != nil {

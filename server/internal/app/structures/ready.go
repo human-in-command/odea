@@ -32,6 +32,59 @@ func (s *Service) ApplyWaiting(ctx context.Context, actor domain.Actor, crewID i
 	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: shownID}, nil)
 }
 
+func (s *Service) CancelWaiting(ctx context.Context, actor domain.Actor, crewID int64) (StructureView, error) {
+	if refusal := domain.CheckSeatFilledByOwner(actor); refusal != nil {
+		return StructureView{}, refusal
+	}
+	editor, refusal := domain.StructureEditorOf(actor)
+	if refusal != nil {
+		return StructureView{}, refusal
+	}
+	var structureID int64
+	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+		crew, err := s.lockCrew(txCtx, editor.OwnerUserID, crewID, 0)
+		if err != nil {
+			return err
+		}
+		structureID = crew.StructureID
+		held, err := s.waitIn(txCtx, editor.OwnerUserID, crew)
+		if err != nil {
+			return err
+		}
+		var waiting *domain.WaitingCrewChange
+		if held != nil {
+			waiting = &held.waiting
+		}
+		if refusal := domain.CheckCancelWaitingRemoval(waiting); refusal != nil {
+			return refusal
+		}
+		if err := s.waiting.CancelWaitingRemoval(txCtx, held.waiting.ChangeID, crewID, s.clock.Now()); err != nil {
+			return err
+		}
+		return s.tellCancelledRemoval(txCtx, held.wait)
+	}); err != nil {
+		return StructureView{}, err
+	}
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID}, nil)
+}
+
+func (s *Service) tellCancelledRemoval(ctx context.Context, wait domain.CrewWait) error {
+	told := map[int64]bool{}
+	line := wait.LineToCancelRemoval()
+	for _, seat := range wait.Seats() {
+		for _, sessionID := range wait.SessionsIn(seat.Seat) {
+			if told[sessionID] {
+				continue
+			}
+			told[sessionID] = true
+			if err := s.seats.TellSession(ctx, sessionID, line, s.clock.Now()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (s *Service) ReadyForAgent(ctx context.Context, actor domain.Actor, crewID int64, seat domain.SeatKey, isConfirmed bool) (domain.StructureSheet, error) {
 	return s.changeForAgent(ctx, actor, func(editor domain.StructureEditor) (StructureView, error) {
 		var shownID int64
@@ -114,9 +167,6 @@ func (s *Service) readableWork(ctx context.Context, actor domain.Actor, work dom
 
 func (s *Service) workLeft(ctx context.Context, caller domain.StructureCaller, wait domain.CrewWait, seat domain.SeatKey) (domain.SeatWork, error) {
 	crewID, sessions := wait.Move.Crew.ID, wait.SessionsAnswered(caller, seat)
-	if wait.Move.IsRemoval {
-		return domain.SeatWork{}, nil
-	}
 	if slices.Contains(wait.Move.SeatsToStop(), seat) {
 		return s.workOf(ctx, crewID, seat, sessions)
 	}

@@ -75,7 +75,7 @@ func TestWhatASeatSaidStaysValidWhenItLosesNoMore(t *testing.T) {
 		"one of its seats, then the thread":     {with(all, alone), with(all), false, 0},
 		"a seat that shares a thread, then out": {with(all, alone), with(without, alone), false, 0},
 		"out, then only the thread":             {with(without), with(all), true, 0},
-		"the crew goes, then the seat stops":    {removal, with(without), false, 0},
+		"the crew goes, then the seat stops":    {removal, with(without), true, 0},
 		"the seat stops, then the crew goes":    {with(without), removal, true, 0},
 		"out, then nothing":                     {with(without), with(all, shared), false, 1},
 	} {
@@ -106,7 +106,7 @@ func TestASeatIsToldAgainWhenWhatItLosesChanges(t *testing.T) {
 		"the same":                {former, nil, ""},
 		"less, not ready yet":     {CrewMove{Crew: crew, Before: before, After: alone}, nil, `the seat "LEAD" leaves the thread "Daily". Finish what is in progress, then run: odea crew ready 4.`},
 		"less, already ready":     {CrewMove{Crew: crew, Before: before, After: alone}, &waitStart, "nothing more to do."},
-		"the crew goes, not seat": {CrewMove{Crew: crew, Before: before, IsRemoval: true}, nil, "its threads stay open."},
+		"the crew goes, not seat": {CrewMove{Crew: crew, Before: before, IsRemoval: true}, nil, "The crew is being dissolved:"},
 	} {
 		wait := CrewWait{
 			Move: example.next, Places: []SeatPlace{{HoldID: 30, Seat: "desk", SessionID: 3, IsAwake: true}},
@@ -182,8 +182,8 @@ func TestTheWorkOfARemovedSeatGoesToTheFirstHeldSeatAbove(t *testing.T) {
 	if stopped := move.SeatsToStop(); !slices.Equal(stopped, []SeatKey{"desk", "billing"}) || move.SeatToCountFor("billing") != "lead" {
 		t.Errorf("stopped = %v", stopped)
 	}
-	move.IsRemoval = true
-	if stopped := move.SeatsToStop(); len(stopped) != 0 {
-		t.Errorf("a removed crew stops %v", stopped)
+	move.After, move.IsRemoval = StructureSnapshot{}, true
+	if stopped := move.SeatsToStop(); !slices.Equal(stopped, []SeatKey{"top", "lead", "desk", "billing"}) {
+		t.Errorf("a removed crew stops %v, want all seats", stopped)
 	}
 }

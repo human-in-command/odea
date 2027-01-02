@@ -8,43 +8,44 @@ import (
 )
 
 type Service struct {
-	txMgr         ports.TxManager
-	structures    structuresports.StructureRepository
-	versions      structuresports.VersionRepository
-	documents     structuresports.DocumentRepository
-	crews         structuresports.CrewRepository
-	locks         structuresports.CrewLockRepository
-	seats         structuresports.CrewSeatRepository
-	loads         structuresports.SeatLoadRepository
-	changes       structuresports.ChangeRepository
-	callers       structuresports.CallerRepository
-	owners        structuresports.OwnerRepository
-	threadAccess  structuresports.ThreadReader
-	threads       structuresports.StandingThreadRepository
-	threadEntries structuresports.StandingThreadEntryRepository
-	threadLinks   structuresports.ThreadLinkRepository
-	crewDocuments structuresports.CrewDocumentRepository
-	planWakeups   structuresports.PlanWakeupRepository
-	settler       agreementSettler
-	awaited       structuresports.AttentionRepository
-	works         structuresports.CrewWorkRepository
-	agreements    structuresports.AgreementRepository
-	readable      threadAudience
-	waiting       structuresports.WaitingChangeRepository
-	readyWaits    structuresports.ReadyWaitRepository
-	places        structuresports.SeatPlaceRepository
-	work          structuresports.SeatWorkRepository
-	threadChanges structuresports.StandingThreadChangeRepository
-	occupants     structuresports.SeatOccupantRepository
-	releases      structuresports.SeatReleaseRepository
-	pauses        structuresports.CrewPauseRepository
-	fillSources   structuresports.CrewFillSourceRepository
-	launcher      structuresports.SeatReinforcementLauncher
-	stopper       structuresports.SessionStopper
-	bus           ports.EventBus
-	clock         ports.Clock
-	location      *time.Location
-	figures       structuresports.FigureRepository
+	txMgr          ports.TxManager
+	structures     structuresports.StructureRepository
+	versions       structuresports.VersionRepository
+	documents      structuresports.DocumentRepository
+	crews          structuresports.CrewRepository
+	locks          structuresports.CrewLockRepository
+	seats          structuresports.CrewSeatRepository
+	loads          structuresports.SeatLoadRepository
+	changes        structuresports.ChangeRepository
+	callers        structuresports.CallerRepository
+	owners         structuresports.OwnerRepository
+	threadAccess   structuresports.ThreadReader
+	threads        structuresports.StandingThreadRepository
+	threadEntries  structuresports.StandingThreadEntryRepository
+	threadLinks    structuresports.ThreadLinkRepository
+	crewDocuments  structuresports.CrewDocumentRepository
+	planWakeups    structuresports.PlanWakeupRepository
+	settler        agreementSettler
+	awaited        structuresports.AttentionRepository
+	works          structuresports.CrewWorkRepository
+	agreements     structuresports.AgreementRepository
+	readable       threadAudience
+	waiting        structuresports.WaitingChangeRepository
+	readyWaits     structuresports.ReadyWaitRepository
+	places         structuresports.SeatPlaceRepository
+	work           structuresports.SeatWorkRepository
+	threadChanges  structuresports.StandingThreadChangeRepository
+	occupants      structuresports.SeatOccupantRepository
+	releases       structuresports.SeatReleaseRepository
+	pauses         structuresports.CrewPauseRepository
+	fillSources    structuresports.CrewFillSourceRepository
+	launcher       structuresports.SeatReinforcementLauncher
+	stopper        structuresports.SessionStopper
+	bus            ports.EventBus
+	clock          ports.Clock
+	location       *time.Location
+	figures        structuresports.FigureRepository
+	removalPreview structuresports.CrewRemovalPreviewRepository
 }
 
 func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock ports.Clock) *Service {
@@ -55,7 +56,8 @@ func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock 
 		threadLinks:   stores.ThreadLinks,
 		crewDocuments: stores.CrewDocuments, planWakeups: stores.PlanWakeups, waiting: stores.Waiting, readyWaits: stores.ReadyWaits, places: stores.Places, work: stores.Work, threadChanges: stores.ThreadChanges,
 		occupants: stores.Occupants, releases: stores.Releases, bus: bus, clock: clock, figures: stores.Figures,
-		awaited: stores.Attention, works: stores.Works, agreements: stores.Agreements, readable: stores.Readable,
+		removalPreview: stores.RemovalPreview,
+		awaited:        stores.Attention, works: stores.Works, agreements: stores.Agreements, readable: stores.Readable,
 		settler: agreementSettler{agreements: stores.Agreements, relays: stores.Relays, clock: clock},
 	}
 }

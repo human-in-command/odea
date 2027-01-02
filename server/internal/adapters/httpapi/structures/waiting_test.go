@@ -21,6 +21,7 @@ type waitingCrew struct {
 	settled domain.CrewChangeState
 	ofCrew  int64
 	ofSeat  domain.SeatKey
+	facts   domain.CrewRemovalFacts
 }
 
 func (crew *waitingCrew) GetWaitingChange(context.Context, int64) (*domain.WaitingCrewChange, error) {
@@ -30,6 +31,19 @@ func (crew *waitingCrew) GetWaitingChange(context.Context, int64) (*domain.Waiti
 func (crew *waitingCrew) SettleCrewChange(_ context.Context, _, _ int64, state domain.CrewChangeState, _ time.Time) error {
 	crew.settled, crew.waiting = state, nil
 	return nil
+}
+
+func (crew *waitingCrew) CancelWaitingRemoval(_ context.Context, _, _ int64, _ time.Time) error {
+	crew.settled, crew.waiting = domain.CrewChangeReplaced, nil
+	return nil
+}
+
+func (crew *waitingCrew) StopCrewLaunchedHolds(context.Context, int64, time.Time) (map[domain.SeatKey][]int64, error) {
+	return map[domain.SeatKey][]int64{}, nil
+}
+
+func (crew *waitingCrew) ReadCrewRemovalFacts(context.Context, int64, int64, int64, time.Time) (domain.CrewRemovalFacts, error) {
+	return crew.facts, nil
 }
 
 func (crew *waitingCrew) SaveReadiness(_ context.Context, _, _ int64, asked []domain.SeatReadiness) error {
@@ -43,6 +57,10 @@ func (crew *waitingCrew) ListSeatPlaces(context.Context, int64) ([]domain.SeatPl
 
 func (crew *waitingCrew) ListOpenRequests(context.Context, []int64, []int64) ([]domain.SeatWorkRequest, error) {
 	return crew.open, nil
+}
+
+func (crew *waitingCrew) ListOpenedThreads(context.Context, int64, domain.SeatKey) ([]domain.SeatWorkThread, error) {
+	return nil, nil
 }
 
 func (store *oneStructure) LockCrew(context.Context, int64, int64) (domain.CrewAtWork, error) {

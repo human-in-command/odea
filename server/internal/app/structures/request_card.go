@@ -17,4 +17,5 @@ type RequestCard struct {
 	OpenThreads    []domain.PlanThread
 	Documents      map[domain.PlanDocumentKey]int64
 	DocumentTitles map[int64]string
+	RemovalPreview *domain.CrewRemovalPreview
 }

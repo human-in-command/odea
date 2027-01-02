@@ -10,16 +10,17 @@ import (
 )
 
 type openedThread struct {
-	origin    domain.CrewThreadOrigin
-	thread    domain.Thread
-	withOwner bool
-	entered   []int64
-	pins      []domain.CrewPin
-	reserved  bool
-	approved  []domain.ThreadReader
-	isClosed  bool
-	left      []int64
-	rewritten []string
+	origin     domain.CrewThreadOrigin
+	thread     domain.Thread
+	withOwner  bool
+	entered    []int64
+	pins       []domain.CrewPin
+	reserved   bool
+	approved   []domain.ThreadReader
+	isClosed   bool
+	closedLine string
+	left       []int64
+	rewritten  []string
 }
 
 type threadStore struct {
@@ -34,7 +35,19 @@ type threadStore struct {
 func (store *threadStore) ListStandingThreads(_ context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
 	var origins []domain.CrewThreadOrigin
 	for _, opened := range store.opened {
-		if opened.origin.CrewID == crewID && opened.origin.IsKept {
+		if opened.origin.CrewID == crewID && opened.origin.Kind == domain.StructureObjectThread && opened.origin.IsKept {
+			origin := opened.origin
+			origin.IsClosed = opened.isClosed
+			origins = append(origins, origin)
+		}
+	}
+	return origins, nil
+}
+
+func (store *threadStore) ListOpenTemplateThreads(_ context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
+	var origins []domain.CrewThreadOrigin
+	for _, opened := range store.opened {
+		if opened.origin.CrewID == crewID && opened.origin.Kind == domain.StructureObjectTemplate && !opened.isClosed {
 			origin := opened.origin
 			origin.IsClosed = opened.isClosed
 			origins = append(origins, origin)
@@ -52,6 +65,7 @@ func (store *threadStore) OpenStandingThread(_ context.Context, origin domain.Cr
 func (store *threadStore) LeaveStandingThreads(_ context.Context, threadIDs []int64, _ time.Time) error {
 	for _, threadID := range threadIDs {
 		store.opened[threadID-1].origin.IsKept = false
+		store.opened[threadID-1].reserved = false
 	}
 	return nil
 }
