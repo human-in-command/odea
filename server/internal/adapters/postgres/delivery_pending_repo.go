@@ -33,7 +33,7 @@ func messageUnreceivedSQL(session, afterMsg string) string {
 }
 
 func participationFloorSQL(session, afterMsg string) string {
-	return `GREATEST(` + messageLookbackSQL(afterMsg) + `, tp.reads_from, COALESCE((
+	return `GREATEST(` + messageLookbackSQL(afterMsg) + `, tp.reads_from - 1, COALESCE((
 		           SELECT tr.received_upto FROM thread_receipts tr
 		           WHERE tr.session_id = ` + session + ` AND tr.thread_id = tp.thread_id
 		       ), 0))`
@@ -47,7 +47,7 @@ func participationOfSQL(agent, session string) string {
 func participationReadsSQL(agent, session string) string {
 	return `tp.thread_id = m.thread_id
 		        AND ` + participationOfSQL(agent, session) + `
-		        AND m.id > tp.reads_from`
+		        AND m.id >= tp.reads_from`
 }
 
 func openRequestDeliveryWhereSQL(agent, session string) string {

@@ -186,3 +186,19 @@ func TestASessionSeesItsSeatAndThoseUnderIt(t *testing.T) {
 		}
 	}
 }
+
+func TestWhoWasThereBeforeTheLinkDoesNotCrowdTheThread(t *testing.T) {
+	early, late := ago(2*time.Hour), ago(time.Minute)
+	facts := attentionFacts()
+	facts.Threads = []AttentionThread{{ID: 12, Key: "daily", Listeners: []AttentionListener{
+		{Party: PlanPartyOwnerAgents, At: early, WasThereBefore: true}, {Party: PlanPartyOutside, At: early, WasThereBefore: true},
+		{Party: PlanPartySeat, Seat: "lead", At: early, WasThereBefore: true}, {Party: PlanPartySeat, Seat: "lead", At: early.Add(time.Minute), WasThereBefore: true},
+	}}}
+	if found := facts.Attention(attentionNow); len(found) != 0 {
+		t.Errorf("those who were there crowd the thread: %+v", found)
+	}
+	facts.Threads[0].Listeners = append(facts.Threads[0].Listeners, AttentionListener{Party: PlanPartyOwnerAgents, At: late})
+	if found := facts.Attention(attentionNow); len(found) != 1 || found[0].Kind != AttentionThreadCrowded || found[0].Since != late {
+		t.Errorf("somebody who came since: %+v", found)
+	}
+}

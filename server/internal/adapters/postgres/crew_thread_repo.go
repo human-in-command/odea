@@ -49,7 +49,7 @@ func (r *CrewRepo) listCrewThreads(ctx context.Context, whereSQL string, id int6
 	}, `
 		SELECT ct.thread_id, ct.crew_id, ct.structure_id, ct.version_number, ct.plan_object, ct.plan_key,
 		       COALESCE(ct.opened_by_seat, ''), ct.plan_object = 'thread' AND ct.left_plan_at IS NULL,
-		       t.state <> 'open',
+		       t.state <> 'open', ct.linked_at,
 		       st.owner_user_id, CASE WHEN ct.plan_object = 'template' THEN v.plan END, v.content_key_id
 		FROM crew_threads ct
 		JOIN threads t ON t.id = ct.thread_id
@@ -69,7 +69,7 @@ func (r *CrewRepo) scanCrewThread(rows pgx.Rows) (domain.CrewThreadOrigin, error
 	var ownerUserID int64
 	var stored, keyID *string
 	if err := rows.Scan(&origin.ThreadID, &origin.CrewID, &origin.StructureID, &origin.Version, &kind, &key, &seat, &origin.IsKept,
-		&origin.IsClosed, &ownerUserID, &stored, &keyID); err != nil {
+		&origin.IsClosed, &origin.LinkedAt, &ownerUserID, &stored, &keyID); err != nil {
 		return origin, err
 	}
 	origin.Kind, origin.Key, origin.OpenedBy = domain.StructureObject(kind), domain.PlanThreadKey(key), domain.SeatKey(seat)

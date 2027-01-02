@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 type CrewThreadOrigin struct {
 	ThreadID    int64
 	CrewID      int64
@@ -13,6 +15,7 @@ type CrewThreadOrigin struct {
 	End         PlanThreadEnd
 	IsKept      bool
 	IsClosed    bool
+	LinkedAt    *time.Time
 }
 
 func (origin CrewThreadOrigin) PlannedIn(plan StructurePlan) CrewThreadOrigin {

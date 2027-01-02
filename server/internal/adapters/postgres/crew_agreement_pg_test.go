@@ -108,14 +108,14 @@ func TestAnInvitationKeepsTheAgreementItWasMadeOnPG(t *testing.T) {
 	thread := bench.thread("One task", desk, desk)
 	invite := func(agreementID int64) (int64, bool) {
 		t.Helper()
-		invitation, created, err := bench.messages().CreateOfflineInvitation(ctx, messagingports.OfflineInvitationInput{
+		invitation, err := bench.messages().CreateOfflineInvitation(ctx, messagingports.OfflineInvitationInput{
 			ThreadID: thread, AgentID: bench.gemini, InvitedBy: &bench.claude, InvitedByKind: "agent", InvitedByLabel: "web-claude@laptop",
 			CreatedAt: bench.now, ExpiresAt: bench.now.Add(time.Hour), AgreementID: agreementID,
 		})
 		if err != nil {
 			t.Fatalf("invite: %v", err)
 		}
-		return invitation, created
+		return invitation.ID, invitation.IsCreated
 	}
 	waiting := func() domain.WaitingInvitation {
 		t.Helper()

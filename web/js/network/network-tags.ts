@@ -1,4 +1,6 @@
 
+import { shownSeatName } from './network-structure-layer-pure.ts';
+import { structureLayerActive, structureSign } from './network-structure-sign.ts';
 import { replayCut } from './network-timeline.ts';
 import { TIE_PX, airOf, boxesMeet, circuitSlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.ts';
 import { towerBoxes } from './network-circuit-pick.ts';
@@ -381,7 +383,8 @@ export function sessionTag(el: HTMLElement, s: NodeSession) {
     tokens = tokensPerHourText(act);
   }
   const cumulTokens = em === 'cumul' ? cm?.context_used ?? '' : '';
-  const circuitSig = `${state}|${doSessionName(s)}|${working}|${em}|${model}|${pm ? pm.titre : ''}|${machineName}|${account}`;
+  const seat = shownSeatName(s, structureLayerActive());
+  const circuitSig = `${state}|${doSessionName(s)}|${working}|${em}|${model}|${pm ? pm.titre : ''}|${machineName}|${account}|${seat}`;
   const sig = `${circuitSig}|${pct}|${cumulTokens}|${age}|${tokens}|${seriesEntry ? seriesEntry.join(',') : ''}|${job}|${detailSig(s)}`;
   if (el.dataset.sig === sig) return;
   const applyBase = () => {
@@ -404,6 +407,7 @@ export function sessionTag(el: HTMLElement, s: NodeSession) {
     h('span', { class: 'gl-l1' },
       h('span', { class: `gl-st ${state}`, 'aria-hidden': 'true' }),
       h('span', { class: 'gl-name', text: doSessionName(s) }),
+      seat ? structureSign(seat) : null,
       pct != null ? h('span', { class: 'gl-pct', text: `${pct} %`, title: tp('net.ctx_used_tip') })
         : em === 'cumul' ? h('span', { class: 'gl-cumul', text: tp('net.ctx_cumul_badge'), title: tp('net.ctx_cumul_tip'), 'aria-label': tp('net.ctx_cumul_tip') }) : null,
       tokensCurve(seriesEntry, curveTitle),

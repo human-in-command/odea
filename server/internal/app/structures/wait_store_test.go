@@ -18,6 +18,7 @@ type waitStore struct {
 	asked      map[waitKey][]domain.SeatReadiness
 	work       domain.SeatWork
 	passed     map[int64][]int64
+	readers    map[int64][]int64
 	stopping   []domain.StoppingSession
 	stopped    []int64
 }
@@ -133,6 +134,10 @@ func (store *memoryStore) ListOpenRequests(_ context.Context, _, threadIDs []int
 
 func (store *memoryStore) ListOpenedThreads(context.Context, int64, domain.SeatKey) ([]domain.SeatWorkThread, error) {
 	return store.work.Threads, nil
+}
+
+func (store *memoryStore) ListRequestReaders(context.Context, []int64, []int64) (map[int64][]int64, error) {
+	return store.readers, nil
 }
 
 func (store *memoryStore) PassRequests(_ context.Context, pass domain.SeatRequestPass, _ time.Time) ([]int64, error) {

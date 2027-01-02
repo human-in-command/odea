@@ -86,6 +86,9 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 	if err != nil {
 		return nil, err
 	}
+	if decks, err = s.decksInReach(ctx, actor, threadID, decks); err != nil {
+		return nil, err
+	}
 	now := s.clock.Now().UTC()
 	gwCache := make(map[int64]bool, len(decks))
 	var candidateTIDs []int64

@@ -340,7 +340,7 @@ func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, si
 		       CASE WHEN msg.event = 'wake' THEN msg.event_data END,
 		       CASE WHEN msg.event = 'wake' THEN msg.content_key_id END
 		FROM messages msg
-		JOIN thread_participants tp ON tp.thread_id = msg.thread_id AND msg.id > tp.reads_from
+		JOIN thread_participants tp ON tp.thread_id = msg.thread_id AND msg.id >= tp.reads_from
 		JOIN sessions s ON s.agent_id = tp.agent_id
 		               AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		JOIN agents a ON a.id = s.agent_id

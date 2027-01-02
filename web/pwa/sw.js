@@ -495,6 +495,8 @@ const MODULES = [
   'network/network-step-pure.ts',
   'network/network-streams-pure.ts',
   'network/network-strip-pure.ts',
+  'network/network-structure-layer-pure.ts',
+  'network/network-structure-sign.ts',
   'network/network-style-3d.ts',
   'network/network-style.ts',
   'network/network-tags.ts',

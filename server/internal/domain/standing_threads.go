@@ -63,6 +63,11 @@ func (plan StructurePlan) ThreadsOfOwner() []PlanThreadKey {
 	return keys
 }
 
+func (plan StructurePlan) StandingThread(key PlanThreadKey) (PlanThread, bool) {
+	thread := findPlanThread(plan.Threads, key)
+	return thread, thread.Key != ""
+}
+
 func (thread PlanThread) PresentSeats() []SeatKey { return thread.presentSeats() }
 
 func (thread PlanThread) HasOwnerPresent() bool {

@@ -93,6 +93,13 @@ func (s *Service) writeThreadAccess(ctx context.Context, actor domain.Actor, cha
 		if err := s.stores.ThreadMetadataActions.SetThreadAccessMode(txCtx, change.threadID, change.access); err != nil {
 			return err
 		}
+		entry, err := s.planThreadEntry(txCtx, change.threadID, 0)
+		if err != nil {
+			return err
+		}
+		if refusal := entry.Approval.CheckAccess(domain.ThreadAccess(change.access)); refusal != nil {
+			return refusal
+		}
 		msg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:    change.threadID,
 			OwnerUserID: change.ownerUserID,

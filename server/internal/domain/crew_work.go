@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"slices"
+	"time"
 )
 
 type CrewWork struct {
@@ -13,6 +14,7 @@ type CrewWork struct {
 	Situation    CrewSituation
 	Choices      []LevelModelChoice
 	RepeatedSeat SeatKey
+	StartedAt    time.Time
 	Answers      []CrewAnswer
 }
 
@@ -51,7 +53,8 @@ func (work CrewWork) answers(asked AskedGesture, around GestureSurroundings) []S
 			CrewID: work.CrewID, StructureID: work.StructureID, Version: work.Version,
 			Gesture: gesture.Kind, Verdict: answer.Verdict, Reason: answer.Reason, Ground: answer.Ground,
 			AuthorParty: author.Party, AuthorSeat: work.Situation.baseSeat(author), AuthorLineage: author.Lineage,
-			ThreadID: asked.Thread,
+			ThreadID:   asked.Thread,
+			IsFromMove: answer.Verdict != StructureVerdictYes && answer.Ground.Thread != "" && work.comesFromMove(gesture, around),
 		})
 	}
 	return observed

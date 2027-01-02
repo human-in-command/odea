@@ -366,13 +366,17 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 		return false, 0, nil
 	}
 
+	readsFrom, err := launchedReadsFrom(ctx, query, threadID, sessionID, briefMessageID)
+	if err != nil {
+		return false, 0, err
+	}
 	// reads_from stays 0 so the spawned session can read prior history; thread_receipts is seeded instead to stop historical push replay.
 	tag, err := query.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-		SELECT $1::bigint, $2::bigint, $3::bigint, 'member', $4::timestamptz, $5::bigint, 0
+		SELECT $1::bigint, $2::bigint, $3::bigint, 'member', `+enteredAtSQL("$4", "$1::bigint")+`, $5::bigint, $6::bigint
 		WHERE NOT `+outsideReservedThreadSQL("$1::bigint", "$2::bigint")+`
 		ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
-	`, threadID, agentID, sessionID, now, addedBy)
+	`, threadID, agentID, sessionID, now, addedBy, readsFrom)
 	if err != nil {
 		return false, 0, fmt.Errorf("insert auto-joined participant for thread %d session %d: %w", threadID, sessionID, err)
 	}

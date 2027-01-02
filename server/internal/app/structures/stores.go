@@ -16,6 +16,7 @@ type Stores struct {
 	ThreadAccess  structuresports.ThreadReader
 	Threads       structuresports.StandingThreadRepository
 	ThreadEntries structuresports.StandingThreadEntryRepository
+	ThreadLinks   structuresports.ThreadLinkRepository
 	CrewDocuments structuresports.CrewDocumentRepository
 	PlanWakeups   structuresports.PlanWakeupRepository
 	Agreements    structuresports.AgreementRepository

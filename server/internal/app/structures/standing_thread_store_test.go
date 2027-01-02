@@ -16,6 +16,7 @@ type openedThread struct {
 	entered   []int64
 	pins      []domain.CrewPin
 	reserved  bool
+	approved  []domain.ThreadReader
 	isClosed  bool
 	left      []int64
 	rewritten []string
@@ -26,6 +27,7 @@ type threadStore struct {
 	settled []int64
 	named   map[int64]map[domain.PlanDocumentKey]int64
 	wakeups []domain.Wakeup
+	links   linkStore
 }
 
 func (store *threadStore) ListStandingThreads(_ context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
@@ -67,7 +69,7 @@ func (store *threadStore) EnterOwner(_ context.Context, threadID, _ int64, _ tim
 	return nil
 }
 
-func (store *threadStore) EnterStandingThread(_ context.Context, threadID int64, sessionIDs []int64, _ time.Time) error {
+func (store *threadStore) EnterStandingThread(_ context.Context, threadID int64, _ domain.SeatKey, sessionIDs []int64, _ time.Time) error {
 	store.opened[threadID-1].entered = append(store.opened[threadID-1].entered, sessionIDs...)
 	return nil
 }
