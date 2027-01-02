@@ -122,16 +122,16 @@ func (s *Service) applyThreadLink(ctx context.Context, ownerUserID int64, crew d
 	if !planned {
 		return domain.ThreadNotOfCrew(card.Key)
 	}
+	if card.Replaced != nil {
+		if err := s.transferReplacedThreadPlanWakeups(ctx, crew, version, card, thread, now); err != nil {
+			return err
+		}
+	}
 	if err := s.threadLinks.LinkThread(ctx, domain.ThreadLink{
 		ThreadID: card.ThreadID, CrewID: crew.ID, StructureID: crew.StructureID, Version: crew.Version, Key: card.Key,
 		IsReservedToOwner: thread.HasOwnerPresent(), Readers: card.PastReaders(), Replaced: card.Replaced,
 	}, now); err != nil {
 		return err
-	}
-	if card.Replaced != nil {
-		if err := s.transferReplacedThreadPlanWakeups(ctx, crew, version, card, thread, now); err != nil {
-			return err
-		}
 	}
 	if thread.HasOwnerPresent() {
 		if err := s.threadEntries.EnterOwner(ctx, card.ThreadID, ownerUserID, now); err != nil {

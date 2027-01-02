@@ -49,6 +49,17 @@ func (store *threadStore) LinkThread(ctx context.Context, link domain.ThreadLink
 			return err
 		}
 		store.opened[link.Replaced.ID-1].isClosed = link.Replaced.Closes
+		if link.Replaced.Closes {
+			for idx := range store.wakeups {
+				if store.wakeups[idx].ThreadID == link.Replaced.ID && store.wakeups[idx].State == string(domain.WakeupStateActive) {
+					finished := now
+					store.wakeups[idx].State = string(domain.WakeupStateStopped)
+					store.wakeups[idx].NextFireAt = nil
+					store.wakeups[idx].EndReason = "thread_closed"
+					store.wakeups[idx].FinishedAt = &finished
+				}
+			}
+		}
 	}
 	origin := domain.CrewThreadOrigin{
 		ThreadID: int64(len(store.opened) + 1), CrewID: link.CrewID, StructureID: link.StructureID, Version: link.Version,
