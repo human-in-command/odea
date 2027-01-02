@@ -18,6 +18,8 @@ type PlanWakeupRecord struct {
 	NextFireAt      *time.Time
 	Seats           []SeatKey
 	State           WakeupState
+	PausedAt        *time.Time
+	PausedBySeat    SeatKey
 }
 
 func planWeekdaysMask(days []PlanWeekday) (string, map[int]bool) {
@@ -220,6 +222,7 @@ func TransferPlanWakeups(crewID, threadID int64, crewName string, replaced []Pla
 		transferred := ScheduleStandingPlanWakeup(crewID, threadID, crewName, want, nowUTC, loc)
 		transferred.FirstFireAt = existing.FirstFireAt
 		if existing.State == WakeupStateActive {
+			transferred.PausedAt, transferred.PausedBySeat = existing.PausedAt, existing.PausedBySeat
 			if existing.NextFireAt != nil {
 				nextFire := *existing.NextFireAt
 				transferred.NextFireAt = &nextFire
