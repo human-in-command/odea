@@ -42,6 +42,7 @@ export function merge(documents: Array<import('./documents-names-pure.ts').DocLi
       archived_at: d.archived_at || null, archived_by: d.archived_by || null,
       pinned_at: d.pinned_at || null, pinned_by: d.pinned_by || null };
     if (d.nature === 'read' || d.nature === 'decide') line.nature = d.nature;
+    if (d.structure_origin) line.structure_origin = d.structure_origin;
     if (Number.isInteger(d.to_review)) line.to_review = d.to_review;
     if (typeof d.version_max === 'number' && Number.isInteger(d.version_max) && d.version_max > 1) line.version_max = d.version_max;
     if (d.audience) line.audience = d.audience;

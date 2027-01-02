@@ -32,3 +32,10 @@ test('saving sends the version read and the documents the plan still names', asy
   assert.deepEqual(sent.at(-1).body, { validated_version: 2 });
   assert.equal(sent.at(-1).path, '/api/v3/ui/structures/7/versions/3/validate');
 });
+
+test('the read keeps the state and the reason of a request on the version shown', async () => {
+  answer.request = { id: 2, state: 'refused', answer: { reason: 'Not now.', answered_at: '2020-01-01T00:00:00Z' } };
+  assert.deepEqual((await source.load()).request, { state: 'refused', reason: 'Not now.' });
+  delete answer.request;
+  assert.equal((await source.load()).request, undefined);
+});

@@ -2,6 +2,7 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { getInstanceTimeZone } from '../core/formats-pure.ts';
 import { h } from '../core/core.ts';
+import { originSign } from '../structures/structure-sign.ts';
 import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.ts';
 
 // Same SVG strokes as the Wake-ups card clock (thread.js) so icons stay consistent.
@@ -39,7 +40,8 @@ export function wakeupsBanner(wakeups: import('./wakeups-display-pure.ts').Wakeu
     h('span', { class: 'wakeup-b-text', text: p.proche.body || '' }),
     p.others ? h('span', { class: 'wakeup-b-more', title: othersTitle,
       text: tp('rev.plus_others', { n: p.others, autres: tn('rev.n_others', p.others) }) }) : null,
-    whenAt ? h('span', { class: 'wakeup-b-when', text: tp('rev.next_x', { quand: whenAt }) }) : null),
+    whenAt ? h('span', { class: 'wakeup-b-when', text: tp('rev.next_x', { quand: whenAt }) }) : null,
+    originSign(p.proche)),
   h('button', { class: 'link wakeup-b-detail', type: 'button',
     title: tp('rev.see_all_tip'),
     onclick: onDetail }, tp('rev.details')));

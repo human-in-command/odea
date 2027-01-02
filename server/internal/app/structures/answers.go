@@ -15,7 +15,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 			if !stands {
 				isOutdated = true
 				request.State, request.Answer = domain.StructureChangeOutdated, nil
-				return s.close(txCtx, editor.OwnerUserID, target.Name, request)
+				return s.close(txCtx, editor.OwnerUserID, target, request)
 			}
 			change, err := s.changeAsked(txCtx, editor.OwnerUserID, request)
 			if err != nil {
@@ -25,7 +25,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 				return err
 			}
 			shownID = change.record.ShownStructure()
-			return s.tellAuthor(txCtx, target.Name, change.record)
+			return s.tellAuthor(txCtx, target, change.record)
 		})
 	if err == nil && isOutdated {
 		return StructureView{}, domain.OutdatedStructureRequest()
@@ -49,7 +49,7 @@ func (s *Service) Close(ctx context.Context, actor domain.Actor, requestID int64
 }
 
 func (s *Service) closeUnapplied(ctx context.Context, editor domain.StructureEditor, target domain.StructureRecord, request domain.StructureChangeRecord, _ bool) error {
-	return s.close(ctx, editor.OwnerUserID, target.Name, request)
+	return s.close(ctx, editor.OwnerUserID, target, request)
 }
 
 func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int64, state domain.StructureChangeState, reason string,

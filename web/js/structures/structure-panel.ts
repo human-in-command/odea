@@ -61,14 +61,16 @@ export function temporariesText(seat: Seat, plan: Plan): string {
   return [opened.join(', '), asked].filter(Boolean).join(' · ');
 }
 
-export function paintPanel(panel: HTMLElement, seat: Seat, holders: Record<string, number> | undefined, plan: Plan, onClose: () => void): void {
+export function paintPanel(panel: HTMLElement, seat: Seat, holders: Record<string, number> | undefined, plan: Plan, onClose: () => void,
+  inCrew: HTMLElement | null = null): void {
   clear(panel);
   appendAll(panel, [
     head(seat.name, onClose),
+    inCrew,
     field(tp('structures.above'), h('span', { text: plan.seats.find((other) => other.key === seat.above)?.name || tp('structures.party_owner') })),
     temporariesText(seat, plan) ? field(tp('structures.temporary_threads_title'), h('span', { text: temporariesText(seat, plan) })) : null,
     field(tp('structures.brief'), h('p', { class: 'st-brief-full', text: seat.brief || '—' }), h('p', { class: 'st-note', text: tp('structures.brief_note') })),
     field(tp('structures.level'), gauge(seat)),
-    cells(seat, holders),
+    cells(seat, inCrew ? undefined : holders),
   ]);
 }
