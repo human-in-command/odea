@@ -198,6 +198,7 @@ type SessionCapabilitiesResponse struct {
 	Launched          []SessionLaunchedItem      `json:"launched"`
 	Metrics           SessionMetricsView         `json:"metrics"`
 	Quota             *SessionQuotaSummary       `json:"quota"`
+	Seat              *SessionSeat               `json:"seat,omitempty"`
 	SessionID         int64                      `json:"session_id"`
 	Source            *CapabilitiesSource        `json:"source"`
 	Usage             *SessionUsageSummary       `json:"usage"`

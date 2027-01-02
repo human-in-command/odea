@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -189,4 +190,74 @@ func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID 
 		return nil, fmt.Errorf("iterate launched actions for session %d: %w", sessionID, err)
 	}
 	return out, nil
+}
+
+func (r *SessionRepo) GetSessionSeat(ctx context.Context, targetSessionID int64, actor domain.Actor) (*sessionports.SessionSeatRow, error) {
+	if actor.Kind != domain.ActorOperator && actor.Kind != domain.ActorSession {
+		return nil, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	var (
+		row          sessionports.SessionSeatRow
+		ownerUserID  int64
+		crewName     string
+		crewKeyID    *string
+		structName   string
+		planRaw      string
+		versionKeyID *string
+	)
+	err := q.QueryRow(ctx, `
+		SELECT c.id, c.name, c.content_key_id,
+		       c.structure_id, v.name, v.plan, v.content_key_id,
+		       st.owner_user_id, `+holdsCrewSeatSQL("c.id")+`,
+		       h.seat_key
+		FROM sessions s
+		JOIN session_lineages relay ON relay.id = s.lineage_id AND relay.current_session_id = s.id
+		JOIN seat_holds h ON h.lineage_id = s.lineage_id
+		JOIN crews c ON c.id = h.crew_id
+		JOIN structures st ON st.id = c.structure_id
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
+		WHERE s.id = $1
+		  AND s.ended_at IS NULL
+		  AND h.ended_at IS NULL AND h.stops_since IS NULL AND h.seat_key IS NOT NULL
+		  AND c.removed_at IS NULL
+		ORDER BY h.id DESC
+		LIMIT 1
+	`, targetSessionID, actor.SessionID).Scan(
+		&row.CrewID, &crewName, &crewKeyID,
+		&row.StructureID, &structName, &planRaw, &versionKeyID,
+		&ownerUserID, &row.Audience.HoldsSeat,
+		&row.Key,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("query seat of session %d: %w", targetSessionID, err)
+	}
+	row.Audience.OwnerUserID = ownerUserID
+	if !row.Audience.Includes(actor) {
+		return nil, nil
+	}
+	if row.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), crewKeyID, crewName); err != nil {
+		return nil, fmt.Errorf("open crews.name %d: %w", row.CrewID, err)
+	}
+	if row.StructureName, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "name", ownerUserID), versionKeyID, structName); err != nil {
+		return nil, fmt.Errorf("open structure_versions.name for crew %d: %w", row.CrewID, err)
+	}
+	openedPlan, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), versionKeyID, planRaw)
+	if err != nil {
+		return nil, fmt.Errorf("open structure_versions.plan for crew %d: %w", row.CrewID, err)
+	}
+	var plan domain.StructurePlan
+	if err := json.Unmarshal([]byte(openedPlan), &plan); err != nil {
+		return nil, fmt.Errorf("decode structure_versions.plan for crew %d: %w", row.CrewID, err)
+	}
+	for _, s := range plan.Seats {
+		if string(s.Key) == row.Key {
+			row.Name = s.Name
+			break
+		}
+	}
+	return &row, nil
 }

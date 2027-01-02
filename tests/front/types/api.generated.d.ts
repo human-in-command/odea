@@ -3786,6 +3786,7 @@ export interface Apiv3SessionCapabilitiesResponse {
   launched: Apiv3SessionLaunchedItem[] | null;
   metrics: Apiv3SessionMetricsView;
   quota: Apiv3SessionQuotaSummary | null;
+  seat?: Apiv3SessionSeat;
   session_id: number;
   source: Apiv3CapabilitiesSource | null;
   usage: Apiv3SessionUsageSummary | null;
@@ -3901,6 +3902,16 @@ export interface Apiv3SessionQuotaWindow {
 export interface Apiv3SessionRedirect {
   from_code: string;
   to_code: string;
+}
+
+/** Go: odea/shared/apiv3.SessionSeat */
+export interface Apiv3SessionSeat {
+  crew_id: number;
+  crew_name: string;
+  structure_id: number;
+  structure_name: string;
+  key: string;
+  name: string;
 }
 
 /** Go: odea/shared/apiv3.SessionSecretOutcome */

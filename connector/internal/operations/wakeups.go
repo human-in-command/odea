@@ -139,3 +139,23 @@ func (g *Operations) removeWake(a A, _ *string) (Output, error) {
 	}
 	return Output{Text: "ok wake-up " + a.String("n") + " of thread " + a.String("thread") + " removed", Raw: raw}, nil
 }
+
+func (g *Operations) pauseWake(args A, _ *string) (Output, error) {
+	_, raw, err := answered[apiv3.PauseWakeupResponse](g, "POST", "/api/v3/threads/"+args.String("thread")+"/wakeups/"+args.String("n")+"/pause", nil)
+	if err != nil {
+		return Output{}, err
+	}
+	return Output{Text: "ok wake-up " + args.String("n") + " of thread " + args.String("thread") + " paused", Raw: raw}, nil
+}
+
+func (g *Operations) resumeWake(args A, _ *string) (Output, error) {
+	resp, raw, err := answered[apiv3.PauseWakeupResponse](g, "POST", "/api/v3/threads/"+args.String("thread")+"/wakeups/"+args.String("n")+"/resume", nil)
+	if err != nil {
+		return Output{}, err
+	}
+	text := "ok wake-up " + args.String("n") + " of thread " + args.String("thread") + " resumed"
+	if resp.MissedReportMessageID != nil {
+		text += " (missed report message #" + strconv.FormatInt(*resp.MissedReportMessageID, 10) + ")"
+	}
+	return Output{Text: text, Raw: raw}, nil
+}

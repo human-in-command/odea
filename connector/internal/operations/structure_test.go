@@ -63,6 +63,8 @@ func TestStructureCallsTheRightRoute(t *testing.T) {
 		{[]string{"crew", "remove", "8", "--reason", "Closed"}, nil, "POST /api/v3/crews/8/remove", sentStructure{Reason: "Closed"}},
 		{[]string{"crew", "ready", "8"}, nil, "POST /api/v3/crews/8/ready", sentStructure{}},
 		{[]string{"crew", "ready", "#8", "--seat", "billing", "--confirm"}, nil, "POST /api/v3/crews/8/ready", sentStructure{Seat: "billing", Confirm: true}},
+		{[]string{"crew", "pause", "8"}, nil, "POST /api/v3/crews/8/pause", sentStructure{}},
+		{[]string{"crew", "resume", "#8"}, nil, "POST /api/v3/crews/8/resume", sentStructure{}},
 	} {
 		service, seen := structureService(t)
 		answer := runCLI(t, service, tc.argv, tc.text)
@@ -78,7 +80,7 @@ func TestStructureCallsTheRightRoute(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%q calls %s, want %s", tc.argv, got, tc.want)
 		}
-		if last.Method == "GET" {
+		if last.Method == "GET" || len(last.RawBody) == 0 {
 			continue
 		}
 		var sent sentStructure
@@ -122,6 +124,15 @@ func TestStructureRefusesBeforeItCalls(t *testing.T) {
 		"ready with a reason":   {[]string{"crew", "ready", "8", "--reason", "why"}, nil, "--reason does not go with odea crew ready"},
 		"ready for two":         {[]string{"crew", "ready", "8", "9"}, nil, "ready takes one crew"},
 		"remove a seat":         {[]string{"crew", "remove", "8", "--seat", "billing", "--reason", "why"}, nil, "--seat and --confirm go with odea crew ready only"},
+		"pause with reason":     {[]string{"crew", "pause", "8", "--reason", "why"}, nil, "--reason does not go with odea crew pause"},
+		"resume with reason":    {[]string{"crew", "resume", "8", "--reason", "why"}, nil, "--reason does not go with odea crew resume"},
+		"pause with value":      {[]string{"crew", "pause", "8", "extra"}, nil, "pause takes one crew"},
+		"resume with value":     {[]string{"crew", "resume", "8", "extra"}, nil, "resume takes one crew"},
+		"pause with version":    {[]string{"crew", "pause", "8", "--version", "2"}, nil, "--version goes with odea crew install only"},
+		"resume with name":      {[]string{"crew", "resume", "8", "--name", "Shop"}, nil, "--name goes with odea crew install only"},
+		"pause with project":    {[]string{"crew", "pause", "8", "--project", "shop"}, nil, "--project goes with odea crew install only"},
+		"resume with seat":      {[]string{"crew", "resume", "8", "--seat", "billing"}, nil, "--seat and --confirm go with odea crew ready only"},
+		"pause with confirm":    {[]string{"crew", "pause", "8", "--confirm"}, nil, "--seat and --confirm go with odea crew ready only"},
 		"install without name":  {[]string{"crew", "install", "5", "--version", "3"}, nil, "--version and --name"},
 		"a reason when reading": {[]string{"structure", "5", "--reason", "why"}, nil, "--reason has no use with odea structure"},
 		"version zero":          {[]string{"structure", "5", "--version", "0"}, nil, "a number from 1"},

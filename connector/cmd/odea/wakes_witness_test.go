@@ -51,6 +51,10 @@ func TestWakeCommandsOutputWitness(t *testing.T) {
 		{"remove", "remove-wake", `{"thread":88,"n":3}`, false, 200, removed, "DELETE /api/v3/threads/88/wakeups/3", "ok wake-up 3 of thread 88 removed"},
 		{"remove json", "remove-wake", `{"thread":88,"n":3}`, true, 200, removed, "",
 			"{\n \"thread_id\": 88,\n \"number\": 3,\n \"removed\": true,\n \"system_message_id\": 813\n}"},
+		{"pause", "pause-wake", `{"thread":88,"n":3}`, false, 200, `{"wakeup":{"id":4,"thread_id":88,"number":3,"state":"active","paused":true}}`,
+			"POST /api/v3/threads/88/wakeups/3/pause", "ok wake-up 3 of thread 88 paused"},
+		{"resume", "resume-wake", `{"thread":88,"n":3}`, false, 200, `{"wakeup":{"id":4,"thread_id":88,"number":3,"state":"active"},"missed_report_message_id":777}`,
+			"POST /api/v3/threads/88/wakeups/3/resume", "ok wake-up 3 of thread 88 resumed (missed report message #777)"},
 		{"refused", "wake", `{"thread":88,"text":"t","at":"01/10 10:00"}`, true, 422, `{"error":"invalid_field","why":"already past","what_to_do":"give a later time"}`, "",
 			"refusal invalid_field: already past → give a later time"},
 	} {

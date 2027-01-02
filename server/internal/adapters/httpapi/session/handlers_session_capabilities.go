@@ -75,6 +75,18 @@ func (h *Handler) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 		DeclaredModels: httpx.LookupDeclaredModelsForSession(instModels, row.MachineID, row.AgentType),
 	})
 
+	var seatOut *apiv3.SessionSeat
+	if snap.Seat != nil {
+		seatOut = &apiv3.SessionSeat{
+			CrewID:        snap.Seat.CrewID,
+			CrewName:      snap.Seat.CrewName,
+			StructureID:   snap.Seat.StructureID,
+			StructureName: snap.Seat.StructureName,
+			Key:           snap.Seat.Key,
+			Name:          snap.Seat.Name,
+		}
+	}
+
 	httpx.WriteJSON(w, http.StatusOK, sessionCapabilitiesResponse{
 		AgentType:         row.AgentType,
 		Capabilities:      caps,
@@ -85,6 +97,7 @@ func (h *Handler) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 		Launched:          buildSessionLaunchedSummary(snap.Launched),
 		Metrics:           metricsView,
 		Quota:             buildSessionQuotaSummary(snap.HasAccount, snap.Account, snap.Quotas),
+		Seat:              seatOut,
 		SessionID:         row.SessionID,
 		Source:            capabilitiesSourcePtr(sourceVal),
 		Usage:             buildSessionUsageSummary(row),

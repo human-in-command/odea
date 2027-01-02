@@ -37546,6 +37546,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3SessionQuotaSummary'
             - type: 'null'
+        seat:
+          $ref: '#/components/schemas/Apiv3SessionSeat'
         session_id:
           type: integer
         source:
@@ -37844,6 +37846,28 @@ components:
         from_code:
           type: string
         to_code:
+          type: string
+    Apiv3SessionSeat:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - key
+        - name
+        - structure_id
+        - structure_name
+      properties:
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        key:
+          type: string
+        name:
+          type: string
+        structure_id:
+          type: integer
+        structure_name:
           type: string
     Apiv3SessionServedWelcomeResponse:
       type: object
