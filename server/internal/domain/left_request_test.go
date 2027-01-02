@@ -45,6 +45,41 @@ func TestARequestLeftByAnEndedSessionWaitsForSomebody(t *testing.T) {
 	}
 }
 
+func TestARequestOfAColleagueKeptByAFreedSessionStillPasses(t *testing.T) {
+	t.Parallel()
+	kept := followedRequest(40, 10, "billing", "", "billing")
+	ended := kept
+	ended.IsHolderGone = true
+	tried := ended
+	tried.Wait.LeftSeats = []SeatKey{"billing"}
+	asker, third := waitSession(10, "billing"), waitSession(11, "billing")
+	for _, tc := range []struct {
+		name     string
+		request  AwaitedRequest
+		sessions []CrewSession
+		want     RequestFollow
+		lineage  int64
+	}{
+		{"only the one that asked is there", kept, []CrewSession{asker}, RequestFollow{Step: SeatWaitNothing, Cause: RequestMoveUnanswered}, 0},
+		{"a third colleague takes the seat", kept, []CrewSession{asker, third}, RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSeatFreed}, 11},
+		{"the freed session ends", ended, []CrewSession{asker}, RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}, 0},
+		{"the owner could not take it", tried, []CrewSession{asker}, RequestFollow{Step: SeatWaitNothing}, 0},
+	} {
+		work := CrewWork{CrewID: 7, Situation: waitSituation(tc.sessions...)}
+		got := work.FollowRequest(tc.request, map[int64]int{}, seatWaitStart)
+		if got != tc.want {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
+		}
+		if got.Step != SeatWaitMoveUp {
+			continue
+		}
+		receiver := RequestMove{Work: work, Request: tc.request, Cause: got.Cause}.Receiver()
+		if receiver.Lineage != tc.lineage || receiver.IsRequester || (receiver.Party == PlanPartyOwner) != (tc.lineage == 0) {
+			t.Errorf("%s: it goes to %+v, want lineage %d", tc.name, receiver, tc.lineage)
+		}
+	}
+}
+
 func TestARequestThatCannotBeHandedClosesWithASeatThatLeft(t *testing.T) {
 	t.Parallel()
 	request := followedRequest(10, 0, "billing", "", "")
