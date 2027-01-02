@@ -37,11 +37,17 @@ func (r *pendingEndTestRepo) GetSessionHandoffMetadata(context.Context, int64) (
 	return "", "", nil, nil
 }
 
-func (r *pendingEndTestRepo) GetPendingEndHandoffBySession(context.Context, int64) (domain.Handoff, error) {
+func (r *pendingEndTestRepo) GetPendingEndHandoffsBySessions(_ context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error) {
+	out := make(map[int64]domain.Handoff)
 	if !r.hasPending {
-		return domain.Handoff{}, domain.ErrNotFound
+		return out, nil
 	}
-	return r.pending, nil
+	for _, sid := range sessionIDs {
+		if sid == r.pending.SessionID {
+			out[sid] = r.pending
+		}
+	}
+	return out, nil
 }
 
 func (r *pendingEndTestRepo) TakePendingHandoffEnd(context.Context, int64) (bool, error) {
@@ -98,15 +104,15 @@ func TestFinishHandoffIfIdleEnforcesFiveMinuteCap(t *testing.T) {
 	svc := newTestService(stubTxManager{}, stores, nil, sessions, &recordingEventBus{}, clk)
 	svc.SetEphemeralStore(gentleEndPresence{inTurn: true})
 
-	done, err := svc.FinishHandoffIfIdle(ctx, oldSess.ID)
-	if err != nil || done || len(repo.createdActions) != 0 {
-		t.Fatalf("at 4m59s: done=%v actions=%d err=%v, want false/0/nil", done, len(repo.createdActions), err)
+	done, err := svc.FinishHandoffsIfIdle(ctx, []int64{oldSess.ID})
+	if err != nil || done != 0 || len(repo.createdActions) != 0 {
+		t.Fatalf("at 4m59s: done=%d actions=%d err=%v, want 0/0/nil", done, len(repo.createdActions), err)
 	}
 
 	clk.now = waitSince.Add(5 * time.Minute)
-	done, err = svc.FinishHandoffIfIdle(ctx, oldSess.ID)
-	if err != nil || !done {
-		t.Fatalf("at 5m00s: done=%v err=%v, want true/nil", done, err)
+	done, err = svc.FinishHandoffsIfIdle(ctx, []int64{oldSess.ID})
+	if err != nil || done != 1 {
+		t.Fatalf("at 5m00s: done=%d err=%v, want 1/nil", done, err)
 	}
 	if len(repo.createdActions) != 1 || repo.createdActions[0].Type != domain.ActionTypeSessionTerminate {
 		t.Fatalf("expected 1 terminate action, got %+v", repo.createdActions)

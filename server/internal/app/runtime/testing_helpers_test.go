@@ -50,12 +50,8 @@ func (quietNeighbours) AutoSuccessorConfig(context.Context, int64) domain.UserAu
 	return domain.UserAutoSuccessorConfig{}
 }
 
-func (quietNeighbours) MaybeTriggerAutoHandoff(context.Context, domain.Actor, ConnectorSessionMetricInput, string, string, domain.UserAutoSuccessorConfig, time.Time) bool {
-	return false
-}
-
-func (quietNeighbours) MaybeSendHandoffNoteReminder(context.Context, int64) (bool, error) {
-	return false, nil
+func (quietNeighbours) MaybeTriggerAutoHandoffs(_ context.Context, _ domain.Actor, items []AutoHandoffMetricItem, _ domain.UserAutoSuccessorConfig, _ time.Time) []bool {
+	return make([]bool, len(items))
 }
 
 func (quietNeighbours) WaitConnectorEvents(context.Context, domain.Actor, time.Duration) (ConnectorWaitResult, error) {
@@ -77,14 +73,14 @@ type stubWaitRepo struct {
 	followedSessions []int64
 }
 
-func (r *stubWaitRepo) LockSessionRow(_ context.Context, sessionID int64) error {
-	r.lockedSessions = append(r.lockedSessions, sessionID)
+func (r *stubWaitRepo) LockSessionRows(_ context.Context, sessionIDs []int64) error {
+	r.lockedSessions = append(r.lockedSessions, sessionIDs...)
 	return nil
 }
 
-func (r *stubWaitRepo) ListOpenPermissionWaits(_ context.Context, sessionID int64) ([]domain.OpenPermissionWait, error) {
-	r.followedSessions = append(r.followedSessions, sessionID)
-	return nil, nil
+func (r *stubWaitRepo) ListOpenPermissionWaitsBatch(_ context.Context, sessionIDs []int64) (map[int64][]domain.OpenPermissionWait, error) {
+	r.followedSessions = append(r.followedSessions, sessionIDs...)
+	return map[int64][]domain.OpenPermissionWait{}, nil
 }
 
 func (r *stubWaitRepo) PermissionWaitExistsForKey(context.Context, int64, string) (bool, error) {
@@ -95,8 +91,8 @@ func (r *stubWaitRepo) CreatePermissionWait(context.Context, int64, string, *dom
 	return 0, nil
 }
 
-func (r *stubWaitRepo) ListOpenPermissionRequestsForSession(context.Context, int64) ([]domain.PermissionRequest, error) {
-	return nil, nil
+func (r *stubWaitRepo) ListOpenPermissionRequestsBatch(context.Context, []int64) (map[int64][]domain.PermissionRequest, error) {
+	return map[int64][]domain.PermissionRequest{}, nil
 }
 
 func (r *stubWaitRepo) CreateTurnWait(_ context.Context, sessionID, threadID, lineID int64, messageIDs []int64, since, now time.Time) (domain.TurnWait, error) {

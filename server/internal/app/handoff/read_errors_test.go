@@ -24,6 +24,9 @@ func (e *failingPresenceEphemeral) GetPresences(context.Context, []int64) (map[i
 func (e *failingPresenceEphemeral) UpsertPresence(context.Context, ports.SessionPresence, time.Duration) error {
 	return nil
 }
+func (e *failingPresenceEphemeral) UpsertPresencesBatch(context.Context, []ports.SessionPresence, time.Duration) error {
+	return nil
+}
 func (e *failingPresenceEphemeral) DeletePresence(context.Context, int64) error { return nil }
 func (e *failingPresenceEphemeral) SetKV(context.Context, string, []byte, time.Duration) error {
 	return nil
@@ -40,8 +43,12 @@ type pendingEndRepo struct {
 	waitEndsAt *time.Time
 }
 
-func (r *pendingEndRepo) GetPendingEndHandoffBySession(context.Context, int64) (domain.Handoff, error) {
-	return domain.Handoff{ID: 1, SessionID: 2, WaitEndsAt: r.waitEndsAt}, nil
+func (r *pendingEndRepo) GetPendingEndHandoffsBySessions(_ context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error) {
+	out := make(map[int64]domain.Handoff, len(sessionIDs))
+	for _, sid := range sessionIDs {
+		out[sid] = domain.Handoff{ID: 1, SessionID: sid, WaitEndsAt: r.waitEndsAt}
+	}
+	return out, nil
 }
 
 func (r *pendingEndRepo) TakePendingHandoffEnd(context.Context, int64) (bool, error) {
@@ -75,12 +82,12 @@ func TestFinishHandoffIfIdleWaitsWhenPresenceUnreadable(t *testing.T) {
 		clock:     &stubClock{now: now},
 	}
 
-	done, err := svc.FinishHandoffIfIdle(ctx, 2)
+	done, err := svc.FinishHandoffsIfIdle(ctx, []int64{2})
 	if err != nil {
-		t.Fatalf("FinishHandoffIfIdle: %v", err)
+		t.Fatalf("FinishHandoffsIfIdle: %v", err)
 	}
-	if done {
-		t.Fatalf("expected done=false (wait) when presence is unreadable, got true")
+	if done != 0 {
+		t.Fatalf("expected done=0 (wait) when presence is unreadable, got %d", done)
 	}
 }
 
@@ -97,12 +104,12 @@ func TestFinishHandoffIfIdleEndsWhenPresenceUnreadableBeyondMax(t *testing.T) {
 		clock:     &stubClock{now: now},
 	}
 
-	done, err := svc.FinishHandoffIfIdle(ctx, 2)
+	done, err := svc.FinishHandoffsIfIdle(ctx, []int64{2})
 	if err != nil {
-		t.Fatalf("FinishHandoffIfIdle: %v", err)
+		t.Fatalf("FinishHandoffsIfIdle: %v", err)
 	}
-	if !done {
-		t.Fatalf("expected done=true once the soft-end wait is past its maximum, got false")
+	if done != 1 {
+		t.Fatalf("expected done=1 once the soft-end wait is past its maximum, got %d", done)
 	}
 }
 
@@ -125,8 +132,12 @@ func (f *unreadStores) GetHandoffByActionID(context.Context, int64) (domain.Hand
 	return domain.Handoff{}, f.err
 }
 
-func (f *unreadStores) GetPendingEndHandoffBySession(context.Context, int64) (domain.Handoff, error) {
-	return domain.Handoff{ID: 1, SessionID: 2}, nil
+func (f *unreadStores) GetPendingEndHandoffsBySessions(_ context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error) {
+	out := make(map[int64]domain.Handoff, len(sessionIDs))
+	for _, sid := range sessionIDs {
+		out[sid] = domain.Handoff{ID: 1, SessionID: sid}
+	}
+	return out, nil
 }
 
 func (f *unreadStores) TakePendingHandoffEnd(context.Context, int64) (bool, error) {
@@ -186,9 +197,9 @@ func TestPendingHandoffEndKeptWhenReadFails(t *testing.T) {
 	reads := &unreadStores{err: errUnread}
 	svc := unreadService(reads)
 	svc.ephemeral = nil
-	done, err := svc.FinishHandoffIfIdle(context.Background(), 2)
-	if done || !errors.Is(err, errUnread) || reads.claimed {
-		t.Fatalf("done = %v, err = %v, claimed = %v: the pending end must stay for a retry", done, err, reads.claimed)
+	done, err := svc.FinishHandoffsIfIdle(context.Background(), []int64{2})
+	if done != 0 || !errors.Is(err, errUnread) || reads.claimed {
+		t.Fatalf("done = %d, err = %v, claimed = %v: the pending end must stay for a retry", done, err, reads.claimed)
 	}
 }
 

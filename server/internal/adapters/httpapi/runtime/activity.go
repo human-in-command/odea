@@ -130,10 +130,11 @@ func (h *handler) handleConnectorActivity(w http.ResponseWriter, r *http.Request
 	}
 	idleSessionIDs := make(map[int64]bool, len(items))
 	for _, it := range items {
-		if strings.EqualFold(strings.TrimSpace(it.State), "idle") {
+		if runtimeapp.IsIdleActivityState(it.State) {
 			idleSessionIDs[it.SessionID] = true
 		}
 	}
 	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionActivity{Sessions: []domain.LiveSessionValue{}})
+	timer.Mark("post_idle")
 	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActivityResponse{Sessions: activityAckEntries(acks)})
 }

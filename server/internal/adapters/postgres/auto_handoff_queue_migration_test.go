@@ -89,8 +89,8 @@ func TestAutoHandoffQueueMigration000098(t *testing.T) {
 		t.Fatalf("queue order = %+v, want [%d, %d]", entries, sess2, sess3)
 	}
 
-	if err := repo.DequeueAutoHandoff(ctx, sess2); err != nil {
-		t.Fatalf("DequeueAutoHandoff(sess2): %v", err)
+	if err := repo.DequeueAutoHandoffsBatch(ctx, []int64{sess2}); err != nil {
+		t.Fatalf("DequeueAutoHandoffsBatch(sess2): %v", err)
 	}
 	all, err := repo.ListAutoHandoffQueue(ctx)
 	if err != nil {

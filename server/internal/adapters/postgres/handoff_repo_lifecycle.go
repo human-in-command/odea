@@ -103,25 +103,33 @@ func (r *OrchestrationRepo) TakePendingHandoffEnd(ctx context.Context, handoffID
 	return tag.RowsAffected() == 1, nil
 }
 
-func (r *OrchestrationRepo) GetPendingEndHandoffBySession(ctx context.Context, sessionID int64) (domain.Handoff, error) {
+func (r *OrchestrationRepo) GetPendingEndHandoffsBySessions(ctx context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error) {
+	out := make(map[int64]domain.Handoff, len(sessionIDs))
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
 	q := QuerierFromContext(ctx, r.pool)
-	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
-		SELECT `+handoffSelectColumns("")+`
+	rows, err := q.Query(ctx, `
+		SELECT DISTINCT ON (session_id) `+handoffSelectColumns("")+`
 		FROM handoffs
-		WHERE session_id = $1
+		WHERE session_id = ANY($1::bigint[])
 		  AND state = 'done'
 		  AND end_mode IS NULL
 		  AND wait_ends_at IS NOT NULL
-		ORDER BY id DESC
-		LIMIT 1
-	`, sessionID))
+		ORDER BY session_id ASC, id DESC
+	`, sessionIDs)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Handoff{}, domain.ErrNotFound
-		}
-		return domain.Handoff{}, fmt.Errorf("get pending end handoff for session %d: %w", sessionID, err)
+		return nil, fmt.Errorf("get pending end handoffs (%d sessions): %w", len(sessionIDs), err)
 	}
-	return out, nil
+	defer rows.Close()
+	for rows.Next() {
+		h, err := r.crypto.scanHandoffRow(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan pending end handoff: %w", err)
+		}
+		out[h.SessionID] = h
+	}
+	return out, rows.Err()
 }
 
 func (r *OrchestrationRepo) GetHandoffReturnTimestamp(ctx context.Context, handoffID int64) (*time.Time, error) {

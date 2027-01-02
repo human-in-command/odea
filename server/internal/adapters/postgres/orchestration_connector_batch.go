@@ -23,7 +23,10 @@ func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessi
 		SELECT s.id, a.machine_id, s.ended_at IS NOT NULL, sm.context_used,
 		       COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
 		       s.tool_account_id, s.installation_id,
-		       COALESCE(s.adapter, ''), COALESCE(a.agent_type, '')
+		       COALESCE(s.adapter, ''), COALESCE(a.agent_type, ''),
+		       sm.tokens_at IS NOT NULL,
+		       sm.tokens_input, sm.tokens_output, sm.tokens_cache_read, sm.tokens_cache_write,
+		       sm.tokens_cache_write_5m, sm.tokens_cache_write_1h, sm.tokens_prompt, sm.tokens_prompt_per_call, sm.tokens_request_count
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		LEFT JOIN session_metrics sm ON sm.session_id = s.id
@@ -34,14 +37,64 @@ func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessi
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var g runtimeports.ConnectorSessionGuard
+		var (
+			g                                                                       runtimeports.ConnectorSessionGuard
+			hasTokensAt                                                             bool
+			inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall *int64
+			reqCount                                                                *int
+		)
 		if err := rows.Scan(
 			&g.SessionID, &g.MachineID, &g.Ended, &g.ContextUsed, &g.Model, &g.Reasoning,
 			&g.ToolAccountID, &g.InstallationID, &g.Adapter, &g.AgentType,
+			&hasTokensAt,
+			&inTok, &outTok, &crTok, &cwTok, &cw5mTok, &cw1hTok, &promptTok, &promptPerCall, &reqCount,
 		); err != nil {
 			return nil, fmt.Errorf("scan connector session guard: %w", err)
 		}
+		if hasTokensAt {
+			g.TokenBaseline = sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall, reqCount)
+		}
 		out[g.SessionID] = g
+	}
+	return out, rows.Err()
+}
+
+func (r *OrchestrationRepo) GetConversationTokenBaselines(ctx context.Context, sessionIDs []int64) (map[int64]*domain.SessionTokenBaseline, error) {
+	out := make(map[int64]*domain.SessionTokenBaseline, len(sessionIDs))
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT DISTINCT ON (s.id)
+		       s.id,
+		       pm.tokens_input, pm.tokens_output, pm.tokens_cache_read, pm.tokens_cache_write,
+		       pm.tokens_cache_write_5m, pm.tokens_cache_write_1h, pm.tokens_prompt, pm.tokens_prompt_per_call, pm.tokens_request_count
+		FROM sessions s
+		JOIN sessions p
+		  ON p.agent_id = s.agent_id
+		 AND p.session_key = s.session_key
+		 AND p.id <> s.id
+		JOIN session_metrics pm ON pm.session_id = p.id
+		WHERE s.id = ANY($1::bigint[])
+		  AND s.session_key IS NOT NULL
+		  AND pm.tokens_at IS NOT NULL
+		ORDER BY s.id, pm.tokens_at DESC
+	`, sessionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("get conversation token baselines (%d sessions): %w", len(sessionIDs), err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			sessionID                                                               int64
+			inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall *int64
+			reqCount                                                                *int
+		)
+		if err := rows.Scan(&sessionID, &inTok, &outTok, &crTok, &cwTok, &cw5mTok, &cw1hTok, &promptTok, &promptPerCall, &reqCount); err != nil {
+			return nil, fmt.Errorf("scan conversation token baseline: %w", err)
+		}
+		out[sessionID] = sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall, reqCount)
 	}
 	return out, rows.Err()
 }

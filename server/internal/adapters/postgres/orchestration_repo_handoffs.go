@@ -131,6 +131,32 @@ func (r *OrchestrationRepo) GetActiveHandoffBySession(ctx context.Context, sessi
 	return out, nil
 }
 
+func (r *OrchestrationRepo) GetActiveHandoffsBySessions(ctx context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error) {
+	out := make(map[int64]domain.Handoff, len(sessionIDs))
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT DISTINCT ON (session_id) `+handoffSelectColumns("")+`
+		FROM handoffs
+		WHERE session_id = ANY($1::bigint[]) AND state IN ('handoff_note', 'launch')
+		ORDER BY session_id ASC, id DESC
+	`, sessionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("get active handoffs (%d sessions): %w", len(sessionIDs), err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		handoffRow, err := r.crypto.scanHandoffRow(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan active handoff: %w", err)
+		}
+		out[handoffRow.SessionID] = handoffRow
+	}
+	return out, rows.Err()
+}
+
 func (r *OrchestrationRepo) ListHandoffsByOwner(ctx context.Context, ownerUserID int64, includeSeen bool, limit int) ([]domain.Handoff, error) {
 	if limit <= 0 {
 		limit = 50

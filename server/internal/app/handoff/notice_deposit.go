@@ -330,7 +330,7 @@ func (s *Service) launchInTurnNoticeImmediateTx(
 			return err
 		}
 		if s.stores.AutoHandoffQueue != nil {
-			return s.stores.AutoHandoffQueue.DequeueAutoHandoff(txCtx, sess.ID)
+			return s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(txCtx, []int64{sess.ID})
 		}
 		return nil
 	})

@@ -315,13 +315,13 @@ func (s *Service) processQueuedAutoHandoffEntry(
 				return 0, false, lErr
 			}
 			if launched {
-				if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
+				if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, []int64{entry.SessionID}); dErr != nil {
 					return entry.SessionID, false, dErr
 				}
 				return entry.SessionID, false, nil
 			}
 			if drop {
-				if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
+				if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, []int64{entry.SessionID}); dErr != nil {
 					return 0, false, dErr
 				}
 				return 0, true, nil
@@ -334,7 +334,7 @@ func (s *Service) processQueuedAutoHandoffEntry(
 	}
 	eval, ctxMax, ok := evaluateQueuedSessionMetric(autoCfg, measuresBySession, presences, entry.SessionID)
 	if !ok {
-		if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
+		if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, []int64{entry.SessionID}); dErr != nil {
 			return 0, false, dErr
 		}
 		s.deferredLogger().Info("queued automatic handoff skipped",
@@ -347,13 +347,13 @@ func (s *Service) processQueuedAutoHandoffEntry(
 		return 0, false, err
 	}
 	if launched {
-		if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
+		if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, []int64{entry.SessionID}); dErr != nil {
 			return entry.SessionID, false, dErr
 		}
 		return entry.SessionID, false, nil
 	}
 	if drop {
-		if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
+		if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoffsBatch(ctx, []int64{entry.SessionID}); dErr != nil {
 			return 0, false, dErr
 		}
 		return 0, true, nil

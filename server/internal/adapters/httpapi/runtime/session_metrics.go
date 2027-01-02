@@ -88,18 +88,24 @@ func (h *handler) connectorSessionMetricItems(w http.ResponseWriter, r *http.Req
 
 func (h *handler) finishIdleTakenSessions(ctx context.Context, acks []runtimeapp.ConnectorSessionAck, idleSessionIDs map[int64]bool, live domain.LiveEvent) {
 	takenIDs := make([]int64, 0, len(acks))
+	idleIDs := make([]int64, 0, len(idleSessionIDs))
+	seenIdle := make(map[int64]bool, len(idleSessionIDs))
 	for _, a := range acks {
 		if a.Taken {
 			takenIDs = append(takenIDs, a.SessionID)
-			if idleSessionIDs[a.SessionID] {
-				// A failure here is retried by the handoff sweeper.
-				if _, err := h.deps.Handoffs.FinishHandoffIfIdle(ctx, a.SessionID); err != nil && h.deps.Logger != nil {
-					h.deps.Logger.WarnContext(ctx, "finish idle handoff failed", "session_id", a.SessionID, "error", err)
-				}
-				if _, err := h.deps.Handoffs.MaybeSendHandoffNoteReminder(ctx, a.SessionID); err != nil && h.deps.Logger != nil {
-					h.deps.Logger.WarnContext(ctx, "handoff note reminder failed", "session_id", a.SessionID, "error", err)
-				}
+			if idleSessionIDs[a.SessionID] && !seenIdle[a.SessionID] {
+				seenIdle[a.SessionID] = true
+				idleIDs = append(idleIDs, a.SessionID)
 			}
+		}
+	}
+	if len(idleIDs) > 0 {
+		// Failures here are retried by the handoff sweeper.
+		if _, err := h.deps.Handoffs.FinishHandoffsIfIdle(ctx, idleIDs); err != nil && h.deps.Logger != nil {
+			h.deps.Logger.WarnContext(ctx, "finish idle handoffs failed", "sessions", len(idleIDs), "error", err)
+		}
+		if _, err := h.deps.Handoffs.MaybeSendHandoffNoteReminders(ctx, idleIDs); err != nil && h.deps.Logger != nil {
+			h.deps.Logger.WarnContext(ctx, "handoff note reminders failed", "sessions", len(idleIDs), "error", err)
 		}
 	}
 	if len(takenIDs) > 0 {
@@ -171,5 +177,6 @@ func (h *handler) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 		}
 	}
 	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionMetrics{Sessions: []domain.LiveSessionValue{}})
+	timer.Mark("post_idle")
 	httpx.WriteJSON(w, http.StatusOK, apiv3.SessionsMetricsResponse{Sessions: sessionMetricAckEntries(acks)})
 }

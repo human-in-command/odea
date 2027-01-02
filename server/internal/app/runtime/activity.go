@@ -38,6 +38,11 @@ type ConnectorActivityInput struct {
 	Requests            *int
 }
 
+// IsIdleActivityState reports whether raw normalizes to the idle activity state.
+func IsIdleActivityState(raw string) bool {
+	return normalizeActivityState(raw) == "idle"
+}
+
 func normalizeActivityState(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "working", "travaille", "thinking", "tool":
@@ -89,8 +94,9 @@ func (s *Service) PutConnectorActivity(
 	if err != nil {
 		return nil, err
 	}
-	acks, work, presenceIDs := prepareConnectorActivityWork(items, actor.MachineID, guards)
-	s.creditConnectorActivityWorkSeconds(ctx, work, presenceIDs, now)
+	acks, work, takenIDs := prepareConnectorActivityWork(items, actor.MachineID, guards)
+	prevPresences, presOK := s.loadPresencesForBatch(ctx, takenIDs)
+	creditConnectorActivityWorkSeconds(work, prevPresences, now)
 
 	// One transaction (one commit) for every accepted session.
 	var closedReqs []closedPermissionRequest
@@ -108,11 +114,11 @@ func (s *Service) PutConnectorActivity(
 		s.publishUIEvent(ctx, actor.UserID, domain.LivePermissionWaitChanged{SessionID: sessionID})
 	}
 
-	s.applyConnectorActivityPresence(ctx, work, acks, now)
+	s.applyConnectorActivityPresence(ctx, work, acks, prevPresences, presOK, now)
 	if len(acks) > 0 {
 		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionActivity{
 			MachineID: actor.MachineID,
-			Sessions:  s.liveSessionValues(ctx, acks, now),
+			Sessions:  s.liveSessionValues(ctx, acks, prevPresences, now),
 		})
 	}
 	return acks, nil
@@ -173,7 +179,7 @@ func connectorTokenBaseline(it ConnectorActivityInput) (bool, domain.SessionToke
 func prepareConnectorActivityWork(items []ConnectorActivityInput, machineID int64, guards map[int64]runtimeports.ConnectorSessionGuard) ([]ConnectorSessionAck, []*connectorActivityWork, []int64) {
 	acks := make([]ConnectorSessionAck, len(items))
 	work := make([]*connectorActivityWork, len(items))
-	var presenceIDs []int64
+	takenIDs := make([]int64, 0, len(items))
 	for i, it := range items {
 		if ack, refused := refuseConnectorItem(it.SessionID, machineID, guards); refused {
 			acks[i] = ack
@@ -181,19 +187,16 @@ func prepareConnectorActivityWork(items []ConnectorActivityInput, machineID int6
 		}
 		w := &connectorActivityWork{it: it, normState: normalizeActivityState(it.State)}
 		w.hasTokens, w.curr = connectorTokenBaseline(it)
-		if w.normState != "" {
-			presenceIDs = append(presenceIDs, it.SessionID)
-		}
+		takenIDs = append(takenIDs, it.SessionID)
 		work[i] = w
 	}
-	return acks, work, presenceIDs
+	return acks, work, takenIDs
 }
 
-func (s *Service) creditConnectorActivityWorkSeconds(ctx context.Context, work []*connectorActivityWork, presenceIDs []int64, now time.Time) {
-	if len(presenceIDs) == 0 {
+func creditConnectorActivityWorkSeconds(work []*connectorActivityWork, prevMap map[int64]ports.SessionPresence, now time.Time) {
+	if len(prevMap) == 0 {
 		return
 	}
-	prevMap := shared.SessionPresences(ctx, s.ephemeral, presenceIDs)
 	for _, w := range work {
 		if w == nil || w.normState == "" {
 			continue
@@ -241,13 +244,29 @@ func (s *Service) flushConnectorActivityBatch(txCtx context.Context, lines []dom
 }
 
 func (s *Service) persistConnectorActivityInTx(txCtx context.Context, work []*connectorActivityWork, guards map[int64]runtimeports.ConnectorSessionGuard, sequential bool, minute, now time.Time) ([]closedPermissionRequest, []int64, error) {
+	var fallbackBaselines map[int64]*domain.SessionTokenBaseline
+	if !sequential {
+		fallbackIDs := make([]int64, 0, len(work))
+		for _, w := range work {
+			if w != nil && w.hasTokens && guards[w.it.SessionID].TokenBaseline == nil {
+				fallbackIDs = append(fallbackIDs, w.it.SessionID)
+			}
+		}
+		if len(fallbackIDs) > 0 {
+			var err error
+			fallbackBaselines, err = s.stores.ConnectorBatch.GetConversationTokenBaselines(txCtx, fallbackIDs)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+	}
 	var lines []domain.ActivityMinuteRecord
 	var mrecs []domain.SessionMetricRecord
 	for _, w := range work {
 		if w == nil {
 			continue
 		}
-		itLines, mrec, err := s.connectorActivityMinuteRecordsInTx(txCtx, w, guards, minute, now)
+		itLines, mrec, err := s.connectorActivityMinuteRecordsInTx(txCtx, w, guards, fallbackBaselines, sequential, minute, now)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -269,17 +288,26 @@ func (s *Service) persistConnectorActivityInTx(txCtx context.Context, work []*co
 	return s.followConnectorActivityPermissionsInTx(txCtx, work, now)
 }
 
-func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *connectorActivityWork, guards map[int64]runtimeports.ConnectorSessionGuard, minute, now time.Time) ([]domain.ActivityMinuteRecord, *domain.SessionMetricRecord, error) {
+func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *connectorActivityWork, guards map[int64]runtimeports.ConnectorSessionGuard, fallbackBaselines map[int64]*domain.SessionTokenBaseline, sequential bool, minute, now time.Time) ([]domain.ActivityMinuteRecord, *domain.SessionMetricRecord, error) {
 	it := w.it
+	g := guards[it.SessionID]
 	var delta *domain.SessionTokenBaseline
 	if w.hasTokens {
-		base, err := s.stores.ConnectorTelemetry.GetSessionTokenBaseline(txCtx, it.SessionID)
-		if err != nil {
-			return nil, nil, err
+		var base *domain.SessionTokenBaseline
+		if sequential {
+			var err error
+			base, err = s.stores.ConnectorTelemetry.GetSessionTokenBaseline(txCtx, it.SessionID)
+			if err != nil {
+				return nil, nil, err
+			}
+		} else {
+			base = g.TokenBaseline
+			if base == nil {
+				base = fallbackBaselines[it.SessionID]
+			}
 		}
 		delta = computeTokenDelta(base, w.curr)
 	}
-	g := guards[it.SessionID]
 	minuteReasoning := domain.EffectiveMinuteReasoning("", g.Reasoning, g.Model)
 	lines := buildActivityMinuteRecords(it.SessionID, minute, w.workByMin, delta, minuteReasoning)
 	if !w.hasTokens {
@@ -301,91 +329,49 @@ func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *c
 	}, nil
 }
 
-// The sessions that may create a card are locked first, in ascending id order, so two batches never
-// lock rows in opposite orders; the answers keep the order in which the sessions were reported.
-func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, work []*connectorActivityWork, now time.Time) ([]closedPermissionRequest, []int64, error) {
-	lockIDs := make([]int64, 0, len(work))
-	locked := make(map[int64]bool, len(work))
-	for _, w := range work {
-		if w == nil || w.normState == "" || locked[w.it.SessionID] {
-			continue
-		}
-		if connectorActivityPermissionKey(w) == "" {
-			continue
-		}
-		locked[w.it.SessionID] = true
-		lockIDs = append(lockIDs, w.it.SessionID)
-	}
-	sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
-	for _, id := range lockIDs {
-		if err := s.stores.PermissionWaits.LockSessionRow(txCtx, id); err != nil {
-			return nil, nil, err
-		}
-	}
-	var closedReqs []closedPermissionRequest
-	var changedIDs []int64
-	for _, w := range work {
-		if w == nil || w.normState == "" {
-			continue
-		}
-		perm := connectorActivityPermissionBlock(w)
-		closed, changed, txErr := s.followPermissionWait(txCtx, w.it.SessionID, w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, perm, now)
-		if txErr != nil {
-			return nil, nil, txErr
-		}
-		closedReqs = append(closedReqs, closed...)
-		if changed || len(closed) > 0 {
-			changedIDs = append(changedIDs, w.it.SessionID)
-		}
-	}
-	return closedReqs, changedIDs, nil
-}
-
-func connectorActivityPermissionBlock(w *connectorActivityWork) *domain.PermissionBlock {
-	if w.it.Permission == nil {
-		return nil
-	}
-	return domain.NewPermissionBlock(w.it.Permission.Tool, w.it.Permission.Description)
-}
-
-// Same key as syncPermissionWaitCards: only a report with a key may create a card and needs its
-// session row locked.
-func connectorActivityPermissionKey(w *connectorActivityWork) string {
-	return domain.PermissionBlockKey(w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, connectorActivityPermissionBlock(w))
-}
-
-func (s *Service) applyConnectorActivityPresence(ctx context.Context, work []*connectorActivityWork, acks []ConnectorSessionAck, now time.Time) {
+func (s *Service) applyConnectorActivityPresence(
+	ctx context.Context,
+	work []*connectorActivityWork,
+	acks []ConnectorSessionAck,
+	presences map[int64]ports.SessionPresence,
+	presOK bool,
+	now time.Time,
+) {
+	toUpsert := make([]ports.SessionPresence, 0, len(work))
 	for i, w := range work {
 		if w == nil {
 			continue
 		}
-		if w.normState != "" {
+		if w.normState != "" && presOK && w.it.SessionID > 0 {
 			normState := w.normState
 			detail := truncateActivityDetail(w.it.Detail)
 			background := w.it.Background || domain.LegacyBackgroundActivity(normState, detail)
 			since := w.it.Since
-			s.mergeSessionPresence(ctx, w.it.SessionID, now, func(p *ports.SessionPresence) {
-				t := now
-				prevState := p.ActivityState
-				p.ActivityState = normState
-				p.ActivityDetail = detail
-				p.ActivityBackground = background
-				p.ActivityAt = &t
-				if normState == "working" && !background {
-					markSessionPresenceBusy(p, now)
-				}
-				if since != nil {
-					ts := since.UTC()
-					p.ActivitySince = &ts
-				} else if prevState != normState || p.ActivitySince == nil {
-					p.ActivitySince = &t
-				}
-			})
-			if normState == "idle" {
-				_, _ = s.handoffs.MaybeSendHandoffNoteReminder(ctx, w.it.SessionID) // best effort: the sweeper retries on failure
+			pres := presences[w.it.SessionID]
+			pres.SessionID = w.it.SessionID
+			pres.LastSeenAt = now
+			activityAt := now
+			prevState := pres.ActivityState
+			pres.ActivityState = normState
+			pres.ActivityDetail = detail
+			pres.ActivityBackground = background
+			pres.ActivityAt = &activityAt
+			if normState == "working" && !background {
+				markSessionPresenceBusy(&pres, now)
 			}
+			if since != nil {
+				sinceUTC := since.UTC()
+				pres.ActivitySince = &sinceUTC
+			} else if prevState != normState || pres.ActivitySince == nil {
+				pres.ActivitySince = &activityAt
+			}
+			presences[w.it.SessionID] = pres
+			toUpsert = append(toUpsert, pres)
 		}
 		acks[i] = ConnectorSessionAck{SessionID: w.it.SessionID, Taken: true}
+	}
+	if presOK {
+		s.upsertMergedPresences(ctx, toUpsert)
 	}
 }
 

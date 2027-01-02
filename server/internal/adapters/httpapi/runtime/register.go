@@ -12,8 +12,8 @@ import (
 )
 
 type handoffSide interface {
-	FinishHandoffIfIdle(ctx context.Context, sessionID int64) (bool, error)
-	MaybeSendHandoffNoteReminder(ctx context.Context, sessionID int64) (bool, error)
+	FinishHandoffsIfIdle(ctx context.Context, sessionIDs []int64) (int, error)
+	MaybeSendHandoffNoteReminders(ctx context.Context, sessionIDs []int64) (int, error)
 }
 
 type Deps struct {

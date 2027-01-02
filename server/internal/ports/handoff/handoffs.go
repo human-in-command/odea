@@ -30,7 +30,7 @@ type HandoffLifecycleRepository interface {
 // successor queries for the AFTER_RETURN guard.
 type HandoffReturnRepository interface {
 	TakePendingHandoffEnd(ctx context.Context, handoffID int64) (bool, error)
-	GetPendingEndHandoffBySession(ctx context.Context, sessionID int64) (domain.Handoff, error)
+	GetPendingEndHandoffsBySessions(ctx context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error)
 	GetHandoffReturnTimestamp(ctx context.Context, handoffID int64) (*time.Time, error)
 	// ListHandoffReturnTimestamps is GetHandoffReturnTimestamp for several
 	// handoffs in one query; a handoff without return has no entry.
@@ -65,7 +65,7 @@ type HandoffRelayRepository interface {
 type AutoHandoffQueueRepository interface {
 	KeepHandoffNote(ctx context.Context, handoffID int64, note string, depositedAt time.Time) (domain.Handoff, error)
 	EnqueueAutoHandoff(ctx context.Context, sessionID, ownerUserID int64, queuedAt time.Time) (bool, error)
-	DequeueAutoHandoff(ctx context.Context, sessionID int64) error
+	DequeueAutoHandoffsBatch(ctx context.Context, sessionIDs []int64) error
 	ListAutoHandoffQueue(ctx context.Context) ([]domain.AutoHandoffQueueEntry, error)
 	ListAutoHandoffQueueByOwner(ctx context.Context, ownerUserID int64) ([]domain.AutoHandoffQueueEntry, error)
 	GetOwnerLastAutoHandoffAt(ctx context.Context, ownerUserID int64) (*time.Time, error)
@@ -77,4 +77,5 @@ type AutoHandoffNoticeRepository interface {
 	GetAutoHandoffNotice(ctx context.Context, sessionID int64) (domain.AutoHandoffNotice, error)
 	ConsumeAutoHandoffNotice(ctx context.Context, sessionID int64) (bool, error)
 	ClearAutoHandoffNotice(ctx context.Context, sessionID int64) error
+	ClearAutoHandoffNoticesBatch(ctx context.Context, sessionIDs []int64) error
 }

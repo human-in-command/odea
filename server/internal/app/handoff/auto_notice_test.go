@@ -76,6 +76,15 @@ func (r *autoNoticeTestRepo) ClearAutoHandoffNotice(_ context.Context, sessionID
 	return nil
 }
 
+func (r *autoNoticeTestRepo) ClearAutoHandoffNoticesBatch(_ context.Context, sessionIDs []int64) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, sid := range sessionIDs {
+		delete(r.notices, sid)
+	}
+	return nil
+}
+
 func (r *autoNoticeTestRepo) InsertSessionBreadcrumb(_ context.Context, toAgent int64, toSession *int64, kind, line string, now time.Time) (int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -135,14 +144,18 @@ func (r *autoNoticeTestRepo) GetOwnerLastAutoHandoffAt(_ context.Context, ownerU
 	return lastAuto, nil
 }
 
-func (r *autoNoticeTestRepo) DequeueAutoHandoff(_ context.Context, sessionID int64) error {
+func (r *autoNoticeTestRepo) DequeueAutoHandoffsBatch(_ context.Context, sessionIDs []int64) error {
+	var toDrop []int64
 	r.autoQueueTestRepo.mu.Lock()
-	h, hasHandoff := r.handoffs[sessionID]
-	r.autoQueueTestRepo.mu.Unlock()
-	if hasHandoff && h.State == domain.HandoffStateNote && h.DepositedAt != nil {
-		return nil
+	for _, sessionID := range sessionIDs {
+		h, hasHandoff := r.handoffs[sessionID]
+		if hasHandoff && h.State == domain.HandoffStateNote && h.DepositedAt != nil {
+			continue
+		}
+		toDrop = append(toDrop, sessionID)
 	}
-	return r.autoQueueTestRepo.DequeueAutoHandoff(context.Background(), sessionID)
+	r.autoQueueTestRepo.mu.Unlock()
+	return r.autoQueueTestRepo.DequeueAutoHandoffsBatch(context.Background(), toDrop)
 }
 
 func (r *autoNoticeTestRepo) UpdateHandoffNoteAndLaunch(_ context.Context, handoffID int64, note string, actionID int64, now time.Time) (domain.Handoff, error) {
@@ -192,14 +205,17 @@ func (r *autoNoticeTestRepo) SetHandoffPendingEnd(_ context.Context, handoffID i
 	return nil
 }
 
-func (r *autoNoticeTestRepo) GetPendingEndHandoffBySession(_ context.Context, sessionID int64) (domain.Handoff, error) {
+func (r *autoNoticeTestRepo) GetPendingEndHandoffsBySessions(_ context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error) {
 	r.autoQueueTestRepo.mu.Lock()
 	defer r.autoQueueTestRepo.mu.Unlock()
-	h, ok := r.handoffs[sessionID]
-	if !ok || h.State != domain.HandoffStateDone || h.WaitEndsAt == nil || h.EndMode != "" {
-		return domain.Handoff{}, domain.ErrNotFound
+	out := make(map[int64]domain.Handoff, len(sessionIDs))
+	for _, sessionID := range sessionIDs {
+		h, ok := r.handoffs[sessionID]
+		if ok && h.State == domain.HandoffStateDone && h.WaitEndsAt != nil && h.EndMode == "" {
+			out[sessionID] = h
+		}
 	}
-	return h, nil
+	return out, nil
 }
 
 func (r *autoNoticeTestRepo) TakePendingHandoffEnd(_ context.Context, handoffID int64) (bool, error) {
@@ -489,9 +505,9 @@ func TestDepositWhileNoticeHoldsLaunchesAndEndsCleanly(t *testing.T) {
 
 	h.clk.now = h.clk.now.Add(10 * time.Second)
 	_ = pushNoticeMetric(t, h, 1, 10, 101, 170000, false, "fill", "ok")
-	finished, fErr := h.svc.FinishHandoffIfIdle(h.ctx, 101)
-	if fErr != nil || !finished {
-		t.Fatalf("FinishHandoffIfIdle = (%v, %v), want (true, nil)", finished, fErr)
+	finished, fErr := h.svc.FinishHandoffsIfIdle(h.ctx, []int64{101})
+	if fErr != nil || finished != 1 {
+		t.Fatalf("FinishHandoffsIfIdle = (%d, %v), want (1, nil)", finished, fErr)
 	}
 	if h.repo.endedHandoffs[handoff.ID] != domain.HandoffEndTerminated {
 		t.Fatalf("end_mode = %q, want %q", h.repo.endedHandoffs[handoff.ID], domain.HandoffEndTerminated)

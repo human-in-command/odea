@@ -17,10 +17,9 @@ type PermissionRepository interface {
 }
 
 type PermissionWaitRepository interface {
-	// LockSessionRow serializes concurrent activity reports of a session so
-	// concurrent reports never create duplicate cards for the same blockage.
-	LockSessionRow(ctx context.Context, sessionID int64) error
-	ListOpenPermissionWaits(ctx context.Context, sessionID int64) ([]domain.OpenPermissionWait, error)
+	// LockSessionRows serializes concurrent activity reports in ascending id order.
+	LockSessionRows(ctx context.Context, sessionIDs []int64) error
+	ListOpenPermissionWaitsBatch(ctx context.Context, sessionIDs []int64) (map[int64][]domain.OpenPermissionWait, error)
 	PermissionWaitExistsForKey(ctx context.Context, sessionID int64, key string) (bool, error)
 	CreatePermissionWait(ctx context.Context, sessionID int64, key string, perm *domain.PermissionBlock, now time.Time) (int64, error)
 	SetPermissionWaitDescription(ctx context.Context, id int64, perm *domain.PermissionBlock) error
@@ -29,6 +28,6 @@ type PermissionWaitRepository interface {
 }
 
 type PermissionRequestLifecycleRepository interface {
-	ListOpenPermissionRequestsForSession(ctx context.Context, sessionID int64) ([]domain.PermissionRequest, error)
+	ListOpenPermissionRequestsBatch(ctx context.Context, sessionIDs []int64) (map[int64][]domain.PermissionRequest, error)
 	MarkPermissionRequestDelivered(ctx context.Context, requestID string, now time.Time) (bool, error)
 }

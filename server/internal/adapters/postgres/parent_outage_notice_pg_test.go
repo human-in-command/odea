@@ -37,6 +37,13 @@ func (e *pgOutageEphemeral) UpsertPresence(_ context.Context, p ports.SessionPre
 	return nil
 }
 
+func (e *pgOutageEphemeral) UpsertPresencesBatch(_ context.Context, presences []ports.SessionPresence, _ time.Duration) error {
+	for _, p := range presences {
+		e.presences[p.SessionID] = p
+	}
+	return nil
+}
+
 func (e *pgOutageEphemeral) GetPresence(_ context.Context, sessionID int64) (*ports.SessionPresence, error) {
 	p, ok := e.presences[sessionID]
 	if !ok {
