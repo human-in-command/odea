@@ -15,6 +15,9 @@ func TestARequestLeftByAnEndedSessionWaitsForSomebody(t *testing.T) {
 	outOfPlan, ofAgent := left, left
 	outOfPlan.Wait.Seat = "gone"
 	ofAgent.Requester, ofAgent.Wait.Seat = GestureActor{Asked: RecordedActor{Agent: 3, Session: 90}, Account: 1, Lineage: 90}, "gone"
+	tried, untried, ownerUntried := ofAgent, ofAgent, left
+	tried.Wait.Seat, untried.Wait.Seat = "billing", "billing"
+	untried.Wait.LeftSeats, ownerUntried.Wait.LeftSeats = nil, nil
 	movesUp := RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}
 	for _, tc := range []struct {
 		name     string
@@ -27,6 +30,9 @@ func TestARequestLeftByAnEndedSessionWaitsForSomebody(t *testing.T) {
 		{"somebody takes the seat above", left, []CrewSession{waitSession(30, "lead")}, movesUp},
 		{"its seat left the plan", outOfPlan, nil, movesUp},
 		{"its seat left the plan, and an agent asked", ofAgent, nil, movesUp},
+		{"kept after its seat was freed, and an agent asked", untried, nil, movesUp},
+		{"kept after its seat was freed, and the owner asked", ownerUntried, nil, RequestFollow{Step: SeatWaitNothing}},
+		{"already tried with the owner", tried, nil, RequestFollow{Step: SeatWaitNothing}},
 	} {
 		work := CrewWork{CrewID: 7, Situation: waitSituation(tc.sessions...)}
 		if got := work.FollowRequest(tc.request, map[int64]int{}, seatWaitStart.Add(50*time.Hour)); got != tc.want {

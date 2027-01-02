@@ -225,6 +225,35 @@ func TestWithNobodyElseTheRequestsStayWithTheDelayOfTheSeatPG(t *testing.T) {
 	bench.told(session, 1+1+1)
 }
 
+func TestAKeptRequestGoesToTheOwnerOnceItsSessionEndsPG(t *testing.T) {
+	bench, session := newLoneDesk(t)
+	fromAgent, fromOwner := bench.asked(bench.daily, nil, session), bench.ownerAsked(bench.daily, session)
+	unread := bench.shared()
+	pgExec(t, bench.ctx, bench.pool, `
+		INSERT INTO crew_threads (thread_id, crew_id, structure_id, version_number, plan_object, plan_key, opened_by_seat)
+		SELECT $1, id, structure_id, version_number, 'template', 'invoice', 'desk' FROM crews WHERE id = $2`, unread, bench.crew)
+	unseen := bench.asked(unread, nil, session)
+	bench.release(bench.crew, session)
+	if followed := bench.followWaits(bench.now.Add(time.Minute)); followed != 0 {
+		t.Errorf("followed = %d while the freed session lives", followed)
+	}
+	bench.close(session, apiv3.SessionEndStopRequested)
+	for _, message := range []int64{fromAgent, fromOwner, unseen} {
+		bench.openAt("the end closes nothing", message, session, true)
+	}
+	for turn, want := range []int{2, 0} {
+		if followed := bench.followWaits(bench.now.Add(time.Duration(turn+2) * time.Minute)); followed != want {
+			t.Errorf("turn %d: followed = %d, want %d", turn, followed, want)
+		}
+	}
+	bench.openAt("an agent asked, and the owner reads the thread", fromAgent, 0, true)
+	bench.openAt("the owner asked", fromOwner, session, true)
+	bench.openAt("the owner does not read the thread", unseen, session, true)
+	if left := bench.leftRequests(bench.crew); len(left) != 2 || left[0].MessageID != fromOwner || left[1].MessageID != unseen {
+		t.Errorf("left requests = %+v, want the two that wait for the seat", left)
+	}
+}
+
 func TestWhoeverTakesTheSeatLaterTakesItsRequestsPG(t *testing.T) {
 	bench, session := newLoneDesk(t)
 	next := bench.declare("bbbbb")
