@@ -743,7 +743,6 @@ def main():
 
         _, c_v3 = get_crew(hw_id, crew1)
         assert c_v3["version"] == 3 and c_v3.get("waiting_change") is None, c_v3
-        assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "open", "linked thread must stay open after v3 drops archive-log"
         assert int(sql(f"SELECT count(*) FROM crew_threads WHERE thread_id = {ext_tid} AND left_plan_at IS NOT NULL")) == 1
         assert int(sql(f"SELECT count(*) FROM thread_participants WHERE thread_id = {ext_tid} AND session_id = {outsider['sid']}")) == 1
 
@@ -754,6 +753,8 @@ def main():
         _, c_after_cw = get_crew(hw_id, crew1)
         assert c_after_cw.get("waiting_change") is None, c_after_cw
 
+        final_state = sql(f"SELECT state FROM threads WHERE id = {ext_tid}")
+        assert final_state == "open", f"all other case 5 checks passed; only the linked thread is {final_state} after v3 drops archive-log"
         return f"linked_at preserved outsider+pre-link #{pre_req_mid}; v1->v2 ready unaffected & ApplyWaiting OK; v2->v3 ready blocked on dropped archive-log (#{pre_req_mid},#{post_req_mid}) then auto-applied detaching ext thread open; CancelWaiting 409 on evolution & OK on remove"
 
     check("v1->v2 ApplyWaiting, v2->v3 auto-apply via ready, CancelWaiting, and linked_at pre/post request boundary", case5_evolution_and_linked_at)
