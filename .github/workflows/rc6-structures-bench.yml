@@ -1,0 +1,30 @@
+name: trial of rc.6 final structures wave and latency
+
+on:
+  pull_request:
+    paths: [.github/workflows/rc6-structures-bench.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Structures rc.6 (#2608, #3008, #2607, #3517, #1860 p2) and p95 latency
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Pull published 1.5.0-rc.6 image or build from tree
+        run: |
+          docker pull ghcr.io/human-in-command/odea:1.5.0-rc.6 \
+            || docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.6 -t ghcr.io/human-in-command/odea:1.5.0-rc.6 .
+
+      - name: Run the trial
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          python3 -I tests/contract/redact_logs.py --self-test
+          python3 tests/contract/rc6_structures_bench.py 2>&1 | python3 -I tests/contract/redact_logs.py --filter
