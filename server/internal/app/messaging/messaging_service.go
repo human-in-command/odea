@@ -199,6 +199,7 @@ type InviteParticipantResult struct {
 	OfflineTargetAgentID int64
 	OfflineTargetHandle  string
 	Warning              string
+	WarningCodes         []domain.InviteWarningCode
 }
 
 const offlineInvitationTTL = 168 * time.Hour

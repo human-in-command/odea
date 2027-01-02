@@ -240,24 +240,26 @@ type InvitePendingResponse struct {
 
 // InviteOfflineResponse is returned when an offline invite is created.
 type InviteOfflineResponse struct {
-	Added             bool         `json:"added"`
-	PendingInvitation bool         `json:"pending_invitation"`
-	Status            InviteStatus `json:"status"`
-	InvitationID      int64        `json:"invitation_id"`
-	ThreadID          int64        `json:"thread_id"`
-	ExpiresAt         string       `json:"expires_at"`
-	Warning           string       `json:"warning"`
-	Thread            Thread       `json:"thread"`
+	Added             bool                `json:"added"`
+	PendingInvitation bool                `json:"pending_invitation"`
+	Status            InviteStatus        `json:"status"`
+	InvitationID      int64               `json:"invitation_id"`
+	ThreadID          int64               `json:"thread_id"`
+	ExpiresAt         string              `json:"expires_at"`
+	Warning           string              `json:"warning"`
+	WarningCodes      []InviteWarningCode `json:"warning_codes,omitempty"`
+	Thread            Thread              `json:"thread"`
 }
 
 // InviteAddedResponse is returned when a participant is added or already in the thread.
 type InviteAddedResponse struct {
-	Added            bool              `json:"added"`
-	ThreadID         int64             `json:"thread_id"`
-	Participant      Participant       `json:"participant"`
-	Thread           Thread            `json:"thread"`
-	Warning          string            `json:"warning,omitempty"`
-	SessionRedirects []SessionRedirect `json:"session_redirects,omitempty"`
+	Added            bool                `json:"added"`
+	ThreadID         int64               `json:"thread_id"`
+	Participant      Participant         `json:"participant"`
+	Thread           Thread              `json:"thread"`
+	Warning          string              `json:"warning,omitempty"`
+	WarningCodes     []InviteWarningCode `json:"warning_codes,omitempty"`
+	SessionRedirects []SessionRedirect   `json:"session_redirects,omitempty"`
 }
 
 // DecisionSaidBy names who said a decision; machine and handle are absent when

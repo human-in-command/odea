@@ -1940,6 +1940,7 @@ export interface Apiv3InviteAddedResponse {
   participant: Apiv3Participant;
   thread: Apiv3Thread;
   warning?: string;
+  warning_codes?: Apiv3InviteWarningCode[];
   session_redirects?: Apiv3SessionRedirect[];
 }
 
@@ -1952,6 +1953,7 @@ export interface Apiv3InviteOfflineResponse {
   thread_id: number;
   expires_at: string;
   warning: string;
+  warning_codes?: Apiv3InviteWarningCode[];
   thread: Apiv3Thread;
 }
 
@@ -1972,6 +1974,9 @@ export type Apiv3InvitePendingState = 'accepted' | 'expired' | 'pending';
 
 /** Go: odea/shared/apiv3.InviteStatus */
 export type Apiv3InviteStatus = 'pending_owner_approval' | 'waiting_for_session';
+
+/** Go: odea/shared/apiv3.InviteWarningCode */
+export type Apiv3InviteWarningCode = 'already_present_without_history' | 'client_zdr_in_non_zdr_thread' | 'history_withheld' | 'non_zdr_in_client_zdr_thread' | 'non_zdr_in_client_zdr_thread_with_history' | 'waiting_for_session';
 
 /** Go: odea/shared/apiv3.JoinRequestCreatedResponse */
 export interface Apiv3JoinRequestCreatedResponse {
