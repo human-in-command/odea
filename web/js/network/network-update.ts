@@ -17,6 +17,7 @@ import { ensureToolbar } from './network-toolbar.ts';
 import { showPartition } from './network-partition.ts';
 import { rendered } from './network-renders.ts';
 import { resumeElectrons } from './network-electrons.ts';
+import { threadTag } from './network-names.ts';
 import { sessionTag } from './network-tags.ts';
 import { forgetLayout, liftSessions, setG5 } from './network-g5.ts';
 import { onPlanSettled, planSearchPending } from './network-circuit-plan.ts';
@@ -81,6 +82,18 @@ addEventListener('odea:activite', () => {
   for (const s of g.sessionsEtiquetees) {
     const el = g.labels.get(sessKey(s));
     if (el) sessionTag(el, s);
+  }
+});
+
+addEventListener('odea:network-structures', () => {
+  if (!g.labels) return;
+  for (const s of g.sessionsEtiquetees || []) {
+    const el = g.labels.get(sessKey(s));
+    if (el) sessionTag(el, s);
+  }
+  for (const t of g.sceneThreads || []) {
+    const el = g.labels.get('t:' + t.id);
+    if (el) threadTag(el, t);
   }
 });
 

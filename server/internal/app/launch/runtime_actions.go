@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -310,7 +311,7 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 		return s.ConsumeMaxLevelApproval(txCtx, actor, spent, "effort", &created.ID, nil)
 	})
 	if err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
 		ActionID:  created.ID,

@@ -16,6 +16,8 @@ import { liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { cumulativeContextDetail } from './network-texts-pure.ts';
 import { teamLabel, who } from '../threads/share-pure.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
+import { shownCrewName, shownSeatName } from './network-structure-layer-pure.ts';
+import { structureIcon, structureLayerActive } from './network-structure-sign.ts';
 
 import type { UiOverviewThread, UiOverviewThreadHuman } from '../../../tests/front/types/api.generated.js';
 import type { NodeSession, SceneLink, SceneNode } from '../../../tests/front/types/network-scene.ts';
@@ -63,9 +65,11 @@ export function showTipNode(n: SceneNode, inFinger = false) {
     const V = threadLiveliness(t);
     const state = livelinessState(V);
     const LABEL: Record<string, string> = { actif: tp('net.th_active'), pause: tp('ss.paused'), eteint: tp('net.th_idle') };
+    const structure = shownCrewName(t, structureLayerActive());
     return showTip([
       h('div', { class: 'tt-name', text: t.subject }),
       armedWakeup(t) ? h('div', { class: 'tt-wakeup' }, clockIcon(), wakeupTip(armedWakeup(t))) : null,
+      structure ? h('div', { class: 'tt-structure' }, structureIcon(), h('span', { text: tp('net.tip_structure', { name: structure }) })) : null,
       h('div', { class: 'tt-ident',
         text: t.sharing ? tp('net.tip_team_thread', { eq: teamLabel(t.sharing) })
           + (t.sharing.visibility === 'participants' ? tp('net.tip_1to1_liaisons') : '') + ` · #${t.id}`
@@ -144,8 +148,10 @@ export function detailsSession(s: NodeSession) {
   const state = sessionState(s);
   const cm = liveContextMetrics(s);
   const isCumulative = measureState(cm) === 'cumul';
+  const seat = shownSeatName(s, structureLayerActive());
   return [
     h('div', { class: 'tt-ident', text: formatAgentAddress(s, { shortModel: false }) || [sessionAddress(s), toolLabel(s)].filter(Boolean).join(' · ') }),
+    seat ? h('div', { class: 'tt-structure' }, structureIcon(), h('span', { text: seat })) : null,
     (s.liaisons || []).length ? h('div', { class: 'tt-ident',
       text: tp('net.liaison_prefix', { eq: (s.liaisons || []).map((t) => teamLabel({ team: t })).join(', ') }) }) : null,
     h('div', { class: 'tt-state' }, statePill(state),

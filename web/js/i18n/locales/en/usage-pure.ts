@@ -290,4 +290,5 @@ export const TEXTS: Record<string, string> = {
   'usage.quota_detail_horizon_range': 'between {from} and {to}',
   'usage.quota_detail_reserve': 'Remaining reserve',
   'usage_top.cents': '{n}¢',
+  'unread.structure_crews': 'structures',
 };

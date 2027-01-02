@@ -27,7 +27,7 @@ const owned = { session_id: 41, code: 'zqx41', role: 'Zqx owner of payments', na
   state: 'listening', answer: { reason: 'zqx why', until: null }, chain: 'zqx40', handoff_codes: ['zqx40', 'zqx39'],
   launcher_code: 'zqx38', spawn_parent_code: 'zqx37', live_launcher_code: 'zqx36', machine: 'zqxbox', provider: 'anthropic',
   account_label: 'zqx account', spaces: ['zqxspace'], delivery_blocked: 'zqx blocked', messages: 7, wake_mode: 'push',
-  work_half_hours: [1, 2, 3], started_at: AT };
+  work_half_hours: [1, 2, 3], started_at: AT, structure_seat: { key: 'zqx_seat', name: 'Zqx lead seat' } };
 const foreign = { ...owned, session_id: 42, code: 'zqx42', role: null, name: 'zqx42', is_mine: false, repo: '', chain: '',
   handoff_codes: [], agent_handle: 'agent of Zqxbob · Codex', agent_name: 'agent of Zqxbob · Codex',
   owner_display_name: 'Zqxbob', public_name_source: 'fallback', agent_type: 'codex', model: 'zqx-private-model' };
@@ -42,6 +42,7 @@ const thread = { id: 9, subject: 'zqx launch plan', state: 'open', type: '', mem
   external: [{ name: 'agent of Zqxbob · Codex', owner: 'Zqxbob', human: false }, { name: 'Zqxcarol', owner: 'Zqxcarol', human: true }],
   next_wakeup: { at: AT, body: 'zqx wake me', recurring: true }, sessions: [{ code: 'zqx41', messages: 2, member: true }],
   humans: [{ agent_id: 1, handle: 'zqxalice@zqxhub', name: 'Zqxalice' }], spaces: ['zqxspace'],
+  crew: { crew_id: 3, crew_name: 'Zqx squad', structure_id: 2, structure_name: 'Zqx structure' },
   last3: [{ id: 3, author_code: 'zqx41', author_name: 'Zqx owner', created_at: AT, summary: 'zqx summary', excerpt: 'zqx excerpt' }] };
 const team = { id: 5, name: 'Zqx core', organization_id: 2, organization: 'Zqx corp', context_tags: ['zqxtag'],
   members: [{ user_id: 1, display_name: 'Zqxalice Zqxmartin', presence: { state: 'recent' } }],
@@ -127,6 +128,12 @@ test('the same name reads the same in every reply, so links and seats still matc
   assert.equal(view.teams[0].members[0].display_name.split(' ')[0], me.name);
   assert.match(theirs.agent_handle, /^agent of \p{Lu}\w+ · Codex$/u);
   assert.equal(theirs.agent_handle, `agent of ${theirs.owner_display_name} · Codex`);
+  assert.ok(view.window.threads[0].crew?.structure_name && !PLANTED.test(view.window.threads[0].crew.structure_name));
+  assert.ok(view.window.threads[0].crew?.crew_name && !PLANTED.test(view.window.threads[0].crew.crew_name));
+  assert.ok(mine.structure_seat?.name && !PLANTED.test(mine.structure_seat.name));
+  assert.ok(mine.structure_seat?.key && !PLANTED.test(mine.structure_seat.key));
+  assert.equal(view.window.threads[0].crew.structure_id, 2);
+  assert.equal(view.window.threads[0].crew.crew_id, 3);
 });
 
 test('a reply already masked keeps its identity, and the server reply is not touched', () => {
