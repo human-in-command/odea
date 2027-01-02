@@ -168,10 +168,12 @@ func main() {
     New-Item -ItemType Directory -Force -Path $relDir, $latestDir | Out-Null
 
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'windows-arm64' } else { 'windows-amd64' }
-    $setupScript = @'
+    $setupPy = Join-Path $tmpDir 'setup_feed.py'
+    $metaFile = Join-Path $tmpDir 'meta.json'
+    @'
 import base64, json, os, shutil, subprocess, sys
 from pathlib import Path
-tmp, rel_dir, latest_dir, mock_exe, pin_path, tool_dir, target = sys.argv[1:8]
+tmp, rel_dir, latest_dir, mock_exe, pin_path, tool_dir, target, meta_out = sys.argv[1:9]
 sys.path.insert(0, tool_dir)
 import postgresql_pin, release_manifest
 key = Path(tmp) / "ephemeral.pem"
@@ -200,13 +202,16 @@ rc = release_manifest.main([
 assert rc == 0
 shutil.copy2(m_out, Path(latest_dir) / "release-manifest.json")
 shutil.copy2(s_out, Path(latest_dir) / "release-manifest.json.sig")
-print(json.dumps({"pub_b64": base64.b64encode(pub_raw).decode("ascii"), "kid": release_manifest.key_id_of(pub_raw)}))
-'@
-    $metaJson = & $pyBin -c $setupScript $tmpDir $relDir $latestDir $mockExe $PinPath (Join-Path $RepoRoot 'tools') $arch
-    Assert-True ($LASTEXITCODE -eq 0) "Feed setup failed: $metaJson"
-    $meta = ConvertFrom-Json $metaJson
+Path(meta_out).write_text(
+    json.dumps({"pub_b64": base64.b64encode(pub_raw).decode("ascii"), "kid": release_manifest.key_id_of(pub_raw)}),
+    encoding="utf-8",
+)
+'@ | Set-Content -Path $setupPy -Encoding ASCII
+    $setupOut = & $pyBin $setupPy $tmpDir $relDir $latestDir $mockExe $PinPath (Join-Path $RepoRoot 'tools') $arch $metaFile
+    Assert-True ($LASTEXITCODE -eq 0 -and (Test-Path $metaFile)) "Feed setup failed: $setupOut"
+    $meta = ConvertFrom-Json (Get-Content -Raw -Path $metaFile)
 
-    $port = & $pyBin -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()"
+    $port = (& $pyBin -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()").Trim()
     $srvProc = Start-Process -FilePath $pyBin -ArgumentList @('-u', '-m', 'http.server', $port, '--bind', '127.0.0.1', '--directory', $feedDir) -PassThru -WindowStyle Hidden
     $baseUrl = "http://127.0.0.1:$port"
     for ($i = 0; $i -lt 30; $i++) {
@@ -220,9 +225,12 @@ print(json.dumps({"pub_b64": base64.b64encode(pub_raw).decode("ascii"), "kid": r
 
     $patchedPs1 = Join-Path $tmpDir 'install-ephemeral.ps1'
     $patchedText = $scriptText `
-        -replace "\`$ReleasePublicKey = '[^']+'", "`$ReleasePublicKey = '$($meta.pub_b64)'" `
-        -replace "\`$ReleaseKeyId = '[^']+'", "`$ReleaseKeyId = '$($meta.kid)'"
-    Set-Content -Path $patchedPs1 -Value $patchedText -Encoding UTF8
+        -replace '\$ReleasePublicKey = ''[^'']+''', "`$`$ReleasePublicKey = '$($meta.pub_b64)'" `
+        -replace '\$ReleaseKeyId = ''[^'']+''', "`$`$ReleaseKeyId = '$($meta.kid)'"
+    Assert-True ($patchedText -cne $scriptText) 'Failed to patch release key in install-ephemeral.ps1'
+    Assert-True ($patchedText.Contains("`$ReleasePublicKey = '$($meta.pub_b64)'")) 'Patched public key missing'
+    Assert-True ($patchedText.Contains("`$ReleaseKeyId = '$($meta.kid)'")) 'Patched key_id missing'
+    Set-Content -Path $patchedPs1 -Value $patchedText -Encoding ASCII
 
     # 3a. Unmodified shipped install.ps1 refuses ephemeral-key feed and writes 0 files.
     $homeShipped = Join-Path $tmpDir 'home-shipped'
@@ -230,9 +238,9 @@ print(json.dumps({"pub_b64": base64.b64encode(pub_raw).decode("ascii"), "kid": r
     $env:USERPROFILE = $homeShipped
     $env:ODEA_NO_OPEN = '1'
     Assert-Throws { & $InstallPs1 -ReleaseUrl $baseUrl } 'signature verification failed' 'shipped key refusal'
-    Assert-True ((Get-ChildItem -Force $homeShipped).Count -eq 0) 'shipped refusal wrote files'
+    Assert-True (@(Get-ChildItem -Force $homeShipped).Count -eq 0) 'shipped refusal wrote files'
     Assert-Throws { & $InstallPs1 -Version "1.6.0`n" -ReleaseUrl $baseUrl } 'invalid version' 'trailing newline version refused'
-    Assert-True ((Get-ChildItem -Force $homeShipped).Count -eq 0) 'newline version refusal wrote files'
+    Assert-True (@(Get-ChildItem -Force $homeShipped).Count -eq 0) 'newline version refusal wrote files'
 
     # 3b. Tampered manifest refuses with 0 writes.
     $latestManifest = Join-Path $latestDir 'release-manifest.json'
@@ -244,7 +252,7 @@ print(json.dumps({"pub_b64": base64.b64encode(pub_raw).decode("ascii"), "kid": r
         $tampered = ([System.Text.Encoding]::UTF8.GetString($origManifestBytes)).Replace('1.6.0-ps.1', '1.6.0-ps.2')
         [System.IO.File]::WriteAllBytes($latestManifest, [System.Text.Encoding]::UTF8.GetBytes($tampered))
         Assert-Throws { & $patchedPs1 -ReleaseUrl $baseUrl } 'signature verification failed' 'tampered manifest'
-        Assert-True ((Get-ChildItem -Force $homeTamper).Count -eq 0) 'tampered manifest wrote files'
+        Assert-True (@(Get-ChildItem -Force $homeTamper).Count -eq 0) 'tampered manifest wrote files'
     } finally {
         [System.IO.File]::WriteAllBytes($latestManifest, $origManifestBytes)
     }
@@ -260,7 +268,7 @@ print(json.dumps({"pub_b64": base64.b64encode(pub_raw).decode("ascii"), "kid": r
         $badBin[0] = [byte]($badBin[0] -bxor 0xFF)
         [System.IO.File]::WriteAllBytes($binPath, $badBin)
         Assert-Throws { & $patchedPs1 -ReleaseUrl $baseUrl } 'SHA-256 mismatch' 'bad sha256'
-        Assert-True ((Get-ChildItem -Force $homeSha).Count -eq 0) 'bad sha256 wrote files'
+        Assert-True (@(Get-ChildItem -Force $homeSha).Count -eq 0) 'bad sha256 wrote files'
     } finally {
         [System.IO.File]::WriteAllBytes($binPath, $origBinBytes)
     }
