@@ -61,15 +61,16 @@ func (s *Service) AttachDeclaredSession(
 }
 
 type spawnAttachParams struct {
-	ThreadID       int64           `json:"thread_id"`
-	Role           string          `json:"role"`
-	HandoffID      int64           `json:"handoff_id"`
-	BriefMessageID int64           `json:"brief_message_id"`
-	ApprovedBy     int64           `json:"approved_by"`
-	Because        string          `json:"because"`
-	TeamThread     bool            `json:"team_thread"`
-	TaskContract   json.RawMessage `json:"task_contract"`
-	PromptCacheTTL string          `json:"prompt_cache_ttl"`
+	ThreadID         int64           `json:"thread_id"`
+	Role             string          `json:"role"`
+	HandoffID        int64           `json:"handoff_id"`
+	BriefMessageID   int64           `json:"brief_message_id"`
+	ApprovedBy       int64           `json:"approved_by"`
+	Because          string          `json:"because"`
+	TeamThread       bool            `json:"team_thread"`
+	TaskContract     json.RawMessage `json:"task_contract"`
+	PromptCacheTTL   string          `json:"prompt_cache_ttl"`
+	ToolVersionMajor string          `json:"tool_version_major"`
 }
 
 func parseSpawnAttachParams(act domain.Action) (spawnAttachParams, int64, int64) {
@@ -189,6 +190,11 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	}
 	if ttl, ok := domain.ParsePromptCacheChoice(params.PromptCacheTTL); ok && ttl != "" && s.sessions != nil && s.stores.SessionMetadata != nil {
 		if txErr = s.stores.SessionMetadata.SetSessionPromptCacheTTL(txCtx, sess.ID, string(ttl)); txErr != nil {
+			return result, txErr
+		}
+	}
+	if major := strings.TrimSpace(params.ToolVersionMajor); major != "" && s.sessions != nil && s.stores.SessionMetadata != nil {
+		if txErr = s.stores.SessionMetadata.SetSessionToolVersionMajor(txCtx, sess.ID, act.TargetInstallationID, major); txErr != nil {
 			return result, txErr
 		}
 	}

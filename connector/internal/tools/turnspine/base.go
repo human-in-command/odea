@@ -32,6 +32,8 @@ type BaseConv interface {
 	SetSpineCode(string)
 	SpineLastTool() string
 	SetSpineLastTool(string)
+	SpineToolVersionMajor() string
+	SpineBinary() string
 	SetSpineTerminated(bool)
 	SpineTurnSince() string
 	SignalFirstDone()
@@ -192,14 +194,20 @@ func Checked[C BaseConv](c *Core[C], key string, cv C) (folder, bin, name string
 	folder = cv.SpineFolder()
 	sid := cv.SpineSID()
 	code := cv.SpineCode()
+	major := strings.TrimSpace(cv.SpineToolVersionMajor())
+	pinnedBin := strings.TrimSpace(cv.SpineBinary())
 	c.Mu.Unlock()
 	if sid == 0 {
 		sid = DeliveriesSID(c, key)
 	}
-	bin = Binary(c, "")
+	bin = resolveConversationBinary(c, major, pinnedBin)
 	if bin == "" {
-		c.SpineJournal("conversation %s: %s not found, delivery deferred", key, c.Tool)
-		c.TurnFailed(key, false, c.Tool+" not found, delivery deferred")
+		msg := c.Tool + " not found, delivery deferred"
+		if major != "" {
+			msg = fmt.Sprintf("%s major %s is no longer installed on this machine, cannot resume conversation", c.Tool, major)
+		}
+		c.SpineJournal("conversation %s: %s", key, msg)
+		c.TurnFailed(key, false, msg)
 		return "", "", "", false, TurnFailed
 	}
 	mainTree, _, err := ChosenRepo(c, folder)
@@ -225,6 +233,16 @@ func PreTurnChecked[C BaseConv](c *Core[C], key string) (cv C, folder, bin, name
 	}
 	folder, bin, name, ok, outcome = Checked(c, key, cv)
 	return cv, folder, bin, name, ok, outcome
+}
+
+func resolveConversationBinary[C BaseConv](core *Core[C], major, pinnedBin string) string {
+	if major != "" && core.ResolveMajorBinary != nil {
+		return core.ResolveMajorBinary(major)
+	}
+	if pinnedBin != "" {
+		return FirstFile([]string{machine.Expand(pinnedBin)})
+	}
+	return Binary(core, "")
 }
 
 func Reply[C BaseConv](c *Core[C], cv C, f Facts) string {

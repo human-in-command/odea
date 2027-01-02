@@ -25,6 +25,16 @@ type InstallationAccountInput struct {
 	Warm           *bool
 }
 
+type InstalledMajorInput struct {
+	Major            string
+	Version          string
+	TestedMinVersion string
+	TestedMaxVersion string
+	CompatStatus     string
+	UntestedMajor    bool
+	IsDefault        bool
+}
+
 type InstallationItemInput struct {
 	Tool             string
 	ManagedAccounts  []apiv3.ManagedAccountModels
@@ -42,6 +52,7 @@ type InstallationItemInput struct {
 	CompatStatus     string
 	VersionMajor     string
 	UntestedMajor    bool
+	InstalledMajors  []InstalledMajorInput
 
 	AvailableVersion   string
 	AvailableCheckedAt string

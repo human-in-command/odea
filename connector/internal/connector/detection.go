@@ -100,12 +100,24 @@ func (c *Connector) Detect() bool {
 	change := len(newOnesList) != len(c.installations)
 	for k, v := range newOnesList {
 		a, ok := c.installations[k]
-		if !ok || (a == nil) != (v == nil) || (a != nil && *a != *v) {
+		if !ok || !sameInstallation(a, v) {
 			change = true
 		}
 	}
 	c.installations = newOnesList
 	return change
+}
+
+func sameInstallation(left, right *contract.Installation) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	return left.Tool == right.Tool &&
+		left.Binary == right.Binary &&
+		left.Version == right.Version &&
+		left.SourceVersion == right.SourceVersion &&
+		left.Compatibility == right.Compatibility &&
+		slices.Equal(left.Majors, right.Majors)
 }
 
 func detectOn(o contract.Tool) (i *contract.Installation, err error) {
@@ -115,10 +127,37 @@ func detectOn(o contract.Tool) (i *contract.Installation, err error) {
 		}
 	}()
 	i, err = o.DetectInstallation()
-	if err == nil && i != nil {
-		i.Compatibility = contract.EvaluateCompatibility(o, i.Version)
+	if err != nil {
+		return nil, err
 	}
-	return i, err
+	var majors []contract.InstalledMajor
+	if detector, ok := o.(contract.DetectsMajors); ok {
+		if detected, mErr := detector.DetectMajors(); mErr == nil && len(detected) > 0 {
+			for k := range detected {
+				detected[k].Compatibility = contract.EvaluateCompatibility(o, detected[k].Version)
+				if detected[k].Major == "" {
+					detected[k].Major = detected[k].Compatibility.Major
+				}
+			}
+			majors = detected
+		}
+	}
+	if i == nil && len(majors) > 0 {
+		first := majors[0]
+		i = &contract.Installation{
+			Tool:          o.Name(),
+			Binary:        first.Binary,
+			Version:       first.Version,
+			SourceVersion: first.SourceVersion,
+		}
+	}
+	if i != nil {
+		i.Compatibility = contract.EvaluateCompatibility(o, i.Version)
+		if len(majors) > 0 {
+			i.Majors = majors
+		}
+	}
+	return i, nil
 }
 
 type machineAccount struct {

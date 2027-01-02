@@ -48,14 +48,15 @@ type Core[C BaseConv] struct {
 	Jobs            sync.WaitGroup
 	Journal         func(string)
 
-	Candidates func() []string
-	GitRoot    func(string) string
-	WorkRoot   func(string) string
-	Start      func(argv []string, folder string, env []string, input string) (Turn, error)
-	LaunchFile func(argv []string, folder string, env []string, input, output, errs string) (Turn, error)
-	OffService func(cmd []string, unit string) []string
-	Scopes     machine.Scopes
-	Wrap       func(argv []string, env *[]string) []string
+	Candidates         func() []string
+	ResolveMajorBinary func(major string) string
+	GitRoot            func(string) string
+	WorkRoot           func(string) string
+	Start              func(argv []string, folder string, env []string, input string) (Turn, error)
+	LaunchFile         func(argv []string, folder string, env []string, input, output, errs string) (Turn, error)
+	OffService         func(cmd []string, unit string) []string
+	Scopes             machine.Scopes
+	Wrap               func(argv []string, env *[]string) []string
 
 	NewConv      func(job, root string, l contract.Launch, model, thinking string) C
 	CollectFacts func(c C, output, errs string) Facts

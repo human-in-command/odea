@@ -14,6 +14,7 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	handoffParams handoffParameters,
+	hasHandoffNote bool,
 ) (preparedHandoff, bool, error) {
 	if sess.ToolAccountID == nil || *sess.ToolAccountID <= 0 || sess.OwnerUserID <= 0 {
 		return preparedHandoff{}, false, nil
@@ -74,8 +75,10 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	if targetInst == nil {
 		return preparedHandoff{}, true, fmt.Errorf("API-key subscription %d not bound to %s on %q: %w", acc.ID, tool, sess.MachineName, domain.ErrConflict)
 	}
-	if domain.InstallationAwaitsMajorConfirmation(*targetInst) {
-		return preparedHandoff{}, true, fmt.Errorf("%s: %w", domain.HandoffUntestedMajorRefusal(*targetInst, sess.MachineName).Why, domain.ErrConflict)
+	sameTool := strings.EqualFold(domain.NormalizeToolAlias(tool), domain.NormalizeToolAlias(domain.InferSessionTool(sess.Adapter, sess.AgentType)))
+	wakeMajorDec, wakeMajorRef := domain.ResolveHibernationWakeMajor(sess.ToolVersionMajor, sameTool, hasHandoffNote, *targetInst, sess.MachineName)
+	if wakeMajorRef != nil {
+		return preparedHandoff{}, true, fmt.Errorf("%s: %w", wakeMajorRef.Why, domain.ErrConflict)
 	}
 	if ref, err := s.accounts.CheckAccountAccess(ctx, acc, *targetInst, sess.MachineID, sess.MachineName); err != nil {
 		return preparedHandoff{}, true, err
@@ -99,6 +102,7 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	)
 	prep := preparedHandoff{
 		Tool:              tool,
+		TargetMajor:       wakeMajorDec.TargetMajor,
 		Model:             model,
 		Reasoning:         reasoning,
 		Level:             wakeLevel,

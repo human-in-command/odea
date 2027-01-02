@@ -32,3 +32,59 @@ func TestHandoffNeverConfirmsAMajorThatAppearedAfterTheRequest(t *testing.T) {
 		t.Fatalf("rescued=%v err=%v actions=%d", rescued, err, len(repo.createdActions))
 	}
 }
+
+func TestHibernationWakeUsesSessionMajorEvenWhenActiveMajorSwitched(t *testing.T) {
+	svc, repo := consentHandoffEnv("")
+	tool := repo.installations[0].Tool
+	sess := domain.SessionDetail{
+		Session:   domain.Session{ID: 501, Adapter: tool},
+		AgentType: tool, MachineID: 10, MachineName: "workstation", OwnerUserID: 1,
+		ToolVersionMajor: "1",
+	}
+
+	repo.installations[0].Version = "2.7.0"
+	repo.installations[0].VersionMajor = "2"
+	repo.installations[0].UntestedMajor = true
+	repo.installations[0].InstalledMajors = []domain.InstalledToolMajor{
+		{Major: "1", Version: "1.19.6", CompatStatus: domain.CompatStatusSupported, TestedMinVersion: "1.0.0", TestedMaxVersion: "1.99.99", IsDefault: true},
+		{Major: "2", Version: "2.7.0", CompatStatus: domain.CompatStatusUntestedNewer, TestedMinVersion: "1.0.0", TestedMaxVersion: "1.99.99", UntestedMajor: true},
+	}
+
+	quad, targetMajor, err := svc.prepareHandoffQuadruplet(
+		context.Background(),
+		RequestHandoffInput{ActorKind: domain.ActorOperator, HibernationWake: true, HasHandoffNote: true},
+		sess, "", "", tool, "", "", nil,
+		handoffProject{machine: repo.installations, accounts: repo.toolAccounts},
+	)
+	if err != nil || quad.Refusal != nil || targetMajor != "1" {
+		t.Fatalf("expected same-major wake on 1, got targetMajor=%q refusal=%+v err=%v", targetMajor, quad.Refusal, err)
+	}
+}
+
+func TestHibernationWakeChecksConfirmationOnSessionMajor(t *testing.T) {
+	svc, repo := consentHandoffEnv("")
+	tool := repo.installations[0].Tool
+	sess := domain.SessionDetail{
+		Session:   domain.Session{ID: 501, Adapter: tool},
+		AgentType: tool, MachineID: 10, MachineName: "workstation", OwnerUserID: 1,
+		ToolVersionMajor: "2",
+	}
+
+	repo.installations[0].Version = "1.19.6"
+	repo.installations[0].VersionMajor = "1"
+	repo.installations[0].UntestedMajor = false
+	repo.installations[0].InstalledMajors = []domain.InstalledToolMajor{
+		{Major: "1", Version: "1.19.6", CompatStatus: domain.CompatStatusSupported, TestedMinVersion: "1.0.0", TestedMaxVersion: "1.99.99", IsDefault: true},
+		{Major: "2", Version: "2.7.0", CompatStatus: domain.CompatStatusUntestedNewer, TestedMinVersion: "1.0.0", TestedMaxVersion: "1.99.99", UntestedMajor: true},
+	}
+
+	quad, _, err := svc.prepareHandoffQuadruplet(
+		context.Background(),
+		RequestHandoffInput{ActorKind: domain.ActorOperator, HibernationWake: true, HasHandoffNote: true},
+		sess, "", "", tool, "", "", nil,
+		handoffProject{machine: repo.installations, accounts: repo.toolAccounts},
+	)
+	if err != nil || quad.Refusal == nil || quad.Refusal.Code != apiv3.CodeUntestedMajorVersion {
+		t.Fatalf("expected untested_major_version refusal on session major 2, got refusal=%+v err=%v", quad.Refusal, err)
+	}
+}

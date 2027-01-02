@@ -199,6 +199,7 @@ func buildMachineInstallationsAndRepos(
 		}
 		decidedBy, decidedAt := idx.toolDecision(machineID, inst.Tool)
 		available, availableCompat := newerAvailableVersion(inst)
+		installedMajors, selectedMajor, selectedMajorBy, selectedMajorAt := buildInstalledMajorsView(inst)
 		res.instsOut = append(res.instsOut, machineInstallationJSON{
 			ID:                 inst.ID,
 			Tool:               inst.Tool,
@@ -219,6 +220,10 @@ func buildMachineInstallationsAndRepos(
 			UntestedMajor:      inst.UntestedMajor,
 			MajorConfirmedBy:   inst.MajorConfirmedBy,
 			MajorConfirmedAt:   httpx.NullableTimeStr(inst.MajorConfirmedAt),
+			InstalledMajors:    installedMajors,
+			SelectedMajor:      selectedMajor,
+			SelectedMajorBy:    selectedMajorBy,
+			SelectedMajorAt:    selectedMajorAt,
 			AvailableVersion:   available,
 			AvailableCompat:    availableCompat,
 			Update:             toolUpdateView(inst),

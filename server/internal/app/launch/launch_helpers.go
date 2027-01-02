@@ -199,6 +199,9 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	sel.AccountID = quad.AccountID
 	sel.Model = quad.Model
 	sel.Provider = quad.Provider
+	if resolvedInst := toolaccounts.FindInstallationByIDOrTool(snap.available, sel.InstallationID, sel.Tool); resolvedInst != nil {
+		sel.toolVersionMajor = strings.TrimSpace(resolvedInst.VersionMajor)
+	}
 	confirmMajor, err := s.checkLaunchMajor(ctx, in, rc, mach.Name, snap, sel)
 	if err != nil {
 		return launchFinalized{}, err
@@ -451,6 +454,7 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 		MachineID:         &input.mach.ID,
 		Machine:           &input.mach.Name,
 		Tool:              input.sel.Tool,
+		ToolVersionMajor:  input.sel.toolVersionMajor,
 		Model:             &input.sel.Model,
 		Level:             &level,
 		Rank:              &input.rank,

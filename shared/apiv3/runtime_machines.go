@@ -232,6 +232,10 @@ type MachineInstallation struct {
 	UntestedMajor      bool                        `json:"untested_major,omitempty"`
 	MajorConfirmedBy   *string                     `json:"major_confirmed_by,omitempty"`
 	MajorConfirmedAt   *string                     `json:"major_confirmed_at,omitempty"`
+	InstalledMajors    []InstalledToolMajor        `json:"installed_majors,omitempty"`
+	SelectedMajor      *string                     `json:"selected_major,omitempty"`
+	SelectedMajorBy    *string                     `json:"selected_major_by,omitempty"`
+	SelectedMajorAt    *string                     `json:"selected_major_at,omitempty"`
 	Family             string                      `json:"family"`
 	Level              int                         `json:"level"`
 	Deprecated         bool                        `json:"deprecated"`

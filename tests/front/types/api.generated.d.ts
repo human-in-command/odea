@@ -1907,6 +1907,20 @@ export interface Apiv3InstallationVerifyResponse {
   merged_into?: string;
 }
 
+/** Go: odea/shared/apiv3.InstalledToolMajor */
+export interface Apiv3InstalledToolMajor {
+  major: string;
+  version: string;
+  compat_status: Apiv3CompatStatus;
+  tested_min_version?: string;
+  tested_max_version?: string;
+  untested_major?: boolean;
+  major_confirmed_by?: string;
+  major_confirmed_at?: string;
+  active: boolean;
+  active_sessions?: number;
+}
+
 /** Go: odea/shared/apiv3.InventoryAccount */
 export interface Apiv3InventoryAccount {
   provider: string;
@@ -2209,6 +2223,10 @@ export interface Apiv3MachineInstallation {
   untested_major?: boolean;
   major_confirmed_by?: string;
   major_confirmed_at?: string;
+  installed_majors?: Apiv3InstalledToolMajor[];
+  selected_major?: string;
+  selected_major_by?: string;
+  selected_major_at?: string;
   family: string;
   level: number;
   deprecated: boolean;
@@ -11417,6 +11435,13 @@ export interface UiLogoutResponse {
   ok: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.MachineActiveMajorResponse */
+export interface UiMachineActiveMajorResponse {
+  active_major: string;
+  selected_major_by: string;
+  selected_major_at: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.MachineBrowseResponse */
 export interface UiMachineBrowseResponse {
   action_id: number;
@@ -13372,6 +13397,7 @@ export interface Routes {
   'POST /api/v3/ui/machines/choices/remove': UiMachineChoiceRemovedJSON;
   'POST /api/v3/ui/machines/projects/dismiss': UiMachineProjectDismissedJSON;
   'POST /api/v3/ui/machines/{id}/consent': Apiv3LaunchConsentRequest;
+  'POST /api/v3/ui/machines/{machine_id}/tools/{tool}/active-major': UiMachineActiveMajorResponse;
   'POST /api/v3/ui/machines/{machine_id}/tools/{tool}/update': UiMachineToolUpdateResponse;
   'POST /api/v3/ui/message': MessagingUiPostMessageResponse;
   'POST /api/v3/ui/organizations': UiOrgCreatedJSON;

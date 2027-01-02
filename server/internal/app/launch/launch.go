@@ -14,9 +14,10 @@ import (
 
 type launchSelection struct {
 	domain.LaunchTarget
-	effort      string
-	levelReason string
-	promptCache domain.PromptCacheSelection
+	effort           string
+	levelReason      string
+	promptCache      domain.PromptCacheSelection
+	toolVersionMajor string
 }
 
 type launchRefusalContext struct {

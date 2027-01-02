@@ -12389,6 +12389,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/{machine_id}/tools/{tool}/active-major:
+    post:
+      operationId: post_ui_machines_machine_id_tools_tool_active_major
+      summary: Choose the active major version of a tool on an owned machine (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: machine_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: tool
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActiveMajorIn'
+      responses:
+        '200':
+          description: Active major version updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiMachineActiveMajorResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/machines/{id}/consent:
     post:
       operationId: post_ui_machines_id_consent
@@ -24810,6 +24848,13 @@ components:
                 - writes_limited
             - type: 'null'
           title: Permission Effect
+        installed_majors:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/InstalledMajorIn'
+              type: array
+            - type: 'null'
+          title: Installed Majors
       additionalProperties: false
       type: object
       required:
@@ -27086,6 +27131,63 @@ components:
       additionalProperties: false
       type: object
       title: ThreadReader
+    ActiveMajorIn:
+      properties:
+        major:
+          type: string
+          maxLength: 20
+          minLength: 1
+          title: Major
+        confirm_untested_version:
+          type: boolean
+          title: Confirm Untested Version
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - major
+      title: ActiveMajorIn
+    InstalledMajorIn:
+      properties:
+        major:
+          type: string
+          maxLength: 20
+          minLength: 1
+          title: Major
+        version:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Version
+        tested_min_version:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Tested Min Version
+        tested_max_version:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Tested Max Version
+        compat_status:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Compat Status
+        untested_major:
+          type: boolean
+          title: Untested Major
+          default: false
+        is_default:
+          type: boolean
+          title: Is Default
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - major
+        - version
+      title: InstalledMajorIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -32126,6 +32228,39 @@ components:
             - free
             - linked
             - retired
+    Apiv3InstalledToolMajor:
+      type: object
+      required:
+        - active
+        - compat_status
+        - major
+        - version
+      properties:
+        active:
+          type: boolean
+        active_sessions:
+          type: integer
+        compat_status:
+          type: string
+          enum:
+            - supported
+            - unknown
+            - unsupported_older
+            - untested_newer
+        major:
+          type: string
+        major_confirmed_at:
+          type: string
+        major_confirmed_by:
+          type: string
+        tested_max_version:
+          type: string
+        tested_min_version:
+          type: string
+        untested_major:
+          type: boolean
+        version:
+          type: string
     Apiv3InventoryAccount:
       type: object
       required:
@@ -32808,6 +32943,10 @@ components:
           type: integer
         installed:
           type: boolean
+        installed_majors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3InstalledToolMajor'
         launch_consent:
           description: LaunchConsent is absent when it does not apply or cannot be told.
           $ref: '#/components/schemas/Apiv3LaunchConsent'
@@ -32829,6 +32968,12 @@ components:
             - 'null'
           additionalProperties:
             $ref: '#/components/schemas/Apiv3ModelDescription'
+        selected_major:
+          type: string
+        selected_major_at:
+          type: string
+        selected_major_by:
+          type: string
         state:
           type: string
           enum:
@@ -58000,6 +58145,20 @@ components:
       properties:
         ok:
           type: boolean
+    UiMachineActiveMajorResponse:
+      description: MachineActiveMajorResponse reports the active major after switching on a machine.
+      type: object
+      required:
+        - active_major
+        - selected_major_at
+        - selected_major_by
+      properties:
+        active_major:
+          type: string
+        selected_major_at:
+          type: string
+        selected_major_by:
+          type: string
     UiMachineBrowseResponse:
       description: MachineBrowseResponse is a folder listing. The listing fields (path, parent, root, entries, truncated, to_approve, repository) are what the host sent, passed through as received. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object

@@ -76,6 +76,10 @@ func (r *f1StubSessionRepo) SetSessionPromptCacheTTL(context.Context, int64, str
 	return nil
 }
 
+func (r *f1StubSessionRepo) SetSessionToolVersionMajor(context.Context, int64, *int64, string) error {
+	return nil
+}
+
 func (r *f1StubSessionRepo) FindActiveSessionByKey(context.Context, int64, string) (domain.SessionDetail, error) {
 	return domain.SessionDetail{}, domain.ErrNotFound
 }

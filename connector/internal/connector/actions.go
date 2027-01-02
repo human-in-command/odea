@@ -350,6 +350,11 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	if errRes != nil {
 		return errRes, nil
 	}
+	targetMajor := strings.TrimSpace(p.ToolVersionMajor)
+	bin, errRes = c.resolveLaunchMajorBinary(name, targetMajor, bin)
+	if errRes != nil {
+		return errRes, nil
+	}
 	// The requested model is checked again against the current catalogue: Odea validated
 	// it at the request, but the catalogue may have changed since. Absent or null means
 	// the tool's default, not an omission.
@@ -374,7 +379,7 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 		Folder: path, Name: textOf(p.Name), Instruction: launchInstruction(textOf(p.Instruction), fallback), Role: textOf(p.Role),
 		Repository: strings.TrimSpace(textOf(p.Repository)),
 		Permission: c.LaunchPermission(name), RemoteControl: rc,
-		Env: env, Args: args, Binary: bin, Model: model,
+		Env: env, Args: args, Binary: bin, ToolVersionMajor: targetMajor, Model: model,
 		Reasoning:      requestedReasoning(p.Reasoning),
 		Isolation:      requestedIsolation(p.Isolation),
 		PromptCacheTTL: requestedPromptCacheTTL(p.PromptCacheTTL),
@@ -438,6 +443,34 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 type wakeFailureDetails struct {
 	ActionID   int64  `json:"action_id"`
 	Repository string `json:"repository"`
+}
+
+func (c *Connector) resolveLaunchMajorBinary(name, targetMajor, fallbackBin string) (string, *ActionResult) {
+	if targetMajor == "" {
+		return fallbackBin, nil
+	}
+	c.mu.Lock()
+	inst := c.installations[name]
+	c.mu.Unlock()
+	if inst == nil {
+		return fallbackBin, nil
+	}
+	if len(inst.Majors) > 0 {
+		for _, m := range inst.Majors {
+			major := m.Major
+			if major == "" {
+				major = m.Compatibility.Major
+			}
+			if major == targetMajor && m.Binary != "" {
+				return m.Binary, nil
+			}
+		}
+		return "", result("rejected", fmt.Sprintf("%s major version %s is not installed on this machine", name, targetMajor))
+	}
+	if inst.Compatibility.Major != "" && inst.Compatibility.Major != targetMajor {
+		return "", result("rejected", fmt.Sprintf("%s major version %s is not installed on this machine (found major %s)", name, targetMajor, inst.Compatibility.Major))
+	}
+	return fallbackBin, nil
 }
 
 func runEffortAction(name string, o contract.Tool, p apiv3.EffortParameters) (*ActionResult, error) {

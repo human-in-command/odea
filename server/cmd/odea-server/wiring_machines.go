@@ -22,7 +22,7 @@ func newEnrollmentService(clk ports.Clock, txMgr ports.TxManager, users *postgre
 	}, clk)
 }
 
-func newMachinesService(logger *slog.Logger, repo *postgres.MachineRepo) *machinesapp.Service {
+func newMachinesService(logger *slog.Logger, txManager ports.TxManager, repo *postgres.MachineRepo) *machinesapp.Service {
 	return machinesapp.NewService(machinesapp.Stores{
 		Machines:          repo,
 		Overview:          repo,
@@ -33,6 +33,8 @@ func newMachinesService(logger *slog.Logger, repo *postgres.MachineRepo) *machin
 		RepoProposals:     repo,
 		AdminDetails:      repo,
 		ToolUpdates:       repo,
+		ActiveMajors:      repo,
+		Tx:                txManager,
 		Logger:            logger,
 	})
 }

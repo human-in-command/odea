@@ -17,6 +17,34 @@ func applyTestedRange(entry *DeclarationInstallation, comp *contract.Compatibili
 	entry.UntestedMajor = comp.NewMajor
 }
 
+func applyInstalledMajors(entry *DeclarationInstallation, inst *contract.Installation) {
+	if inst == nil || len(inst.Majors) < 2 {
+		return
+	}
+	out := make([]DeclarationInstalledMajor, 0, len(inst.Majors))
+	for _, m := range inst.Majors {
+		major := m.Major
+		if major == "" {
+			major = m.Compatibility.Major
+		}
+		if major == "" || m.Version == "" {
+			continue
+		}
+		out = append(out, DeclarationInstalledMajor{
+			Major:            major,
+			Version:          m.Version,
+			TestedMinVersion: nonEmptyString(m.Compatibility.TestedRange.Min),
+			TestedMaxVersion: nonEmptyString(m.Compatibility.TestedRange.Max),
+			CompatStatus:     declaredCompatStatus(m.Compatibility.Status),
+			UntestedMajor:    m.Compatibility.NewMajor,
+			IsDefault:        entry.VersionMajor != "" && major == entry.VersionMajor,
+		})
+	}
+	if len(out) >= 2 {
+		entry.InstalledMajors = out
+	}
+}
+
 func declaredCompatStatus(s toolcompat.Status) apiv3.CompatStatus {
 	switch s {
 	case toolcompat.StatusSupported:
