@@ -1,7 +1,9 @@
 export {
+  countAddedNodes,
   createSceneLoop,
   createSwipe,
   decide,
+  rebuildFingerprint,
   rebuildState
 } from './network-scene-state-pure.ts';
 
