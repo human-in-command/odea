@@ -163,7 +163,8 @@ func (e InvitedEvent) Required() error {
 		}
 		if strings.TrimSpace(e.Handoff.Successor) == "" &&
 			e.Handoff.Stage != HandoffLineStageNoteDeposited &&
-			e.Handoff.Stage != HandoffLineStageLaunchRequested {
+			e.Handoff.Stage != HandoffLineStageLaunchRequested &&
+			!IsAddedHandoffLine(e.Handoff.Stage) {
 			return ErrIncompleteEvent
 		}
 		return nil

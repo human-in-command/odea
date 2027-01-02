@@ -77,6 +77,7 @@ type creditSwitchTarget struct {
 	model        domain.AvailableModel
 	accounts     []domain.ToolAccount
 	quotas       []domain.QuotaWindow
+	level        string
 }
 
 func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlockedSession, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext, switchHistory domain.CreditSwitchHistory, now time.Time) (*creditSwitchTarget, error) {
@@ -121,17 +122,21 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 		catalog = domain.ModelsOffered(catalog, targets.Installations, targets.Accounts, c.project, c.project.ClientZDR)
 	}
 	quotas := s.stores.KeyCredit.With(ctx, inputs.ownerID, targets.Accounts, inputs.quotas, now)
-	inst, model := pickFailoverTarget(
-		creditArbiter(arbiterCtx, inputs, targets, quotas, now).ForProject(c.project, targets.Accounts), catalog,
-		domain.QuotasBySubscription(targets.Accounts, quotas), arbiterCtx.lastSwitchByProv, targets,
-		c.tool, rank, c.cause, now,
-	)
+	levels := s.seatBounds(ctx, c.sess)
+	catalog = levels.Models(catalog)
+	inst, model, level := pickWithinSeat(levels, rank, c.sess.Reasoning, inputs, func(asked int) (*domain.Installation, domain.AvailableModel) {
+		return pickFailoverTarget(
+			creditArbiter(arbiterCtx, inputs, targets, quotas, now).ForProject(c.project, targets.Accounts), catalog,
+			domain.QuotasBySubscription(targets.Accounts, quotas), arbiterCtx.lastSwitchByProv, targets,
+			c.tool, asked, c.cause, now,
+		)
+	})
 	// No successor in a project the owner has not approved.
 	if inst == nil || (choicesRead &&
 		domain.RepositoryToApprove(inst.Tool, knownOnMachine, c.sess.Repo, c.sess.CWD, machChoices) != nil) {
 		return nil, nil
 	}
-	return &creditSwitchTarget{installation: inst, model: model, accounts: targets.AccountsForModel(*inst, model), quotas: quotas}, nil
+	return &creditSwitchTarget{installation: inst, model: model, accounts: targets.AccountsForModel(*inst, model), quotas: quotas, level: level}, nil
 }
 
 func installationsOfMachine(insts []domain.Installation, machineID int64) []domain.Installation {

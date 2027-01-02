@@ -267,6 +267,7 @@ type Service struct {
 	logger               *slog.Logger
 	cfg                  Config
 	stuck                *StuckSessionDetector
+	gestures             shared.GestureRule
 	warmHibernate        WarmHibernateOrchestrator
 	launches             launchSide
 	deliveryStates       deliveryStateSide

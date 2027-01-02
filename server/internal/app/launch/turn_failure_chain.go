@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -32,6 +33,7 @@ func (s *Service) spawnChainRetry(
 	in, prepared, reqActor, tried := chainRetryRequest(actor, failedAct, params, kind)
 	// A retry's refusal is not posted: the failure line is already said.
 	rc := launchRefusalContext{role: in.Role, machineName: in.Machine}
+	txCtx = s.withRetryBounds(txCtx, failedAct)
 	plan, err := s.planLaunch(txCtx, reqActor, in, prepared, rc, tried)
 	if err != nil {
 		// A failed read is not "no candidate": the report fails.
@@ -40,7 +42,7 @@ func (s *Service) spawnChainRetry(
 		}
 		return nil, err // a real error goes up
 	}
-	if plan == nil {
+	if plan == nil || !s.isWithinRetryBounds(txCtx, reqActor, plan.sel) {
 		return nil, nil
 	}
 	// Last barrier: a retry must have a target account, and it must not be one
@@ -50,6 +52,10 @@ func (s *Service) spawnChainRetry(
 	}
 	prov, label := s.refusedSubscription(txCtx, reqActor, failedAct, params)
 	next := chainRetryParams(failedAct.Parameters, params, plan, tried, prov, label, cause)
+	if levels := shared.LevelBoundsIn(txCtx); levels.IsBounded() {
+		level := s.launchedLevel(txCtx, reqActor, plan.sel)
+		next.Level = &level
+	}
 	if amend != nil {
 		if err := amend(&next); err != nil {
 			return nil, err

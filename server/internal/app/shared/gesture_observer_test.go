@@ -318,3 +318,20 @@ func TestAGestureOfTwoCrewsReadsBothBeforeItAsks(t *testing.T) {
 		})
 	}
 }
+
+func TestAnUnreadPlanLeavesNoLevelsOnlyForACrewThatObserves(t *testing.T) {
+	for name, tc := range map[string]struct {
+		store *fakeObservations
+		stops bool
+	}{
+		"block":   {store: blockingCrew(), stops: true},
+		"observe": {store: observationsOfOneCrew()},
+	} {
+		tc.store.planless = errors.New("the plan is unread")
+		service := NewGestureObserver(directTx{}, tc.store, fixedClock{}, slog.New(slog.DiscardHandler))
+		levels, err := service.ReadLevelBounds(context.Background(), domain.AskSeatLevels(domain.RecordedActor{Agent: 1, Session: 2}))
+		if (err != nil) != tc.stops || levels.IsBounded() {
+			t.Errorf("%s: levels %+v, %v", name, levels, err)
+		}
+	}
+}

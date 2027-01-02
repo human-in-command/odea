@@ -243,6 +243,7 @@ type services struct {
 	projects     *projectsapp.Service
 	ui           *uiapp.Service
 	agreements   *structuresapp.AgreementDesk
+	gestures     appshared.GestureRule
 }
 
 type ephemeralStore interface {
@@ -314,6 +315,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		projects:     newProjectsService(repos.txMgr, repos.projects, clk),
 		ui:           uiSvc,
 		agreements:   agreements,
+		gestures:     gestures,
 	}
 }
 
@@ -379,6 +381,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		RequestFollowups:   repos.worker,
 		QuestionExpiries:   repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
+	workerSvc.SetGestureObserver(svcs.gestures)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.handoffs, svcs.launches, svcs.toolAccounts)
 	workerSvc.SetExpiredHandoffRescuer(svcs.handoffs)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.handoffs)
