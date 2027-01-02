@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"odea/connector/internal/testhome"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -41,28 +42,30 @@ func TestLimitRefusedBeforeSend(t *testing.T) {
 }
 
 func TestCommandPaths(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "depot")
+	absFile := filepath.Join(t.TempDir(), "a.png")
 	args := grammar.Args{"thread": grammar.Int64(88), "path": grammar.Str("docs/rapport.docx")}
-	commandPaths("attach", args, "/home/x/depot")
-	if args.String("path") != "/home/x/depot/docs/rapport.docx" {
+	commandPaths("attach", args, base)
+	if args.String("path") != filepath.Join(base, "docs", "rapport.docx") {
 		t.Errorf("joindre : %v", args["path"])
 	}
-	args = grammar.Args{"path": grammar.Str("/tmp/a.png")}
-	commandPaths("attach", args, "/home/x/depot")
-	if args.String("path") != "/tmp/a.png" {
+	args = grammar.Args{"path": grammar.Str(absFile)}
+	commandPaths("attach", args, base)
+	if args.String("path") != absFile {
 		t.Errorf("absolu : %v", args["path"])
 	}
 	args = grammar.Args{"file": grammar.Str("maquettes/a.png")}
-	commandPaths("block", args, "/home/x/depot")
-	if args.String("file") != "/home/x/depot/maquettes/a.png" {
+	commandPaths("block", args, base)
+	if args.String("file") != filepath.Join(base, "maquettes", "a.png") {
 		t.Errorf("bloc --fichier : %v", args["file"])
 	}
 	args = grammar.Args{"to": grammar.Str("pieces/")}
-	commandPaths("attachment", args, "/home/x/depot")
-	if args.String("to") != "/home/x/depot/pieces/" {
+	commandPaths("attachment", args, base)
+	if args.String("to") != filepath.Join(base, "pieces")+string(filepath.Separator) {
 		t.Errorf("piece : %v", args["to"])
 	}
 	args = grammar.Args{"path": grammar.Str("a.png")}
-	commandPaths("write", args, "/home/x/depot")
+	commandPaths("write", args, base)
 	if args.String("path") != "a.png" {
 		t.Errorf("autre commande touchée : %v", args["path"])
 	}

@@ -5,6 +5,7 @@ package zcode
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -173,7 +174,7 @@ func TestLaunchDuringPlanPause(t *testing.T) {
 	if fake.a("session/send") {
 		t.Fatal("aucun tour avant la reprise")
 	}
-	msgs := agoraMessages(z.mailboxes + "/" + launched.SessionKey + "/unread")
+	msgs := agoraMessages(filepath.Join(z.mailboxes, launched.SessionKey, "unread"))
 	if len(msgs) != 1 {
 		t.Fatalf("la consigne attend dans la boîte : %d", len(msgs))
 	}

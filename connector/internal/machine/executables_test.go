@@ -4,6 +4,7 @@ import (
 	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -52,6 +53,9 @@ func TestKnownExecutableWindows(t *testing.T) {
 }
 
 func TestKnownExecutableNewestNode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows filesystem does not store Unix +x mode bits")
+	}
 	home := t.TempDir()
 	const name = "odea-test-tool"
 	writeProgram(t, 0o755, home, ".nvm", "versions", "node", "v9.11.0", "bin", name)
