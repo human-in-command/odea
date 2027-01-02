@@ -21,27 +21,27 @@
   "targets": {
     "darwin-amd64": {
       "archive": "odea-pg-17.12-darwin-amd64.tar.gz",
-      "sha256": ""
+      "sha256": "1666f60b2b746e9aa7797414e92a00a3c572e62bf5c070413c0aaba6c5868308"
     },
     "darwin-arm64": {
       "archive": "odea-pg-17.12-darwin-arm64.tar.gz",
-      "sha256": ""
+      "sha256": "2b6b1127669d8f5d32a1a7a597c05188f9e4ac18a963390cfc1bb05d30c76d0e"
     },
     "linux-amd64": {
       "archive": "odea-pg-17.12-linux-amd64.tar.gz",
-      "sha256": ""
+      "sha256": "6db4b40df70350f7f0838017f04fa3953d1bdf3ddaeacc646eeaa161a23ae2ec"
     },
     "linux-arm64": {
       "archive": "odea-pg-17.12-linux-arm64.tar.gz",
-      "sha256": ""
+      "sha256": "c761b0dffd33f340e97eaa1c221628ebe712be2fad8447f56ee296b971d2786b"
     },
     "windows-amd64": {
       "archive": "odea-pg-17.12-windows-amd64.zip",
-      "sha256": ""
+      "sha256": "d05a8b655ac26d40c228b22796939b03c8bddb4de9b22fd8f1d3f0e10107e414"
     },
     "windows-arm64": {
       "archive": "odea-pg-17.12-windows-arm64.zip",
-      "sha256": ""
+      "sha256": "6ac754a9ed8fb28eaaa431bd033ef4cbe771bfdd2ba202877a3d2199694a55b2"
     }
   },
   "version": "17.12"
