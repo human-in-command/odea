@@ -59,6 +59,7 @@ export type SystemView = {
   seen: {path: string, body: Record<string, unknown>, label?: string}|null;
   link: {href: string, label: string}|null;
   close?: {path: string};
+  partial?: boolean;
   aid: string|number|null;
   stamp: string|null;
 };
@@ -183,7 +184,7 @@ function structureRequestView(card: StructureRequestCard): SystemView {
     urgent: true, yields: true, asks: true, at: card.created_at,
     who: card.structure_name, project: author ? author.role || `${author.agent}#${author.session_code}` : 'Odea',
     screen: { href: '/structures', label: tp('structures.req_see') }, title: requestTitle(card), lines: requestLines(card),
-    close: { path: `${path}/close` }, stamp: `${currentAppLanguage()}:${JSON.stringify(card)}`,
+    close: { path: `${path}/close` }, partial: !card.plans, stamp: `${currentAppLanguage()}:${JSON.stringify(card)}`,
     choices: [
       { id: 'accept', label: tp('structures.req_yes'), path: `${path}/accept`, body: {}, reason },
       { id: 'refuse', label: tp('structures.req_no'), path: `${path}/refuse`, body: {}, reason },

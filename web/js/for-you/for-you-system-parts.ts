@@ -10,18 +10,24 @@ import type { StructureRequestCard } from './for-you-structure-request-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
 
-function changeNodes(card: StructureRequestCard): Node {
+function changeDetail(card: StructureRequestCard): Node | null {
+  const rows = requestRows(card);
+  if (!rows.length) return null;
   const table = h('table', { class: 'pt-structure-table' },
     h('thead', {}, h('tr', {}, ...['what', 'before', 'after'].map((column) => h('th', { text: tp(`structures.req_column_${column}`) })))),
-    h('tbody', {}, ...requestRows(card).map((row) => h('tr', {},
+    h('tbody', {}, ...rows.map((row) => h('tr', {},
       h('td', { text: row.label }), h('td', { text: row.before }), h('td', { text: row.after })))));
-  return h('div', { class: 'pt-structure' },
-    h('p', { class: 'pt-structure-why' }, h('b', { text: tp('structures.req_why') }), h('span', { text: card.reason })),
-    h('details', { class: 'pt-sys-details' }, h('summary', { text: tp('structures.req_detail') }),
-      plansMissing(card) ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') }) : null, table));
+  return h('details', { class: 'pt-sys-details' }, h('summary', { text: tp('structures.req_detail') }),
+    card.plans && plansMissing(card) ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') }) : null, table);
 }
 
-export function extraNodes(view: SystemView): Node | null {
+function changeNodes(card: StructureRequestCard): Node {
+  return h('div', { class: 'pt-structure' },
+    h('p', { class: 'pt-structure-why' }, h('b', { text: tp('structures.req_why') }), h('span', { text: card.reason })),
+    changeDetail(card));
+}
+
+function extraNodes(view: SystemView): Node | null {
   const item = view.item;
   if (view.kind === 'structure') return changeNodes(item);
   if (view.kind === 'compaction' && item.metrics && item.metrics.context_used != null) {
@@ -35,6 +41,37 @@ export function extraNodes(view: SystemView): Node | null {
       h('span', { class: 'pt-diff-after', text: formatDiffValue(d.after, empty) }))));
   }
   return null;
+}
+
+const contents = new WeakMap<HTMLElement, HTMLElement[]>();
+
+export function contentNodes(view: SystemView): HTMLElement[] {
+  const extra = extraNodes(view) as HTMLElement | null;
+  return [...view.lines.map((text) => h('p', { text }) as HTMLElement), ...(extra ? [extra] : [])];
+}
+
+export function keepContent(card: HTMLElement, nodes: HTMLElement[]) {
+  contents.set(card, nodes);
+}
+
+export function completeContent(card: HTMLElement, view: SystemView, onResize: () => void) {
+  const former = contents.get(card);
+  if (!former?.length) return;
+  const nodes = contentNodes(view);
+  const detailsIn = (list: HTMLElement[]) => list.map((node) => node.querySelector?.('.pt-sys-details') as HTMLDetailsElement | null).find(Boolean);
+  const details = detailsIn(nodes);
+  if (details) {
+    if (detailsIn(former)?.open) details.open = true;
+    details.addEventListener('toggle', onResize);
+  }
+  former[0].before(...nodes);
+  for (const node of former) node.remove();
+  contents.set(card, nodes);
+  const title = card.querySelector('.pt-ctitle');
+  if (title) title.textContent = view.title;
+  card.setAttribute('aria-label', view.title);
+  if (card.dataset.height) card.dataset.frozen = card.dataset.height;
+  for (const box of card.querySelectorAll('.pt-cbody, .pt-oc-text') as NodeListOf<HTMLElement>) (box.onscroll as (() => void) | null)?.();
 }
 
 const whenAt = (iso: string|null|undefined) => { try { return formatShortDateTime(new Date(iso || '')); } catch (e) { return iso || ''; } };
