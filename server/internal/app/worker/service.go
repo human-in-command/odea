@@ -35,6 +35,7 @@ const (
 	lockKeyContentEncryption int64 = 0x61676f7261000010
 	lockKeyQuestionExpiry    int64 = 0x61676f7261000011
 	lockKeyCrewChanges       int64 = 0x61676f7261000012
+	lockKeySeatWaits         int64 = 0x61676f7261000013
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
 	questionExpiryInterval          = 5 * time.Second
@@ -278,6 +279,7 @@ type Service struct {
 	autoHandoffDrainer   AutoHandoffQueueDrainer
 	contentEncryption    ContentEncryptionRunner
 	crewChanges          CrewChangeRunner
+	seatWaits            SeatWaitFollower
 	updateCheck          *UpdateChecker
 	ticks                workerports.TickMetrics
 
@@ -396,6 +398,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "request_followup", interval: s.cfg.FastInterval, fn: s.RunRequestFollowupTick},
 		{name: "question_expiry", interval: questionExpiryInterval, fn: s.RunQuestionExpiryTick},
 		{name: "crew_changes", interval: crewChangesInterval, fn: s.RunCrewChangesTick},
+		{name: "seat_waits", interval: s.cfg.FastInterval, fn: s.RunSeatWaitsTick},
 		{name: "gateways", interval: s.cfg.FastInterval, fn: s.RunGatewaysTick},
 		{name: "credit_failover", interval: s.cfg.FastInterval, fn: s.RunCreditFailoverTick},
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},

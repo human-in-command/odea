@@ -25,6 +25,7 @@ type Stores struct {
 	Works         structuresports.CrewWorkRepository
 	Readable      threadAudience
 	Waiting       structuresports.WaitingChangeRepository
+	ReadyWaits    structuresports.ReadyWaitRepository
 	Places        structuresports.SeatPlaceRepository
 	Work          structuresports.SeatWorkRepository
 	ThreadChanges structuresports.StandingThreadChangeRepository

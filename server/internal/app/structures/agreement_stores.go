@@ -7,6 +7,7 @@ import (
 
 type AgreementStores struct {
 	Agreements structuresports.AgreementRepository
+	Waits      structuresports.AgreementWaitRepository
 	Relays     structuresports.RelayRepository
 	Works      structuresports.CrewWorkRepository
 	Crews      structuresports.CrewRepository

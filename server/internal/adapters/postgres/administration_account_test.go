@@ -12,16 +12,14 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestAnAdministrationAccountWorksOnlyOnceItsLinkIsUsed(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	var adminID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin)
@@ -117,12 +115,9 @@ func TestAnAdministrationAccountWorksOnlyOnceItsLinkIsUsed(t *testing.T) {
 }
 
 func TestAWithdrawalAndASuspensionNeverLeaveNoAdministrator(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	repo := postgres.NewAuthRepo(pool)
 	service := authapp.NewService(postgres.NewTxManager(pool), authapp.Stores{
 		Provisioning: repo, Sessions: repo, AccountStates: repo,

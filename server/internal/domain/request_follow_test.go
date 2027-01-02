@@ -1,0 +1,78 @@
+package domain
+
+import (
+	"testing"
+	"time"
+)
+
+func followedRequest(holder, requester int64, seats ...SeatKey) AwaitedRequest {
+	actor := func(lineage int64, seat SeatKey) GestureActor {
+		return GestureActor{Asked: RecordedActor{Agent: 1, Session: lineage}, Session: lineage, Account: 1, Lineage: lineage, Hold: SeatHold{CrewID: 7, Seat: seat}}
+	}
+	return AwaitedRequest{StatusID: 5, Wait: SeatWait{Seat: seats[0], AskedAt: seatWaitStart}, Holder: actor(holder, seats[1]), Requester: actor(requester, seats[2])}
+}
+
+func TestARequestIsFollowedWithTheDelayOfTheSeatThatHoldsIt(t *testing.T) {
+	t.Parallel()
+	work := CrewWork{CrewID: 7, Situation: waitSituation(waitSession(10, "billing"), waitSession(20, "office"), waitSession(30, "lead"))}
+	late := seatWaitStart.Add(5 * time.Hour)
+	held := followedRequest(10, 20, "billing", "billing", "office")
+	reminded := held
+	reminded.Wait.RemindedAt = seatWaitStart.Add(2 * time.Hour)
+	waiting, stopping := reminded, reminded
+	waiting.HolderPause.IsWaiting, stopping.IsStopping = true, true
+	back := followedRequest(10, 20, "office", "billing", "office")
+	back.Wait.RemindedAt, back.Wait.LeftSeats = seatWaitStart, []SeatKey{"billing"}
+	wrote, holderWaits := back, back
+	wrote.RequesterPause.ResumedAt, holderWaits.HolderPause.IsWaiting = seatWaitStart.Add(4*time.Hour), true
+	freed := followedRequest(40, 20, "billing", "", "office")
+	nobody := followedRequest(40, 20, "office", "", "lead")
+	nobody.Wait.Seat = "gone"
+	for _, tc := range []struct {
+		name    string
+		request AwaitedRequest
+		want    RequestFollow
+	}{
+		{"late", held, RequestFollow{SeatWaitRemind, RequestMoveUnanswered}},
+		{"reminded, then silent", reminded, RequestFollow{SeatWaitMoveUp, RequestMoveUnanswered}},
+		{"its holder waits for the owner", waiting, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
+		{"its session is being stopped", stopping, RequestFollow{Step: SeatWaitNothing}},
+		{"back at the seat that asked, which does nothing", back, RequestFollow{SeatWaitMoveUp, RequestMoveUnanswered}},
+		{"back at the seat that asked, which wrote", wrote, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
+		{"only the pause of the awaited seat counts", holderWaits, RequestFollow{SeatWaitMoveUp, RequestMoveUnanswered}},
+		{"kept by a freed session, and the seat is taken again", freed, RequestFollow{SeatWaitMoveUp, RequestMoveSeatFreed}},
+		{"kept by a freed session, and nobody took the seat", nobody, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
+	} {
+		if got := work.FollowRequest(tc.request, map[int64]int{}, late); got != tc.want {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+	taken := RequestMove{Work: work, Request: freed, Open: map[int64]int{}, Cause: RequestMoveSeatFreed}
+	if got := taken.Receiver(); got.Lineage != 10 || got.Seat != "billing" {
+		t.Errorf("a seat taken again: %+v, want its new holder", got)
+	}
+	above := RequestMove{Work: work, Request: back, Open: map[int64]int{}, Cause: RequestMoveUnanswered}
+	if got := above.Receiver(); got.Lineage != 30 {
+		t.Errorf("above the seat that asked: %+v, want the lead", got)
+	}
+}
+
+func TestSessionsThatLeaveTogetherDoNotPassTheirRequestsToEachOther(t *testing.T) {
+	t.Parallel()
+	work := CrewWork{CrewID: 7, Situation: waitSituation(waitSession(10, "billing"), waitSession(11, "billing"), waitSession(30, "lead"))}
+	requests := []AwaitedRequest{followedRequest(10, 0, "billing", "billing", ""), followedRequest(30, 0, "lead", "lead", "")}
+	leave := SeatLeave{CrewID: 7, Lineages: []int64{10, 11}, Cause: RequestMoveSessionEnded}
+	moves := leave.Moves(work, requests)
+	if len(moves) != 1 || moves[0].Receiver().Lineage != 30 {
+		t.Fatalf("moves = %+v, want one request, for the lead", moves)
+	}
+	if next := moves[0].Without(30).Receiver(); next.Party != PlanPartyOwner {
+		t.Errorf("when the lead cannot take it: %+v, want the owner", next)
+	}
+	if !leave.HasRequests(requests) || leave.HasRequests(requests[1:]) {
+		t.Error("only the requests of the sessions that leave count")
+	}
+	if moved := moves[0].Moved(moves[0].Receiver(), "holder"); moved.From.Key != "billing" || moved.Cause != RequestMoveSessionEnded {
+		t.Errorf("moved = %+v, want it from the billing seat", moved)
+	}
+}

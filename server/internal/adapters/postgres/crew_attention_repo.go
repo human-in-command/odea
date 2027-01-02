@@ -19,6 +19,7 @@ func (r *CrewRepo) ReadAttentionFacts(ctx context.Context, ownerUserID, crewID i
 	for _, read := range []func() error{
 		func() error { return readAttentionHolds(ctx, querier, crewID, &facts) },
 		func() error { return readAttentionRequests(ctx, querier, ownerUserID, crewID, &facts) },
+		func() error { return readLeftRequests(ctx, querier, crewID, &facts) },
 		func() error {
 			return readAttentionObservations(ctx, querier, crewID, domain.AttentionLooksBackTo(now), &facts)
 		},
@@ -60,7 +61,7 @@ func readAttentionRequests(ctx context.Context, querier Querier, ownerUserID, cr
 		facts.Requests = append(facts.Requests, request)
 		return nil
 	}, `
-		SELECT m.id, m.thread_id, held.seat_key, m.created_at, rs.started_at, rs.eta_minutes,
+		SELECT m.id, m.thread_id, held.seat_key, COALESCE(wait.asked_at, m.created_at), rs.started_at, rs.eta_minutes,
 		       `+waitingCardSQL(
 		"card.author_session IN (SELECT mine.id FROM sessions mine WHERE mine.lineage_id = s.lineage_id)",
 		"(ca.agent_type = 'human' AND ca.user_id = $2) OR (cm.is_interface AND cm.owner_user_id = $2)")+`
@@ -70,9 +71,32 @@ func readAttentionRequests(ctx context.Context, querier Querier, ownerUserID, cr
 		JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
 		JOIN seat_holds held ON held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL
 		     AND held.seat_key IS NOT NULL
+		LEFT JOIN seat_waits wait ON wait.request_status_id = rs.id AND wait.crew_id = $1 AND wait.seat_key = held.seat_key
 		WHERE `+openRequestRowSQL("m", "rs")+` AND rs.left_at IS NULL
 		ORDER BY m.id
 	`, crewID, ownerUserID)
+}
+
+func readLeftRequests(ctx context.Context, querier Querier, crewID int64, facts *domain.AttentionFacts) error {
+	return eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var request domain.AttentionRequest
+		var seat string
+		err := rows.Scan(&request.MessageID, &request.ThreadID, &seat, &request.At)
+		request.Seat = domain.SeatKey(seat)
+		facts.LeftRequests = append(facts.LeftRequests, request)
+		return err
+	}, `
+		SELECT m.id, m.thread_id, wait.seat_key, m.created_at
+		FROM seat_waits wait
+		JOIN request_statuses rs ON rs.id = wait.request_status_id
+		JOIN sessions s ON s.id = rs.session_id
+		JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
+		JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
+		WHERE wait.crew_id = $1 AND wait.seat_key IS NOT NULL AND `+openRequestRowSQL("m", "rs")+` AND rs.left_at IS NULL
+		  AND `+goneSessionSQL("s")+`
+		  AND NOT EXISTS (SELECT 1 FROM seat_holds held WHERE held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL)
+		ORDER BY m.id
+	`, crewID)
 }
 
 func readAttentionObservations(ctx context.Context, querier Querier, crewID int64, since time.Time, facts *domain.AttentionFacts) error {

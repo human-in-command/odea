@@ -295,7 +295,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	gestures := appshared.NewGestureObserver(repos.txMgr, repos.observations, clk, logger)
 	gestures.SetCrewThreads(repos.crews)
 	agreements := structuresapp.NewAgreementDesk(repos.txMgr, structuresapp.AgreementStores{
-		Agreements: repos.crews, Relays: repos.crews, Works: repos.observations, Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Callers: repos.crews,
+		Agreements: repos.crews, Waits: repos.crews, Relays: repos.crews, Works: repos.observations, Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Callers: repos.crews,
 		Names: repos.messaging,
 	}, clk, logger)
 	agreements.SetGestures(messagingSvc, launchSvc, messagingSvc)
@@ -499,6 +499,9 @@ func newHTTPDependencies(
 	structures.SetLocation(cfg.Location)
 	structures.SetSessionStopper(svcs.launches)
 	worker.svc.SetCrewChangeRunner(structures)
+	follower := structuresapp.NewSeatFollower(repos.crews, repos.observations, svcs.agreements, st.eventBus, clk)
+	follower.SetSleeperWaker(repos.crews, svcs.handoffs)
+	worker.svc.SetSeatWaitFollower(follower)
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}
@@ -556,6 +559,6 @@ func newStructuresService(clk ports.Clock, repos repositories, threads *messagin
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, ThreadLinks: repos.crews, CrewDocuments: repos.crews,
 		PlanWakeups: repos.crews,
 		Agreements:  repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
-		Waiting: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews,
+		Waiting: repos.crews, ReadyWaits: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews,
 	}, bus, clk)
 }

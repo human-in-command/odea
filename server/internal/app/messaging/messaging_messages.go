@@ -360,6 +360,11 @@ func (s *Service) updateRequestStatusInTx(ctx context.Context, actor domain.Acto
 		if ref != nil {
 			return ref
 		}
+		if in.ETAMinutes != nil && targetState == domain.RequestStateInProgress {
+			if err := s.announceSeatRequest(txCtx, msg.ID, current.ID, now); err != nil {
+				return err
+			}
+		}
 		var (
 			doneAt    *time.Time
 			resultPtr *string

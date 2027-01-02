@@ -8,15 +8,13 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestRefusedReliefSuccessorThreadsReachItsReplacement(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 31, 14, 4, 0, 0, time.UTC)
 	insertID := func(query string, args ...any) int64 {
 		var id int64

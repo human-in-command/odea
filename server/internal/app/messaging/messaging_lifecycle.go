@@ -247,7 +247,11 @@ func (s *Service) makeClose(ctx context.Context, actor domain.Actor, in CloseThr
 		return domain.ThreadDetail{}, err
 	}
 	s.publishThreadEvent(ctx, closed, notifyMach, notifyUsers, domain.LiveThreadStateChanged{ThreadID: closed.ID, State: string(closed.State)}, now)
-	return s.buildThreadDetail(ctx, closed, parts)
+	detail, err := s.buildThreadDetail(ctx, closed, parts)
+	if err != nil {
+		return domain.ThreadDetail{}, err
+	}
+	return s.withSeatReminders(ctx, actor, detail), nil
 }
 
 // loadThreadForClose loads the thread a close acts on. The session that opened a

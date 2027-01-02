@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -60,7 +59,7 @@ func (r *CrewRepo) listCrewThreads(ctx context.Context, whereSQL string, id int6
 	`, id); err != nil {
 		return nil, fmt.Errorf("read the threads of a crew: %w", err)
 	}
-	return origins, nil
+	return origins, r.placeOpeners(ctx, origins)
 }
 
 func (r *CrewRepo) scanCrewThread(rows pgx.Rows) (domain.CrewThreadOrigin, error) {
@@ -75,12 +74,9 @@ func (r *CrewRepo) scanCrewThread(rows pgx.Rows) (domain.CrewThreadOrigin, error
 	origin.Kind, origin.Key, origin.OpenedBy = domain.StructureObject(kind), domain.PlanThreadKey(key), domain.SeatKey(seat)
 	var plan domain.StructurePlan
 	if stored != nil {
-		opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, *stored)
-		if err != nil {
-			return origin, fmt.Errorf("open the plan of thread %d: %w", origin.ThreadID, err)
-		}
-		if err := json.Unmarshal([]byte(opened), &plan); err != nil {
-			return origin, fmt.Errorf("decode the plan of thread %d: %w", origin.ThreadID, err)
+		var err error
+		if plan, err = r.openCrewPlan(sealedCrewPlan{ownerUserID: ownerUserID, stored: *stored, keyID: keyID}); err != nil {
+			return origin, fmt.Errorf("thread %d: %w", origin.ThreadID, err)
 		}
 	}
 	return origin.PlannedIn(plan), nil

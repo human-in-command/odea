@@ -78,6 +78,15 @@ class PlanTest(unittest.TestCase):
         self.assertIn('--test-reporter-destination=stderr', cmd)
         self.assertEqual(cmd[-1], 'tests/front/plans/a.test.mjs')
 
+    def test_schedule_order_starts_largest_folders_first_and_keeps_ties_stable(self):
+        jobs = [
+            ('folder tests/front/alpha', ['a.test.mjs'], False),
+            ('folder tests/front/beta', ['b1.test.mjs', 'b2.test.mjs', 'b3.test.mjs'], False),
+            ('folder tests/front/gamma', ['g1.test.mjs', 'g2.test.mjs'], False),
+            ('isolated tests/front/z.test.mjs', ['z.test.mjs'], False),
+        ]
+        self.assertEqual(ft.schedule_order(jobs), [1, 2, 0, 3])
+
 
 class ParseTest(unittest.TestCase):
     def test_the_end_marker_is_required_and_failures_are_listed(self):
@@ -166,6 +175,46 @@ class RealProcessTest(unittest.TestCase):
         self.assertLess(max(starts), min(ends), lines)
         self.assertIn('3 tests: 3 passed', output)
         positions = [output.index(f'order {name} (') for name in ('a', 'b', 'c')]
+        self.assertEqual(positions, sorted(positions), output)
+
+    def test_folders_run_side_by_side_and_print_in_order(self):
+        files = {}
+        for folder in ('alpha', 'beta', 'gamma'):
+            files[f'tests/front/{folder}/{folder}.test.mjs'] = (
+                "import test from 'node:test';\nimport { appendFileSync } from 'node:fs';\n"
+                "const log = new URL('../../../parallel-folders.txt', import.meta.url);\n"
+                f"test('folder {folder}', async () => {{\n"
+                f"  appendFileSync(log, 'start {folder}\\n');\n"
+                "  await new Promise((resolve) => setTimeout(resolve, 1000));\n"
+                f"  appendFileSync(log, 'end {folder}\\n');\n"
+                "});\n")
+        files['tests/front/gamma/extra.test.mjs'] = "import test from 'node:test';\ntest('gamma extra', () => {});\n"
+        root = self.tree(files)
+        with mock.patch('os.cpu_count', return_value=3):
+            status, output = self.run_runner(root)
+        self.assertEqual(status, 0, output)
+        lines = (root / 'parallel-folders.txt').read_text(encoding='utf-8').splitlines()
+        starts = [i for i, line in enumerate(lines) if line.startswith('start ')]
+        ends = [i for i, line in enumerate(lines) if line.startswith('end ')]
+        self.assertEqual(len(starts), 3, lines)
+        self.assertLess(max(starts), min(ends), lines)
+        self.assertIn('4 files in 3 folder processes and 0 isolated processes; 4 tests: 4 passed', output)
+        positions = [output.index(f'folder {folder} (') for folder in ('alpha', 'beta', 'gamma')]
+        self.assertEqual(positions, sorted(positions), output)
+
+    def test_reverse_keeps_deterministic_folder_order_in_parallel(self):
+        files = {
+            'tests/front/alpha/a1.test.mjs': "import test from 'node:test';\ntest('alpha a1', () => {});\n",
+            'tests/front/alpha/a2.test.mjs': "import test from 'node:test';\ntest('alpha a2', () => {});\n",
+            'tests/front/beta/b1.test.mjs': "import test from 'node:test';\ntest('beta b1', () => {});\n",
+            'tests/front/beta/b2.test.mjs': "import test from 'node:test';\ntest('beta b2', () => {});\n",
+            'tests/front/beta/b3.test.mjs': "import test from 'node:test';\ntest('beta b3', () => {});\n",
+        }
+        root = self.tree(files)
+        status, output = self.run_runner(root, '--reverse')
+        self.assertEqual(status, 0, output)
+        self.assertIn('5 files in 2 folder processes and 0 isolated processes; 5 tests: 5 passed', output)
+        positions = [output.index(f'{name} (') for name in ('alpha a2', 'alpha a1', 'beta b3', 'beta b2', 'beta b1')]
         self.assertEqual(positions, sorted(positions), output)
 
     def test_a_file_without_node_test_counts_as_run(self):

@@ -74,6 +74,7 @@ type EventDataByName struct {
 	Removed                domain.RemovedEvent                `json:"removed"`
 	Renamed                domain.RenamedEvent                `json:"renamed"`
 	Reopened               domain.ReopenedEvent               `json:"reopened"`
+	RequestUnanswered      domain.RequestUnansweredEvent      `json:"request_unanswered"`
 	RequestWithdrawn       domain.RequestWithdrawnEvent       `json:"request_withdrawn"`
 	SecretForHuman         domain.SecretForHumanEvent         `json:"secret_for_human"`
 	StepAdded              domain.StepAddedEvent              `json:"step_added"`

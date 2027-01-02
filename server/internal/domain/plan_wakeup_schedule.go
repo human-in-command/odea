@@ -134,54 +134,60 @@ func isSamePlanWakeupSpec(first, second PlanWakeup, crewName string) bool {
 	return false
 }
 
+func matchDesiredPlanWakeup(cur PlanWakeupRecord, desired []PlanWakeup, matched []bool, crewName string, loc *time.Location) int {
+	for idx, want := range desired {
+		if !matched[idx] && isSamePlanWakeup(cur, want, crewName, loc) {
+			return idx
+		}
+	}
+	return -1
+}
+
+func matchFormerPlanWakeup(want PlanWakeup, former []PlanWakeup, matched []bool, crewName string) bool {
+	for idx, prev := range former {
+		if !matched[idx] && isSamePlanWakeupSpec(prev, want, crewName) {
+			matched[idx] = true
+			return true
+		}
+	}
+	return false
+}
+
+func wasWithdrawnPlanWakeup(want PlanWakeup, existing []PlanWakeupRecord, used []bool, crewName string, loc *time.Location) bool {
+	for idx, cur := range existing {
+		if !used[idx] && isSamePlanWakeup(cur, want, crewName, loc) {
+			used[idx] = true
+			return cur.State == WakeupStateWithdrawn
+		}
+	}
+	return false
+}
+
 func SettlePlanWakeups(crewID, threadID int64, crewName string, existing []PlanWakeupRecord, former, desired []PlanWakeup, now time.Time, loc *time.Location) PlanWakeupsChange {
 	var change PlanWakeupsChange
 	matchedDesired := make([]bool, len(desired))
 	usedExisting := make([]bool, len(existing))
-	for j, cur := range existing {
+	for existingIdx, cur := range existing {
 		if cur.State != WakeupStateActive {
 			continue
 		}
-		found := -1
-		for i, want := range desired {
-			if !matchedDesired[i] && isSamePlanWakeup(cur, want, crewName, loc) {
-				found = i
-				break
-			}
-		}
+		found := matchDesiredPlanWakeup(cur, desired, matchedDesired, crewName, loc)
 		if found >= 0 {
 			matchedDesired[found] = true
-			usedExisting[j] = true
+			usedExisting[existingIdx] = true
 			change.KeepIDs = append(change.KeepIDs, cur.ID)
 		} else {
 			change.StopIDs = append(change.StopIDs, cur.ID)
 		}
 	}
 	matchedFormer := make([]bool, len(former))
-	for i, want := range desired {
-		if matchedDesired[i] {
+	for desiredIdx, want := range desired {
+		if matchedDesired[desiredIdx] {
 			continue
 		}
-		wasInFormer := false
-		for f, prev := range former {
-			if !matchedFormer[f] && isSamePlanWakeupSpec(prev, want, crewName) {
-				matchedFormer[f] = true
-				wasInFormer = true
-				break
-			}
-		}
-		if wasInFormer {
-			withdrawn := false
-			for j, cur := range existing {
-				if !usedExisting[j] && isSamePlanWakeup(cur, want, crewName, loc) {
-					usedExisting[j] = true
-					withdrawn = cur.State == WakeupStateWithdrawn
-					break
-				}
-			}
-			if withdrawn {
-				continue
-			}
+		if matchFormerPlanWakeup(want, former, matchedFormer, crewName) &&
+			wasWithdrawnPlanWakeup(want, existing, usedExisting, crewName, loc) {
+			continue
 		}
 		change.Create = append(change.Create, ScheduleStandingPlanWakeup(crewID, threadID, crewName, want, now, loc))
 	}

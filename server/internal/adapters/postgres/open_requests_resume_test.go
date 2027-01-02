@@ -9,14 +9,12 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestOpenRequestsResumeReadsDecryptedFilteredAndMasked(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
 	ring := mustRing(t, "v1", 0x31, nil)
 	messaging := postgres.NewMessagingRepo(pool).WithContentEncryption(domain.ContentEncryptionOn, ring)
