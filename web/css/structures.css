@@ -464,3 +464,6 @@
 #view-structures .st-fill-launched .st-fill-detail { color: var(--live); }
 #view-structures .st-fill-failed .st-fill-detail { color: var(--warn-strong); }
 #view-structures .st-fill-error { margin-top: 6px; color: var(--bad); }
+#view-structures .st-install-form { display: flex; flex-direction: column; gap: 10px; }
+#view-structures .st-install-form .st-entry { background: var(--panel); }
+#view-structures .st-install-form select.st-entry { width: 100%; }

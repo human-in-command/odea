@@ -402,4 +402,10 @@ export const TEXTS: Record<string, string> = {
   'structures.fill_part_failed_many': '{n} seats left empty',
   'structures.fill_part_failed_other': '{n} seats left empty',
   'structures.fill_summary_mixed': '{launched}, {failed}.',
+  'structures.install_crew': 'Install a crew',
+  'structures.install_name': 'Crew name',
+  'structures.install_name_example': 'e.g. Support Europe',
+  'structures.install_repository': 'Project',
+  'structures.install_no_repository': 'No repository',
+  'structures.install_confirm': 'Install',
 };
