@@ -1,20 +1,20 @@
 package opencode
 
-// One JSON event per line (measured on 1.19.6): step_start and step_finish frame each model call (tokens in step_finish), then text or error. The session id is on every event.
-// `--auto` approves every permission not explicitly denied: `run` has no screen to answer them. The binary is native on every system, so no shell reads the prompt.
+// One JSON event per line: step_start and step_finish frame each model call (tokens in
+// step_finish), then text or error. The session id is on every event. `--auto` approves
+// every permission not explicitly denied: `run` has no screen to answer them.
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -25,76 +25,11 @@ type Turn struct {
 	Args       []string
 	Model      string
 	Variant    string
-	// Modern (2.x): `run` takes neither `--dir` nor `--variant`: the folder is the
-	// working directory, and the reasoning level is left to the model.
-	Modern  bool
-	PaidKey bool
+	Major      string
+	PaidKey    bool
 }
-
-// An unreadable version counts as 1.x.
-func ModernCLI(version string) bool {
-	n := 0
-	digits := false
-	for _, r := range version {
-		if r < '0' || r > '9' {
-			break
-		}
-		digits = true
-		n = n*10 + int(r-'0')
-		if n > 1000 {
-			break
-		}
-	}
-	return digits && n >= 2
-}
-
-// Found in the machine configuration, these options are not passed a second time.
-var placedOptions = []string{"--format", "--dir", "--auto", "--session", "-s", "--model", "-m", "--variant",
-	"--continue", "-c", "--fork", "--attach", "--interactive", "-i"}
 
 var variantRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,19}$`)
-
-func argsWithoutPlaced(args []string) []string {
-	takesValue := map[string]bool{"--format": true, "--dir": true, "--session": true, "-s": true, "--model": true,
-		"-m": true, "--variant": true, "--attach": true}
-	var out []string
-	for n := 0; n < len(args); n++ {
-		a := args[n]
-		name, _, equal := strings.Cut(a, "=")
-		if slices.Contains(placedOptions, name) {
-			if takesValue[name] && !equal {
-				n++
-			}
-			continue
-		}
-		out = append(out, a)
-	}
-	return out
-}
-
-func turnArgs(t Turn) []string {
-	if t.Modern {
-		a := []string{"run", "--format", "json", "--print-logs", "--log-level", "error", "--auto"}
-		if t.Resumption != "" {
-			a = append(a, "-s", t.Resumption)
-		}
-		if t.Model != "" {
-			a = append(a, "-m", t.Model)
-		}
-		return append(a, argsWithoutPlaced(t.Args)...)
-	}
-	a := []string{"run", "--format", "json", "--print-logs", "--log-level", "ERROR", "--dir", t.Folder, "--auto"}
-	if t.Resumption != "" {
-		a = append(a, "--session", t.Resumption)
-	}
-	if t.Model != "" {
-		a = append(a, "--model", t.Model)
-	}
-	if t.Variant != "" {
-		a = append(a, "--variant", t.Variant)
-	}
-	return append(a, argsWithoutPlaced(t.Args)...)
-}
 
 func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {
 	if t.Model != "" {
@@ -112,7 +47,14 @@ func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {
 		return nil, fmt.Errorf("prompt of %d %s exceeds limit of %d (%s): never truncated silently",
 			n, promptUnit(goos), max, goos)
 	}
-	return append([]string{bin}, turnArgs(t)...), nil
+	args := driverByMajor(t.Major).RunArgs(driver.TurnSpec{
+		Folder:     t.Folder,
+		Resumption: t.Resumption,
+		Model:      t.Model,
+		Variant:    t.Variant,
+		ExtraArgs:  t.Args,
+	})
+	return append([]string{bin}, args...), nil
 }
 
 type stepTokens struct {
@@ -138,9 +80,8 @@ type event struct {
 	Error *struct {
 		Name string `json:"name"`
 		Data struct {
-			Message         string            `json:"message"`
-			StatusCode      int               `json:"statusCode"`
-			ResponseHeaders map[string]string `json:"responseHeaders"`
+			Message    string `json:"message"`
+			StatusCode int    `json:"statusCode"`
 		} `json:"data"`
 	} `json:"error"`
 }
@@ -162,10 +103,18 @@ type turnUsage struct {
 	WithCacheWrite                                 bool
 }
 
-// Lines that are not events are ignored: a cut first line, a log.
 func ParseOutput(output string) Result {
+	return ParseOutputWith(driverByMajor("1"), output)
+}
+
+// Lines that are not events are ignored: a cut first line, a log.
+func ParseOutputWith(drv driver.Driver, output string) Result {
+	if drv == nil {
+		drv = driverByMajor("1")
+	}
 	var r Result
 	var text, stepText []string
+	now := time.Now()
 	for _, l := range strings.Split(output, "\n") {
 		l = strings.TrimSpace(l)
 		if !strings.HasPrefix(l, "{") {
@@ -213,13 +162,14 @@ func ParseOutput(output string) Result {
 				}
 			}
 		case "error":
-			if e.Error != nil {
+			if e.Error != nil && e.Error.Name == "StoppedByConnector" {
 				r.ErrMessage = strings.TrimSpace(e.Error.Data.Message)
-				if r.ErrMessage == "" {
-					r.ErrMessage = e.Error.Name
-				}
 				r.ErrStatus = e.Error.Data.StatusCode
-				r.RetryAfter = parseRetryAfterHeaders(e.Error.Data.ResponseHeaders, time.Now())
+				r.RetryAfter = 0
+			} else if ev, ok := drv.ParseErrorEvent([]byte(l), now); ok {
+				r.ErrMessage = ev.Message
+				r.ErrStatus = ev.Status
+				r.RetryAfter = ev.RetryAfter
 			}
 		}
 	}
@@ -299,34 +249,6 @@ func (r Result) AnnouncedDelay() time.Duration {
 }
 
 func (r Result) ShortWait() bool { return r.RateLimited() && isShortWait(r.AnnouncedDelay()) }
-
-func parseRetryAfterHeaders(headers map[string]string, now time.Time) time.Duration {
-	for k, v := range headers {
-		if strings.EqualFold(strings.TrimSpace(k), "retry-after") {
-			return parseRetryAfterValue(v, now)
-		}
-	}
-	return 0
-}
-
-func parseRetryAfterValue(value string, now time.Time) time.Duration {
-	v := strings.TrimSpace(value)
-	if v == "" {
-		return 0
-	}
-	if s, err := strconv.Atoi(v); err == nil {
-		if s > 0 {
-			return time.Duration(s) * time.Second
-		}
-		return 0
-	}
-	if t, err := http.ParseTime(v); err == nil {
-		if d := t.Sub(now); d > 0 {
-			return d
-		}
-	}
-	return 0
-}
 
 func isBusyModel(s string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkBusy, s)

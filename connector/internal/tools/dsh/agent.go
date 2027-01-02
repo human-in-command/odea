@@ -3,6 +3,7 @@ package dsh
 import (
 	"os"
 	"path/filepath"
+	"sync"
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
@@ -36,6 +37,9 @@ type Agent struct {
 
 	resolveSecret  func(provider, accountKey string) (contract.AccountSecret, error)
 	hasAPIAccounts func(provider string) bool
+
+	vmu     sync.Mutex
+	version machine.VersionCache
 }
 
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
@@ -131,7 +135,10 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 		return nil, nil
 	}
 	inst := &contract.Installation{Tool: Tool, Binary: b}
-	if v := a.versionOf(b, os.Environ()); v != "" {
+	a.vmu.Lock()
+	v := a.version.Read(b, func() string { return a.versionOf(b, os.Environ()) })
+	a.vmu.Unlock()
+	if v != "" {
 		inst.Version, inst.SourceVersion = v, "dsh --version"
 	}
 	return inst, nil

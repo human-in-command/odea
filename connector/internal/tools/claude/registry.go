@@ -67,13 +67,22 @@ func (c *Claude) DetectInstallation() (*contract.Installation, error) {
 	if VersionRe.MatchString(name) {
 		return &contract.Installation{Tool: Tool, Binary: b, Version: name, SourceVersion: "binary name"}, nil
 	}
-	cmd, end := machine.CommandWithTimeout(20*time.Second, b, "--version")
-	defer end()
-	out, err := cmd.Output()
-	if err == nil {
-		if v := strings.Fields(string(out)); len(v) > 0 && VersionRe.MatchString(v[0]) {
-			return &contract.Installation{Tool: Tool, Binary: b, Version: v[0], SourceVersion: "claude --version"}, nil
+	c.vmu.Lock()
+	v := c.version.Read(b, func() string {
+		cmd, end := machine.CommandWithTimeout(20*time.Second, b, "--version")
+		defer end()
+		out, err := cmd.Output()
+		if err != nil {
+			return ""
 		}
+		if fields := strings.Fields(string(out)); len(fields) > 0 && VersionRe.MatchString(fields[0]) {
+			return fields[0]
+		}
+		return ""
+	})
+	c.vmu.Unlock()
+	if v != "" {
+		return &contract.Installation{Tool: Tool, Binary: b, Version: v, SourceVersion: "claude --version"}, nil
 	}
 	return &contract.Installation{Tool: Tool, Binary: b}, nil
 }

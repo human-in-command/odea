@@ -3,7 +3,6 @@ package gemini
 import (
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -63,25 +62,6 @@ func firstFile(candidates []string) string {
 		}
 	}
 	return ""
-}
-
-type versionCache struct {
-	binary  string
-	modTime time.Time
-	readOne time.Time
-	version string
-}
-
-func (v *versionCache) read(binary string, read func() string) string {
-	st, err := os.Stat(binary)
-	if err != nil {
-		return ""
-	}
-	if v.binary == binary && v.modTime.Equal(st.ModTime()) && time.Since(v.readOne) < time.Hour {
-		return v.version
-	}
-	v.binary, v.modTime, v.readOne, v.version = binary, st.ModTime(), time.Now(), read()
-	return v.version
 }
 
 func versionOf(binary string) string {

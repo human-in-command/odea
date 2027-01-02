@@ -1,7 +1,6 @@
 package vibe
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -123,10 +122,10 @@ func firstFile(candidates []string) string {
 }
 
 // versionCache: cached CLI version and help capabilities, refreshed if the
-// binary changes or after one hour.
+// binary stamp changes or after one hour.
 type versionCache struct {
-	binary  string
-	modTime time.Time
+	stamp   machine.BinaryStamp
+	hasBin  bool
 	readOne time.Time
 	version string
 	caps    cliCaps
@@ -134,11 +133,12 @@ type versionCache struct {
 }
 
 func (v *versionCache) read(binary string, readVer func() string, readCaps func() cliCaps) (string, cliCaps) {
-	st, err := os.Stat(binary)
-	if err != nil {
+	stamp, ok := machine.StampBinary(binary)
+	if !ok {
+		*v = versionCache{}
 		return "", cliCaps{}
 	}
-	if v.binary == binary && v.modTime.Equal(st.ModTime()) && time.Since(v.readOne) < time.Hour && v.hasCaps {
+	if v.hasBin && v.stamp.Equal(stamp) && time.Since(v.readOne) < machine.VersionCacheTTL && v.hasCaps {
 		return v.version, v.caps
 	}
 	ver := readVer()
@@ -146,7 +146,7 @@ func (v *versionCache) read(binary string, readVer func() string, readCaps func(
 	if readCaps != nil {
 		caps = readCaps()
 	}
-	v.binary, v.modTime, v.readOne, v.version, v.caps, v.hasCaps = binary, st.ModTime(), time.Now(), ver, caps, true
+	v.stamp, v.hasBin, v.readOne, v.version, v.caps, v.hasCaps = stamp, true, time.Now(), ver, caps, true
 	return v.version, v.caps
 }
 

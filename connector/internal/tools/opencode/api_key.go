@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
 )
@@ -216,10 +217,8 @@ func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.Acc
 	if bin == "" {
 		return nil
 	}
-	var modTime time.Time
-	if info, err := os.Stat(bin); err == nil {
-		modTime = info.ModTime()
-	}
+	stamp, hasBin := machine.StampBinary(bin)
+	drv := a.driverForBinary(bin)
 	normProvider := strings.ToLower(strings.TrimSpace(provider))
 	a.mmu.Lock()
 	defer a.mmu.Unlock()
@@ -231,9 +230,9 @@ func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.Acc
 		entry = &providerCatalogCache{}
 		a.apiModelsByProvider[normProvider] = entry
 	}
-	changed := bin != entry.binary || !modTime.Equal(entry.modTime)
+	changed := hasBin != entry.hasBin || !stamp.Equal(entry.stamp) || entry.major != drv.Major()
 	freshEnough := len(entry.models) > 0 && !changed && time.Since(entry.triedAt) < modelsFreshness
-	if !freshEnough && (changed || time.Since(entry.triedAt) >= modelsRetry) {
+	if !freshEnough && (changed || time.Since(entry.triedAt) >= modelsRetry) && a.hasCatalogReader() {
 		caseInsensitive := a.Goos == "windows"
 		drop := make(map[string]bool, len(thirdPartyAPIKeyEnvVars))
 		for key := range thirdPartyAPIKeyEnvVars {
@@ -244,11 +243,11 @@ func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.Acc
 		}
 		baseEnv := stripEnvKeys(a.turnEnv(a.confEnv(), ""), drop, caseInsensitive)
 		queryEnv := setEnvKey(baseEnv, envVar, secret.Reveal(), caseInsensitive)
-		output, err := a.readCatalogOutput(bin, normProvider, queryEnv)
+		output, err := a.readCatalogOutput(bin, normProvider, queryEnv, drv)
 		var parsedModels []contract.CatalogModel
 		var parseErr error
 		if err == nil {
-			parsedModels, parseErr = listedModels(normProvider, output)
+			parsedModels, parseErr = listedModels(drv, normProvider, output)
 		}
 		if err == nil && parseErr == nil && len(parsedModels) > 0 {
 			entry.output, entry.models = output, parsedModels
@@ -257,7 +256,7 @@ func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.Acc
 		} else {
 			a.SpineJournal("models not re-read (opencode models: %s, %d readable model(s) for %s)", turnspine.ExitCode(err), len(parsedModels), normProvider)
 		}
-		entry.binary, entry.modTime, entry.triedAt = bin, modTime, time.Now()
+		entry.stamp, entry.hasBin, entry.major, entry.triedAt = stamp, hasBin, drv.Major(), time.Now()
 	}
 	return entry.catalog(normProvider, freeOnly)
 }
