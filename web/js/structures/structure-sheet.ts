@@ -45,7 +45,7 @@ function drawLines(plan: StructureView['structure']['plan'], nodes: SheetNode[],
     const hot = selected === pill || selected === line.node;
     const group = shape('g', { class: `st-line${hot ? ' st-hot' : ''}${lit && !(lit.has(pill) && lit.has(line.node)) ? ' st-dim' : ''}` });
     group.appendChild(shape('path', { class: 'st-halo', d: line.path }));
-    group.appendChild(shape('path', { class: `st-stroke${line.temporary ? ' st-dashed' : ''}`, d: line.path }));
+    group.appendChild(shape('path', { class: `st-stroke${line.temporary ? ' st-dashed' : ''}${line.mayEnter ? ' st-may-enter' : ''}`, d: line.path }));
     if (line.head) {
       const { tip, left, right } = line.head;
       group.appendChild(shape('path', { class: 'st-head-arrow', d: `M${tip.x} ${tip.y} L${left.x} ${left.y} L${right.x} ${right.y}z` }));

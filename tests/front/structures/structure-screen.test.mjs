@@ -237,7 +237,7 @@ test('the lists open in the panel, and a chosen crew shows its holders', async (
   assert.match(shownPanel().textContent, /Version 1.*validée.*Toi.*suivie par North et South.*First\./);
   button('crews').click();
   await new Promise((done) => setImmediate(done));
-  assert.match(shownPanel().textContent, /North.*bloque.*dépôt demo-shop.*1 agent en poste/);
+  assert.match(shownPanel().textContent, /North.*bloque.*projet demo-shop.*1 agent en poste/);
   assert.match(node('seat:billing').textContent, /1\/∞/);
   view.querySelectorAll('button').find((found) => String(found.dataset.crew) === '2').click();
   assert.match(node('seat:billing').textContent, /2\/∞/);
@@ -969,6 +969,110 @@ test('About panel archives a structure with 1 active crew via factual preview (g
     assert.deepEqual(sent.at(-1), ['archive', server.view.id, 'Retiring', true]);
   } finally {
     Object.assign(source, { load, removalPreview, removeCrew, archive });
+    await freshSheet();
+  }
+});
+
+test('Crews panel switches mode, pauses in block mode, resumes or lifts pause, and shows 409 reasons', async () => {
+  const { load, switchMode, pauseCrew, resumeCrew } = source;
+  let crews = [{ id: 4, name: 'Shop', mode: 'observe', version: 1, holders: { billing: 1 } }];
+  const sent = [];
+  source.load = async () => ({ ...server.view, crews });
+  try {
+    await freshSheet();
+    named('crews').click();
+    await tick();
+
+    assert.equal(inPanel('crew-pause'), undefined);
+    assert.equal(inPanel('crew-resume'), undefined);
+
+    source.switchMode = async () => {
+      throw { status: 409, body: { error: 'conflict', why: 'Mode locked.' } };
+    };
+    const blockBtn = view.querySelector('.st-panel button[data-act="crew-mode"][data-mode="block"]');
+    blockBtn.click();
+    assert.equal(blockBtn.disabled, true);
+    await tick();
+    assert.equal(blockBtn.disabled, false);
+    assert.equal(view.querySelector('.st-panel .st-crew-error').textContent, 'Mode locked.');
+
+    source.switchMode = async (id, mode) => {
+      sent.push(['mode', id, mode]);
+      crews = [{ ...crews[0], mode }];
+      return { ...server.view, crews };
+    };
+    blockBtn.click();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['mode', 4, 'block']);
+    assert.ok(inPanel('crew-pause'));
+
+    source.pauseCrew = async (id) => {
+      sent.push(['pause', id]);
+      crews = [{ ...crews[0], paused: true, paused_manually: true }];
+      return { ...server.view, crews };
+    };
+    inPanel('crew-pause').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['pause', 4]);
+    assert.ok(view.querySelector('.st-panel .st-paused'));
+    assert.equal(inPanel('crew-resume').textContent, tp('structures.resume_crew'));
+
+    source.resumeCrew = async (id, liftAbsence) => {
+      sent.push(['resume', id, liftAbsence]);
+      crews = [{ ...crews[0], paused: true, pausing_seats: ['billing'] }];
+      return { ...server.view, crews };
+    };
+    inPanel('crew-resume').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['resume', 4, false]);
+    assert.equal(inPanel('crew-resume').textContent, tp('structures.lift_pause'));
+
+    source.resumeCrew = async (id, liftAbsence) => {
+      sent.push(['resume', id, liftAbsence]);
+      crews = [{ ...crews[0], paused: false, pausing_seats: [] }];
+      return { ...server.view, crews };
+    };
+    inPanel('crew-resume').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['resume', 4, true]);
+    assert.equal(view.querySelector('.st-panel .st-paused'), null);
+
+    crews = [{ ...crews[0], paused: true, waiting_change: { change_id: 9, gesture: 'remove', structure_id: server.view.id, version: 1, since: new Date().toISOString(), seats: [] } }];
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.equal(inPanel('crew-mode'), undefined);
+    assert.equal(inPanel('crew-resume'), undefined);
+    assert.equal(view.querySelector('.st-panel .st-paused'), null);
+  } finally {
+    Object.assign(source, { load, switchMode, pauseCrew, resumeCrew });
+    await freshSheet();
+  }
+});
+
+test('Sheet marks mayEnter lines with st-may-enter and shows thread goal at near zoom', async () => {
+  const { load } = source;
+  source.load = async () => ({
+    ...server.view,
+    structure: {
+      ...server.view.structure,
+      plan: {
+        seats: [{ key: 'billing', name: 'Billing', levels: { highest: 'standard' }, held_by: 1, questions_owner: false, answer_within: '1h', sessions_end: 'when_stopped' }],
+        threads: [{ key: 'triage', name: 'Triage', goal: 'Sort requests', participants: [{ party: 'seat', seat: 'billing', entry: 'may_enter', woken_by_all: false }], end: { kind: 'never' } }],
+      },
+    },
+  });
+  try {
+    await freshSheet();
+    const strokes = [...view.querySelectorAll('path')];
+    assert.ok(strokes.some((el) => (el.getAttribute('class') || '').includes('st-may-enter')));
+    const zoomIn = view.querySelector(`.st-zoom button[aria-label="${tp('structures.zoom_in')}"]`);
+    for (let i = 0; i < 6; i += 1) zoomIn.click();
+    assert.equal(view.querySelector('.st-world').dataset.level, 'near');
+    const goals = [...view.querySelectorAll('.st-thread .st-goal')].map((el) => el.textContent);
+    assert.deepEqual(goals, ['Sort requests']);
+  } finally {
+    source.load = load;
     await freshSheet();
   }
 });

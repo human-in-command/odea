@@ -2,7 +2,7 @@ import type { Box, Point, Size, ZoomLevel } from './structure-zoom-pure.ts';
 
 export type PlanParty = 'seat' | 'owner' | 'owner_agents' | 'outside';
 export interface SheetParticipant { party: PlanParty; seat?: string; entry: 'present' | 'may_enter' }
-export interface SheetThread { key: string; participants: readonly SheetParticipant[]; end: { kind: 'never' | 'freely' | 'after_answer' } }
+export interface SheetThread { key: string; goal?: string; participants: readonly SheetParticipant[]; end: { kind: 'never' | 'freely' | 'after_answer' } }
 export interface SheetPlan {
   seats: readonly { key: string; above?: string }[];
   threads?: readonly SheetThread[];
@@ -42,7 +42,8 @@ export function sheetThreads(plan: SheetPlan): { thread: SheetThread; temporary:
 }
 
 export function threadSize(thread: SheetThread, level: ZoomLevel): Size {
-  return THREAD[level][thread.end.kind === 'after_answer' ? 'closing' : 'plain'];
+  const base = THREAD[level][thread.end.kind === 'after_answer' ? 'closing' : 'plain'];
+  return level === 'near' && thread.goal ? { width: base.width, height: base.height + 16 } : base;
 }
 
 function overlaps(box: Box, other: Box): boolean {

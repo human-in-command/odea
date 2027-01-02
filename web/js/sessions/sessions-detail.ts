@@ -13,6 +13,7 @@ import { contextText, selectionEffect, sessionUsageText, sessionUsageTitle } fro
 import { columnOf, rowKey } from './sessions-board-pure.ts';
 import { columnLabel, counts, glyph, rowTitle } from './sessions-board.ts';
 import { linksThreads, repo, tags } from './sessions-shared.ts';
+import { originSign } from '../structures/structure-sign.ts';
 
 export type DetailGestures = {
   close: () => void;
@@ -71,7 +72,7 @@ export function sessionPanel(ctx: BoardContext, s: SessionRow, gestures: DetailG
   const usage = sessionUsageText(s);
   const { texte } = hibernatedContextView();
   return h('div', { class: 'sb-detail', role: 'region', 'aria-label': doSessionName(s), dataset: { id: String(s.id) } },
-    h('div', { class: 'sb-detail-h' }, h('h2', { text: doSessionName(s) }),
+    h('div', { class: 'sb-detail-h' }, h('h2', {}, doSessionName(s), originSign(s)),
       h('button', { class: 'sb-close', type: 'button', dataset: { fb: 'close' }, 'aria-label': tp('common.close'),
         title: tp('common.close'), text: '×', onclick: gestures.close })),
     h('p', { class: 'sb-state' }, glyph(column), columnLabel(column)),

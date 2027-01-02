@@ -122,7 +122,7 @@ test('the counts are filled in, and an install names the repository', () => {
   assert.match(first({ comparison: { effect: '', changes: [limit, change('name')], ready: [] } }), /^2 settings change\./);
   assert.equal(tn('structures.req_waiting', 2), '2 decisions are waiting for you');
   assert.match(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' }, repository: 'ledger' }),
-    /for the repository ledger\./);
+    /for the project ledger\./);
 });
 
 test('a default document and the structure itself show what they become', () => {
@@ -158,7 +158,7 @@ test('installing and removing say nothing of the structure, which does not chang
 
 test('an install whose repository could not be read says so once read, and nothing while loading', () => {
   assert.match(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' } }),
-    /for a repository whose name could not be read\./);
+    /for a project whose name could not be read\./);
   assert.equal(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' }, plans: undefined }),
     'A crew “Crew” would be created on “Support”. It blocks what leaves the plan.');
 });
