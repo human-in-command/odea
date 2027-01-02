@@ -35,6 +35,11 @@ func (r *CrewRepo) PassOnRequests(ctx context.Context, leave domain.SeatLeave, n
 				return err
 			}
 			if hasMoved {
+				if moved.IsHanded && moved.Receiver.Party == domain.PlanPartyOwner {
+					if err := r.markSeatWake(txCtx, move.Request.StatusID, true); err != nil {
+						return err
+					}
+				}
 				passed = append(passed, moved)
 			}
 		}
@@ -81,6 +86,11 @@ func (r *CrewRepo) moveLockedRequest(ctx context.Context, asked domain.RequestMo
 	}
 	if err := r.saveRequestWait(ctx, move.Work.CrewID, statusID, wait); err != nil || handed.statusID == 0 {
 		return moved, err
+	}
+	if receiver.Party == domain.PlanPartyOwner {
+		if err := r.markSeatWake(ctx, statusID, false); err != nil {
+			return moved, err
+		}
 	}
 	return moved, r.tellMove(ctx, move, moved, handed, now)
 }

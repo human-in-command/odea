@@ -191,12 +191,19 @@ func (r *CrewRepo) RemindRequest(ctx context.Context, crewID int64, request doma
 		if err := r.saveRequestWait(txCtx, crewID, request.StatusID, wait); err != nil {
 			return err
 		}
-		if _, err := QuerierFromContext(txCtx, r.pool).Exec(txCtx, `UPDATE seat_waits SET wakes_holder = TRUE WHERE request_status_id = $1`, request.StatusID); err != nil {
-			return fmt.Errorf("ask to wake the holder of request status %d: %w", request.StatusID, err)
+		if err := r.markSeatWake(txCtx, request.StatusID, true); err != nil {
+			return err
 		}
 		return r.TellRelay(txCtx, request.Holder.Session, request.ReminderLine(), now)
 	})
 	return isWaiting, err
+}
+
+func (r *CrewRepo) markSeatWake(ctx context.Context, statusID int64, wakes bool) error {
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `UPDATE seat_waits SET wakes_holder = $2 WHERE request_status_id = $1`, statusID, wakes); err != nil {
+		return fmt.Errorf("mark wake state of request status %d: %w", statusID, err)
+	}
+	return nil
 }
 
 func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, wait domain.SeatWait) error {
