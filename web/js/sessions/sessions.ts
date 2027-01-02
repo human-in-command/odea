@@ -10,7 +10,7 @@ import type { DetailGestures } from './sessions-detail.ts';
 import type { EndedContext } from './sessions-tables.ts';
 
 import { unreadSentence } from '../core/unread-pure.ts';
-import { tp } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
   toolName } from '../core/core.ts';
 import { choiceChips } from '../core/filter-bar.ts';
@@ -23,10 +23,10 @@ import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.ts'
 import { sessionsSilent } from '../for-you/for-you.ts';
 import { openNewThread } from '../participants/participants.ts';
 import { missedTick } from '../core/core-pure.ts';
-import { repoSlots, repoColors, searchSessions, machineFromPath } from './sessions-pure.ts';
+import { repoSlots, repoColors, searchSessions, machineFromPath, sessionsRenderSignature } from './sessions-pure.ts';
 import { BOARD_SORTS, boardColumns, boardRows, boardSessions, columnOf, orderBoard, parseSort,
   parseView } from './sessions-board-pure.ts';
-import { board, columnLabel, counts, createTip, glyph } from './sessions-board.ts';
+import { board, columnLabel, counts, createTip, glyph, restText } from './sessions-board.ts';
 import { selectionPanel, sessionPanel, summaryPanel } from './sessions-detail.ts';
 import { terminatedTable } from './sessions-tables.ts';
 import { setSessionPalette, setTints } from './sessions-shared.ts';
@@ -58,10 +58,12 @@ const selected: Set<number> = new Set();
 const requested: Set<number> = new Set();
 const sleepWhenSelected: Map<number, boolean> = new Map();
 let stripEl: StripElement | null = null;
+let stripSeq = 0;
 let last: ScreenRead | null = null;
 let setView: OverviewReply | null = null;
 let silentOnes: SilentOnes | null = null;
 let zones: Zones | null = null;
+let lastRenderSig: string | null = null;
 
 function readStore(key: string): string | null { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function writeStore(key: string, v: string) {
@@ -75,6 +77,7 @@ addEventListener('odea:context-filter', async () => {
   if (!last || !host()) return;
   order = null;
   focused = null;
+  lastRenderSig = null;
   await loadSessions(true);
 });
 
@@ -105,7 +108,7 @@ export async function loadSessions(full: boolean, opts?: ReadOptions) {
   else {
     const e = rs.reason;
     if (e && e.status === 401) return;
-    if (!last && !missedTick(e)) { clear(el).appendChild(errorBox(e)); zones = null; return; }
+    if (!last && !missedTick(e)) { clear(el).appendChild(errorBox(e)); zones = null; lastRenderSig = null; return; }
     r = (last as ScreenRead);
   }
   last = r;
@@ -280,6 +283,7 @@ function mountPage(): Zones {
       h('label', { class: 'sb-search-box' }, input, h('kbd', { 'aria-hidden': 'true', text: '/' })), tools),
     silentOnes.panel, states, alert, h('div', { class: 'sb-main' }, body, side), tip.el);
   zones = { page, search: input, tools, states, alert, body, side, strip, content };
+  lastRenderSig = null;
   return zones;
 }
 
@@ -344,17 +348,45 @@ function render() {
   const el = host();
   if (!el || !last) return;
   const z = zones || mountPage();
-  if (!z.page.isConnected) clear(el).appendChild(z.page);
-  const focus = z.page.contains(document.activeElement)
-    ? (document.activeElement as HTMLElement).dataset.fb : null;
+  if (!z.page.isConnected) {
+    clear(el).appendChild(z.page);
+    lastRenderSig = null;
+  }
   followPath();
   const everyOne = last.data.sessions || [];
-  setTints(last.data.takeovers, last.data.shades);
-  noteSelection(last.parId);
   const open = boardSessions(everyOne);
   const columns = boardColumns(open);
   if (stateShown && !columns.includes(stateShown)) stateShown = '';
   if (focused != null && !open.some((s) => s.id === focused)) focused = null;
+  const restTexts: Array<[number, string | null]> | undefined = !ended && sortBy === 'activity'
+    ? open.filter(isHibernatedSession).map((s) => [s.id, restText(s)])
+    : undefined;
+  const dayKey = ended ? new Date().toDateString() : undefined;
+  const sig = sessionsRenderSignature({
+    data: last.data,
+    overviewWindow: setView?.window,
+    ended,
+    endedPage,
+    view,
+    sortBy,
+    search,
+    stateShown,
+    focused,
+    pathMachine,
+    selected,
+    requested,
+    stripId: stripEl ? stripSeq : 0,
+    phone: phone(),
+    lang: currentAppLanguage(),
+    restTexts,
+    dayKey,
+  });
+  if (sig === lastRenderSig && !scrollToRow) return;
+  lastRenderSig = sig;
+  const focus = z.page.contains(document.activeElement)
+    ? (document.activeElement as HTMLElement).dataset.fb : null;
+  setTints(last.data.takeovers, last.data.shades);
+  noteSelection(last.parId);
   drawTools(z);
   drawStates(z, open, columns);
 
@@ -424,6 +456,7 @@ async function actionsList(s0: SessionRow): Promise<{ title: string, items: Arra
 
 function openStrip(el: StripElement) {
   stripEl = el;
+  stripSeq += 1;
   render();
   // On phones, focus the action button so the soft keyboard does not cover confirmation.
   const go = phone() && $('.gs-strip-act .btn:last-child', el);

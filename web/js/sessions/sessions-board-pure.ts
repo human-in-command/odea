@@ -20,6 +20,20 @@ export function boardSessions<T extends SessionLine>(sessions: T[] | null | unde
 
 export function columnOf(s: SessionLine): string { return s.state || ''; }
 
+export function groupByColumn<T extends SessionLine>(sessions: T[]): Map<string, T[]> {
+  const byCol: Map<string, T[]> = new Map();
+  for (const s of sessions) {
+    const col = columnOf(s);
+    let list = byCol.get(col);
+    if (!list) {
+      list = [];
+      byCol.set(col, list);
+    }
+    list.push(s);
+  }
+  return byCol;
+}
+
 export function boardColumns(sessions: SessionLine[]): string[] {
   const present = new Set(sessions.map(columnOf));
   const rank = (c: string) => (OTHER_COLUMNS.includes(c) ? OTHER_COLUMNS.indexOf(c) : OTHER_COLUMNS.length);
