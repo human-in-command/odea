@@ -183,6 +183,42 @@ func TestSettlePlanWakeupsKeepsWithdrawnUntilChanged(t *testing.T) {
 	}
 }
 
+func TestTransferPlanWakeupsKeepsTheirOwnPause(t *testing.T) {
+	now := time.Date(2027, 1, 4, 8, 0, 0, 0, time.UTC)
+	pausedAt, overdue := now.Add(-2*time.Hour), now.Add(-time.Hour)
+	var desired []PlanWakeup
+	var replaced []PlanWakeupRecord
+	for _, text := range []string{"By the lead", "By the owner", "Running", "Withdrawn"} {
+		want := PlanWakeup{Every: PlanDuration(2 * time.Hour), Seats: []SeatKey{"desk"}, Text: text}
+		set := ScheduleStandingPlanWakeup(7, 100, "Shop", want, now, time.UTC)
+		desired = append(desired, want)
+		replaced = append(replaced, PlanWakeupRecord{
+			Body: text, FirstFireAt: set.FirstFireAt, IntervalSeconds: set.IntervalSeconds, NextFireAt: &overdue,
+			Seats: want.Seats, State: WakeupStateActive, PausedAt: &pausedAt,
+		})
+	}
+	replaced[0].PausedBySeat = "lead"
+	replaced[2].PausedAt = nil
+	replaced[3].State, replaced[3].PausedBySeat = WakeupStateWithdrawn, "lead"
+
+	moved := TransferPlanWakeups(7, 200, "Shop", replaced, desired, now, time.UTC)
+	if len(moved) != len(desired) {
+		t.Fatalf("moved = %+v", moved)
+	}
+	for idx, want := range []struct {
+		isPaused bool
+		bySeat   SeatKey
+	}{{true, "lead"}, {true, ""}, {false, ""}, {false, ""}} {
+		got := moved[idx]
+		if got.IsPaused() != want.isPaused || got.PausedBySeat != want.bySeat || (want.isPaused && !got.PausedAt.Equal(pausedAt)) {
+			t.Errorf("%s: paused at %v by %q, want paused %v by %q", got.Body, got.PausedAt, got.PausedBySeat, want.isPaused, want.bySeat)
+		}
+	}
+	if moved[0].NextFireAt == nil || !moved[0].NextFireAt.Equal(overdue) {
+		t.Errorf("next time of the paused wake-up = %v, want %v kept for its resume", moved[0].NextFireAt, overdue)
+	}
+}
+
 func TestCrewWorkObserveTargetedWake(t *testing.T) {
 	plan := StructurePlan{
 		Seats: []Seat{

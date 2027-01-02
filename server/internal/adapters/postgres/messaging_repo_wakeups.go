@@ -64,13 +64,13 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 		INSERT INTO wakeups (
 			thread_id, number, body, content_key_id, first_fire_at, interval_seconds, days,
 			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state, end_reason, finished_at,
-			target_crew_id, target_seats, target_lineage_id
+			target_crew_id, target_seats, target_lineage_id, paused_at, paused_by_seat
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, $13, $14, $15, $16, $17, $18)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20::text, ''))
 		RETURNING id
 	`, w.ThreadID, nextNumber, sealed.body, sealed.keyID, w.FirstFireAt, w.IntervalSeconds, daysParam,
 		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt, state, sealed.endReason, w.FinishedAt,
-		targetCrewID, seatsParam, w.TargetLineageID,
+		targetCrewID, seatsParam, w.TargetLineageID, w.PausedAt, string(w.PausedBySeat),
 	).Scan(&id)
 	if err != nil {
 		return domain.Wakeup{}, fmt.Errorf("insert wakeup in thread %d: %w", w.ThreadID, err)
