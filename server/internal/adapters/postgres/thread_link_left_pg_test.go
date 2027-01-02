@@ -131,7 +131,7 @@ func TestTheApprovalOfAThreadThatLeftDoesNotPassToAnotherSeatPG(t *testing.T) {
 	withoutDesk := withoutDaily()
 	withoutDesk.Seats = withoutDesk.Seats[1:]
 	withoutDesk.Seats[0].Above = ""
-	withoutDesk.Threads = nil
+	withoutDesk.Threads[0].Participants = []domain.PlanParticipant{ownerThere, nightThere}
 	links.validate(3, 2, withoutDesk)
 	links.approvedSeats("the seat is gone", 0)
 }
