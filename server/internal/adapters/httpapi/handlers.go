@@ -91,6 +91,8 @@ type Dependencies struct {
 	PasskeyRPID         string
 	PasskeyOrigin       string
 	PublicURL           string // public address handed to guests; same option as PasskeyOrigin
+	SecretKeyState      domain.ContentKeyState
+	TimezoneExplicit    bool
 }
 
 const healthWriteProbeTTL = 60 * time.Second
