@@ -236,10 +236,13 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, thr
 	if err != nil {
 		return RejectJoinRequestResult{}, err
 	}
-	reason := strings.TrimSpace(rawReason)
+	reason, decisionNote, ref := domain.PrepareEntryRequestRejectionReason(actor, rawReason)
+	if ref != nil {
+		return RejectJoinRequestResult{}, ref
+	}
 	if _, err := s.rejectEntryRequest(ctx, actor, threadID, messagingports.EntryRequestRow{
 		ID: chosen.ID, AgentID: chosen.AgentID, SessionID: chosen.SessionID,
-	}, reason); err != nil {
+	}, reason, decisionNote); err != nil {
 		return RejectJoinRequestResult{}, err
 	}
 
@@ -256,8 +259,11 @@ func (s *Service) RejectJoinRequestByID(ctx context.Context, actor domain.Actor,
 	if err != nil {
 		return domain.RejectedEntryRequest{}, err
 	}
-	reason := domain.TruncateRunes(strings.TrimSpace(rawReason), domain.JoinRequestReasonMaxLen)
-	breadcrumbID, err := s.rejectEntryRequest(ctx, actor, req.ThreadID, req, reason)
+	reason, decisionNote, ref := domain.PrepareEntryRequestRejectionReason(actor, rawReason)
+	if ref != nil {
+		return domain.RejectedEntryRequest{}, ref
+	}
+	breadcrumbID, err := s.rejectEntryRequest(ctx, actor, req.ThreadID, req, reason, decisionNote)
 	if err != nil {
 		return domain.RejectedEntryRequest{}, err
 	}
@@ -300,7 +306,7 @@ func joinRequestNotFound() *domain.Refusal {
 	return domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
 }
 
-func (s *Service) rejectEntryRequest(ctx context.Context, actor domain.Actor, threadID int64, req messagingports.EntryRequestRow, reason string) (int64, error) {
+func (s *Service) rejectEntryRequest(ctx context.Context, actor domain.Actor, threadID int64, req messagingports.EntryRequestRow, reason string, decisionNote *string) (int64, error) {
 	var decidedBy, fromAgent *int64
 	if actor.UserID > 0 {
 		uid := actor.UserID
@@ -312,7 +318,7 @@ func (s *Service) rejectEntryRequest(ctx context.Context, actor domain.Actor, th
 	}
 	var breadcrumbID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		rejected, txErr := s.stores.ThreadEntryRequests.RejectPendingEntryRequest(txCtx, req.ID, decidedBy, domain.NormalizeEntryRequestDecisionNote(reason))
+		rejected, txErr := s.stores.ThreadEntryRequests.RejectPendingEntryRequest(txCtx, req.ID, decidedBy, decisionNote)
 		if txErr != nil {
 			return txErr
 		}

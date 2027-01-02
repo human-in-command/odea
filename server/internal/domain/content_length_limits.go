@@ -10,15 +10,16 @@ import (
 
 // Plain-text length limits enforced in the domain for columns with relaxed SQL CHECK bounds (#1840).
 const (
-	PresetTitleMaxLen            = 100
-	ThreadPinNoteMaxLen          = 120
-	JoinRequestReasonMaxLen      = 200
-	EntryRequestDecisionNoteMax  = 300
-	MandateLineMaxLen            = 200
-	DecisionTextMaxLen           = 500
-	ServedWelcomeBodyMaxLen      = 64000
-	PermissionReasonMaxLen       = 300
-	ProposalDecisionReasonMaxLen = 500
+	PresetTitleMaxLen                   = 100
+	ThreadPinNoteMaxLen                 = 120
+	JoinRequestReasonMaxLen             = 200
+	EntryRequestDecisionNoteMax         = 300
+	OperatorEntryRequestDecisionNoteMax = 4000
+	MandateLineMaxLen                   = 200
+	DecisionTextMaxLen                  = 500
+	ServedWelcomeBodyMaxLen             = 64000
+	PermissionReasonMaxLen              = 300
+	ProposalDecisionReasonMaxLen        = 500
 )
 
 func ValidatePresetTitle(raw string) (string, *Refusal) {
@@ -94,6 +95,25 @@ func NormalizeEntryRequestDecisionNote(raw string) *string {
 	}
 	capped := TruncateRunes(trimmed, EntryRequestDecisionNoteMax)
 	return &capped
+}
+
+func PrepareEntryRequestRejectionReason(actor Actor, raw string) (string, *string, *Refusal) {
+	trimmed := strings.TrimSpace(raw)
+	if actor.Kind != ActorOperator {
+		return trimmed, NormalizeEntryRequestDecisionNote(trimmed), nil
+	}
+	if utf8.RuneCountInString(trimmed) > OperatorEntryRequestDecisionNoteMax {
+		return "", nil, InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("Rejection reason cannot exceed %d characters.", OperatorEntryRequestDecisionNoteMax),
+			fmt.Sprintf("Shorten the reason to %d characters or fewer.", OperatorEntryRequestDecisionNoteMax),
+			apiv3.FieldProblem{Name: "reason", Problem: fmt.Sprintf("must be at most %d characters", OperatorEntryRequestDecisionNoteMax)},
+		)
+	}
+	if trimmed == "" {
+		return "", nil, nil
+	}
+	return trimmed, &trimmed, nil
 }
 
 func ValidateMandateLine(raw string) (string, *Refusal) {

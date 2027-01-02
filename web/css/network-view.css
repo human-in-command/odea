@@ -97,6 +97,18 @@
 .glabel.depot { background: none; font-size: 11px; letter-spacing: .04em; opacity: .85; padding: 0 2px; }
 .glabel.depot.equipe { font-family: var(--mono); font-size: 10.5px; opacity: .95; }
 .glabel.humain { font-family: var(--sans); font-weight: 600; font-size: 13px; color: var(--human-light); }
+.ov-grid #graph-wrap.rendered-circuit .glabel.crew-badge {
+  font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .05em;
+  line-height: 1.25; padding: 2px 8px; border-radius: 6px;
+  color: var(--view-crew-badge-text); background: var(--view-crew-badge-bg);
+  border: 1.5px solid var(--view-crew-stroke); box-shadow: none;
+}
+.ov-grid #graph-wrap.rendered-circuit .glabel.crew-seat-empty {
+  font-family: var(--sans); font-size: 12px; font-weight: 500;
+  line-height: 1.25; padding: 2px 9px; border-radius: 7px;
+  color: var(--view-crew-seat-text); background: var(--view-crew-seat-bg);
+  border: 1.5px dashed var(--view-crew-stroke); box-shadow: none;
+}
 
 .glegend {
   position: absolute; left: 10px; bottom: 10px; z-index: 5;

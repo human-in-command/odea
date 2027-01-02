@@ -1086,5 +1086,23 @@ cas('selected deck choice tinted fills keep WCAG AA contrast (>= 4.5:1) for --te
   }
 });
 
+cas('Circuit crew overlay tokens: defined across all twelve palettes, never gold, WCAG AA >= 4.5:1 on labels', () => {
+  const crewTokens = ['view-crew-stroke', 'view-crew-ring', 'view-crew-line', 'view-crew-badge-bg', 'view-crew-badge-text', 'view-crew-seat-bg', 'view-crew-seat-text'];
+  for (const [nom, j] of TOUTES_PALETTES) {
+    for (const tok of crewTokens) {
+      assert.match(j[tok] || '', /^#[0-9a-f]{6}$/i, `${nom}: --${tok} must be a 6-digit hex token`);
+      assert.ok(!T.nearGold(hex6(j[tok])), `${nom}: --${tok} (${j[tok]}) must never use human gold`);
+    }
+    const badgeRatio = T.contrast(hex6(j['view-crew-badge-text']), hex6(j['view-crew-badge-bg']));
+    assert.ok(badgeRatio >= 4.5, `${nom}: --view-crew-badge-text on --view-crew-badge-bg = ${badgeRatio.toFixed(2)}:1 (< 4.5:1)`);
+    const seatRatio = T.contrast(hex6(j['view-crew-seat-text']), hex6(j['view-crew-seat-bg']));
+    assert.ok(seatRatio >= 4.5, `${nom}: --view-crew-seat-text on --view-crew-seat-bg = ${seatRatio.toFixed(2)}:1 (< 4.5:1)`);
+    for (const mark of ['view-crew-stroke', 'view-crew-ring']) {
+      const ratio = T.contrast(hex6(j[mark]), hex6(j['scene-fond']));
+      assert.ok(ratio >= 3.0, `${nom}: --${mark} on --scene-fond = ${ratio.toFixed(2)}:1 (< 3.0:1)`);
+    }
+  }
+});
+
 console.log(`${n - echecs}/${n} cas verts`);
 if (echecs) throw new Error(`${echecs} failure(s)`);

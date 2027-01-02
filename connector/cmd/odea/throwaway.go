@@ -38,7 +38,7 @@ func throwawayFile(path string, temporaryOnes []string) bool {
 }
 
 func tempDirs() []string {
-	return []string{os.Getenv("TEMP"), os.TempDir()}
+	return []string{os.Getenv("TEMP"), os.Getenv("TMPDIR"), os.TempDir()}
 }
 
 func deleteThrowaway(path string) {

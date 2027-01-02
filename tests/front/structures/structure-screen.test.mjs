@@ -517,3 +517,300 @@ test('crew_paused attention wraps primary Lift the pause and secondary Lower the
   source.load = load;
   await freshSheet();
 });
+
+test('crew card shows Fill only when empty_seats > 0, disables when paused, and keeps the per-seat report across reload', async () => {
+  const { load, fillCrew } = source;
+  const wide = globalThis.matchMedia;
+  let crews = [
+    { id: 4, name: 'Shop', mode: 'block', version: 1, holders: { lead: 1 }, empty_seats: 2 },
+    { id: 5, name: 'Full', mode: 'block', version: 1, holders: { lead: 1 }, empty_seats: 0 },
+    { id: 6, name: 'Paused', mode: 'block', version: 1, holders: {}, empty_seats: 1, paused: true },
+  ];
+  let structureId = server.view.id;
+  source.load = async () => ({ ...server.view, id: structureId, crews });
+  const fillCalls = [];
+  source.fillCrew = async (crew) => {
+    fillCalls.push(crew);
+    crews = crews.map((item) => (item.id === crew ? { ...item, holders: { lead: 1, billing: 1 }, empty_seats: 0 } : item));
+    return {
+      ...server.view,
+      id: structureId,
+      crews,
+      fill: {
+        crew_id: crew,
+        seats: [
+          { seat: 'billing', seat_name: 'Billing', status: 'launched', machine: 'workstation', level: 'standard' },
+          { seat: 'quality', seat_name: 'Quality', status: 'failed', reason: 'no_machine' },
+        ],
+      },
+    };
+  };
+  try {
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    const fillButton = (id) => view.querySelector('.st-panel').querySelectorAll('button')
+      .find((button) => button.dataset.act === 'fill-crew' && String(button.dataset.crew) === String(id));
+    assert.ok(fillButton(4));
+    assert.equal(fillButton(4).disabled, false);
+    assert.equal(fillButton(5), undefined, 'full crew must not render a Fill button');
+    assert.ok(fillButton(6));
+    assert.equal(fillButton(6).disabled, true);
+    assert.ok(view.querySelector('.st-panel').textContent.includes(tp('structures.fill_paused')));
+
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.ok(fillButton(4));
+    assert.equal(fillButton(4).disabled, false);
+
+    fillButton(4).click();
+    await tick();
+    await tick();
+    assert.deepEqual(fillCalls, [4]);
+    assert.equal(fillButton(4), undefined);
+    const reportText = () => view.querySelector('.st-panel .st-fill-report')?.textContent || '';
+    assert.match(reportText(), /Billing/);
+    assert.match(reportText(), /workstation/);
+    assert.match(reportText(), /Quality/);
+    assert.ok(reportText().includes(tp('structures.fill_reason_no_machine')));
+
+    await loadStructures();
+    assert.match(reportText(), /Billing/);
+
+    crews = crews.map((item) => (item.id === 4 ? { ...item, empty_seats: 1 } : item));
+    await loadStructures();
+    source.fillCrew = async (crew) => {
+      fillCalls.push(crew);
+      crews = crews.map((item) => (item.id === crew ? { ...item, empty_seats: 0 } : item));
+      return {
+        ...server.view,
+        id: structureId,
+        crews,
+        fill: { crew_id: crew, seats: [{ seat: 'quality', seat_name: 'Quality', status: 'launched', machine: 'box', level: 'expert' }] },
+      };
+    };
+    fillButton(4).click();
+    await tick();
+    await tick();
+    assert.deepEqual(fillCalls, [4, 4]);
+    assert.doesNotMatch(reportText(), /Billing/);
+    assert.match(reportText(), /Quality/);
+    assert.match(reportText(), /box/);
+
+    structureId = server.view.id + 100;
+    await loadStructures();
+    named('crews').click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel .st-fill-report'), null);
+  } finally {
+    globalThis.matchMedia = wide;
+    Object.assign(source, { load, fillCrew });
+    await freshSheet();
+  }
+});
+
+test('crew card Fill displays a 409 pause refusal via flawOf(error).why', async () => {
+  const { load, fillCrew } = source;
+  source.load = async () => ({
+    ...server.view,
+    crews: [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: {}, empty_seats: 1 }],
+  });
+  source.fillCrew = async () => {
+    throw { status: 409, body: { error: 'structure_refuses', why: 'Crew is paused on server.', what_to_do: 'Resume it.' } };
+  };
+  try {
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    inPanel('fill-crew').click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel .st-fill-error').textContent, 'Crew is paused on server.');
+    assert.equal(inPanel('fill-crew').disabled, false);
+  } finally {
+    Object.assign(source, { load, fillCrew });
+    await freshSheet();
+  }
+});
+
+test('seat_empty attention card offers Fill for unpaused crews, shows per-seat report or 409 error, and hides Fill when paused', async () => {
+  const { load, fillCrew } = source;
+  let crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: {}, empty_seats: 2 }];
+  let attention = [{ kind: 'seat_empty', next_step: 'place_session', since: '2027-01-01T00:00:00Z', crew_id: 4, crew_name: 'Shop', seat: 'billing' }];
+  source.load = async () => ({ ...server.view, attention, crews });
+  try {
+    await freshSheet();
+    named('attention').click();
+    assert.ok(inPanel('fill-crew'));
+    assert.ok(inPanel('settle'));
+
+    source.fillCrew = async () => {
+      throw { status: 409, body: { error: 'structure_refuses', why: 'Crew paused meanwhile.', what_to_do: 'Lift pause.' } };
+    };
+    inPanel('fill-crew').click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel .st-card .st-fill-error').textContent, 'Crew paused meanwhile.');
+
+    source.fillCrew = async (crew) => ({
+      ...server.view,
+      attention,
+      crews,
+      fill: {
+        crew_id: crew,
+        seats: [
+          { seat: 'billing', seat_name: 'Billing', status: 'launched', machine: 'workstation', level: 'expert' },
+          { seat: 'quality', seat_name: 'Quality', status: 'failed', reason: 'level_max' },
+        ],
+      },
+    });
+    inPanel('fill-crew').click();
+    await tick();
+    await tick();
+    const cardText = view.querySelector('.st-panel .st-card').textContent;
+    assert.match(cardText, /Billing/);
+    assert.match(cardText, /workstation/);
+    assert.ok(cardText.includes(tp('structures.fill_reason_level_max')));
+    assert.ok(inPanel('settle'));
+
+    source.fillCrew = async (crew) => {
+      attention = [];
+      return {
+        ...server.view,
+        attention,
+        crews,
+        fill: { crew_id: crew, seats: [{ seat: 'quality', seat_name: 'Quality', status: 'launched', machine: 'box', level: 'standard' }] },
+      };
+    };
+    inPanel('fill-crew').click();
+    await tick();
+    await tick();
+    assert.match(view.querySelector('.st-panel .st-fill-report').textContent, /Quality.*box/);
+
+    attention = [{ kind: 'seat_empty', next_step: 'place_session', since: '2027-01-01T00:00:00Z', crew_id: 4, crew_name: 'Shop', seat: 'billing' }];
+    crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: {}, empty_seats: 2, paused: true }];
+    await freshSheet();
+    named('attention').click();
+    assert.equal(inPanel('fill-crew'), undefined);
+    assert.ok(inPanel('settle'));
+  } finally {
+    Object.assign(source, { load, fillCrew });
+    await freshSheet();
+  }
+});
+
+test('Crews panel installs a crew on desktop only, sends validated_version, preserves inputs on error, and shows the fill report', async () => {
+  const { load, repositories, installCrew } = source;
+  const wide = globalThis.matchMedia;
+  let crews = [{ id: 1, name: 'Existing', mode: 'observe', version: 2, holders: { billing: 1 }, empty_seats: 0 }];
+  let archivedAt;
+  source.load = async () => ({
+    ...server.view,
+    version: 3,
+    validated_version: 2,
+    ...(archivedAt ? { archived_at: archivedAt } : {}),
+    crews,
+  });
+  source.repositories = async () => ({ 9: 'Zeta', 4: 'Alpha' });
+  const sent = [];
+  try {
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.equal(inPanel('install-open'), undefined);
+
+    globalThis.matchMedia = wide;
+    archivedAt = '2027-01-01T00:00:00Z';
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.equal(inPanel('install-open'), undefined);
+
+    archivedAt = undefined;
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.ok(inPanel('install-open'));
+    assert.equal(view.querySelector('.st-panel .st-install-form'), null);
+
+    inPanel('install-open').click();
+    const form = () => view.querySelector('.st-panel .st-install-form');
+    assert.ok(form());
+    const options = form().querySelector('select').querySelectorAll('option').map((opt) => [opt.getAttribute('value'), opt.textContent]);
+    assert.deepEqual(options, [['', tp('structures.install_no_repository')], ['4', 'Alpha'], ['9', 'Zeta']]);
+    inPanel('install-cancel').click();
+    assert.equal(form(), null);
+
+    inPanel('install-open').click();
+    inPanel('install-submit').click();
+    await tick();
+    assert.equal(sent.length, 0);
+    assert.equal(form().querySelector('.st-fill-error').textContent, tp('structures.problem_crew_name'));
+
+    const nameInput = form().querySelector('input');
+    const repoSelect = form().querySelector('select');
+    nameInput.value = 'Support Desk';
+    repoSelect.value = '4';
+    form().querySelectorAll('button').find((button) => button.dataset.field === 'install:mode:1').click();
+    source.installCrew = async (id, body) => {
+      sent.push({ id, body });
+      throw { status: 409, body: { error: 'structure_refuses', why: 'Name already taken.', what_to_do: 'Pick another.' } };
+    };
+    inPanel('install-submit').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), { id: server.view.id, body: { name: 'Support Desk', version: 2, mode: 'block', repository_id: 4 } });
+    assert.equal(form().querySelector('.st-fill-error').textContent, 'Name already taken.');
+    assert.equal(nameInput.value, 'Support Desk');
+    assert.equal(repoSelect.value, '4');
+    assert.equal(inPanel('install-submit').disabled, false);
+
+    source.installCrew = async (id, body) => {
+      sent.push({ id, body });
+      crews = [...crews, { id: 8, name: body.name, mode: body.mode, version: body.version, repository_id: body.repository_id, holders: { billing: 1 }, empty_seats: 0 }];
+      return {
+        ...server.view,
+        version: 3,
+        validated_version: 2,
+        crews,
+        fill: {
+          crew_id: 8,
+          seats: [
+            { seat: 'billing', seat_name: 'Billing', status: 'launched', machine: 'workstation', level: 'standard' },
+            { seat: 'quality', seat_name: 'Quality', status: 'failed', reason: 'no_machine' },
+          ],
+        },
+      };
+    };
+    inPanel('install-submit').click();
+    await tick();
+    await tick();
+    assert.equal(form(), null);
+    const chosen = view.querySelector('.st-panel').querySelectorAll('button').find((button) => String(button.dataset.crew) === '8');
+    assert.ok(chosen);
+    assert.equal(chosen.getAttribute('aria-pressed'), 'true');
+    const report = view.querySelector('.st-panel .st-fill-report')?.textContent || '';
+    assert.match(report, /Billing/);
+    assert.match(report, /workstation/);
+    assert.ok(report.includes(tp('structures.fill_reason_no_machine')));
+
+    inPanel('install-open').click();
+    form().querySelector('input').value = 'No Repo Crew';
+    source.installCrew = async (id, body) => {
+      sent.push({ id, body });
+      crews = [...crews, { id: 12, name: body.name, mode: body.mode, version: body.version, holders: {}, empty_seats: 1 }];
+      return { ...server.view, version: 3, validated_version: 2, crews };
+    };
+    inPanel('install-submit').click();
+    await tick();
+    await tick();
+    assert.deepEqual(sent.at(-1), { id: server.view.id, body: { name: 'No Repo Crew', version: 2, mode: 'observe' } });
+    const added = view.querySelector('.st-panel').querySelectorAll('button').find((button) => String(button.dataset.crew) === '12');
+    assert.ok(added);
+    assert.equal(added.getAttribute('aria-pressed'), 'true');
+  } finally {
+    globalThis.matchMedia = wide;
+    Object.assign(source, { load, repositories, installCrew });
+    await freshSheet();
+  }
+});

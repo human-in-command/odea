@@ -50,7 +50,13 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 	case CrewChangeEditDraft:
 		return target.LastValidated == 0 && target.LastVersion == change.Version && target.FollowedVersion() == change.BaseVersion
 	case CrewChangeValidate:
-		return target.LastValidated < change.Version && target.FollowedVersion() == change.BaseVersion
+		if target.LastValidated >= change.Version {
+			return false
+		}
+		if change.BaseVersion == 0 {
+			return target.LastValidated == 0
+		}
+		return target.FollowedVersion() == change.BaseVersion
 	case CrewChangeInstall:
 		return target.FollowedVersion() == change.Version
 	case CrewChangeReplace:

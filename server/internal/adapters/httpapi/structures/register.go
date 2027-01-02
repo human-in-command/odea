@@ -51,6 +51,7 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, reads *httpx.ReadM
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/mode", handler.handleSwitchMode)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/pause", handler.handlePauseCrew)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/resume", handler.handleResumeCrew)
+	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/fill", handler.handleFillCrew)
 	mux.HandleFunc("PUT /api/v3/ui/crews/{crew_id}/documents", handler.handleNameDocuments)
 	mux.HandleFunc("POST /api/v3/ui/structure-requests/{request_id}/accept", handler.handleAccept)
 	mux.HandleFunc("POST /api/v3/ui/structure-requests/{request_id}/refuse", handler.handleRefuse)

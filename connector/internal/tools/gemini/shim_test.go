@@ -6,12 +6,14 @@ import (
 	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/state"
 )
 
 type fakeShimService struct {
@@ -58,11 +60,11 @@ func trialAgent(t *testing.T) *Agent {
 		convs:         map[string]*conversation{},
 		byJob:         map[string]*conversation{},
 	}
-	binDir := filepath.Join(d, ".odea", "bin")
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
+	bin := state.For(d, runtime.GOOS).Binary
+	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(binDir, "odea"), []byte("bin"), 0o755); err != nil {
+	if err := os.WriteFile(bin, []byte("bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return a
@@ -70,7 +72,7 @@ func trialAgent(t *testing.T) *Agent {
 
 func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 	a := trialAgent(t)
-	bin := filepath.Join(a.home, ".odea", "bin", "odea")
+	bin := state.For(a.home, runtime.GOOS).Binary
 	path := filepath.Join(a.configFolder, "hooks.json")
 
 	if currentState, err := a.Verify(); err != nil || !strings.HasSuffix(currentState, "missing") {

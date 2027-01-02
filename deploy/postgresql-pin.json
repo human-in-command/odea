@@ -1,0 +1,48 @@
+{
+  "build_dependencies": {
+    "winflexbison": {
+      "sha256": "39c6086ce211d5415500acc5ed2d8939861ca1696aee48909c7f6daf5122b505",
+      "url": "https://github.com/lexxmark/winflexbison/releases/download/v2.5.24/win_flex_bison-2.5.24.zip",
+      "version": "2.5.24"
+    },
+    "zlib": {
+      "sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+      "url": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz",
+      "version": "1.4"
+    }
+  },
+  "format": 1,
+  "release_tag": "postgresql-17.12-1",
+  "source": {
+    "sha256": "9cf136a703d8ee2f83465c43be4e9e8e7930c82b0bfba13be7e2537be769ac55",
+    "sha256_url": "https://ftp.postgresql.org/pub/source/v17.12/postgresql-17.12.tar.bz2.sha256",
+    "url": "https://ftp.postgresql.org/pub/source/v17.12/postgresql-17.12.tar.bz2"
+  },
+  "targets": {
+    "darwin-amd64": {
+      "archive": "odea-pg-17.12-darwin-amd64.tar.gz",
+      "sha256": ""
+    },
+    "darwin-arm64": {
+      "archive": "odea-pg-17.12-darwin-arm64.tar.gz",
+      "sha256": ""
+    },
+    "linux-amd64": {
+      "archive": "odea-pg-17.12-linux-amd64.tar.gz",
+      "sha256": ""
+    },
+    "linux-arm64": {
+      "archive": "odea-pg-17.12-linux-arm64.tar.gz",
+      "sha256": ""
+    },
+    "windows-amd64": {
+      "archive": "odea-pg-17.12-windows-amd64.zip",
+      "sha256": ""
+    },
+    "windows-arm64": {
+      "archive": "odea-pg-17.12-windows-arm64.zip",
+      "sha256": ""
+    }
+  },
+  "version": "17.12"
+}

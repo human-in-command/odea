@@ -13,6 +13,7 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
 )
 
@@ -81,7 +82,7 @@ func TestLaunchFollowsProjectApproval(t *testing.T) {
 	c.conf = &config.ToolConfig{Binary: exe}
 	started := false
 	c.startDaemon = func() error { started = true; return errors.New("no daemon in this test") }
-	folder := t.TempDir()
+	folder := machine.RealPath(t.TempDir())
 	launch := func() error {
 		_, err := c.Launch(contract.Launch{Folder: folder, Instruction: "x"})
 		return err

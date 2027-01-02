@@ -308,6 +308,7 @@
 #view-structures .st-toggles { flex-wrap: wrap; }
 #view-structures .st-tight.st-temporary input.st-entry { width: 112px; }
 #view-structures .st-temporary .st-grow { flex: 1; }
+#view-structures .st-panel select.st-entry { max-width: 100%; min-width: 0; }
 #view-structures .st-wakeup-new { display: flex; flex-direction: column; gap: 6px; }
 #view-structures .st-wakeup-new .st-entry { box-sizing: border-box; width: 100%; text-align: left; }
 #view-structures .st-wakeup-new .btn { align-self: flex-start; }
@@ -452,3 +453,17 @@
 #view-structures .st-seat .st-load { align-self: center; margin: auto 12px 5px; padding: 1px 10px; border: 1px solid var(--muted); border-radius: 999px; background: var(--panel); color: var(--text); font: 600 10.5px/1.35 var(--mono); white-space: nowrap; }
 #view-structures .st-seat .st-load.st-strong { border-color: var(--text); font-weight: 700; }
 #view-structures .st-load + .st-facts, #view-structures .st-load + .st-cells { margin-top: 0; }
+#view-structures .st-fill-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
+#view-structures .st-fill-report { box-sizing: border-box; width: 100%; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+#view-structures .st-card .st-fill-report { background: var(--panel); }
+#view-structures .st-fill-summary { margin: 0; font-size: 12px; color: var(--muted); }
+#view-structures .st-fill-seats { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+#view-structures .st-fill-seat { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; border-left: 2px solid var(--line); font-size: 12px; }
+#view-structures .st-fill-seat.st-fill-launched { border-left-color: var(--live); }
+#view-structures .st-fill-seat.st-fill-failed { border-left-color: var(--warn-strong); }
+#view-structures .st-fill-launched .st-fill-detail { color: var(--live); }
+#view-structures .st-fill-failed .st-fill-detail { color: var(--warn-strong); }
+#view-structures .st-fill-error { margin-top: 6px; color: var(--bad); }
+#view-structures .st-install-form { display: flex; flex-direction: column; gap: 10px; }
+#view-structures .st-install-form .st-entry { background: var(--panel); }
+#view-structures .st-install-form select.st-entry { width: 100%; }

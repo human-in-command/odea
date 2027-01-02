@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 
 	"odea/server/internal/domain"
@@ -11,6 +12,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 	var isOutdated bool
 	var shownID int64
 	var missed []domain.MissedWakeupNotice
+	var installed *domain.Crew
 	err := s.answer(ctx, actor, requestID, domain.StructureChangeApplied, decision.Reason,
 		func(txCtx context.Context, editor domain.StructureEditor, target domain.StructureRecord, request domain.StructureChangeRecord, stands bool) error {
 			if !stands {
@@ -22,6 +24,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 			if err != nil {
 				return err
 			}
+			change.onInstall = func(crew domain.Crew) { installed = &crew }
 			if err := s.apply(txCtx, editor, &change, decision.IsAppliedNow); err != nil {
 				return err
 			}
@@ -39,8 +42,20 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 	if refusal != nil {
 		return StructureView{}, refusal
 	}
+	var fill *domain.CrewFillResult
+	if installed != nil && s.fillSources != nil && s.launcher != nil {
+		var fillErr error
+		if fill, fillErr = s.fillCrewSeats(ctx, editor.OwnerUserID, installed.ID); fillErr != nil {
+			slog.WarnContext(ctx, "auto-fill after accepting crew install failed", slog.Int64("crew_id", installed.ID), slog.Any("error", fillErr))
+		} else {
+			s.tellScreens(ctx, editor.OwnerUserID)
+		}
+	}
 	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
-	return s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: shownID})
+	shown, err := s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: shownID})
+	shown.Installed = installed
+	shown.Fill = fill
+	return shown, err
 }
 
 func (s *Service) Refuse(ctx context.Context, actor domain.Actor, requestID int64, reason string) error {
@@ -65,7 +80,7 @@ func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int6
 	if refusal := domain.CheckStructureAnswerer(editor); refusal != nil {
 		return refusal
 	}
-	if refusal := domain.CheckStructureReason(reason); refusal != nil {
+	if refusal := domain.CheckStructureAnswerReason(reason); refusal != nil {
 		return refusal
 	}
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {

@@ -22,7 +22,7 @@ func projectBench(t *testing.T, ticked bool) (c *Connector, root, notes, repo st
 		choices: Choices{"roots": {root: "confirmed"}, "trusted_roots": {root: "confirmed"}, "repositories": {}},
 		rules:   &contract.Rules{Roots: []string{root}}}
 	if ticked {
-		c.choices["repositories"][notes] = "confirmed"
+		c.choices["repositories"][machine.RepositoryKey(notes)] = "confirmed"
 	}
 	return c, root, notes, repo
 }
@@ -35,11 +35,11 @@ func TestFolderApprovalIsExplicitEvenUnderATrustedRoot(t *testing.T) {
 	if c.ProjectApproved(notes) || c.FolderApproved(notes) {
 		t.Fatal("a trusted root must not approve a plain folder")
 	}
-	c.choices["repositories"][notes] = "confirmed"
+	c.choices["repositories"][machine.RepositoryKey(notes)] = "confirmed"
 	if !c.ProjectApproved(notes) {
 		t.Fatal("a ticked plain folder is approved")
 	}
-	c.choices["repositories"][notes] = "excluded"
+	c.choices["repositories"][machine.RepositoryKey(notes)] = "excluded"
 	if c.ProjectApproved(notes) {
 		t.Fatal("an excluded folder is not approved")
 	}
@@ -47,8 +47,8 @@ func TestFolderApprovalIsExplicitEvenUnderATrustedRoot(t *testing.T) {
 
 func TestConfirmedRootCannotBeApprovedAsProject(t *testing.T) {
 	c, root, _, _ := projectBench(t, false)
-	c.choices["repositories"][root] = "confirmed"
-	c.choices["repositories"][filepath.Dir(root)] = "confirmed"
+	c.choices["repositories"][machine.RepositoryKey(root)] = "confirmed"
+	c.choices["repositories"][machine.RepositoryKey(filepath.Dir(root))] = "confirmed"
 	if c.FolderApproved(root) || c.FolderApproved(filepath.Dir(root)) {
 		t.Fatal("a root, or a folder that holds it, was approved as a project")
 	}
@@ -77,11 +77,11 @@ func TestRepositoryAllowedOutsideGitFollowsFolderApproval(t *testing.T) {
 	if ok, known := c.RepositoryAllowed("zcode", "", filepath.Join(notes, "sub")); !ok || !known {
 		t.Error("approved folder refused")
 	}
-	c.choices["repositories"][notes] = ""
+	c.choices["repositories"][machine.RepositoryKey(notes)] = ""
 	if ok, _ := c.RepositoryAllowed("zcode", "", filepath.Join(notes, "sub")); ok {
 		t.Error("unapproved folder allowed")
 	}
-	c.choices["repositories"][notes] = "confirmed"
+	c.choices["repositories"][machine.RepositoryKey(notes)] = "confirmed"
 	c.states["zcode"] = "excluded"
 	if ok, _ := c.RepositoryAllowed("zcode", "", notes); ok {
 		t.Error("excluded tool allowed")

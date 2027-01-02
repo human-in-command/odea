@@ -66,6 +66,12 @@ func TestTheReasonOfAChangeIsBounded(t *testing.T) {
 	if CheckStructureReason(strings.Repeat("é", StructureReasonMax+1)) == nil {
 		t.Error("a reason past the bound is accepted")
 	}
+	if refusal := CheckStructureAnswerReason(strings.Repeat("é", StructureAnswerReasonMax)); refusal != nil {
+		t.Errorf("answer reason refused at limit: %s", refusal.Why)
+	}
+	if refusal := CheckStructureAnswerReason(strings.Repeat("é", StructureAnswerReasonMax+1)); refusal == nil {
+		t.Error("an answer reason past 4000 runes is accepted")
+	}
 }
 
 func TestAStructureIsValidatedOnceItsLastVersionIs(t *testing.T) {

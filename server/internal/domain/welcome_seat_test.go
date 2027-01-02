@@ -69,12 +69,12 @@ func TestWelcomeSheetNamesWhoIsAbove(t *testing.T) {
 		holders map[SeatKey][]string
 		want    string
 	}{
-		"several holders": {"desk", map[SeatKey][]string{"lead": many}, `Above you: "Lead", held by ` + strings.Join(many[:3], ", ") + ` and 1 more.`},
-		"an empty seat":   {"desk", map[SeatKey][]string{"top": many[:1]}, `Above you: "Lead", held by nobody; turn to "Direction", held by ` + many[0] + `.`},
-		"only empty ones": {"desk", map[SeatKey][]string{"desk": many[:1]}, `Above you: "Lead", held by nobody, like every seat above it; turn to Alice.`},
-		"the top":         {"top", nil, `Above you: Alice; your seat is at the top.`},
+		"several holders": {"desk", map[SeatKey][]string{"lead": many}, `Above you: "Lead", held by ` + strings.Join(many[:3], ", ") + ` and 1 more.` + "\nYour load: no open request.\n"},
+		"an empty seat":   {"desk", map[SeatKey][]string{"top": many[:1]}, `Above you: "Lead", held by nobody; turn to "Direction", held by ` + many[0] + `.` + "\nYour load: no open request.\n"},
+		"only empty ones": {"desk", map[SeatKey][]string{"desk": many[:1]}, `Above you: "Lead", held by nobody, like every seat above it; turn to Alice.` + "\nYour load: no open request.\n"},
+		"the top":         {"top", nil, "Above you: Alice; your seat is at the top.\nUnder you: \"Lead\" (--seat lead).\nYour load: no open request.\n"},
 	} {
-		if sheet := RenderWelcomeSheet(seatedWelcomeData(now, check.seat, check.holders), now); !strings.Contains(sheet, check.want+"\nYour load: no open request.\n") {
+		if sheet := RenderWelcomeSheet(seatedWelcomeData(now, check.seat, check.holders), now); !strings.Contains(sheet, check.want) {
 			t.Errorf("%s: the sheet lacks %q:\n%s", name, check.want, sheet)
 		}
 	}
@@ -96,5 +96,53 @@ func TestWelcomeSheetWithoutASeatIsUnchanged(t *testing.T) {
 	ApplyWelcomeSeat(&data, nil)
 	if after := RenderWelcomeSheet(data, now); after != before || strings.Contains(after, "seat") || strings.Contains(after, "Your load") {
 		t.Errorf("the sheet of a session without a seat:\n%s", after)
+	}
+}
+
+func TestWelcomeSheetShowsPendingAboveAndUnderSeats(t *testing.T) {
+	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	data := seatedWelcomeData(now, "desk", nil)
+	data.Seat.PendingHolders = map[SeatKey]int{"lead": 1}
+	sheet := RenderWelcomeSheet(data, now)
+	if !strings.Contains(sheet, `Above you: "Lead" (launch in progress).`) {
+		t.Fatalf("expected launch in progress for pending lead:\n%s", sheet)
+	}
+	if strings.Contains(sheet, "Under you:") {
+		t.Fatalf("leaf seat must not emit Under you:\n%s", sheet)
+	}
+
+	multiPlan := welcomeSeatPlan()
+	multiPlan.Seats = append(multiPlan.Seats, Seat{
+		Key: "qa", Name: "Quality", Above: "lead", Levels: SeatLevels{Highest: CognitiveLevelExpert},
+		HeldBy: PlanCount{AtMost: 1}, AnswerWithin: SeatAnswerWithinDefault, SessionsEnd: SeatSessionEndsWhenDelivered,
+	})
+	leadData := baseTestWelcomeData(now)
+	leadData.BaseRules = WelcomeBaseRules()
+	leadData.QuestionHuman = WelcomeAskHuman{Handle: ptrStr("alice@odea"), Name: ptrStr("Alice")}
+	ApplyWelcomeSeat(&leadData, &WelcomeSeat{Structure: "Support", Crew: "Shop", Plan: multiPlan, Seat: "lead"})
+	leadSheet := RenderWelcomeSheet(leadData, now)
+	if !strings.Contains(leadSheet, `Under you: "Front desk" (--seat desk), "Quality" (--seat qa).`) {
+		t.Fatalf("lead sheet missing direct subordinates:\n%s", leadSheet)
+	}
+}
+
+func TestWelcomeSheetFinishForOdeaSeatedLaunch(t *testing.T) {
+	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	for _, seatKey := range []SeatKey{"top", "desk"} {
+		data := seatedWelcomeData(now, seatKey, nil)
+		data.Birth = WelcomeBirth{Kind: "launched", Signer: SystemEventActorName}
+		sheet := RenderWelcomeSheet(data, now)
+		if strings.Contains(sheet, "Your launcher: what is for the human goes through") {
+			t.Errorf("seat %s: Odea-launched seat must not emit Your launcher:\n%s", seatKey, sheet)
+		}
+		if strings.Contains(sheet, "say so in one line") {
+			t.Errorf("seat %s: Odea-launched seat must not contradict silent first turn:\n%s", seatKey, sheet)
+		}
+		if seatKey == "desk" && !strings.Contains(sheet, "once your work is delivered, your session ends.") {
+			t.Errorf("when_delivered seat finish mismatch:\n%s", sheet)
+		}
+		if seatKey == "top" && !strings.Contains(sheet, "stay listening until you are stopped.") {
+			t.Errorf("when_stopped seat finish mismatch:\n%s", sheet)
+		}
 	}
 }

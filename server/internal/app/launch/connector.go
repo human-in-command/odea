@@ -214,7 +214,7 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 	now := s.clock.Now().UTC()
 	handoffID := handoffIDOfParams(existing.Parameters)
 	delegateToHandoff := toolaccounts.IsSpawnActionType(existing.Type) && state == domain.ActionStateRejected && handoffID > 0 && s.handoffs != nil
-	updated, postedFailures, retried, exhaustedTriedTools, err := s.completeActionResultTx(ctx, actor, existing, state, rawResult, in, payload, delegateToHandoff, now)
+	updated, postedFailures, retried, exhaustedTriedTools, releasedOwnerID, err := s.completeActionResultTx(ctx, actor, existing, state, rawResult, in, payload, delegateToHandoff, now)
 	if err != nil {
 		return domain.Action{}, err
 	}
@@ -229,6 +229,7 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 	}
 	s.publishTurnFailureActions(ctx, targetMachineID, retried, nil)
 	s.publishPostedActionFailures(ctx, updated, postedFailures, now)
+	s.publishStructuresChanged(ctx, releasedOwnerID)
 	updated = s.attachSpawnedSessionByKeyAfterResult(ctx, targetMachineID, updated, payload)
 	s.updateAccountPauseAfterAction(ctx, actor, updated, in, payload, now)
 	return updated.WithOriginFor(actor), nil
@@ -322,17 +323,24 @@ func (s *Service) settleKeyEntrust(ctx context.Context, action domain.Action, st
 	return state, payload, raw, err
 }
 
-func (s *Service) completeActionResultTx(ctx context.Context, actor domain.Actor, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, skipHandoffFailurePost bool, now time.Time) (domain.Action, []postedActionFailure, *domain.Action, []string, error) {
+func (s *Service) completeActionResultTx(ctx context.Context, actor domain.Actor, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, skipHandoffFailurePost bool, now time.Time) (domain.Action, []postedActionFailure, *domain.Action, []string, int64, error) {
 	var updated domain.Action
 	var postedFailures []postedActionFailure
 	var retried *domain.Action
 	var exhaustedTriedTools []string
+	var releasedOwnerID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		releasedOwnerID = 0
+		seatOwnerID, txErr := s.unclaimedSeatOwnerInTx(txCtx, existing.Type, state, existing.ID)
+		if txErr != nil {
+			return txErr
+		}
 		done, txErr := s.completeActionResultInTx(txCtx, existing, state, rawResult, payload, now)
 		if txErr != nil {
 			return txErr
 		}
 		updated = done
+		releasedOwnerID = seatOwnerID
 		reason := extractActionFailureReason(in, payload)
 		retried, txErr = s.retryLaunchOfUnusableKey(txCtx, actor, updated, reason, now)
 		if txErr != nil || retried != nil {
@@ -352,9 +360,9 @@ func (s *Service) completeActionResultTx(ctx context.Context, actor domain.Actor
 		return txErr
 	})
 	if err != nil {
-		return domain.Action{}, nil, nil, nil, err
+		return domain.Action{}, nil, nil, nil, 0, err
 	}
-	return updated, postedFailures, retried, exhaustedTriedTools, nil
+	return updated, postedFailures, retried, exhaustedTriedTools, releasedOwnerID, nil
 }
 
 func (s *Service) completeActionResultInTx(txCtx context.Context, existing domain.Action, state string, rawResult []byte, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, error) {

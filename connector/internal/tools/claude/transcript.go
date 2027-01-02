@@ -239,7 +239,7 @@ func IsApproved(path string, projects map[string]projectTrust) bool {
 		return false
 	}
 	clean := filepath.Clean(path)
-	for _, d := range []string{path, clean, filepath.ToSlash(clean)} {
+	for _, d := range []string{path, clean, filepath.ToSlash(clean), ProjectKey(path)} {
 		if projects[d].HasTrustDialogAccepted {
 			return true
 		}

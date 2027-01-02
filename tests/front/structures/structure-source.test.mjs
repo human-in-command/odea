@@ -50,3 +50,25 @@ test('figures asks the structure figures route for the chosen period', async () 
   assert.equal(sent.at(-1).method, 'GET');
   assert.equal(sent.at(-1).path, '/api/v3/ui/structures/7/figures');
 });
+
+test('fillCrew posts an empty body on the crew fill route and keeps the fill report', async () => {
+  const fill = { crew_id: 4, seats: [{ seat: 'lead', seat_name: 'Lead', status: 'launched', machine: 'workstation', level: 'standard' }] };
+  answer.fill = fill;
+  const loaded = await source.fillCrew(4);
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/fill', body: {} });
+  assert.deepEqual(loaded.fill, fill);
+  delete answer.fill;
+  assert.equal((await source.fillCrew(4)).fill, undefined);
+});
+
+test('installCrew posts payload on the structure crews route and keeps fill report', async () => {
+  const fill = { crew_id: 8, seats: [{ seat: 'lead', seat_name: 'Lead', status: 'launched', machine: 'workstation', level: 'standard' }] };
+  answer.fill = fill;
+  const loaded = await source.installCrew(7, { name: 'Shop', version: 2, mode: 'block', repository_id: 5 });
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/structures/7/crews', body: { name: 'Shop', version: 2, mode: 'block', repository_id: 5 } });
+  assert.deepEqual(loaded.fill, fill);
+  delete answer.fill;
+  const plain = await source.installCrew(7, { name: 'Desk', version: 2, mode: 'observe' });
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/structures/7/crews', body: { name: 'Desk', version: 2, mode: 'observe' } });
+  assert.equal(plain.fill, undefined);
+});

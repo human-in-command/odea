@@ -21,7 +21,13 @@ func newVanishedFolderBench(t *testing.T) (*Connector, string, string, *[]string
 	t.Helper()
 	root := machine.RealPath(t.TempDir())
 	repoRoot := filepath.Join(root, "odea")
-	if err := os.MkdirAll(filepath.Join(repoRoot, ".git"), 0o755); err != nil {
+	gitDir := filepath.Join(repoRoot, ".git")
+	for _, sub := range []string{"objects", "refs"} {
+		if err := os.MkdirAll(filepath.Join(gitDir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(gitDir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	tool := &launcherTool{}

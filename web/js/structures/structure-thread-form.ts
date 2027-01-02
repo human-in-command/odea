@@ -23,9 +23,30 @@ function absent(plan: Plan, thread: PlanThread): [string, string][] {
     .map((party) => [party.seat ? `seat:${party.seat}` : party.party, partyName({ ...party, entry: 'present' }, plan)]);
 }
 
-function wakeupForm(thread: PlanThread, temporary: boolean, plan: Plan, send: Send): HTMLElement | null {
-  const present = thread.participants.filter((participant) => participant.party === 'seat' && participant.entry === 'present');
-  if (!present.length) return null;
+function expandable(existing: HTMLElement | null, openField: string, editor: ((close: () => void) => HTMLElement) | null): HTMLElement {
+  const host = h('div', { class: 'st-field' }) as HTMLElement;
+  const current = existing || h('span', { class: 'st-note', text: tp('structures.none') });
+  if (!editor) {
+    host.appendChild(current);
+    return host;
+  }
+  const open = h('button', { type: 'button', class: 'btn small', dataset: { field: openField }, text: tp('structures.add') });
+  const closed = existing ? h('div', { class: 'st-line-of' }, open) : h('div', { class: 'st-line-of' }, current, open);
+  const paintClosed = (): void => {
+    clear(host);
+    if (existing) host.appendChild(existing);
+    host.appendChild(closed);
+  };
+  open.addEventListener('click', () => {
+    clear(host);
+    host.appendChild(current);
+    host.appendChild(editor(paintClosed));
+  });
+  paintClosed();
+  return host;
+}
+
+function wakeupForm(present: readonly Participant[], temporary: boolean, plan: Plan, send: Send, onCancel: () => void): HTMLElement {
   const when = h('select', { class: 'st-entry', dataset: { field: 'wakeup_kind' }, 'aria-label': tp('structures.wakeup_kind') },
     (temporary ? ['after', 'every'] : ['every', 'at']).map((kind) => h('option', { value: kind,
       text: tp(kind === 'at' ? 'structures.wakeup_fixed' : `structures.wakeup_kind_${kind}`) }))) as HTMLSelectElement;
@@ -48,22 +69,40 @@ function wakeupForm(thread: PlanThread, temporary: boolean, plan: Plan, send: Se
       : delay && { [when.value]: delay };
     const seats = present.map((participant) => participant.seat || '').filter((seat) => who.has(seat));
     if (!moment || !seats.length || !text.value.trim()) return;
+    onCancel();
     send({ field: 'wakeup_add', value: { ...moment, seats, text: text.value.trim() } as Wakeup });
   };
   return h('div', { class: 'st-wakeup-new' }, when, time, weekly,
     h('span', { class: 'st-note', text: tp('structures.whom_to_wake') }), woken, text,
-    h('button', { type: 'button', class: 'btn small', dataset: { field: 'wakeup_add' }, text: tp('structures.wakeup_add'), onclick: add })) as HTMLElement;
+    h('div', { class: 'st-line-of' },
+      h('button', { type: 'button', class: 'btn small', dataset: { field: 'wakeup_add' }, text: tp('structures.wakeup_add'), onclick: add }),
+      h('button', { type: 'button', class: 'btn small', dataset: { field: 'wakeup_cancel' }, text: tp('common.cancel'), onclick: onCancel }))) as HTMLElement;
+}
+
+function wakeupsSection(thread: PlanThread, temporary: boolean, plan: Plan, send: Send): HTMLElement {
+  const present = thread.participants.filter((participant) => participant.party === 'seat' && participant.entry === 'present');
+  const wakeups = thread.wakeups || [];
+  const existing = wakeups.length
+    ? chips('wakeup', wakeups.map((wakeup, index) => [wakeupLabel(wakeup, plan), () => send({ field: 'wakeup_remove', index })] as const), null)
+    : null;
+  return expandable(existing, 'wakeup_open', present.length ? (close) => wakeupForm(present, temporary, plan, send, close) : null);
 }
 
 function pinned(thread: PlanThread, documents: Documents, library: readonly Pinnable[], send: Send, pin: (found: Pinnable) => void): HTMLElement {
   const keys = thread.documents || [];
   const taken = new Set(keys.map((key) => documents[key]?.id));
-  return chips('unpin', keys.map((key) => [documentName(key, documents), () => send({ field: 'unpin', document: key })] as const),
-    adder('pin_add', tp('structures.pin_document'), library.filter((found) => !taken.has(found.id)).map((found) => [String(found.id), found.title]),
-      (value) => {
-        const found = library.find((candidate) => String(candidate.id) === value);
-        if (found) pin(found);
-      }));
+  const available = library.filter((found) => !taken.has(found.id));
+  const existing = keys.length
+    ? chips('unpin', keys.map((key) => [documentName(key, documents), () => send({ field: 'unpin', document: key })] as const), null)
+    : null;
+  return expandable(existing, 'pin_open', available.length ? (close) => h('div', { class: 'st-line-of' },
+    adder('pin_add', tp('structures.pin_document'), available.map((found) => [String(found.id), found.title]), (value) => {
+      const found = library.find((candidate) => String(candidate.id) === value);
+      if (!found) return;
+      close();
+      pin(found);
+    }),
+    h('button', { type: 'button', class: 'btn small', dataset: { field: 'pin_cancel' }, text: tp('common.cancel'), onclick: close })) : null);
 }
 
 function endFields(thread: PlanThread, temporary: boolean, plan: Plan, send: Send): HTMLElement {
@@ -127,9 +166,7 @@ export function paintThreadForm(panel: HTMLElement, thread: PlanThread, temporar
         if (party) send({ field: 'enters', party });
       }))),
     h('hr'),
-    field(tp('structures.wakeups_planned'),
-      chips('wakeup', (thread.wakeups || []).map((wakeup, index) => [wakeupLabel(wakeup, plan), () => send({ field: 'wakeup_remove', index })] as const), null),
-      wakeupForm(thread, temporary, plan, send)),
+    field(tp('structures.wakeups_planned'), wakeupsSection(thread, temporary, plan, send)),
     field(tp('structures.documents_pinned'), pinned(thread, documents, library, send, pin)),
     endFields(thread, temporary, plan, send),
     h('button', { type: 'button', class: 'btn small danger', dataset: { field: 'remove' }, text: tp('structures.remove_thread'), onclick: onRemove }),

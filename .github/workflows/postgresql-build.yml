@@ -1,0 +1,1115 @@
+name: PostgreSQL 17 Minimal Archives
+
+on:
+  pull_request:
+    paths:
+      - "deploy/postgresql-pin.json"
+      - ".github/workflows/postgresql-build.yml"
+      - "tools/postgresql_pin.py"
+      - "tools/postgresql_pin_test.py"
+      - "tools/release_manifest.py"
+      - "tools/release_manifest_test.py"
+      - "tools/postgresql_watch.py"
+      - "tools/postgresql_watch_test.py"
+      - "tools/pe_inspect.py"
+      - "tools/pe_inspect_test.py"
+  push:
+    tags:
+      - "postgresql-17.*"
+  schedule:
+    - cron: "31 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: postgresql-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    name: Validate Pin & Tool Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      pg_version: ${{ steps.pin.outputs.pg_version }}
+      release_tag: ${{ steps.pin.outputs.release_tag }}
+      pg_source_url: ${{ steps.pin.outputs.pg_source_url }}
+      pg_source_sha256_url: ${{ steps.pin.outputs.pg_source_sha256_url }}
+      pg_source_sha256: ${{ steps.pin.outputs.pg_source_sha256 }}
+      zlib_version: ${{ steps.pin.outputs.zlib_version }}
+      zlib_url: ${{ steps.pin.outputs.zlib_url }}
+      zlib_sha256: ${{ steps.pin.outputs.zlib_sha256 }}
+      winflexbison_version: ${{ steps.pin.outputs.winflexbison_version }}
+      winflexbison_url: ${{ steps.pin.outputs.winflexbison_url }}
+      winflexbison_sha256: ${{ steps.pin.outputs.winflexbison_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Run packaging tool unit tests
+        run: |
+          python3 -m unittest \
+            tools/postgresql_pin_test.py \
+            tools/release_manifest_test.py \
+            tools/postgresql_watch_test.py \
+            tools/pe_inspect_test.py
+
+      - name: Validate deploy/postgresql-pin.json
+        id: pin
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/postgresql-17.* ]]; then
+            EXTRA_ARGS+=(--expect-tag "${GITHUB_REF_NAME}")
+          fi
+          python3 tools/postgresql_pin.py github-outputs \
+            deploy/postgresql-pin.json \
+            "${EXTRA_ARGS[@]}" \
+            --output-file "$GITHUB_OUTPUT"
+
+  build:
+    name: "Build & Verify (${{ matrix.target }})"
+    needs: [prepare]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            os: ubuntu-latest
+            arch: amd64
+            ext: tar.gz
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+            arch: arm64
+            ext: tar.gz
+          - target: darwin-arm64
+            os: macos-latest
+            arch: arm64
+            ext: tar.gz
+          - target: darwin-amd64
+            os: macos-15-intel
+            arch: amd64
+            ext: tar.gz
+          - target: windows-amd64
+            os: windows-latest
+            arch: amd64
+            msvc_arch: x64
+            ext: zip
+          - target: windows-arm64
+            os: windows-11-arm
+            arch: arm64
+            msvc_arch: arm64
+            ext: zip
+    env:
+      PG_VERSION: ${{ needs.prepare.outputs.pg_version }}
+      PG_SOURCE_URL: ${{ needs.prepare.outputs.pg_source_url }}
+      PG_SOURCE_SHA256_URL: ${{ needs.prepare.outputs.pg_source_sha256_url }}
+      PG_SOURCE_SHA256: ${{ needs.prepare.outputs.pg_source_sha256 }}
+      ZLIB_VERSION: ${{ needs.prepare.outputs.zlib_version }}
+      ZLIB_URL: ${{ needs.prepare.outputs.zlib_url }}
+      ZLIB_SHA256: ${{ needs.prepare.outputs.zlib_sha256 }}
+      WINFLEXBISON_VERSION: ${{ needs.prepare.outputs.winflexbison_version }}
+      WINFLEXBISON_URL: ${{ needs.prepare.outputs.winflexbison_url }}
+      WINFLEXBISON_SHA256: ${{ needs.prepare.outputs.winflexbison_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Set up Python (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Build minimal PostgreSQL 17 on Linux (AlmaLinux 8, glibc <= 2.28)
+        id: build_linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/src"
+          OUT="$RUNNER_TEMP/out"
+          STAGE="$RUNNER_TEMP/pg-stage"
+          INST="$RUNNER_TEMP/pg-install"
+          mkdir -p "$SRC" "$OUT" "$STAGE" "$INST"
+
+          TARBALL="postgresql-${PG_VERSION}.tar.bz2"
+          curl -fsSL --retry 3 "$PG_SOURCE_URL" -o "$SRC/$TARBALL"
+          curl -fsSL --retry 3 "$PG_SOURCE_SHA256_URL" -o "$SRC/${TARBALL}.sha256"
+          (cd "$SRC" && sha256sum -c "${TARBALL}.sha256")
+          echo "${PG_SOURCE_SHA256}  $SRC/$TARBALL" | sha256sum -c -
+
+          docker run --rm -i \
+            -v "$SRC:/src:ro" \
+            -v "$OUT:/out" \
+            -e PG_VERSION="$PG_VERSION" \
+            almalinux:8 \
+            bash -euo pipefail <<'CONTAINER_EOF'
+          dnf install -y -q gcc make bison flex perl zlib-devel bzip2 tar gzip findutils binutils
+          mkdir -p /tmp/build
+          tar -xjf "/src/postgresql-${PG_VERSION}.tar.bz2" -C /tmp/build --strip-components=1
+          cd /tmp/build
+          EXTRA_LDFLAGS=""
+          if [ "$(uname -m)" = "x86_64" ]; then
+            EXTRA_LDFLAGS="-Wl,-z,max-page-size=0x1000"
+          fi
+          ./configure \
+            --prefix=/opt/odea-pg \
+            --without-icu \
+            --without-readline \
+            --with-zlib \
+            --disable-nls \
+            CFLAGS="-O2" \
+            LDFLAGS="$EXTRA_LDFLAGS"
+          make -j"$(nproc)"
+          make -C contrib/unaccent -j"$(nproc)"
+          make install
+          make -C contrib/unaccent install
+
+          mkdir -p /opt/odea-pg/licenses
+          cp /tmp/build/COPYRIGHT /opt/odea-pg/licenses/POSTGRESQL-COPYRIGHT
+          ZLIB_LIC="$(rpm -qL zlib 2>/dev/null | head -n 1 || true)"
+          if [ -n "$ZLIB_LIC" ] && [ -s "$ZLIB_LIC" ]; then
+            cp "$ZLIB_LIC" /opt/odea-pg/licenses/ZLIB-LICENSE
+          else
+            awk 'NR<=30{print} /\*\//{exit}' /usr/include/zlib.h > /opt/odea-pg/licenses/ZLIB-LICENSE
+          fi
+          grep -q "Jean-loup Gailly" /opt/odea-pg/licenses/ZLIB-LICENSE
+
+          cd /opt/odea-pg
+          cp -L /lib64/libz.so.1 ./lib/libz.so.1
+          rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
+          rm -f lib/*.a lib/libecpg* lib/libpgtypes*
+          mkdir -p bin.keep
+          for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
+            mv "bin/$b" "bin.keep/$b"
+          done
+          rm -rf bin && mv bin.keep bin
+          while IFS= read -r f; do
+            strip --strip-unneeded "$f" 2>/dev/null || true
+          done < <(find bin lib -type f)
+          tar -czf /out/odea-pg-raw.tar.gz -C /opt/odea-pg .
+          chmod 644 /out/odea-pg-raw.tar.gz
+          CONTAINER_EOF
+
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq patchelf
+          tar -xzf "$OUT/odea-pg-raw.tar.gz" -C "$STAGE"
+          chmod -R u+w "$STAGE"
+          for f in "$STAGE"/bin/*; do
+            patchelf --set-rpath '$ORIGIN/../lib' "$f"
+          done
+          for f in "$STAGE"/lib/*.so*; do
+            [ -f "$f" ] && [ ! -L "$f" ] && patchelf --set-rpath '$ORIGIN' "$f"
+          done
+          for f in "$STAGE"/lib/postgresql/*.so; do
+            [ -f "$f" ] && patchelf --set-rpath '$ORIGIN/..' "$f"
+          done
+          find "$STAGE/bin" "$STAGE/lib" -type f -exec sh -c 'for f; do strip --strip-unneeded "$f" 2>/dev/null || true; done' _ {} +
+
+          ARCHIVE="$OUT/odea-pg-${PG_VERSION}-${{ matrix.target }}.tar.gz"
+          tar -czf "$ARCHIVE" -C "$STAGE" .
+          ARCHIVE_BYTES=$(wc -c < "$ARCHIVE" | tr -d ' ')
+          rm -rf "$STAGE" "$OUT/odea-pg-raw.tar.gz"
+          tar -xzf "$ARCHIVE" -C "$INST"
+          echo "archive_path=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "archive_bytes=$ARCHIVE_BYTES" >> "$GITHUB_OUTPUT"
+
+      - name: Build minimal PostgreSQL 17 on macOS (MACOSX_DEPLOYMENT_TARGET=13.0)
+        id: build_macos
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/src"
+          BUILD="$RUNNER_TEMP/build"
+          PREFIX="$RUNNER_TEMP/pg-build-prefix"
+          OUT="$RUNNER_TEMP/out"
+          INST="$RUNNER_TEMP/pg-install"
+          mkdir -p "$SRC" "$BUILD" "$PREFIX" "$OUT" "$INST"
+
+          TARBALL="postgresql-${PG_VERSION}.tar.bz2"
+          curl -fsSL --retry 3 "$PG_SOURCE_URL" -o "$SRC/$TARBALL"
+          curl -fsSL --retry 3 "$PG_SOURCE_SHA256_URL" -o "$SRC/${TARBALL}.sha256"
+          (cd "$SRC" && shasum -a 256 -c "${TARBALL}.sha256")
+          printf '%s  %s\n' "${PG_SOURCE_SHA256}" "$SRC/$TARBALL" | shasum -a 256 -c -
+
+          tar -xjf "$SRC/$TARBALL" -C "$BUILD" --strip-components=1
+          cd "$BUILD"
+          export MACOSX_DEPLOYMENT_TARGET=13.0
+          ./configure \
+            --prefix="$PREFIX" \
+            --without-icu \
+            --without-readline \
+            --with-zlib \
+            --disable-nls \
+            CFLAGS="-O2"
+          make -j"$(sysctl -n hw.ncpu)"
+          make -C contrib/unaccent -j"$(sysctl -n hw.ncpu)"
+          make install
+          make -C contrib/unaccent install
+
+          mkdir -p "$PREFIX/licenses"
+          cp "$BUILD/COPYRIGHT" "$PREFIX/licenses/POSTGRESQL-COPYRIGHT"
+          SDK_ZLIB_H="$(xcrun --show-sdk-path)/usr/include/zlib.h"
+          test -s "$SDK_ZLIB_H"
+          awk 'NR<=30{print} /\*\//{exit}' "$SDK_ZLIB_H" > "$PREFIX/licenses/ZLIB-LICENSE"
+          grep -q "Jean-loup Gailly" "$PREFIX/licenses/ZLIB-LICENSE"
+
+          cd "$PREFIX"
+          rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
+          rm -f lib/*.a lib/libecpg* lib/libpgtypes*
+          mkdir -p bin.keep
+          for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
+            mv "bin/$b" "bin.keep/$b"
+          done
+          rm -rf bin && mv bin.keep bin
+
+          LIBPQ_OLD="$PREFIX/lib/libpq.5.dylib"
+          install_name_tool -id "@loader_path/libpq.5.dylib" "$PREFIX/lib/libpq.5.dylib"
+          for f in "$PREFIX"/bin/*; do
+            if otool -L "$f" | grep -q "$LIBPQ_OLD"; then
+              install_name_tool -change "$LIBPQ_OLD" "@loader_path/../lib/libpq.5.dylib" "$f"
+            fi
+          done
+          for f in "$PREFIX"/lib/postgresql/*.so; do
+            if otool -L "$f" | grep -q "$LIBPQ_OLD"; then
+              install_name_tool -change "$LIBPQ_OLD" "@loader_path/../libpq.5.dylib" "$f"
+            fi
+          done
+
+          strip -x "$PREFIX"/bin/* "$PREFIX"/lib/*.dylib "$PREFIX"/lib/postgresql/*.so 2>/dev/null || true
+          for f in "$PREFIX"/bin/* "$PREFIX"/lib/*.dylib "$PREFIX"/lib/postgresql/*.so; do
+            [ -f "$f" ] && [ ! -L "$f" ] && codesign --force --sign - "$f"
+          done
+
+          ARCHIVE="$OUT/odea-pg-${PG_VERSION}-${{ matrix.target }}.tar.gz"
+          tar -czf "$ARCHIVE" -C "$PREFIX" .
+          ARCHIVE_BYTES=$(wc -c < "$ARCHIVE" | tr -d ' ')
+          rm -rf "$PREFIX"
+          tar -xzf "$ARCHIVE" -C "$INST"
+          echo "archive_path=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "archive_bytes=$ARCHIVE_BYTES" >> "$GITHUB_OUTPUT"
+
+      - name: Build minimal PostgreSQL 17 on Windows (MSVC + Meson + app-local CRT)
+        id: build_windows
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          MSVC_ARCH: ${{ matrix.msvc_arch }}
+        run: |
+          set -euo pipefail
+          RTEMP="$(cygpath -u "$RUNNER_TEMP")"
+          DL="$RTEMP/dl"
+          PG_SRC="$RTEMP/pg-src"
+          ZLIB_SRC="$RTEMP/zlib-src"
+          WFB="$RTEMP/winflexbison"
+          OUT="$RTEMP/out"
+          INST="$RTEMP/pg-install"
+          mkdir -p "$DL" "$PG_SRC" "$ZLIB_SRC" "$WFB" "$OUT" "$INST"
+
+          TARBALL="postgresql-${PG_VERSION}.tar.bz2"
+          curl -fsSL --retry 3 "$PG_SOURCE_URL" -o "$DL/$TARBALL"
+          curl -fsSL --retry 3 "$PG_SOURCE_SHA256_URL" -o "$DL/${TARBALL}.sha256"
+          (cd "$DL" && sha256sum -c "${TARBALL}.sha256")
+          printf '%s  %s\n' "${PG_SOURCE_SHA256}" "$DL/$TARBALL" | sha256sum -c -
+          tar -xjf "$DL/$TARBALL" -C "$PG_SRC" --strip-components=1
+
+          ZLIB_TAR="zlib-${ZLIB_VERSION}.tar.gz"
+          curl -fsSL --retry 3 "$ZLIB_URL" -o "$DL/$ZLIB_TAR"
+          printf '%s  %s\n' "${ZLIB_SHA256}" "$DL/$ZLIB_TAR" | sha256sum -c -
+          tar -xzf "$DL/$ZLIB_TAR" -C "$ZLIB_SRC" --strip-components=1
+
+          WFB_ZIP="win_flex_bison-${WINFLEXBISON_VERSION}.zip"
+          curl -fsSL --retry 3 "$WINFLEXBISON_URL" -o "$DL/$WFB_ZIP"
+          printf '%s  %s\n' "${WINFLEXBISON_SHA256}" "$DL/$WFB_ZIP" | sha256sum -c -
+          python -m zipfile -e "$(cygpath -w "$DL/$WFB_ZIP")" "$(cygpath -w "$WFB")"
+
+          if [ "$MSVC_ARCH" = "arm64" ]; then
+            python - "$(cygpath -w "$PG_SRC")" <<'PY'
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          def patch(rel, old, new):
+              p = root / rel
+              txt = p.read_text(encoding="utf-8")
+              if new in txt:
+                  return
+              if old not in txt:
+                  raise RuntimeError(f"missing pattern in {rel}")
+              p.write_text(txt.replace(old, new, 1), encoding="utf-8")
+
+          patch("src/tools/msvc_gendef.pl",
+                "# Strip the leading underscore for win32, but not x64",
+                "# Strip the leading underscore for win32, but not x64 and aarch64")
+          patch("src/tools/msvc_gendef.pl",
+                'unless ($arch eq "x86_64");',
+                'unless ($arch eq "x86_64" || $arch eq "aarch64");')
+          patch("src/tools/msvc_gendef.pl",
+                '. "    arch: x86 | x86_64\\n"',
+                '. "    arch: x86 | x86_64 | aarch64\\n"')
+          patch("src/tools/msvc_gendef.pl",
+                "unless ($arch eq 'x86' || $arch eq 'x86_64');",
+                "unless ($arch eq 'x86' || $arch eq 'x86_64' || $arch eq 'aarch64');")
+          patch("src/include/storage/s_lock.h",
+                "/* If using Visual C++ on Win64, inline assembly is unavailable.\n"
+                " * Use a _mm_pause intrinsic instead of rep nop.\n"
+                " */\n"
+                "#if defined(_WIN64)\n"
+                "static __forceinline void\n"
+                "spin_delay(void)\n"
+                "{\n"
+                "\t_mm_pause();\n"
+                "}\n"
+                "#else",
+                "#ifdef _M_ARM64\n"
+                "static __forceinline void\n"
+                "spin_delay(void)\n"
+                "{\n"
+                "\t__isb(_ARM64_BARRIER_SY);\n"
+                "}\n"
+                "#elif defined(_WIN64)\n"
+                "static __forceinline void\n"
+                "spin_delay(void)\n"
+                "{\n"
+                "\t_mm_pause();\n"
+                "}\n"
+                "#else")
+          patch("src/include/storage/s_lock.h",
+                "#include <intrin.h>\n"
+                "#pragma intrinsic(_ReadWriteBarrier)\n\n"
+                "#define S_UNLOCK(lock)\t\\\n"
+                "\tdo { _ReadWriteBarrier(); (*(lock)) = 0; } while (0)\n\n"
+                "#endif",
+                "#include <intrin.h>\n\n"
+                "#ifdef _M_ARM64\n"
+                "#pragma intrinsic(_InterlockedExchange)\n"
+                "#define S_UNLOCK(lock) _InterlockedExchange(lock, 0)\n"
+                "#else\n"
+                "#pragma intrinsic(_ReadWriteBarrier)\n"
+                "#define S_UNLOCK(lock)\t\\\n"
+                "\tdo { _ReadWriteBarrier(); (*(lock)) = 0; } while (0)\n"
+                "#endif\n"
+                "#endif")
+          patch("meson.build",
+                "  if cc.links(prog, name: '__crc32cb, __crc32ch, __crc32cw, and __crc32cd without -march=armv8-a+crc',\n"
+                "      args: test_c_args)",
+                "  if (host_cpu == 'aarch64' and cc.get_id() == 'msvc') or \\\n"
+                "        cc.links(prog, name: '__crc32cb, __crc32ch, __crc32cw, and __crc32cd without -march=armv8-a+crc',\n"
+                "      args: test_c_args)")
+          patch("src/port/pg_crc32c_armv8.c",
+                "#include <arm_acle.h>",
+                "#ifdef _MSC_VER\n#include <intrin.h>\n#else\n#include <arm_acle.h>\n#endif")
+          print("Applied upstream MSVC ARM64 backport (a516b3f00d)")
+          PY
+          fi
+
+          python -m pip install --quiet --upgrade pip meson ninja cmake
+
+          cat > "$RTEMP/copy_vcruntime.py" <<'PY'
+          import os
+          import shutil
+          import sys
+          from pathlib import Path
+
+          arch = sys.argv[1]
+          dest = Path(sys.argv[2])
+          roots = []
+          if os.environ.get("VCToolsRedistDir"):
+              roots.append(Path(os.environ["VCToolsRedistDir"]))
+          if os.environ.get("VS_DIR"):
+              redist_root = Path(os.environ["VS_DIR"]) / "VC" / "Redist" / "MSVC"
+              if redist_root.is_dir():
+                  roots.extend(sorted(redist_root.iterdir(), reverse=True))
+
+          candidates = []
+          for root in roots:
+              arch_dir = root / arch
+              if not arch_dir.is_dir():
+                  continue
+              for crt_dir in sorted(arch_dir.glob("Microsoft.VC*.CRT"), reverse=True):
+                  low = crt_dir.as_posix().lower()
+                  if any(skip in low for skip in ("onecore", "spectre", "debug_nonredist")):
+                      continue
+                  dll = crt_dir / "vcruntime140.dll"
+                  if dll.is_file():
+                      candidates.append(crt_dir)
+
+          if not candidates:
+              raise SystemExit(f"ERROR: could not find app-local vcruntime140.dll for {arch} under {roots}")
+
+          chosen = candidates[0]
+          src = chosen / "vcruntime140.dll"
+          shutil.copy2(src, dest / "vcruntime140.dll")
+          print(f"Bundled app-local vcruntime140.dll from {src}")
+          PY
+
+          cat > "$RTEMP/build_win.bat" <<'BAT'
+          @echo off
+          setlocal enabledelayedexpansion
+          set "MSYS2_ARG_CONV_EXCL=*"
+          for /f "usebackq tokens=*" %%i in (`"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS_DIR=%%i"
+          if not defined VS_DIR (
+            echo ERROR: Visual Studio not found >&2
+            exit /b 1
+          )
+          if "%MSVC_ARCH%"=="arm64" (
+            call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64
+            where cl.exe >nul 2>&1 || call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" amd64_arm64
+          ) else (
+            call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64
+          )
+          set "PATH=%WFB_WIN%;%PATH%"
+          if exist "C:\Strawberry\perl\bin\perl.exe" set "PATH=C:\Strawberry\perl\bin;%PATH%"
+          where perl.exe >nul 2>&1
+          if errorlevel 1 if exist "C:\Program Files\Git\usr\bin\perl.exe" set "PATH=%PATH%;C:\Program Files\Git\usr\bin"
+          where cl.exe || exit /b 1
+          where link.exe || exit /b 1
+          where perl.exe || exit /b 1
+          where win_flex.exe || exit /b 1
+          where win_bison.exe || exit /b 1
+
+          cmake -S "%ZLIB_SRC_WIN%" -B "%ZLIB_BLD_WIN%" -G Ninja ^
+            -DCMAKE_BUILD_TYPE=Release ^
+            -DZLIB_BUILD_TESTING=OFF ^
+            -DZLIB_BUILD_SHARED=ON ^
+            -DZLIB_BUILD_STATIC=OFF ^
+            -DCMAKE_INSTALL_PREFIX="%ZLIB_INS_WIN%" || exit /b 1
+          cmake --build "%ZLIB_BLD_WIN%" || exit /b 1
+          cmake --install "%ZLIB_BLD_WIN%" || exit /b 1
+          if exist "%ZLIB_INS_WIN%\lib\libz.lib" copy /Y "%ZLIB_INS_WIN%\lib\libz.lib" "%ZLIB_INS_WIN%\lib\zlib.lib" >nul
+
+          set "PKG_CONFIG=odea-disable-pkg-config"
+          set "CMAKE_PREFIX_PATH=%ZLIB_INS_WIN%"
+          meson setup "%PG_BLD_WIN%" "%PG_SRC_WIN%" ^
+            --prefix="%PG_PREFIX_WIN%" ^
+            --buildtype=release ^
+            -Dauto_features=disabled ^
+            -Ddocs=disabled ^
+            -Ddocs_pdf=disabled ^
+            -Dextra_include_dirs="%ZLIB_INS_WIN%\include" ^
+            -Dextra_lib_dirs="%ZLIB_INS_WIN%\lib" ^
+            -Dzlib=enabled ^
+            -Dicu=disabled ^
+            -Dssl=none ^
+            -Dreadline=disabled ^
+            -Dlibxml=disabled ^
+            -Dlibxslt=disabled ^
+            -Dllvm=disabled ^
+            -Dgssapi=disabled ^
+            -Dldap=disabled ^
+            -Dnls=disabled ^
+            -Dplperl=disabled ^
+            -Dplpython=disabled ^
+            -Dpltcl=disabled ^
+            -Duuid=none || exit /b 1
+          meson compile -C "%PG_BLD_WIN%" || exit /b 1
+          meson install -C "%PG_BLD_WIN%" || exit /b 1
+          copy /Y "%ZLIB_INS_WIN%\bin\*.dll" "%PG_PREFIX_WIN%\bin\" >nul || exit /b 1
+          python "%COPY_VCRT_WIN%" "%MSVC_ARCH%" "%PG_PREFIX_WIN%\bin" || exit /b 1
+          BAT
+
+          export WFB_WIN="$(cygpath -w "$WFB")"
+          export ZLIB_SRC_WIN="$(cygpath -w "$ZLIB_SRC")"
+          export ZLIB_BLD_WIN="$(cygpath -w "$RTEMP/zlib-bld")"
+          export ZLIB_INS_WIN="$(cygpath -w "$RTEMP/zlib-ins")"
+          export PG_SRC_WIN="$(cygpath -w "$PG_SRC")"
+          export PG_BLD_WIN="$(cygpath -w "$RTEMP/pg-bld")"
+          export PG_PREFIX_WIN="$(cygpath -w "$RTEMP/pg-prefix")"
+          export COPY_VCRT_WIN="$(cygpath -w "$RTEMP/copy_vcruntime.py")"
+
+          export MSYS2_ARG_CONV_EXCL="*"
+          cmd /c "$(cygpath -w "$RTEMP/build_win.bat")"
+
+          PREFIX="$RTEMP/pg-prefix"
+          mkdir -p "$PREFIX/licenses"
+          cp "$PG_SRC/COPYRIGHT" "$PREFIX/licenses/POSTGRESQL-COPYRIGHT"
+          cp "$ZLIB_SRC/LICENSE" "$PREFIX/licenses/ZLIB-LICENSE"
+
+          rm -rf "$PREFIX/include" "$PREFIX/lib/pgxs" "$PREFIX/lib/pkgconfig" "$PREFIX/share/doc" "$PREFIX/share/man"
+          rm -f "$PREFIX"/lib/*.lib "$PREFIX"/lib/*.a "$PREFIX"/lib/libecpg* "$PREFIX"/lib/libpgtypes*
+          rm -f "$PREFIX"/bin/libecpg*.dll "$PREFIX"/bin/libpgtypes*.dll
+          mkdir -p "$PREFIX/bin.keep"
+          for b in postgres.exe initdb.exe pg_ctl.exe pg_dump.exe pg_restore.exe pg_isready.exe psql.exe; do
+            mv "$PREFIX/bin/$b" "$PREFIX/bin.keep/$b"
+          done
+          mv "$PREFIX"/bin/*.dll "$PREFIX/bin.keep/"
+          rm -rf "$PREFIX/bin" && mv "$PREFIX/bin.keep" "$PREFIX/bin"
+
+          ARCHIVE="$OUT/odea-pg-${PG_VERSION}-${{ matrix.target }}.zip"
+          python - "$(cygpath -w "$PREFIX")" "$(cygpath -w "$ARCHIVE")" <<'PY'
+          import os, sys, zipfile
+          src, dst = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zf:
+              for root, _, files in sorted(os.walk(src)):
+                  for fn in sorted(files):
+                      full = os.path.join(root, fn)
+                      zf.write(full, os.path.relpath(full, src))
+          PY
+          ARCHIVE_BYTES=$(wc -c < "$ARCHIVE" | tr -d ' ')
+          rm -rf "$PREFIX"
+          python -m zipfile -e "$(cygpath -w "$ARCHIVE")" "$(cygpath -w "$INST")"
+          echo "archive_path=$(cygpath -m "$ARCHIVE")" >> "$GITHUB_OUTPUT"
+          echo "archive_bytes=$ARCHIVE_BYTES" >> "$GITHUB_OUTPUT"
+
+      - name: Verify relocation, strict ABI, all Odea migrations, and pg_dump/pg_restore
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          TARGET_ARCH: ${{ matrix.arch }}
+          ARCHIVE_BYTES: >-
+            ${{ steps.build_linux.outputs.archive_bytes ||
+                steps.build_macos.outputs.archive_bytes ||
+                steps.build_windows.outputs.archive_bytes }}
+        run: |
+          set -euo pipefail
+          RTEMP="$RUNNER_TEMP"
+          IS_WIN=false
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")"; IS_WIN=true ;; esac
+          INST="$RTEMP/pg-install"
+
+          winpath() {
+            if [ "$IS_WIN" = true ]; then cygpath -m "$1"; else printf '%s' "$1"; fi
+          }
+
+          INITDB_BIN="$(find "$INST" -type f \( -name 'initdb' -o -name 'initdb.exe' \) | head -n 1)"
+          test -n "$INITDB_BIN"
+          BIN_DIR="$(dirname "$INITDB_BIN")"
+          PG_ROOT="$(dirname "$BIN_DIR")"
+
+          test -s "$PG_ROOT/licenses/POSTGRESQL-COPYRIGHT"
+          test -s "$PG_ROOT/licenses/ZLIB-LICENSE"
+
+          PY_BIN="python3"
+          [ "$IS_WIN" = true ] && PY_BIN="python"
+          UNCOMP_BYTES=$("$PY_BIN" -c 'import os,sys; print(sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(sys.argv[1]) for f in fs if not os.path.islink(os.path.join(r,f))))' "$(winpath "$PG_ROOT")")
+          COMP_MIB=$(awk -v b="$ARCHIVE_BYTES" 'BEGIN{printf "%.2f", b/1048576}')
+          UNCOMP_MIB=$(awk -v b="$UNCOMP_BYTES" 'BEGIN{printf "%.2f", b/1048576}')
+          echo "Archive (${TARGET}): ${COMP_MIB} MiB compressed, ${UNCOMP_MIB} MiB uncompressed"
+
+          ABI_NOTE=""
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            MAX_GLIBC=$(find "$PG_ROOT/bin" "$PG_ROOT/lib" -type f -exec objdump -T {} + 2>/dev/null \
+              | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -uV | tail -n 1 || true)
+            echo "Linux ELF ABI: max ${MAX_GLIBC:-none}"
+            python3 - "$MAX_GLIBC" <<'PY'
+          import sys
+          raw = sys.argv[1].strip()
+          if not raw:
+              raise SystemExit("ERROR: expected GLIBC symbols in Linux PostgreSQL build")
+          ver = tuple(int(p) for p in raw.removeprefix("GLIBC_").split("."))
+          if ver > (2, 28):
+              raise SystemExit(f"ERROR: {raw} exceeds maximum allowed GLIBC_2.28")
+          PY
+            PG_LIB_REAL="$(readlink -f "$PG_ROOT/lib")"
+            for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
+              LDD_OUT="$(ldd "$BIN_DIR/$b")"
+              if printf '%s\n' "$LDD_OUT" | grep -q "not found"; then
+                echo "ERROR: unresolved shared library in $b:" >&2
+                printf '%s\n' "$LDD_OUT" >&2
+                exit 1
+              fi
+              for lib in libpq.so.5 libz.so.1; do
+                if printf '%s\n' "$LDD_OUT" | grep -q "$lib"; then
+                  LIB_PATH="$(printf '%s\n' "$LDD_OUT" | awk -v target="$lib" '$1 == target {print $3; exit}')"
+                  test -n "$LIB_PATH"
+                  LIB_REAL="$(readlink -f "$LIB_PATH")"
+                  case "$LIB_REAL" in
+                    "${PG_LIB_REAL}/"*) ;;
+                    *)
+                      echo "ERROR: $b resolved $lib outside ${PG_LIB_REAL}: $LIB_PATH ($LIB_REAL)" >&2
+                      exit 1
+                      ;;
+                  esac
+                fi
+              done
+            done
+            ABI_NOTE="max ${MAX_GLIBC} (<= 2.28)"
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            MINOS=$(otool -l "$BIN_DIR/postgres" | awk '/minos/{print $2; exit}' || true)
+            python3 - "$MINOS" <<'PY'
+          import sys
+          raw = sys.argv[1].strip()
+          if not raw:
+              raise SystemExit("ERROR: missing LC_BUILD_VERSION minos on postgres")
+          ver = tuple(int(p) for p in raw.split("."))
+          if ver > (13, 0):
+              raise SystemExit(f"ERROR: macOS minos {raw} exceeds 13.0")
+          PY
+            for f in "$PG_ROOT"/bin/* "$PG_ROOT"/lib/*.dylib "$PG_ROOT"/lib/postgresql/*.so; do
+              [ -f "$f" ] && [ ! -L "$f" ] || continue
+              codesign -v "$f"
+              OTOOL_OUT="$(otool -L "$f")"
+              if printf '%s\n' "$OTOOL_OUT" | grep -qE '/opt/homebrew|/usr/local|pg-build-prefix'; then
+                echo "ERROR: disallowed dynamic library reference in $f:" >&2
+                printf '%s\n' "$OTOOL_OUT" >&2
+                exit 1
+              fi
+            done
+            ABI_NOTE="minos ${MINOS} (adhoc signed, zero Homebrew)"
+          else
+            PE_OUT="$(python tools/pe_inspect.py --pg-root "$(winpath "$PG_ROOT")" --arch "$TARGET_ARCH")"
+            echo "$PE_OUT"
+            ABI_NOTE="$PE_OUT"
+          fi
+
+          for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
+            if [ "$IS_WIN" = true ]; then
+              test -f "$BIN_DIR/${b}.exe"
+            else
+              test -x "$BIN_DIR/${b}"
+            fi
+          done
+          UNACCENT_COUNT=$(find "$PG_ROOT" -iname '*unaccent*' | wc -l | tr -d ' ')
+          test "$UNACCENT_COUNT" -ge 3
+
+          TRIAL_DIR="$RTEMP/pgtrial"
+          PGDATA="$TRIAL_DIR/data"
+          PWFILE="$TRIAL_DIR/pw"
+          LOGFILE="$TRIAL_DIR/server.log"
+          PORT=55432
+          PG_PW="odea_ci_pg17_ephemeral"
+          mkdir -p "$TRIAL_DIR"
+          printf '%s\n' "$PG_PW" > "$PWFILE"
+
+          if [ "$IS_WIN" = true ]; then
+            MSYS2_ARG_CONV_EXCL="*" icacls "$(cygpath -w "$TRIAL_DIR")" /grant "*S-1-5-11:(OI)(CI)F" /T /Q >/dev/null
+            MSYS2_ARG_CONV_EXCL="*" icacls "$(cygpath -w "$PG_ROOT")" /grant "*S-1-5-11:(OI)(CI)RX" /T /Q >/dev/null
+          else
+            chmod 700 "$TRIAL_DIR"
+            chmod 600 "$PWFILE"
+          fi
+
+          run_pg_cmd() {
+            if [ "${{ runner.os }}" = "macOS" ]; then
+              sandbox-exec -p '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local"))' "$@"
+            else
+              "$@"
+            fi
+          }
+
+          PG_CTL_BIN="$BIN_DIR/pg_ctl"
+          [ -f "$BIN_DIR/pg_ctl.exe" ] && PG_CTL_BIN="$BIN_DIR/pg_ctl.exe"
+
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ] && [ -f "$LOGFILE" ]; then
+              echo "=== PostgreSQL server.log ===" >&2
+              cat "$LOGFILE" >&2
+            fi
+            MSYS2_ARG_CONV_EXCL="*" "$PG_CTL_BIN" -D "$(winpath "$PGDATA")" -m fast stop >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          MSYS2_ARG_CONV_EXCL="*" run_pg_cmd "$INITDB_BIN" \
+            -D "$(winpath "$PGDATA")" \
+            -U odea \
+            --pwfile="$(winpath "$PWFILE")" \
+            --auth-local=scram-sha-256 \
+            --auth-host=scram-sha-256 \
+            --encoding=UTF8 \
+            --locale-provider=builtin \
+            --builtin-locale=C.UTF-8
+
+          MSYS2_ARG_CONV_EXCL="*" run_pg_cmd "$PG_CTL_BIN" \
+            -w \
+            -D "$(winpath "$PGDATA")" \
+            -l "$(winpath "$LOGFILE")" \
+            -o "-h 127.0.0.1 -p ${PORT} -F" \
+            start
+
+          if [ "$IS_WIN" = true ]; then
+            export PG_PID="$(head -n 1 "$PGDATA/postmaster.pid" | tr -d '\r\n')"
+            export BIN_DIR_WIN="$(cygpath -w "$BIN_DIR")"
+            powershell -NoProfile -Command '
+              $ErrorActionPreference = "Stop"
+              $pgPid = [int]$env:PG_PID
+              $expectedDir = [System.IO.Path]::GetFullPath($env:BIN_DIR_WIN).TrimEnd("\") + "\"
+              $proc = Get-Process -Id $pgPid
+              $vcMods = @($proc.Modules | Where-Object { $_.ModuleName -like "vcruntime140*.dll" })
+              if ($vcMods.Count -eq 0) {
+                Write-Host "Runtime proof: postgres.exe loaded zero vcruntime140*.dll modules"
+              } else {
+                foreach ($m in $vcMods) {
+                  $full = [System.IO.Path]::GetFullPath($m.FileName)
+                  Write-Host "Runtime proof: $($m.ModuleName) loaded from $full"
+                  if (-not $full.StartsWith($expectedDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    throw "vcruntime DLL loaded outside bundled bin/: $full (expected under $expectedDir)"
+                  }
+                }
+              }
+            '
+          fi
+
+          cat > "$RTEMP/verify_pg.go" <<'GO'
+          package main
+
+          import (
+          	"context"
+          	"flag"
+          	"fmt"
+          	"io/fs"
+          	"os"
+          	"sort"
+          	"strings"
+          	"time"
+
+          	"github.com/jackc/pgx/v5/pgxpool"
+          	"odea/server/db/migrations"
+          )
+
+          func main() {
+          	dsn := flag.String("dsn", "", "PostgreSQL DSN")
+          	mode := flag.String("mode", "migrate", "migrate | createdb | verify-restored")
+          	targetDB := flag.String("db", "odea_restored", "database to create in createdb mode")
+          	flag.Parse()
+
+          	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+          	defer cancel()
+
+          	cfg, err := pgxpool.ParseConfig(*dsn)
+          	if err != nil {
+          		fatalf("parse DSN: %v", err)
+          	}
+          	cfg.ConnConfig.RuntimeParams["jit"] = "off"
+
+          	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+          	if err != nil {
+          		fatalf("connect: %v", err)
+          	}
+          	defer pool.Close()
+
+          	switch *mode {
+          	case "createdb":
+          		if _, err := pool.Exec(ctx, fmt.Sprintf(`CREATE DATABASE %s ENCODING 'UTF8' LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8' TEMPLATE template0`, *targetDB)); err != nil {
+          			fatalf("create database %s: %v", *targetDB, err)
+          		}
+          	case "migrate":
+          		var ver, enc string
+          		var verNum int
+          		must(pool.QueryRow(ctx, "SHOW server_version").Scan(&ver))
+          		must(pool.QueryRow(ctx, "SELECT current_setting('server_version_num')::int").Scan(&verNum))
+          		must(pool.QueryRow(ctx, "SHOW server_encoding").Scan(&enc))
+          		if verNum < 170000 || enc != "UTF8" {
+          			fatalf("unexpected PG version/encoding: %d / %s", verNum, enc)
+          		}
+          		mustExec(ctx, pool, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
+          		files := listSQL()
+          		for _, name := range files {
+          			sqlBytes, err := fs.ReadFile(migrations.FS, name)
+          			must(err)
+          			tx, err := pool.Begin(ctx)
+          			must(err)
+          			if _, err := tx.Exec(ctx, string(sqlBytes)); err != nil {
+          				_ = tx.Rollback(ctx)
+          				fatalf("migration %s failed: %v", name, err)
+          			}
+          			if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, name); err != nil {
+          				_ = tx.Rollback(ctx)
+          				fatalf("record migration %s: %v", name, err)
+          			}
+          			must(tx.Commit(ctx))
+          		}
+          		verifyFeatures(ctx, pool, len(files))
+          		fmt.Printf("MIGRATIONS_OK=%d\n", len(files))
+          	case "verify-restored":
+          		files := listSQL()
+          		verifyFeatures(ctx, pool, len(files))
+          		fmt.Printf("RESTORED_OK=%d\n", len(files))
+          	default:
+          		fatalf("unknown mode %q", *mode)
+          	}
+          }
+
+          func listSQL() []string {
+          	entries, err := fs.ReadDir(migrations.FS, ".")
+          	must(err)
+          	var out []string
+          	for _, e := range entries {
+          		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
+          			out = append(out, e.Name())
+          		}
+          	}
+          	sort.Strings(out)
+          	return out
+          }
+
+          func verifyFeatures(ctx context.Context, pool *pgxpool.Pool, expectedCount int) {
+          	var count int
+          	must(pool.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&count))
+          	if count != expectedCount {
+          		fatalf("schema_migrations count=%d, want %d", count, expectedCount)
+          	}
+          	var unacc string
+          	must(pool.QueryRow(ctx, `SELECT unaccent('Été à Noël — café')`).Scan(&unacc))
+          	if unacc != "Ete a Noel - cafe" {
+          		fatalf("unexpected unaccent output: %q", unacc)
+          	}
+          	var folded string
+          	must(pool.QueryRow(ctx, `SELECT lower('ÉCOLE')`).Scan(&folded))
+          	if folded != "école" {
+          		fatalf("unexpected lower('ÉCOLE'): %q", folded)
+          	}
+          	var ftsMatch bool
+          	must(pool.QueryRow(ctx, `SELECT to_tsvector('agora_search', 'Réunion été façade') @@ plainto_tsquery('agora_search', 'reunion ete facade')`).Scan(&ftsMatch))
+          	if !ftsMatch {
+          		fatalf("agora_search FTS check failed")
+          	}
+          	lockConn, err := pool.Acquire(ctx)
+          	must(err)
+          	var locked, unlocked bool
+          	must(lockConn.QueryRow(ctx, `SELECT pg_try_advisory_lock(3775)`).Scan(&locked))
+          	must(lockConn.QueryRow(ctx, `SELECT pg_advisory_unlock(3775)`).Scan(&unlocked))
+          	lockConn.Release()
+          	if !locked || !unlocked {
+          		fatalf("advisory lock check failed: locked=%v unlocked=%v", locked, unlocked)
+          	}
+          	mustExec(ctx, pool, `SELECT pg_notify('odea_pg_verify', 'ok')`)
+          	mustExec(ctx, pool, `INSERT INTO ephemeral_kv (key, value, expires_at) VALUES ('verify_3775', '\x6f6b'::bytea, now() + interval '5 minutes') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+          	var kvVal []byte
+          	must(pool.QueryRow(ctx, `SELECT value FROM ephemeral_kv WHERE key = 'verify_3775'`).Scan(&kvVal))
+          	if string(kvVal) != "ok" {
+          		fatalf("UNLOGGED ephemeral_kv check failed: %q", string(kvVal))
+          	}
+          }
+
+          func mustExec(ctx context.Context, pool *pgxpool.Pool, sql string) {
+          	if _, err := pool.Exec(ctx, sql); err != nil {
+          		fatalf("exec %q: %v", sql, err)
+          	}
+          }
+
+          func must(err error) {
+          	if err != nil {
+          		fatalf("%v", err)
+          	}
+          }
+
+          func fatalf(format string, args ...any) {
+          	fmt.Fprintf(os.Stderr, "verify_pg: "+format+"\n", args...)
+          	os.Exit(1)
+          }
+          GO
+
+          DSN_ADMIN="postgres://odea:${PG_PW}@127.0.0.1:${PORT}/postgres?sslmode=disable"
+          DSN_MAIN="postgres://odea:${PG_PW}@127.0.0.1:${PORT}/odea?sslmode=disable"
+          DSN_RESTORED="postgres://odea:${PG_PW}@127.0.0.1:${PORT}/odea_restored?sslmode=disable"
+
+          (cd server && go run "$(winpath "$RTEMP/verify_pg.go")" -dsn "$DSN_ADMIN" -mode createdb -db odea)
+          MIG_OUT="$(cd server && go run "$(winpath "$RTEMP/verify_pg.go")" -dsn "$DSN_MAIN" -mode migrate)"
+          echo "$MIG_OUT"
+          MIG_COUNT="$(printf '%s\n' "$MIG_OUT" | awk -F= '/^MIGRATIONS_OK=/{print $2}')"
+
+          PG_DUMP_BIN="$BIN_DIR/pg_dump"
+          PG_RESTORE_BIN="$BIN_DIR/pg_restore"
+          [ -f "$BIN_DIR/pg_dump.exe" ] && PG_DUMP_BIN="$BIN_DIR/pg_dump.exe"
+          [ -f "$BIN_DIR/pg_restore.exe" ] && PG_RESTORE_BIN="$BIN_DIR/pg_restore.exe"
+          DUMP_FILE="$TRIAL_DIR/odea.dump"
+
+          PGPASSWORD="$PG_PW" MSYS2_ARG_CONV_EXCL="*" run_pg_cmd "$PG_DUMP_BIN" \
+            -h 127.0.0.1 -p "$PORT" -U odea -d odea -Fc -Z 1 -f "$(winpath "$DUMP_FILE")"
+          test -s "$DUMP_FILE"
+
+          (cd server && go run "$(winpath "$RTEMP/verify_pg.go")" -dsn "$DSN_ADMIN" -mode createdb -db odea_restored)
+          PGPASSWORD="$PG_PW" MSYS2_ARG_CONV_EXCL="*" run_pg_cmd "$PG_RESTORE_BIN" \
+            -h 127.0.0.1 -p "$PORT" -U odea -d odea_restored --no-owner --no-privileges "$(winpath "$DUMP_FILE")"
+          (cd server && go run "$(winpath "$RTEMP/verify_pg.go")" -dsn "$DSN_RESTORED" -mode verify-restored)
+
+          {
+            echo "### PostgreSQL ${PG_VERSION} — ${TARGET}"
+            echo "| Target | Compressed | Uncompressed | ABI Check | Migrations | pg_dump / pg_restore |"
+            echo "|---|---:|---:|---|---|---|"
+            echo "| ${TARGET} | ${COMP_MIB} MiB | ${UNCOMP_MIB} MiB | ${ABI_NOTE} | **${MIG_COUNT}/${MIG_COUNT} PASS** | **PASS** |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: odea-pg-${{ matrix.target }}
+          path: ${{ runner.temp }}/out/odea-pg-${{ needs.prepare.outputs.pg_version }}-${{ matrix.target }}.${{ matrix.ext }}
+          if-no-files-found: error
+          retention-days: 5
+
+  verify-signing:
+    name: Verify Manifest Signing (Ephemeral Key)
+    needs: [prepare, build]
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/postgresql-17.')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Download all 6 PostgreSQL archives
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: odea-pg-*
+          merge-multiple: true
+          path: dist
+
+      - name: Exercise full Ed25519 sign, verify, tamper-refusal, and pin update
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/ephemeral-pg-signing.pem"
+          (umask 077 && openssl genpkey -algorithm ed25519 -out "$KEY")
+          trap 'rm -f "$KEY"' EXIT
+
+          python3 tools/release_manifest.py build-postgresql \
+            --pin deploy/postgresql-pin.json \
+            --dist dist \
+            --key "$KEY" \
+            --tag "$RELEASE_TAG" \
+            --output-manifest dist/postgresql-manifest.json \
+            --output-sig dist/postgresql-manifest.json.sig \
+            --output-sha256sums dist/SHA256SUMS
+
+          (cd dist && sha256sum -c SHA256SUMS)
+
+          python3 tools/release_manifest.py verify \
+            --manifest dist/postgresql-manifest.json \
+            --sig dist/postgresql-manifest.json.sig \
+            --dist dist \
+            --key "$KEY" \
+            --expect-tag "$RELEASE_TAG" \
+            --expect-kind postgresql
+
+          cp dist/postgresql-manifest.json "$RUNNER_TEMP/tampered.json"
+          printf ' ' >> "$RUNNER_TEMP/tampered.json"
+          if python3 tools/release_manifest.py verify \
+            --manifest "$RUNNER_TEMP/tampered.json" \
+            --sig dist/postgresql-manifest.json.sig \
+            --dist dist \
+            --key "$KEY" >/dev/null 2>&1; then
+            echo "ERROR: tampered manifest unexpectedly verified" >&2
+            exit 1
+          fi
+
+          cp deploy/postgresql-pin.json "$RUNNER_TEMP/pin-copy.json"
+          python3 tools/postgresql_pin.py apply-manifest \
+            --pin "$RUNNER_TEMP/pin-copy.json" \
+            --manifest dist/postgresql-manifest.json \
+            --write
+          python3 tools/postgresql_pin.py validate \
+            "$RUNNER_TEMP/pin-copy.json" \
+            --require-published \
+            --expect-tag "$RELEASE_TAG"
+
+  publish:
+    name: Sign, Attest & Publish PostgreSQL Release
+    needs: [prepare, build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/postgresql-17.')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Download all 6 PostgreSQL archives
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: odea-pg-*
+          merge-multiple: true
+          path: dist
+
+      - name: Sign and verify canonical PostgreSQL manifest
+        env:
+          ODEA_RELEASE_SIGNING_KEY: ${{ secrets.ODEA_RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ODEA_RELEASE_SIGNING_KEY}" ]; then
+            echo "::error::ODEA_RELEASE_SIGNING_KEY repository secret is required to publish signed PostgreSQL releases"
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/release-signing.pem"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && printf '%s\n' "$ODEA_RELEASE_SIGNING_KEY" > "$KEY")
+          chmod 600 "$KEY"
+
+          python3 tools/release_manifest.py build-postgresql \
+            --pin deploy/postgresql-pin.json \
+            --dist dist \
+            --key "$KEY" \
+            --tag "${GITHUB_REF_NAME}" \
+            --output-manifest dist/postgresql-manifest.json \
+            --output-sig dist/postgresql-manifest.json.sig \
+            --output-sha256sums dist/SHA256SUMS
+
+          (cd dist && sha256sum -c SHA256SUMS)
+
+          python3 tools/release_manifest.py verify \
+            --manifest dist/postgresql-manifest.json \
+            --sig dist/postgresql-manifest.json.sig \
+            --dist dist \
+            --key "$KEY" \
+            --expect-tag "${GITHUB_REF_NAME}" \
+            --expect-kind postgresql
+
+      - name: Ensure signing key file is removed
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release-signing.pem"
+
+      - name: Attest build provenance (SLSA OIDC)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/odea-pg-*.tar.gz
+            dist/odea-pg-*.zip
+            dist/postgresql-manifest.json
+
+      - name: Publish GitHub Release (--latest=false)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PG_VERSION: ${{ needs.prepare.outputs.pg_version }}
+          PG_SOURCE_URL: ${{ needs.prepare.outputs.pg_source_url }}
+          PG_SOURCE_SHA256: ${{ needs.prepare.outputs.pg_source_sha256 }}
+        run: |
+          set -euo pipefail
+          NOTES="$RUNNER_TEMP/pg-release-notes.md"
+          cat > "$NOTES" <<EOF
+          Minimal PostgreSQL ${PG_VERSION} archives built from official upstream sources for Odea standalone installations.
+
+          - Official source: \`${PG_SOURCE_URL}\`
+          - Official source SHA-256: \`${PG_SOURCE_SHA256}\`
+          - Signed canonical manifest: \`postgresql-manifest.json\` + \`postgresql-manifest.json.sig\` (Ed25519)
+          - Build provenance: GitHub Artifact Attestations (SLSA OIDC)
+          - Bundled licenses: \`licenses/POSTGRESQL-COPYRIGHT\` and \`licenses/ZLIB-LICENSE\` inside every archive
+          EOF
+          gh release create "${GITHUB_REF_NAME}" \
+            --latest=false \
+            --title "PostgreSQL ${PG_VERSION} (${GITHUB_REF_NAME})" \
+            --notes-file "$NOTES" \
+            dist/*

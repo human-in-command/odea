@@ -38,6 +38,7 @@ type Stores struct {
 	Relief              launchports.ReliefRepository
 	Seats               launchports.SeatRepository
 	LaunchRefusals      launchports.LaunchRefusalRecorder
+	SeatReleases        launchports.SeatReleaseRepository
 	KeyCredit           *shared.KeyCredit
 }
 
