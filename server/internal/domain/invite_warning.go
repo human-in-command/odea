@@ -13,10 +13,6 @@ const (
 	InviteWarningClientZDRInNonZDRThread            = apiv3.InviteWarningClientZDRInNonZDRThread
 )
 
-func AllInviteWarningCodes() []InviteWarningCode {
-	return apiv3.AllInviteWarningCodes()
-}
-
 func JoinInviteWarningCodes(codes ...InviteWarningCode) []InviteWarningCode {
 	var joined []InviteWarningCode
 	for _, code := range codes {
