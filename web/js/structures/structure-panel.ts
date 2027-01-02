@@ -1,7 +1,7 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { cells, gauge } from './structure-card.ts';
-import { documentName, openers, partyName, wakeupLabel } from './structure-model-pure.ts';
+import { documentName, openers, opensToOutside, partyName, wakeupLabel } from './structure-model-pure.ts';
 import type { Documents, Plan, PlanThread, Seat } from './structure-model-pure.ts';
 
 export function field(label: string, ...content: unknown[]): HTMLElement {
@@ -68,7 +68,8 @@ export function paintPanel(panel: HTMLElement, seat: Seat, holders: Record<strin
     head(seat.name, onClose),
     inCrew,
     field(tp('structures.above'), h('span', { text: plan.seats.find((other) => other.key === seat.above)?.name || tp('structures.party_owner') })),
-    temporariesText(seat, plan) ? field(tp('structures.temporary_threads_title'), h('span', { text: temporariesText(seat, plan) })) : null,
+    temporariesText(seat, plan) ? field(tp('structures.temporary_threads_title'), h('span', { text: temporariesText(seat, plan) }),
+      opensToOutside(seat, plan) ? h('p', { class: 'st-note', text: tp('structures.outside_writes') }) : null) : null,
     field(tp('structures.brief'), h('p', { class: 'st-brief-full', text: seat.brief || '—' }), h('p', { class: 'st-note', text: tp('structures.brief_note') })),
     field(tp('structures.level'), gauge(seat)),
     cells(seat, inCrew ? undefined : holders),

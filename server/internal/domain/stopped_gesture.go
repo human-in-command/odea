@@ -58,6 +58,5 @@ func (work CrewWork) Settle(asked AskedGesture, around GestureSurroundings) *Sto
 
 func (work CrewWork) StopsUnread(asked AskedGesture) bool {
 	isOwner := asked.Person != 0 && asked.Person == work.Situation.Owner
-	isFree := isOwner || asked.isNeverStopped() || asked.Kind == StructureGestureReply || asked.Kind == StructureGestureAlertAbove
-	return work.Mode == CrewBlocks && !isFree
+	return work.Mode == CrewBlocks && !isOwner && !asked.isNeverStopped() && asked.Kind.canStop()
 }

@@ -31,4 +31,5 @@ type Stores struct {
 	ThreadChanges structuresports.StandingThreadChangeRepository
 	Occupants     structuresports.SeatOccupantRepository
 	Releases      structuresports.SeatReleaseRepository
+	Figures       structuresports.FigureRepository
 }

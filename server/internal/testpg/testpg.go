@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 )
 
@@ -57,9 +58,9 @@ func RunTestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// Close tears down the shared PostgreSQL container (if one was started) or
-// drops the temporary template database when running against an external
-// ODEA_TEST_POSTGRES_DSN server. It is safe to call multiple times.
+// Close tears down the shared PostgreSQL container if one was started.
+// Shared templates on an external ODEA_TEST_POSTGRES_DSN server are kept for
+// reuse across test packages. It is safe to call multiple times.
 func Close() {
 	global.milestoneMu.Lock()
 	defer global.milestoneMu.Unlock()
@@ -73,26 +74,6 @@ func Close() {
 	if global.containerID != "" {
 		_ = exec.Command("docker", "rm", "-fv", global.containerID).Run()
 		global.containerID = ""
-		return
-	}
-
-	if global.external && global.adminBaseURL != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if conn, err := pgx.Connect(ctx, global.dsnForDB(defaultAdminDB)); err == nil {
-			dropTemplate := func(name string) {
-				if name == "" {
-					return
-				}
-				_, _ = conn.Exec(ctx, fmt.Sprintf(`ALTER DATABASE %q WITH IS_TEMPLATE false`, name))
-				_, _ = conn.Exec(ctx, fmt.Sprintf(`DROP DATABASE IF EXISTS %q WITH (FORCE)`, name))
-			}
-			for _, idx := range sortedMilestoneKeysDesc(global.milestoneTemplates) {
-				dropTemplate(global.milestoneTemplates[idx])
-			}
-			dropTemplate(global.templateName)
-			_ = conn.Close(ctx)
-		}
 	}
 }
 
@@ -179,9 +160,14 @@ func (s *sharedServer) initExternal(rawDSN string) {
 		s.initErr = fmt.Errorf("parse ODEA_TEST_POSTGRES_DSN: %w", err)
 		return
 	}
+	fingerprint, err := migrationsFingerprint(migrations.FS)
+	if err != nil {
+		s.initErr = fmt.Errorf("fingerprint embedded migrations: %w", err)
+		return
+	}
 	s.external = true
 	s.adminBaseURL = u
-	s.templateName = fmt.Sprintf("template_agora_%d", os.Getpid())
+	s.templateName = sharedTemplateName(fingerprint)
 
 	if err := s.waitReady(15 * time.Second); err != nil {
 		s.initErr = fmt.Errorf("external postgres not ready: %w", err)
@@ -309,41 +295,30 @@ func (s *sharedServer) prepareTemplate() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	adminConn, err := pgx.Connect(ctx, s.dsnForDB(defaultAdminDB))
-	if err != nil {
-		return fmt.Errorf("connect admin db: %w", err)
-	}
-	defer func() { _ = adminConn.Close(ctx) }()
-
-	// Drop any leftover template (only possible on an external server).
-	_, _ = adminConn.Exec(ctx, fmt.Sprintf(`ALTER DATABASE %q WITH IS_TEMPLATE false`, s.templateName))
-	_, _ = adminConn.Exec(ctx, fmt.Sprintf(`DROP DATABASE IF EXISTS %q WITH (FORCE)`, s.templateName))
-
-	if _, err := adminConn.Exec(ctx, fmt.Sprintf(`CREATE DATABASE %q`, s.templateName)); err != nil {
-		return fmt.Errorf("create template db %s: %w", s.templateName, err)
-	}
-
-	tmplPool, err := postgres.NewPool(ctx, s.dsnForDB(s.templateName))
-	if err != nil {
-		return fmt.Errorf("connect template db %s: %w", s.templateName, err)
-	}
-	migErr := postgres.Migrate(ctx, tmplPool)
-	tmplPool.Close()
-	if migErr != nil {
-		return fmt.Errorf("migrate template db %s: %w", s.templateName, migErr)
+	buildFn := func(buildCtx context.Context) error {
+		if err := s.createDatabaseFromTemplate(s.templateName, ""); err != nil {
+			return fmt.Errorf("create template db %s: %w", s.templateName, err)
+		}
+		tmplPool, err := postgres.NewPool(buildCtx, s.dsnForDB(s.templateName))
+		if err != nil {
+			return fmt.Errorf("connect template db %s: %w", s.templateName, err)
+		}
+		migErr := postgres.Migrate(buildCtx, tmplPool)
+		tmplPool.Close()
+		if migErr != nil {
+			return fmt.Errorf("migrate template db %s: %w", s.templateName, migErr)
+		}
+		return nil
 	}
 
-	// Ensure no lingering sessions remain attached to the template database
-	// before marking it as a template for fast cloning.
-	_, _ = adminConn.Exec(ctx,
-		`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
-		s.templateName,
-	)
-	if _, err := adminConn.Exec(ctx, fmt.Sprintf(`ALTER DATABASE %q WITH IS_TEMPLATE true`, s.templateName)); err != nil {
-		return fmt.Errorf("mark %s as template: %w", s.templateName, err)
+	if s.external {
+		return s.ensureExternalTemplate(ctx, s.templateName, buildFn)
 	}
 
-	return nil
+	if err := buildFn(ctx); err != nil {
+		return err
+	}
+	return s.markTemplate(ctx, s.templateName)
 }
 
 func (s *sharedServer) createDatabase(dbName string, migrated bool) error {
@@ -375,7 +350,7 @@ func (srv *sharedServer) createDatabaseFromTemplate(dbName, sourceTemplate strin
 	}
 
 	var lastErr error
-	for attempt := 0; attempt < 20; attempt++ {
+	for attempt := 0; attempt < 100; attempt++ {
 		_, err = conn.Exec(ctx, stmt)
 		if err == nil {
 			return nil
@@ -383,7 +358,16 @@ func (srv *sharedServer) createDatabaseFromTemplate(dbName, sourceTemplate strin
 		lastErr = err
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "55006" {
-			time.Sleep(50 * time.Millisecond)
+			if ctx.Err() != nil {
+				return fmt.Errorf("%w: %w", lastErr, ctx.Err())
+			}
+			timer := time.NewTimer(50 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return fmt.Errorf("%w: %w", lastErr, ctx.Err())
+			case <-timer.C:
+			}
 			continue
 		}
 		return err
