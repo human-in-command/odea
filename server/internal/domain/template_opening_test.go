@@ -75,13 +75,16 @@ func TestATemplateSaysWhatTheThreadStartsWith(t *testing.T) {
 }
 
 func TestTheLeastBusySessionEntersAwakeOrNot(t *testing.T) {
+	since := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
 	for name, tried := range map[string]struct {
 		readers []SeatedSession
 		enters  int64
 	}{
-		"only asleep":                {[]SeatedSession{{SessionID: 20, IsAway: true}}, 20},
-		"asleep with nothing to do":  {[]SeatedSession{{SessionID: 21, OpenRequests: 3}, {SessionID: 20, IsAway: true}}, 20},
-		"two asleep, the least busy": {[]SeatedSession{{SessionID: 20, IsAway: true, OpenRequests: 2}, {SessionID: 21, IsAway: true}}, 21},
+		"only asleep":                              {[]SeatedSession{{SessionID: 20, IsAway: true}}, 20},
+		"asleep with nothing to do":                {[]SeatedSession{{SessionID: 21, OpenRequests: 3}, {SessionID: 20, IsAway: true}}, 20},
+		"two asleep, the least busy":               {[]SeatedSession{{SessionID: 20, IsAway: true, OpenRequests: 2}, {SessionID: 21, IsAway: true}}, 21},
+		"awake younger over hibernated elder":      {[]SeatedSession{{SessionID: 20, IsAway: true, Since: since}, {SessionID: 21, Since: since.Add(time.Hour)}}, 21},
+		"non-stopping younger over stopping elder": {[]SeatedSession{{SessionID: 20, IsStopping: true, Since: since}, {SessionID: 21, OpenRequests: 2, Since: since.Add(time.Hour)}}, 21},
 	} {
 		opener := reviewOpener()
 		opener.Seated["reader"] = tried.readers

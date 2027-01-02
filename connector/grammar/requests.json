@@ -31,7 +31,7 @@
           ],
           "type": "string",
           "value": "address",
-          "help": "recipient (repeatable); without: all the other participants",
+          "help": "recipient (repeatable), or a seat held in this thread by its address, crew:<n>/<seat>; without: all the other participants, one for each seat in a standing thread",
           "multiple": true
         },
         {

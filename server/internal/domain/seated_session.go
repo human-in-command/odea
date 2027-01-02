@@ -9,4 +9,5 @@ type SeatedSession struct {
 	OpenRequests int
 	Since        time.Time
 	IsAway       bool
+	IsStopping   bool
 }

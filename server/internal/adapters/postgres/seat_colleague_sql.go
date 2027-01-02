@@ -5,6 +5,13 @@ const sessionIsStoppingSQL = `EXISTS (
 	WHERE act.target_session_id = line.current_session_id AND act.type = $2 AND act.state IN ('requested', 'in_progress')
 )`
 
+const sessionIsAwaySQL = `(EXISTS (
+	SELECT 1 FROM sessions cur WHERE cur.id = line.current_session_id AND cur.ended_at IS NOT NULL
+) OR EXISTS (
+	SELECT 1 FROM handoffs away
+	WHERE away.session_id = line.current_session_id AND away.state IN ('hibernated', 'launch')
+))`
+
 const seatColleagueTakesSQL = `EXISTS (
 	SELECT 1
 	FROM crew_threads ct
@@ -14,11 +21,13 @@ const seatColleagueTakesSQL = `EXISTS (
 	     AND (held.ended_at IS NULL OR m.created_at <= held.ended_at)
 	CROSS JOIN LATERAL (
 	    SELECT (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = mine.lineage_id) AS since,
-	           (SELECT ` + sessionIsStoppingSQL + ` FROM session_lineages line WHERE line.id = mine.lineage_id) AS is_stopping
+	           (mine.stops_since IS NOT NULL OR (SELECT ` + sessionIsStoppingSQL + ` FROM session_lineages line WHERE line.id = mine.lineage_id)) AS is_stopping,
+	           (SELECT ` + sessionIsAwaySQL + ` FROM session_lineages line WHERE line.id = mine.lineage_id) AS is_away
 	) me
 	CROSS JOIN LATERAL (
 	    SELECT (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = line.id) AS since,
-	           ` + sessionIsStoppingSQL + ` AS is_stopping,
+	           (held.stops_since IS NOT NULL OR ` + sessionIsStoppingSQL + `) AS is_stopping,
+	           ` + sessionIsAwaySQL + ` AS is_away,
 	           held.ended_at IS NULL AND EXISTS (
 	               SELECT 1 FROM thread_participants there
 	               WHERE there.thread_id = m.thread_id AND there.session_id = line.current_session_id AND there.reads_from <= m.id
@@ -44,7 +53,7 @@ const seatColleagueTakesSQL = `EXISTS (
 	  AND (
 	      (colleague.is_aimed_at AND (colleague.is_there OR colleague.has_it))
 	      OR (held.started_at <= m.created_at AND (
-	          (colleague.is_there AND (colleague.is_stopping, colleague.since, held.id) < (me.is_stopping, me.since, mine.id))
+	          (colleague.is_there AND (colleague.is_stopping, colleague.is_away, colleague.since, held.id) < (me.is_stopping, me.is_away, me.since, mine.id))
 	          OR (colleague.has_it AND (colleague.since, held.id) < (me.since, mine.id))
 	      ))
 	  )
