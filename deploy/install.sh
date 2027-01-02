@@ -14,6 +14,9 @@ ODEA_DEFAULT_RELEASE_URL='https://github.com/human-in-command/odea/releases'
 ODEA_MAX_MANIFEST_BYTES=1048576
 ODEA_MAX_SIG_BYTES=4096
 ODEA_MAX_BINARY_BYTES=536870912
+ODEA_NL='
+'
+ODEA_CR="$(printf '\r')"
 
 ODEA_TMP_DIR=''
 ODEA_STAGED_BIN=''
@@ -32,6 +35,18 @@ ODEA_NO_SERVICE_VAL=0
 die() {
     printf 'odea install: %s\n' "$*" >&2
     exit 1
+}
+
+has_line_break() {
+    case "$1" in
+        *"$ODEA_NL"*|*"$ODEA_CR"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+match_single_line() {
+    ! has_line_break "$1" || return 1
+    printf '%s\n' "$1" | LC_ALL=C grep -Eq "$2"
 }
 
 cleanup() {
@@ -131,7 +146,7 @@ parse_args() {
     ODEA_REQ_TAG=''
     if [ -n "$_raw_ver" ]; then
         _v="${_raw_ver#v}"
-        if ! printf '%s' "$_v" | grep -Eq '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?$'; then
+        if ! match_single_line "$_v" '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?$'; then
             die "invalid version '$_raw_ver'. Nothing was installed."
         fi
         ODEA_REQ_TAG="v$_v"
@@ -147,7 +162,7 @@ validate_release_url() {
         ODEA_IS_HTTPS=1
         return 0
     fi
-    if printf '%s' "$_u" | LC_ALL=C grep -q '[[:cntrl:][:space:]]'; then
+    if has_line_break "$_u" || printf '%s\n' "$_u" | LC_ALL=C grep -q '[[:cntrl:][:space:]]'; then
         die "invalid release URL (contains whitespace or control characters). Nothing was installed."
     fi
     while [ "${_u%/}" != "$_u" ]; do
@@ -164,6 +179,12 @@ validate_release_url() {
         die "invalid release URL '$_u' (missing scheme). Nothing was installed."
     fi
     _scheme="$(printf '%s' "$_scheme_raw" | tr 'A-Z' 'a-z')"
+    case "$_scheme" in
+        https|http) ;;
+        *)
+            die "release URL '$_u' uses unsupported scheme '$_scheme' (expected https). Nothing was installed."
+            ;;
+    esac
     _rest="${_u#*://}"
     _auth="${_rest%%/*}"
     if [ -z "$_auth" ]; then
@@ -177,26 +198,48 @@ validate_release_url() {
 
     _host=''
     _port=''
+    _has_port=0
     case "$_auth" in
         \[*\]:*)
             _host="${_auth%%]:*}]"
-            _port="${_auth##*]:}"
+            _port="${_auth#*]:}"
+            _has_port=1
             ;;
         \[*\])
             _host="$_auth"
             ;;
+        *\[*|*\]*)
+            die "invalid host in release URL '$_u'. Nothing was installed."
+            ;;
         *:*)
             _host="${_auth%%:*}"
             _port="${_auth#*:}"
+            _has_port=1
             ;;
         *)
             _host="$_auth"
             ;;
     esac
 
-    if [ -n "$_port" ]; then
+    [ -n "$_host" ] || die "invalid release URL '$_u' (missing host). Nothing was installed."
+    case "$_host" in
+        \[*\])
+            _inner="${_host#\[}"
+            _inner="${_inner%\]}"
+            case "$_inner" in
+                ''|*\[*|*\]*)
+                    die "invalid host in release URL '$_u'. Nothing was installed."
+                    ;;
+            esac
+            ;;
+    esac
+
+    if [ "$_has_port" -eq 1 ]; then
+        if [ "${_host}:${_port}" != "$_auth" ]; then
+            die "invalid authority in release URL '$_u'. Nothing was installed."
+        fi
         case "$_port" in
-            *[!0-9]*)
+            ''|*[!0-9]*)
                 die "invalid port in release URL '$_u'. Nothing was installed."
                 ;;
         esac
@@ -208,7 +251,7 @@ validate_release_url() {
     _host_lc="$(printf '%s' "$_host" | tr 'A-Z' 'a-z')"
     case "$_scheme" in
         https)
-            if ! printf '%s' "$_host_lc" | grep -Eq '^(\[[0-9a-f:]+\]|[a-z0-9]([a-z0-9.-]*[a-z0-9])?)$'; then
+            if ! match_single_line "$_host_lc" '^(\[[0-9a-f:]+\]|[a-z0-9]([a-z0-9.-]*[a-z0-9])?)$'; then
                 die "invalid host in release URL '$_u'. Nothing was installed."
             fi
             ODEA_IS_HTTPS=1
@@ -488,7 +531,7 @@ decode_b64_strict() {
     if [ -z "$_clean" ]; then
         return 1
     fi
-    if ! printf '%s' "$_clean" | grep -Eq '^[A-Za-z0-9+/]+={0,2}$'; then
+    if ! match_single_line "$_clean" '^[A-Za-z0-9+/]+={0,2}$'; then
         return 1
     fi
     _slen="${#_clean}"
@@ -1150,7 +1193,9 @@ main() {
     umask 077
     ODEA_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/odea-install.XXXXXX")"
     chmod 700 "$ODEA_TMP_DIR"
-    trap cleanup EXIT INT TERM
+    trap cleanup EXIT
+    trap 'cleanup; exit 130' INT
+    trap 'cleanup; exit 143' TERM
 
     detect_b64_decoder
 
@@ -1226,7 +1271,7 @@ main() {
     [ "$MANIFEST_SIGNING_ALG" = "ed25519" ] || die "unsupported manifest signing algorithm '${MANIFEST_SIGNING_ALG}'. Nothing was installed."
     [ "$MANIFEST_SIGNING_KEY_ID" = "$ODEA_RELEASE_KEY_ID" ] || die "untrusted release signing key_id '${MANIFEST_SIGNING_KEY_ID}'. Nothing was installed."
     [ "$MANIFEST_SIGNING_PUBKEY" = "$ODEA_RELEASE_PUBLIC_KEY" ] || die "manifest signing public_key does not match trusted key. Nothing was installed."
-    printf '%s' "$MANIFEST_VERSION" | grep -Eq '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?$' || die "invalid release version '${MANIFEST_VERSION}'. Nothing was installed."
+    match_single_line "$MANIFEST_VERSION" '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?$' || die "invalid release version '${MANIFEST_VERSION}'. Nothing was installed."
     [ "$MANIFEST_RELEASE_TAG" = "v${MANIFEST_VERSION}" ] || die "inconsistent release tag '${MANIFEST_RELEASE_TAG}' and version '${MANIFEST_VERSION}'. Nothing was installed."
     if [ -n "$ODEA_REQ_TAG" ] && [ "$MANIFEST_RELEASE_TAG" != "$ODEA_REQ_TAG" ]; then
         die "release tag mismatch: got '${MANIFEST_RELEASE_TAG}', want '${ODEA_REQ_TAG}'. Nothing was installed."
@@ -1234,8 +1279,8 @@ main() {
 
     _m_want_filename="odea-${ODEA_TARGET}"
     [ "$MANIFEST_BIN_FILENAME" = "$_m_want_filename" ] || die "unexpected connector filename '${MANIFEST_BIN_FILENAME}'. Nothing was installed."
-    printf '%s' "$MANIFEST_BIN_SHA256" | grep -Eq '^[0-9a-f]{64}$' || die "invalid connector sha256 in release manifest. Nothing was installed."
-    printf '%s' "$MANIFEST_BIN_SIZE" | grep -Eq '^[1-9][0-9]*$' || die "invalid connector size in release manifest. Nothing was installed."
+    match_single_line "$MANIFEST_BIN_SHA256" '^[0-9a-f]{64}$' || die "invalid connector sha256 in release manifest. Nothing was installed."
+    match_single_line "$MANIFEST_BIN_SIZE" '^[1-9][0-9]*$' || die "invalid connector size in release manifest. Nothing was installed."
     if [ "$MANIFEST_BIN_SIZE" -gt "$ODEA_MAX_BINARY_BYTES" ]; then
         die "connector size exceeds maximum allowed (${ODEA_MAX_BINARY_BYTES} bytes). Nothing was installed."
     fi

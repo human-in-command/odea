@@ -231,19 +231,26 @@ class InstallScriptsTest(unittest.TestCase):
 
     def test_url_and_option_refusals_make_zero_requests_and_zero_writes(self) -> None:
         cases = [
-            ["--release-url", "http://example.com/releases"],
-            ["--release-url", "http://127.0.0.1.evil.com/releases"],
-            ["--release-url", "http://localhost.evil.com/releases"],
-            ["--release-url", "http://127.0.0.2/releases"],
-            ["--release-url", "https://user:pass@github.com/human-in-command/odea/releases"],
-            ["--release-url", "file:///etc/passwd"],
-            ["--release-url", "https://github.com/human-in-command/odea/releases?foo=bar"],
-            ["--release-url", "https://github.com/human-in-command/odea/releases\nnewline"],
-            ["--port", "0"],
-            ["--port", "70000"],
-            ["--port", "abc"],
-            ["--version", "../1.6.0"],
-            ["--unknown-flag"],
+            (["--release-url", "http://example.com/releases"], "must use https://"),
+            (["--release-url", "http://127.0.0.1.evil.com/releases"], "must use https://"),
+            (["--release-url", "http://localhost.evil.com/releases"], "must use https://"),
+            (["--release-url", "http://127.0.0.2/releases"], "must use https://"),
+            (["--release-url", "http://[::1]:evil]:80"], "invalid port"),
+            (["--release-url", "http://[::1]:"], "invalid port"),
+            (["--release-url", "http://[::1]evil/releases"], "invalid host"),
+            (["--release-url", "http://[[::1]]:80/releases"], "invalid host"),
+            (["--release-url", "https://user:pass@github.com/human-in-command/odea/releases"], "credentials"),
+            (["--release-url", "file:///etc/passwd"], "unsupported scheme"),
+            (["--release-url", "https://github.com/human-in-command/odea/releases?foo=bar"], "query or fragment"),
+            (["--release-url", "https://github.com/human-in-command/odea/releases\nnewline"], "whitespace or control"),
+            (["--release-url", "https://github.com/human-in-command/odea/releases\rnewline"], "whitespace or control"),
+            (["--port", "0"], "invalid port"),
+            (["--port", "70000"], "invalid port"),
+            (["--port", "abc"], "invalid port"),
+            (["--version", "../1.6.0"], "invalid version"),
+            (["--version", "1.6.0\n/../../evil"], "invalid version"),
+            (["--version", "1.6.0\r"], "invalid version"),
+            (["--unknown-flag"], "unknown option"),
         ]
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
@@ -251,20 +258,31 @@ class InstallScriptsTest(unittest.TestCase):
             home.mkdir()
             subtmp = tmp / "subtmp"
             subtmp.mkdir()
-            for args in cases:
-                env = os.environ.copy()
-                env["HOME"] = str(home)
-                env["TMPDIR"] = str(subtmp)
-                proc = subprocess.run(
-                    ["sh", str(INSTALL_SH), *args],
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertNotEqual(proc.returncode, 0, f"expected refusal for {args}")
-                self.assertEqual(list(home.iterdir()), [], f"files written in HOME for {args}")
-                self.assertEqual(list(subtmp.iterdir()), [], f"temp files left for {args}")
+            mock_bin = tmp / "mockbin"
+            mock_bin.mkdir()
+            curl_marker = tmp / "curl.called"
+            _write_executable(
+                mock_bin / "curl",
+                f'#!/bin/sh\necho CALLED > "{curl_marker}"\nexit 99\n',
+            )
+            for args, expect_err in cases:
+                with self.subTest(args=args):
+                    env = os.environ.copy()
+                    env["HOME"] = str(home)
+                    env["TMPDIR"] = str(subtmp)
+                    env["PATH"] = f"{mock_bin}:{env['PATH']}"
+                    proc = subprocess.run(
+                        ["sh", str(INSTALL_SH), *args],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertNotEqual(proc.returncode, 0, f"expected refusal for {args}")
+                    self.assertIn(expect_err, proc.stderr, f"unexpected stderr for {args}: {proc.stderr}")
+                    self.assertFalse(curl_marker.exists(), f"curl was invoked for refused args {args}")
+                    self.assertEqual(list(home.iterdir()), [], f"files written in HOME for {args}")
+                    self.assertEqual(list(subtmp.iterdir()), [], f"temp files left for {args}")
 
     def test_floor_refusals_happen_before_network_and_write_zero_files(self) -> None:
         scenarios = [
@@ -278,13 +296,19 @@ class InstallScriptsTest(unittest.TestCase):
                 {"uname": '#!/bin/sh\ncase "$1" in -s) echo Linux;; -m) echo i686;; -r) echo 6.1.0;; esac\n'},
                 "64-bit Linux",
             ),
-            (
-                "linux-wsl1",
-                {
-                    "uname": '#!/bin/sh\ncase "$1" in -s) echo Linux;; -m) echo x86_64;; -r) echo 4.4.0-19041-Microsoft;; esac\n',
-                    "cat": '#!/bin/sh\nif [ "$1" = "/proc/version" ]; then echo "Linux version 4.4.0-19041-Microsoft (Microsoft@Microsoft.com)"; else exec /bin/cat "$@"; fi\n',
-                },
-                "WSL 1",
+            *(
+                [
+                    (
+                        "linux-wsl1",
+                        {
+                            "uname": '#!/bin/sh\ncase "$1" in -s) echo Linux;; -m) echo x86_64;; -r) echo 4.4.0-19041-Microsoft;; esac\n',
+                            "cat": '#!/bin/sh\nif [ "$1" = "/proc/version" ]; then echo "Linux version 4.4.0-19041-Microsoft (Microsoft@Microsoft.com)"; else exec /bin/cat "$@"; fi\n',
+                        },
+                        "WSL 1",
+                    )
+                ]
+                if os.path.exists("/proc/version")
+                else []
             ),
             (
                 "linux-old-kernel",
@@ -510,17 +534,33 @@ class InstallScriptsTest(unittest.TestCase):
             ("zero_neg_sign", pub_zero_neg, b"\x72", sig2, False),
         ]
 
-        verifiers = ["openssl"]
-        if shutil.which("bc") is not None:
-            verifiers.append("bc")
-        if shutil.which("python3") is not None:
-            verifiers.append("python")
-
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             lib = _sourceable_install_sh(tmp)
             work = tmp / "work"
             work.mkdir()
+
+            verifiers: list[str] = []
+            if shutil.which("openssl") is not None:
+                pprobe = tmp / "probe.pub"
+                mprobe = tmp / "probe.msg"
+                sprobe = tmp / "probe.sig"
+                pprobe.write_bytes(pub2)
+                mprobe.write_bytes(b"\x72")
+                sprobe.write_bytes(sig2)
+                probe_cmd = (
+                    f'. "{lib}"; ODEA_TMP_DIR="{work}"; detect_b64_decoder; '
+                    f'verify_ed25519_openssl "{pprobe}" "{mprobe}" "{sprobe}"'
+                )
+                probe = subprocess.run(["sh", "-c", probe_cmd], capture_output=True, text=True, check=False)
+                if probe.returncode == 0:
+                    verifiers.append("openssl")
+            if shutil.which("bc") is not None:
+                verifiers.append("bc")
+            if shutil.which("python3") is not None:
+                verifiers.append("python")
+            self.assertTrue(len(verifiers) >= 1, "no Ed25519 verifier available in test environment")
+
             for verifier in verifiers:
                 case_list = list(vectors)
                 if verifier != "openssl":
@@ -812,6 +852,38 @@ class InstallScriptsTest(unittest.TestCase):
                 self.assertFalse(staged_path.exists(), f"staged binary left behind: {staged_path}")
                 staged_leftovers = list((home_mv / ".odea" / "bin").glob(".odea.install.*"))
                 self.assertEqual(staged_leftovers, [], f"staged binary left behind: {staged_leftovers}")
+
+    def test_sigterm_stops_script_and_cleans_tmpdir(self) -> None:
+        shell = "dash" if shutil.which("dash") is not None else "sh"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            home = tmp / "home"
+            subtmp = tmp / "subtmp"
+            shim_dir = tmp / "shims"
+            home.mkdir()
+            subtmp.mkdir()
+            shim_dir.mkdir()
+            curl_calls = tmp / "curl.calls"
+            _write_executable(
+                shim_dir / "curl",
+                f'#!/bin/sh\necho call >> "{curl_calls}"\nkill -TERM "$PPID"\nexit 0\n',
+            )
+            env = os.environ.copy()
+            env["HOME"] = str(home)
+            env["TMPDIR"] = str(subtmp)
+            env["PATH"] = f"{shim_dir}:{env['PATH']}"
+            env["ODEA_NO_OPEN"] = "1"
+            proc = subprocess.run(
+                [shell, str(INSTALL_SH), "--release-url", "http://127.0.0.1:1"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 143, f"{shell} did not exit 143 on SIGTERM: rc={proc.returncode} err={proc.stderr}")
+            self.assertEqual(len(curl_calls.read_text(encoding="utf-8").splitlines()), 1, "script kept running after SIGTERM")
+            self.assertEqual(list(subtmp.iterdir()), [], "TMPDIR was not cleaned on SIGTERM")
+            self.assertEqual(list(home.iterdir()), [], "HOME was modified on SIGTERM")
 
 
 if __name__ == "__main__":

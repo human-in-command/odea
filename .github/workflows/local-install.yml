@@ -1227,5 +1227,6 @@ jobs:
               }
               net.exe user odeatest /delete 2>$null | Out-Null
               Remove-Item -Recurse -Force -Path "C:\odea-e2e-3780", "C:\Users\odeatest" -ErrorAction SilentlyContinue
-            '
+              exit 0
+            ' || true
           fi

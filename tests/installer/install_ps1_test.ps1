@@ -59,6 +59,24 @@ $libBody = $libBody -replace '(?s)^\s*param\s*\(.*?\)', ''
     Assert-Throws { Test-OdeaReleaseUrl 'https://user:pass@github.com/org/repo/releases' } 'credentials' 'embedded credentials'
     Assert-Throws { Test-OdeaReleaseUrl 'file:///C:/Windows/win.ini' } 'unsupported scheme' 'file scheme'
     Assert-Throws { Test-OdeaReleaseUrl 'https://github.com/human-in-command/odea/releases?x=1' } 'query or fragment' 'base URL query'
+    Assert-Throws { Test-OdeaReleaseUrl "https://github.com/human-in-command/odea/releases`nnewline" } 'whitespace or control' 'newline in release URL'
+    Assert-Throws { Test-OdeaReleaseUrl 'http://[::1]:evil]:80' } 'invalid release URL' 'malformed IPv6 port'
+
+    $origTls = [Net.ServicePointManager]::SecurityProtocol
+    try {
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Ssl3 -bor [Net.SecurityProtocolType]::Tls -bor [Net.SecurityProtocolType]::Tls11
+        } catch {
+        }
+        Set-OdeaTlsProtocol
+        [int]$curTls = [int][Net.ServicePointManager]::SecurityProtocol
+        Assert-True (($curTls -band [int][Net.SecurityProtocolType]::Tls12) -ne 0) 'TLS 1.2 must be enabled'
+        Assert-True (($curTls -band [int][Net.SecurityProtocolType]::Ssl3) -eq 0) 'SSL 3.0 must be disabled'
+        Assert-True (($curTls -band [int][Net.SecurityProtocolType]::Tls) -eq 0) 'TLS 1.0 must be disabled'
+        Assert-True (($curTls -band [int][Net.SecurityProtocolType]::Tls11) -eq 0) 'TLS 1.1 must be disabled'
+    } finally {
+        [Net.ServicePointManager]::SecurityProtocol = $origTls
+    }
 
     Assert-True ((Test-WindowsFloor @{ Is64Bit = $true; RawArch = 'AMD64'; Major = 10; Minor = 0; Build = 17763 }) -eq 'windows-amd64') 'Win10 1809 x64 accepted'
     Assert-True ((Test-WindowsFloor @{ Is64Bit = $true; RawArch = 'ARM64'; Major = 10; Minor = 0; Build = 22000 }) -eq 'windows-arm64') 'Win11 ARM64 accepted'
@@ -213,6 +231,8 @@ print(json.dumps({"pub_b64": base64.b64encode(pub_raw).decode("ascii"), "kid": r
     $env:ODEA_NO_OPEN = '1'
     Assert-Throws { & $InstallPs1 -ReleaseUrl $baseUrl } 'signature verification failed' 'shipped key refusal'
     Assert-True ((Get-ChildItem -Force $homeShipped).Count -eq 0) 'shipped refusal wrote files'
+    Assert-Throws { & $InstallPs1 -Version "1.6.0`n" -ReleaseUrl $baseUrl } 'invalid version' 'trailing newline version refused'
+    Assert-True ((Get-ChildItem -Force $homeShipped).Count -eq 0) 'newline version refusal wrote files'
 
     # 3b. Tampered manifest refuses with 0 writes.
     $latestManifest = Join-Path $latestDir 'release-manifest.json'

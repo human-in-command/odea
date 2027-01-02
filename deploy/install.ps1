@@ -53,6 +53,10 @@ param(
         if (-not [System.Uri]::TryCreate($trimmed, [System.UriKind]::Absolute, [ref]$uri)) {
             Fail "invalid release URL '$RawUrl'. Nothing was installed."
         }
+        $scheme = $uri.Scheme.ToLowerInvariant()
+        if ($scheme -ne 'https' -and $scheme -ne 'http') {
+            Fail "release URL '$RawUrl' uses unsupported scheme '$scheme' (expected https). Nothing was installed."
+        }
         if (-not [string]::IsNullOrEmpty($uri.UserInfo)) {
             Fail 'release URL must not embed credentials. Nothing was installed.'
         }
@@ -63,29 +67,25 @@ param(
             Fail "invalid release URL '$RawUrl' (missing host). Nothing was installed."
         }
 
-        $scheme = $uri.Scheme.ToLowerInvariant()
         if ($scheme -eq 'https') {
             return @{ Url = $trimmed; IsHttps = $true }
         }
-        if ($scheme -eq 'http') {
-            $authority = ($trimmed -replace '^[Hh][Tt][Tt][Pp]://', '').Split([char[]]@('/', '?', '#'))[0]
-            $rawHost = $authority
-            if ($authority.StartsWith('[')) {
-                $endBracket = $authority.IndexOf(']')
-                if ($endBracket -lt 0) {
-                    Fail "invalid release URL '$RawUrl'. Nothing was installed."
-                }
-                $rawHost = $authority.Substring(0, $endBracket + 1)
-            } elseif ($authority.Contains(':')) {
-                $rawHost = $authority.Split(':')[0]
+        $authority = ($trimmed -replace '^[Hh][Tt][Tt][Pp]://', '').Split([char[]]@('/', '?', '#'))[0]
+        $rawHost = $authority
+        if ($authority.StartsWith('[')) {
+            $endBracket = $authority.IndexOf(']')
+            if ($endBracket -lt 0) {
+                Fail "invalid release URL '$RawUrl'. Nothing was installed."
             }
-            $hostLower = $rawHost.ToLowerInvariant()
-            if ($hostLower -eq '127.0.0.1' -or $hostLower -eq 'localhost' -or $hostLower -eq '[::1]') {
-                return @{ Url = $trimmed; IsHttps = $false }
-            }
-            Fail "release URL '$RawUrl' must use https:// (plain http:// is allowed only on loopback). Nothing was installed."
+            $rawHost = $authority.Substring(0, $endBracket + 1)
+        } elseif ($authority.Contains(':')) {
+            $rawHost = $authority.Split(':')[0]
         }
-        Fail "release URL '$RawUrl' uses unsupported scheme '$scheme' (expected https). Nothing was installed."
+        $hostLower = $rawHost.ToLowerInvariant()
+        if ($hostLower -eq '127.0.0.1' -or $hostLower -eq 'localhost' -or $hostLower -eq '[::1]') {
+            return @{ Url = $trimmed; IsHttps = $false }
+        }
+        Fail "release URL '$RawUrl' must use https:// (plain http:// is allowed only on loopback). Nothing was installed."
     }
 
     function Get-WindowsHostFacts {
@@ -173,7 +173,7 @@ param(
 
     function ConvertFrom-Base64Strict([string]$Text, [int]$ExpectedLength) {
         $clean = ($Text -replace '[\r\n]', '')
-        if ([string]::IsNullOrEmpty($clean) -or ($clean.Length % 4 -ne 0) -or ($clean -notmatch '^[A-Za-z0-9+/]+={0,2}$')) {
+        if ([string]::IsNullOrEmpty($clean) -or ($clean.Length % 4 -ne 0) -or ($clean -notmatch '^[A-Za-z0-9+/]+={0,2}\z')) {
             return $null
         }
         try {
@@ -460,6 +460,14 @@ param(
         return $true
     }
 
+    function Set-OdeaTlsProtocol {
+        $tlsProto = [Net.SecurityProtocolType]::Tls12
+        if ([Enum]::IsDefined([Net.SecurityProtocolType], 'Tls13')) {
+            $tlsProto = $tlsProto -bor [Net.SecurityProtocolType]::Tls13
+        }
+        [Net.ServicePointManager]::SecurityProtocol = $tlsProto
+    }
+
     # Resolve options (CLI params override env vars).
     $portVal = if ($ParamPort -ne 0) {
         $ParamPort
@@ -476,11 +484,11 @@ param(
         Fail "invalid port '$portVal' (expected 1..65535). Nothing was installed."
     }
 
-    $rawVersion = if (-not [string]::IsNullOrWhiteSpace($ParamVersion)) { $ParamVersion.Trim() } elseif (-not [string]::IsNullOrWhiteSpace($env:ODEA_VERSION)) { $env:ODEA_VERSION.Trim() } else { '' }
+    $rawVersion = if (-not [string]::IsNullOrEmpty($ParamVersion)) { $ParamVersion } elseif (-not [string]::IsNullOrEmpty($env:ODEA_VERSION)) { $env:ODEA_VERSION } else { '' }
     $requestedTag = ''
     if (-not [string]::IsNullOrEmpty($rawVersion)) {
         $cleanVer = if ($rawVersion.StartsWith('v')) { $rawVersion.Substring(1) } else { $rawVersion }
-        if ($cleanVer -notmatch '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?$') {
+        if ($cleanVer -notmatch '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?\z') {
             Fail "invalid version '$rawVersion'. Nothing was installed."
         }
         $requestedTag = "v$cleanVer"
@@ -497,12 +505,8 @@ param(
     $hostFacts = Get-WindowsHostFacts
     $target = Test-WindowsFloor $hostFacts
 
-    # 2. Enforce TLS 1.2+ without downgrading TLS 1.3.
-    $tlsProto = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    if ([Enum]::IsDefined([Net.SecurityProtocolType], 'Tls13')) {
-        $tlsProto = $tlsProto -bor [Net.SecurityProtocolType]::Tls13
-    }
-    [Net.ServicePointManager]::SecurityProtocol = $tlsProto
+    # 2. Enforce TLS 1.2+ (dropping legacy SSL 3.0 / TLS 1.0 / TLS 1.1).
+    Set-OdeaTlsProtocol
 
     # 3. Validate embedded public key and key_id self-consistency.
     $pubBytes = ConvertFrom-Base64Strict $ReleasePublicKey 32
@@ -563,7 +567,7 @@ param(
         Fail 'manifest signing public_key does not match trusted key. Nothing was installed.'
     }
     $mVersion = [string]$manifest.version
-    if ($mVersion -notmatch '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?$') {
+    if ($mVersion -notmatch '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?\z') {
         Fail "invalid release version '$mVersion'. Nothing was installed."
     }
     $mReleaseTag = [string]$manifest.release_tag
@@ -587,7 +591,7 @@ param(
         Fail "unexpected connector filename '$($entry.filename)'. Nothing was installed."
     }
     $expectedSha = [string]$entry.sha256
-    if ($expectedSha -cnotmatch '^[0-9a-f]{64}$') {
+    if ($expectedSha -cnotmatch '^[0-9a-f]{64}\z') {
         Fail 'invalid connector sha256 in release manifest. Nothing was installed.'
     }
     $rawSize = $entry.size
