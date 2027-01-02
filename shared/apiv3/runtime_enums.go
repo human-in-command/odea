@@ -392,6 +392,7 @@ const (
 	UnreadPartAutoHandoffCount  UnreadPart = "auto_handoff_count"
 	UnreadPartProjectIndex      UnreadPart = "project_index"
 	UnreadPartStructureRequests UnreadPart = "structure_requests"
+	UnreadPartStructureCrews    UnreadPart = "structure_crews"
 )
 
 const (

@@ -49,21 +49,35 @@ func (r *MessagingRepo) GetThreadCrew(ctx context.Context, threadID int64) (*dom
 	if err != nil {
 		return nil, fmt.Errorf("read the crew of thread %d: %w", threadID, err)
 	}
-	if crew.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), crewKeyID, crewName); err != nil {
-		return nil, fmt.Errorf("open crews.name %d: %w", crew.CrewID, err)
-	}
-	if crew.StructureName, err = r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "name", ownerUserID), versionKeyID, structureName); err != nil {
-		return nil, fmt.Errorf("open the name of the structure of crew %d: %w", crew.CrewID, err)
-	}
-	opened, err := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), versionKeyID, plan)
-	if err != nil {
-		return nil, fmt.Errorf("open the plan of crew %d: %w", crew.CrewID, err)
-	}
-	if err := json.Unmarshal([]byte(opened), &crew.Plan); err != nil {
-		return nil, fmt.Errorf("decode the plan of crew %d: %w", crew.CrewID, err)
+	sealed := sealedCrew{name: crewName, nameKeyID: crewKeyID, structureName: structureName, plan: plan, versionKeyID: versionKeyID}
+	if err := r.crypto.openCrew(&crew, ownerUserID, sealed); err != nil {
+		return nil, err
 	}
 	crew.HeldSeats, err = listSeatsHeldInThread(ctx, querier, threadID, crew.CrewID)
 	return &crew, err
+}
+
+type sealedCrew struct {
+	name, structureName, plan string
+	nameKeyID, versionKeyID   *string
+}
+
+func (c contentCrypto) openCrew(crew *domain.ThreadCrew, ownerUserID int64, sealed sealedCrew) error {
+	var err error
+	if crew.CrewName, err = c.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), sealed.nameKeyID, sealed.name); err != nil {
+		return fmt.Errorf("open crews.name %d: %w", crew.CrewID, err)
+	}
+	if crew.StructureName, err = c.readContentText(domain.OwnerContentScope("structure_versions", "name", ownerUserID), sealed.versionKeyID, sealed.structureName); err != nil {
+		return fmt.Errorf("open the name of the structure of crew %d: %w", crew.CrewID, err)
+	}
+	opened, err := c.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), sealed.versionKeyID, sealed.plan)
+	if err != nil {
+		return fmt.Errorf("open the plan of crew %d: %w", crew.CrewID, err)
+	}
+	if err := json.Unmarshal([]byte(opened), &crew.Plan); err != nil {
+		return fmt.Errorf("decode the plan of crew %d: %w", crew.CrewID, err)
+	}
+	return nil
 }
 
 func listSeatsHeldInThread(ctx context.Context, querier Querier, threadID, crewID int64) (map[int64]domain.SeatKey, error) {

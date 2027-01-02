@@ -32756,6 +32756,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -33061,6 +33062,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -35315,6 +35317,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -38259,6 +38262,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -38635,6 +38639,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -40123,6 +40128,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -40384,6 +40390,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -40758,6 +40765,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -42966,6 +42974,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -47736,6 +47745,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -48883,6 +48893,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -49642,6 +49653,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -49831,6 +49843,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -50176,6 +50189,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -50903,6 +50917,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -51116,6 +51131,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -52331,6 +52347,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -52431,6 +52448,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -52823,6 +52841,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -54425,6 +54444,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -55994,6 +56014,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -57652,6 +57673,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -58337,6 +58359,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -58586,6 +58609,8 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+        structure_seat:
+          $ref: '#/components/schemas/Apiv3ThreadStructureSeat'
         threads:
           type:
             - array
@@ -58878,6 +58903,8 @@ components:
             - 'null'
           items:
             type: string
+        crew:
+          $ref: '#/components/schemas/Apiv3ThreadCrew'
         external:
           type:
             - array
@@ -59453,6 +59480,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -60657,6 +60685,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -60811,6 +60840,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -61322,6 +61352,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
@@ -61848,6 +61879,7 @@ components:
               - session_lineage
               - session_projects
               - session_threads
+              - structure_crews
               - structure_requests
               - subscriptions
               - successor_presence
