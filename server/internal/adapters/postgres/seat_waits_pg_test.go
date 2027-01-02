@@ -105,9 +105,10 @@ func TestAFreedSeatLeavesItsRequestsToWhoeverTakesItPG(t *testing.T) {
 	crew := bench.install(ledPlan(true), nil)
 	first, next := bench.declare("bbbbb"), bench.declare("ccccc")
 	hold := bench.hold(crew, "desk", first)
-	message := bench.asked(bench.personal(), nil, first)
+	thread := bench.personal()
+	message := bench.asked(thread, nil, first)
 	lineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, first)
-	moved, err := bench.crews.PassOnRequests(bench.ctx, domain.SeatLeave{CrewID: crew, Lineages: []int64{lineage}, Cause: domain.RequestMoveSeatFreed}, bench.now)
+	moved, err := bench.crews.PassOnRequests(bench.ctx, domain.SeatLeave{CrewID: crew, Lineages: []int64{lineage}, Cause: domain.RequestMoveSeatFreed, Threads: []int64{thread}}, bench.now)
 	if err != nil || len(moved) != 1 || moved[0].Receiver.Lineage != lineage {
 		t.Fatalf("moved = %+v, %v, want the session to keep its request", moved, err)
 	}

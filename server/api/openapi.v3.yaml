@@ -10354,6 +10354,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}:
+    delete:
+      operationId: delete_ui_crews_crew_id_seats_seat_key_sessions_session_id
+      summary: Take a running session out of its seat in a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: seat_key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link:
     get:
       operationId: get_ui_crews_crew_id_threads_thread_key_link
@@ -52116,6 +52153,83 @@ components:
           type: integer
         subject:
           type: string
+    StructuresSeatedCrewJSON:
+      type: object
+      required:
+        - holders
+        - id
+        - mode
+        - name
+        - seated
+        - version
+      properties:
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StructureDocumentJSON'
+        holders:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: integer
+        id:
+          type: integer
+        mode:
+          type: string
+          enum:
+            - block
+            - observe
+        name:
+          type: string
+        repository_id:
+          type: integer
+        seated:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type:
+              - array
+              - 'null'
+            items:
+              $ref: '#/components/schemas/StructuresSeatedSessionJSON'
+        version:
+          type: integer
+        waiting_change:
+          $ref: '#/components/schemas/CrewWaitingChangeJSON'
+    StructuresSeatedSessionJSON:
+      type: object
+      required:
+        - code
+        - display_name
+        - id
+        - machine
+        - repo
+        - state
+      properties:
+        code:
+          type: string
+        display_name:
+          type: string
+        id:
+          type: integer
+        machine:
+          type: string
+        repo:
+          type: string
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
     StructuresStructureChangeAnswerJSON:
       type: object
       required:
@@ -52278,7 +52392,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/StructureCrewJSON'
+            $ref: '#/components/schemas/StructuresSeatedCrewJSON'
         documents:
           type:
             - object

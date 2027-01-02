@@ -16,6 +16,7 @@ type StructureView struct {
 	DocumentTitles map[int64]string
 	Missing        *domain.Refusal
 	Crews          []domain.CrewAtWork
+	Occupants      []domain.SeatOccupant
 	HiddenCrews    int
 	Request        *domain.StructureChangeRecord
 	VersionRequest *domain.StructureChangeRecord
@@ -51,6 +52,9 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
 	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
+		return shown, err
+	}
+	if shown.Occupants, err = s.occupantsOf(ctx, editor, shown.Crews); err != nil {
 		return shown, err
 	}
 	if shown.Attention, err = s.attentionOf(ctx, editor, structureID, shown.Crews); err != nil {

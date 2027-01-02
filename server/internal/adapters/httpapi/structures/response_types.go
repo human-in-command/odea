@@ -19,7 +19,7 @@ type structureJSON struct {
 	Structure        domain.Structure                                       `json:"structure"`
 	Documents        map[domain.PlanDocumentKey]httpx.StructureDocumentJSON `json:"documents"`
 	Missing          *structureMissingJSON                                  `json:"missing,omitempty"`
-	Crews            []httpx.StructureCrewJSON                              `json:"crews"`
+	Crews            []seatedCrewJSON                                       `json:"crews"`
 	Attention        []attentionJSON                                        `json:"attention,omitempty"`
 	ArchivedAt       *time.Time                                             `json:"archived_at,omitempty"`
 }
@@ -61,7 +61,7 @@ type structureHistoryEntryJSON struct {
 	Author      *httpx.StructureAuthorJSON   `json:"author,omitempty"`
 }
 
-func structureToJSON(view structuresapp.StructureView) structureJSON {
+func structureToJSON(view structuresapp.StructureView, seated map[int64]map[domain.SeatKey][]seatedSessionJSON) structureJSON {
 	shown := view.Version.Snapshot().Structure
 	shown.Layout = &view.Record.Layout
 	var request *structureChangeJSON
@@ -73,7 +73,7 @@ func structureToJSON(view structuresapp.StructureView) structureJSON {
 		FollowedVersion: view.Record.FollowedVersion(), Request: request,
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
 		Structure: shown, Documents: httpx.StructureDocumentsOf(view.Version.Documents, view.DocumentTitles), Missing: missingToJSON(view.Missing),
-		Crews: httpx.StructureCrewsOf(view.Crews, view.DocumentTitles), Attention: attentionToJSON(view.Attention),
+		Crews: seatedCrewsOf(httpx.StructureCrewsOf(view.Crews, view.DocumentTitles), seated), Attention: attentionToJSON(view.Attention),
 		ArchivedAt: utcOrNil(view.Record.ArchivedAt),
 	}
 }

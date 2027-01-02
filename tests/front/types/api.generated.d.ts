@@ -9684,6 +9684,29 @@ export interface StructuresReplacedThreadJSON {
   closes: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.seatedCrewJSON */
+export interface StructuresSeatedCrewJSON {
+  id: number;
+  name: string;
+  repository_id?: number;
+  version: number;
+  mode: DomainCrewMode;
+  holders: Record<string, number> | null;
+  documents?: Record<string, StructureDocumentJSON>;
+  waiting_change?: CrewWaitingChangeJSON;
+  seated: Record<string, StructuresSeatedSessionJSON[] | null> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.seatedSessionJSON */
+export interface StructuresSeatedSessionJSON {
+  id: number;
+  code: string;
+  display_name: string;
+  repo: string;
+  machine: string;
+  state: Apiv3SessionState;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
 export interface StructuresStructureChangeAnswerJSON {
   reason?: string;
@@ -9749,7 +9772,7 @@ export interface StructuresStructureJSON {
   structure: DomainStructure;
   documents: Record<string, StructureDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
-  crews: StructureCrewJSON[] | null;
+  crews: StructuresSeatedCrewJSON[] | null;
   attention?: StructuresAttentionJSON[];
   archived_at?: string;
 }
@@ -12888,6 +12911,7 @@ export interface Routes {
   'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
   'DELETE /api/v3/ui/account/browsers/{browser_id}': AuthUiBrowserSignOutResponseJSON;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
+  'DELETE /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}': StructuresStructureJSON;
   'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
   'DELETE /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRemovedJSON;

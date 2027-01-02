@@ -43,6 +43,8 @@ func (store *followedStore) PassOnRequests(context.Context, domain.SeatLeave, ti
 	return nil, nil
 }
 
+func (store *followedStore) ForgetRequests(context.Context, int64, []int64) error { return nil }
+
 func (store *followedStore) ClaimSeatWakes(context.Context) ([]domain.SeatWake, error) {
 	claimed := store.wakes
 	store.wakes = nil
