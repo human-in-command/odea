@@ -57,6 +57,12 @@ function handoffExtraSuffix(d: HandoffEventData, includeChanges: boolean): strin
   return parts.map((x) => tp('ev.sep') + x).join('');
 }
 
+function wakeWaitingTextKey(cause?: string): string {
+  if (cause === 'no_credit') return 'ev.handoff_wake_waiting_no_credit';
+  if (cause === 'seat_levels') return 'ev.handoff_wake_waiting_seat_levels';
+  return 'ev.handoff_wake_waiting';
+}
+
 export function renderHandoffEvent(d: HandoffEventData, readableName: (name: string) => string): HandoffEventView {
   const prev = String(d.predecessor || '');
 
@@ -66,7 +72,7 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
     const text = d.stage === 'note_deposited'
       ? tp('ev.handoff_note_deposited', { qui: who }) + hibernating + handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, false)
       : d.stage === 'wake_waiting'
-        ? tp(d.wait_cause === 'seat_levels' ? 'ev.handoff_wake_waiting_seat_levels' : 'ev.handoff_wake_waiting', { qui: who })
+        ? tp(wakeWaitingTextKey(d.wait_cause), { qui: who })
         : tp('ev.handoff_' + d.stage, { qui: who });
     return {
       famille: 'fil',

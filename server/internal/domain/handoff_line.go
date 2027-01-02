@@ -145,7 +145,6 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 		Stage:                detail.Stage,
 		Successor:            detail.Successor,
 		SuccessorSessionID:   detail.SuccessorSessionID,
-		WaitCause:            detail.WaitCause,
 	}
 	if detail.Relay > 0 {
 		kept.Relay = detail.Relay
@@ -210,10 +209,14 @@ func IsAddedHandoffLine(stage string) bool {
 }
 
 func HandoffWakeWaitingContent(predecessor string, cause WakeWaitCause) string {
-	if cause == WakeWaitSeatLevels {
-		return fmt.Sprintf("handoff: wake-up of %s waits for credit: no model allowed by the seat is free; it will wake automatically when one is", predecessor)
+	switch cause {
+	case WakeWaitNoCredit:
+		return fmt.Sprintf("handoff: wake-up of %s waits for credit: no usable subscription is free; it will wake automatically when credit returns", predecessor)
+	case WakeWaitSeatLevels:
+		return fmt.Sprintf("handoff: wake-up of %s is waiting: no model allowed by the seat is free; it will wake automatically when one is", predecessor)
+	default:
+		return fmt.Sprintf("handoff: wake-up of %s is waiting", predecessor)
 	}
-	return fmt.Sprintf("handoff: wake-up of %s waits for credit: no usable subscription is free; it will wake automatically when credit returns", predecessor)
 }
 
 func HandoffSuccessorWaitingContent(predecessor string) string {

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"odea/server/internal/domain"
 	handoffports "odea/server/internal/ports/handoff"
+	"odea/shared/apiv3"
 )
 
 func (r *hibernateWakeTestRepo) RecordHibernatedWakeWait(_ context.Context, handoffID int64, cause domain.WakeWaitCause, threadID int64, now time.Time) (bool, error) {
@@ -46,7 +48,7 @@ func (r *hibernateWakeTestRepo) ClearHibernatedWakeWait(_ context.Context, hando
 	return nil
 }
 
-func (r *hibernateWakeTestRepo) ListWaitingHibernatedHandoffs(_ context.Context, ownerUserID int64) ([]handoffports.WaitingHibernatedHandoff, error) {
+func (r *hibernateWakeTestRepo) ListWaitingHibernatedHandoffs(_ context.Context, ownerUserID int64, limit int) ([]handoffports.WaitingHibernatedHandoff, error) {
 	var out []handoffports.WaitingHibernatedHandoff
 	for _, item := range r.handoffs {
 		if item.State != domain.HandoffStateHibernated || item.WakeWaitCause == "" {
@@ -65,6 +67,9 @@ func (r *hibernateWakeTestRepo) ListWaitingHibernatedHandoffs(_ context.Context,
 			WakeThreadID: tid,
 			Cause:        item.WakeWaitCause,
 		})
+		if limit > 0 && len(out) >= limit {
+			break
+		}
 	}
 	return out, nil
 }
@@ -321,4 +326,115 @@ func TestWakeHibernated_DoesNotLeakIntoReadRetryList(t *testing.T) {
 	if len(pendingRetries(harness.svc)) != 0 {
 		t.Fatalf("credit wake wait must not enter the 1h read-retry list: got %d", len(pendingRetries(harness.svc)))
 	}
+}
+
+func TestRetryWaitingHibernatedHandoffs_ClearsWaitWhenMutedQuietDuringWait(t *testing.T) {
+	harness := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+	harness.setQuotas(100.0, 100.0)
+	handoffID := harness.seedHibernated(t, map[string]any{"tool": "claude-code", "model": "claude-sonnet-5-5", "level": "advanced"})
+
+	if _, err := harness.svc.WakeHibernatedHandoffsForThread(harness.ctx, 77, nil); err == nil {
+		t.Fatal("expected wake to wait on credit")
+	}
+	harness.repo.sleeping = map[int64]domain.SleepingParticipation{handoffID: domain.SleepingParticipationQuiet}
+	harness.setQuotas(10.0, 10.0)
+
+	woken, err := harness.svc.RetryWaitingHibernatedHandoffs(harness.ctx)
+	if err != nil || woken != 0 {
+		t.Fatalf("retry while muted quiet = (%d, %v), want (0, nil)", woken, err)
+	}
+	if len(harness.repo.createdActions) != 0 || harness.repo.handoffs[harness.sess.ID].WakeWaitCause != "" {
+		t.Fatalf("quiet agent must not wake and wait must clear: actions=%d cause=%q",
+			len(harness.repo.createdActions), harness.repo.handoffs[harness.sess.ID].WakeWaitCause)
+	}
+}
+
+func TestRetryWaitingHibernatedHandoffs_BoundsBatchPerPass(t *testing.T) {
+	harness := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+	harness.setQuotas(10.0, 10.0)
+	raw, err := json.Marshal(map[string]any{"tool": "claude-code", "model": "claude-sonnet-5-5", "level": "advanced", "depth": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const total = DefaultWakeWaitRetryBatchLimit + 1
+	threadID := int64(77)
+	for idx := range total {
+		sid := int64(700 + idx)
+		sess := harness.sess
+		sess.ID, sess.AgentID, sess.Code = sid, sid+10, fmt.Sprintf("s%d", sid)
+		harness.sessions.sessions[sid] = sess
+		stamp := harness.now.Add(time.Duration(idx) * time.Second)
+		harness.repo.handoffs[sid] = domain.Handoff{
+			ID: int64(950 + idx), SessionID: sid, AgentID: sess.AgentID,
+			State: domain.HandoffStateHibernated, RequesterKind: domain.RequesterKindOperator,
+			RequesterHandle: "owner@odea", Parameters: raw, HandoffNote: "Resume cleanly.",
+			Reason: "warm hibernate", TriggerKind: domain.HandoffTriggerHibernate,
+			WakeWaitCause: domain.WakeWaitNoCredit, WakeWaitingSince: &stamp, WakeThreadID: &threadID,
+		}
+	}
+
+	first, err := harness.svc.RetryWaitingHibernatedHandoffs(harness.ctx)
+	if err != nil || first != DefaultWakeWaitRetryBatchLimit {
+		t.Fatalf("first retry batch = (%d, %v), want (%d, nil)", first, err, DefaultWakeWaitRetryBatchLimit)
+	}
+	second, err := harness.svc.RetryWaitingHibernatedHandoffs(harness.ctx)
+	if err != nil || second != 1 {
+		t.Fatalf("second retry batch = (%d, %v), want (1, nil)", second, err)
+	}
+}
+
+func TestWakeHibernated_DepartBelowMaxChecksRepoApprovalOnFinalTool(t *testing.T) {
+	setupScenario := func(t *testing.T, claudeNeedsApproval, geminiNeedsApproval bool) *wakeTestHarness {
+		t.Helper()
+		harness := newWakeTestHarness(t, "gemini-4-hydrogen-medium", "")
+		harness.sess.Adapter, harness.sess.AgentType = "gemini", "gemini"
+		harness.sess.CWD, harness.sess.Repo = "/work/acme", "acme"
+		harness.sessions.sessions[harness.sess.ID] = harness.sess
+		repoJSON := func(toApprove bool) string {
+			if toApprove {
+				return `{"name":"acme","path":"/work/acme","to_approve":true}`
+			}
+			return `{"name":"acme","path":"/work/acme"}`
+		}
+		harness.repo.installations[0].Capabilities = []byte(`{"state":"confirmed","models":["claude-fable-5-2"],"repositories":[` + repoJSON(claudeNeedsApproval) + `]}`)
+		harness.repo.installations[1].Capabilities = []byte(`{"state":"confirmed","models":["gemini-4-hydrogen-medium"],"repositories":[` + repoJSON(geminiNeedsApproval) + `]}`)
+		harness.repo.choices = []domain.InventoryChoice{
+			{MachineID: 10, Kind: "root", Key: "/work", State: domain.ChoiceStateConfirmed},
+			{MachineID: 10, Kind: "trusted_root", Key: "/work", State: domain.ChoiceStateConfirmed},
+		}
+		harness.setQuotas(10.0, 20.0)
+		harness.seedHibernated(t, map[string]any{
+			"tool":  "gemini",
+			"model": "gemini-4-hydrogen-medium",
+			"level": "max",
+			"depth": 1,
+		})
+		return harness
+	}
+
+	t.Run("unapproved initial max tool does not block approved final tool", func(t *testing.T) {
+		harness := setupScenario(t, true, false)
+		woken, err := harness.svc.WakeHibernatedHandoffsForThread(harness.ctx, 77, nil)
+		if err != nil || woken != 1 {
+			t.Fatalf("wake = (%d, %v), want (1, nil) on approved final tool gemini", woken, err)
+		}
+		if tool := harness.lastSpawnParams(t)["tool"]; tool != "gemini" {
+			t.Fatalf("spawned tool = %v, want gemini", tool)
+		}
+	})
+
+	t.Run("approved initial max tool still refuses unapproved final tool", func(t *testing.T) {
+		harness := setupScenario(t, false, true)
+		woken, err := harness.svc.WakeHibernatedHandoffsForThread(harness.ctx, 77, nil)
+		if woken != 0 || err == nil {
+			t.Fatalf("wake = (%d, %v), want refusal on unapproved final tool gemini", woken, err)
+		}
+		var refusal *domain.Refusal
+		if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeRepositoryNeedsApproval {
+			t.Fatalf("err = %v, want refusal %q", err, apiv3.CodeRepositoryNeedsApproval)
+		}
+		if len(harness.repo.createdActions) != 0 {
+			t.Fatalf("spawn actions = %d, want 0", len(harness.repo.createdActions))
+		}
+	})
 }
