@@ -293,7 +293,7 @@ def seed():
     for subject in ("Bench alpha: été", "Bench beta"):
         thread = call("POST", "/api/v3/ui/threads", {"subject": subject})["id"]
         for number in range(3):
-            call("POST", f"/api/v3/ui/threads/{thread}/messages", {"content": f"{subject} message {number} — accents éàç"})
+            call("POST", f"/api/v3/threads/{thread}/messages", {"content": f"{subject} message {number} — accents éàç"})
         content = f"attachment of {subject}\n".encode() * 2000
         uploaded = call("POST", f"/api/v3/ui/threads/{thread}/attachments?name=note.txt", raw=content)
         data["files"][f"/api/v3/ui/threads/{thread}/attachments/{uploaded['attachment']['id']}"] = content
@@ -441,7 +441,7 @@ def main():
           answers(after_update, "d-old", relayed_new["sid"]) if relayed_new else None, bool(relayed_new))
     server_log("after the upgrade")
     written = call("POST", "/api/v3/ui/threads", {"subject": "Written after the backup"})["id"]
-    call("POST", f"/api/v3/ui/threads/{written}/messages", {"content": "lost by the restore"})
+    call("POST", f"/api/v3/threads/{written}/messages", {"content": "lost by the restore"})
     written_before = thread_snapshot(written)
 
     ctx["phase"] = "E. image only back to 1.4 (no restore): connector 1.5 on server 1.4"
