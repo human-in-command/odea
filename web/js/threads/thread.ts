@@ -12,7 +12,8 @@ import { clearMsgsById, expandEventMid, loadMessages, msgsById, recordParticipat
 import { atBottom, newOnesLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, readListening, updateParticipantGauge } from '../participants/participants.ts';
 import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from '../messages/secret.ts';
-import { threadId } from '../shell/state.ts';
+import { current, threadId } from '../shell/state.ts';
+import { setAgreementsThread, threadAgreementsZone } from './thread-agreements.ts';
 import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } from './thread-permission.ts';
 import { compose } from './thread-composer.ts';
 import { reclaimUnsent } from './thread-send.ts';
@@ -94,7 +95,15 @@ function syncOpenThreadTags() {
 addEventListener('odea:spaces-loaded', syncOpenThreadTags);
 addEventListener('odea:lang', syncOpenThreadTags);
 addEventListener('odea:lang', () => {
-  if (trackingThread) refreshThreadStepsLang($('.th-steps', trackingThread.col));
+  if (trackingThread) {
+    refreshThreadStepsLang($('.th-steps', trackingThread.col));
+    setAgreementsThread(trackingThread.agreements, trackingThread.id);
+  }
+});
+window.addEventListener('odea:pourtoi', () => {
+  if (trackingThread && current === 'threads' && threadId === trackingThread.id) {
+    setAgreementsThread(trackingThread.agreements, trackingThread.id);
+  }
 });
 
 let streamObs: ResizeObserver|null = null;
@@ -248,10 +257,13 @@ function buildStream(col: HTMLElement, id: number, stale: () => boolean) {
   const perms = threadPermissionsZone();
   col.appendChild(perms);
   readPermissionsThread(id).then((items) => { if (!stale()) setPermissionsThread(perms, items); });
+  const agreements = threadAgreementsZone();
+  col.appendChild(agreements);
+  setAgreementsThread(agreements, id);
   const secrets = threadSecretsZone();
   col.appendChild(secrets);
   readHumanSecretsThread(id).then((items) => { if (!stale()) setHumanSecretsThread(secrets, id, items); });
-  return { stream, msgs, bubbles, fresh, perms, secrets };
+  return { stream, msgs, bubbles, fresh, perms, agreements, secrets };
 }
 
 function scrollShown(stream: Stream, msgs: HTMLElement, anchor: number|string|null, tops: Position|null) {
@@ -290,7 +302,7 @@ async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep
   fillHead(col, t, rail, actions);
   fillRail(rail, t, actions);
   const human = iTakePart(t);
-  const { stream, msgs, bubbles, fresh, perms, secrets } = buildStream(col, id, stale);
+  const { stream, msgs, bubbles, fresh, perms, agreements, secrets } = buildStream(col, id, stale);
   const input = human && t.state === 'open'
     ? compose(t, { getTrackingThread: () => trackingThread, goAtBottom })
     : null;
@@ -301,7 +313,7 @@ async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep
   await loadMessages(t, msgs, null, anchor, stale, !!(tops && !tops.atBottom));
   if (stale()) return;
   trackingThread = { id, thread: t, col, box: msgs, stream, fresh, rail, access: actions.access,
-    gateway: actions.gateway, perms, secrets, bubbles, after: t.last_message_id || 0,
+    gateway: actions.gateway, perms, agreements, secrets, bubbles, after: t.last_message_id || 0,
     struct: threadStruct(t, iTakePart(t)) };
   markSeen(id, t.last_message_id || 0);
   const card = $(`.thread-item[data-id="${id}"] .nouveau`);

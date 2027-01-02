@@ -713,6 +713,8 @@ const MODULES = [
   'threads/question-bubble-pure.ts',
   'threads/share-pure.ts',
   'threads/steps-pure.ts',
+  'threads/thread-agreements-pure.ts',
+  'threads/thread-agreements.ts',
   'threads/thread-cards.ts',
   'threads/thread-close-warning-pure.ts',
   'threads/thread-composer.ts',
