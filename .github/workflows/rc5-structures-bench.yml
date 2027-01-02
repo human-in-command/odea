@@ -1,0 +1,30 @@
+name: trial of rc.5 guide and structures block
+
+on:
+  pull_request:
+    paths: [.github/workflows/rc5-structures-bench.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Guide #1868 and Structures #3516/#1860/#397/#1858/#1852
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Pull published 1.5.0-rc.5 image or build from tree
+        run: |
+          docker pull ghcr.io/human-in-command/odea:1.5.0-rc.5 \
+            || docker build --quiet --build-arg ODEA_VERSION=1.5.0-rc.5 -t ghcr.io/human-in-command/odea:1.5.0-rc.5 .
+
+      - name: Run the trial
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          python3 -I tests/contract/redact_logs.py --self-test
+          python3 tests/contract/rc5_structures_bench.py 2>&1 | python3 -I tests/contract/redact_logs.py --filter
