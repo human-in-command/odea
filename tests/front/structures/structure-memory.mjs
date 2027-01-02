@@ -10,6 +10,7 @@ const answer = (view) => {
 
 Object.assign(source, {
   load: async () => server.view,
+  list: async () => [{ id: server.view.id, name: server.view.structure.name, state: server.view.state, version: server.view.version, crews: (server.view.crews || []).length }],
   create: async (structure) => answer({ id: 1, version: 1, state: 'draft', documents: {}, crews: [], structure }),
   version: async (id, number) => {
     server.calls.push(`version ${id} ${number}`);
@@ -76,6 +77,14 @@ Object.assign(source, {
   },
   resumeCrew: async (crew, liftAbsence) => {
     server.calls.push(`resume ${crew} ${Boolean(liftAbsence)}`);
+    return server.view;
+  },
+  replaceCrew: async (crew, body) => {
+    server.calls.push(`replace ${crew} ${body.structure_id}@${body.version} ${Boolean(body.apply_now)}`);
+    return server.view;
+  },
+  setCrewDocuments: async (crew, documents) => {
+    server.calls.push(`crew-docs ${crew} ${JSON.stringify(documents)}`);
     return server.view;
   },
   save: async (view) => answer({ ...view, version: view.version + 1, state: 'draft' }),

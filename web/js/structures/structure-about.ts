@@ -1,9 +1,11 @@
-import { appendAll, clear, h } from '../core/core-dom.ts';
+import { appendAll, clear, copyText, h } from '../core/core-dom.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { flawOf } from './structure-acts.ts';
 import { listed } from './structure-lists-pure.ts';
 import type { Crew } from './structure-lists-pure.ts';
+import type { Plan } from './structure-model-pure.ts';
 import { field, head } from './structure-panel.ts';
+import { parsePlanJson } from './structure-plan-pure.ts';
 import { archiveMode, buildRemoveBody } from './structure-removal-pure.ts';
 import type { CrewRemovalPreview } from './structure-removal-pure.ts';
 import { removalPreviewNode } from './structure-removal.ts';
@@ -173,8 +175,65 @@ function archiving(on: Archiving): HTMLElement {
   return box;
 }
 
+function planJsonSection(plan: Plan, onApply: (next: Plan) => void): HTMLElement {
+  const box = h('div', { class: 'st-field' }) as HTMLElement;
+  let current = plan;
+  const copy = (): void => {
+    const status = h('p', { class: 'st-note', role: 'status', hidden: true }) as HTMLElement;
+    const copyBtn = h('button', {
+      type: 'button', class: 'btn small', dataset: { act: 'plan-json-copy' },
+      text: tp('structures.plan_json_copy'),
+      onclick: () => {
+        void copyText(JSON.stringify(current, null, 2)).then((ok) => {
+          if (!ok) return;
+          status.textContent = tp('structures.plan_json_copied');
+          status.hidden = false;
+        });
+      },
+    }) as HTMLButtonElement;
+    const pasteBtn = h('button', {
+      type: 'button', class: 'btn small', dataset: { act: 'plan-json-open' },
+      text: tp('structures.plan_json_paste'), onclick: paste,
+    }) as HTMLButtonElement;
+    clear(box);
+    appendAll(box, [h('b', { text: tp('structures.plan_json_title') }), h('div', { class: 'st-card-acts' }, copyBtn, pasteBtn), status]);
+  };
+  const paste = (): void => {
+    const textarea = h('textarea', {
+      class: 'st-entry', rows: '6', dataset: { field: 'about:plan-json' },
+      placeholder: tp('structures.plan_json_placeholder'), 'aria-label': tp('structures.plan_json_paste'),
+    }) as HTMLTextAreaElement;
+    const error = h('p', { class: 'st-note st-fill-error', role: 'status', hidden: true }) as HTMLElement;
+    const apply = h('button', {
+      type: 'button', class: 'btn small primary', dataset: { act: 'plan-json-apply' },
+      text: tp('structures.plan_json_apply'),
+      onclick: () => {
+        const parsed = parsePlanJson(textarea.value);
+        if (parsed.error) {
+          error.textContent = tp(`structures.plan_json_${parsed.error}`);
+          error.hidden = false;
+          textarea.focus();
+          return;
+        }
+        current = parsed.plan;
+        onApply(parsed.plan);
+        copy();
+      },
+    }) as HTMLButtonElement;
+    const cancel = h('button', {
+      type: 'button', class: 'btn small', dataset: { act: 'plan-json-cancel' },
+      text: tp('common.cancel'), onclick: copy,
+    }) as HTMLButtonElement;
+    clear(box);
+    appendAll(box, [h('b', { text: tp('structures.plan_json_title') }), textarea, h('div', { class: 'st-card-acts' }, apply, cancel), error]);
+    textarea.focus();
+  };
+  copy();
+  return box;
+}
+
 export function paintAbout(panel: HTMLElement, about: About, editable: boolean, change: (next: About) => void, onClose: () => void,
-  archive: Archiving | null): void {
+  archive: Archiving | null, plan?: Plan, onPlanJson?: (next: Plan) => void): void {
   clear(panel);
   const held = { ...about };
   const name = h('input', { class: 'st-entry st-grow', type: 'text', maxlength: String(NAME_MAX), value: about.name,
@@ -198,6 +257,7 @@ export function paintAbout(panel: HTMLElement, about: About, editable: boolean, 
     head(tp('structures.about_title'), onClose),
     field(tp('structures.about_name'), editable ? name : shown(about.name)),
     field(tp('structures.purpose'), ...(editable ? [purpose, h('p', { class: 'st-note', text: tp('structures.purpose_note') })] : [shown(about.purpose)])),
+    ...(editable && plan && onPlanJson ? [h('hr'), planJsonSection(plan, onPlanJson)] : []),
     ...(archive ? [h('hr'), archiving(archive)] : []),
   ]);
 }

@@ -648,6 +648,7 @@ const MODULES = [
   'structures/structure-card.ts',
   'structures/structure-catalog-pure.ts',
   'structures/structure-catalog.ts',
+  'structures/structure-crew-actions.ts',
   'structures/structure-edit-pure.ts',
   'structures/structure-empty.ts',
   'structures/structure-fields.ts',

@@ -106,3 +106,16 @@ test('threadSize adds room for goal at near zoom only', () => {
   assert.equal(threadSize(withGoal, 'mid').height, threadSize(plain, 'mid').height);
   assert.equal(threadSize(withGoal, 'near').height, threadSize(plain, 'near').height + 16);
 });
+
+test('owner_agents party box is wide enough at mid/near and far zoom without overlapping owner', () => {
+  const plan = {
+    seats: [{ key: 'lead' }],
+    threads: [{ key: 't', participants: [{ party: 'owner', entry: 'present' }, { party: 'owner_agents', entry: 'present' }], end: { kind: 'never' } }],
+  };
+  const mid = placeSheet(plan, undefined, 'mid');
+  const far = placeSheet(plan, undefined, 'far');
+  assert.equal(byId(mid).get('owner_agents').width, 210);
+  assert.equal(byId(far).get('owner_agents').width, 280);
+  assert.deepEqual(overlapping(mid), []);
+  assert.deepEqual(overlapping(far), []);
+});

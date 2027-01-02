@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ZOOM_MAX, ZOOM_MIN, fitCamera, toScreen, toWorld, zoomAt, zoomLevel, zoomPercent, zoomStep,
+  ZOOM_MAX, ZOOM_MIN, clearPanel, fitCamera, toScreen, toWorld, zoomAt, zoomLevel, zoomPercent, zoomStep,
 } from '../../../web/js/structures/structure-zoom-pure.ts';
 
 test('the three levels change at 85 and 135 percent', () => {
@@ -40,4 +40,20 @@ test('seeing everything centres the sheet and never magnifies it', () => {
   const wide = fitCamera([{ x: 0, y: 0, width: 270, height: 166 }, { x: 1570, y: 0, width: 270, height: 166 }], view);
   assert.equal(wide.scale, 920 / 1840);
   assert.equal(fitCamera([], view).scale, 1);
+  const inset = fitCamera([{ x: 0, y: 0, width: 200, height: 100 }], view, 40, { top: 88, right: 360 });
+  assert.equal(inset.scale, 1);
+  assert.deepEqual(toScreen(inset, { x: 0, y: 0 }), { x: (1000 - 360) / 2, y: 88 + (600 - 88) / 2 });
+});
+
+test('clearPanel shifts horizontally when boxes fit, and refits when they do not', () => {
+  const view = { width: 1000, height: 600 };
+  const insets = { top: 88, right: 360 };
+  const camera = { scale: 1, x: 500, y: 300 };
+  const narrow = [{ x: 200, y: 0, width: 200, height: 100 }];
+  const shifted = clearPanel(camera, narrow, view, 40, insets);
+  assert.equal(shifted.scale, 1);
+  assert.equal(toScreen(shifted, { x: 300, y: 0 }).x, 1000 - 360 - 16);
+  const wide = [{ x: -300, y: 0, width: 200, height: 100 }, { x: 400, y: 0, width: 200, height: 100 }];
+  const refit = clearPanel(camera, wide, view, 40, insets);
+  assert.deepEqual(refit, fitCamera(wide, view, 40, insets));
 });

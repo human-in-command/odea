@@ -96,3 +96,16 @@ test('crew control routes post mode, pause, and resume with lift_absence', async
   await source.resumeCrew(4, false);
   assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/resume', body: { lift_absence: false } });
 });
+
+test('crew replace, crew documents, list and versions(id) hit the expected routes', async () => {
+  await source.list();
+  assert.deepEqual(sent.at(-1), { method: 'GET', path: '/api/v3/ui/structures', body: undefined });
+  await source.versions(9);
+  assert.deepEqual(sent.at(-1), { method: 'GET', path: '/api/v3/ui/structures/9/versions', body: undefined });
+  await source.replaceCrew(4, { structure_id: 9, version: 2, reason: 'Upgrade', apply_now: true });
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/replace', body: { structure_id: 9, version: 2, reason: 'Upgrade', apply_now: true } });
+  await source.setCrewDocuments(4, { guide: 42 });
+  assert.deepEqual(sent.at(-1), { method: 'PUT', path: '/api/v3/ui/crews/4/documents', body: { documents: { guide: 42 } } });
+  await source.setCrewDocuments(4, {});
+  assert.deepEqual(sent.at(-1), { method: 'PUT', path: '/api/v3/ui/crews/4/documents', body: { documents: {} } });
+});
