@@ -48,4 +48,7 @@ func TestHelpHandoffAndSpawnSummaries(t *testing.T) {
 			t.Errorf("odea help spawn summary line %q missing %q", spawnLines[1], want)
 		}
 	}
+	if !strings.Contains(spawnHelp, "--seat <key>") {
+		t.Errorf("odea help spawn missing --seat <key>:\n%s", spawnHelp)
+	}
 }

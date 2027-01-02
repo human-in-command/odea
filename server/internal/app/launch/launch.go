@@ -475,10 +475,14 @@ func (s *Service) launchResolveLevelAndMachine(ctx context.Context, actor domain
 		return 0, domain.Machine{}, machineName, err
 	}
 	if machineName == "" {
+		whatToDo := "Specify 'machine' in the launch payload."
+		if seat := strings.TrimSpace(in.Seat); seat != "" {
+			whatToDo = fmt.Sprintf("Specify 'machine' in the launch payload, keeping --seat %s.", seat)
+		}
 		ref := domain.InvalidInput(
 			apiv3.CodeMachineRequired,
 			"Target machine is required to launch a session.",
-			"Specify 'machine' in the launch payload.",
+			whatToDo,
 			apiv3.FieldProblem{Name: "machine", Problem: "required"},
 		)
 		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)

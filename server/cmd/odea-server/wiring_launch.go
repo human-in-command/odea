@@ -44,6 +44,7 @@ func newLaunchService(
 		Relief:              repos.orchestration,
 		Seats:               repos.orchestration,
 		LaunchRefusals:      repos.orchestration,
+		OwnerSeats:          repos.orchestration,
 		SeatReleases:        repos.orchestration,
 	}, toolAccountsSvc, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
 	launchSvc.SetContentService(contentSvc)

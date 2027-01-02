@@ -51,7 +51,7 @@ func TestWelcomeSheetTellsWhoMayAskForAThread(t *testing.T) {
 func TestWelcomeSheetGivesTheKeyOfEachTemplate(t *testing.T) {
 	limit := 3
 	held := &WelcomeSeat{Crew: "Shop", Plan: StructurePlan{Templates: []PlanThread{{Key: "incident", Name: "Ongoing incident"}, {Key: "case", Name: "Case of {name}"}}}}
-	got := welcomeSeatTemplates([]SeatThreadTemplate{{Template: "incident", AtMost: &limit}, {Template: "case"}}, held)
+	got := welcomeSeatTemplates([]SeatThreadTemplate{{Template: "incident", AtMost: &limit}, {Template: "case"}}, held, "Alice")
 	if want := []string{`"Ongoing incident" (--template incident, 3 at most)`, `"Case of Shop" (--template case)`}; !slices.Equal(got, want) {
 		t.Errorf("templates = %q, want %q", got, want)
 	}
