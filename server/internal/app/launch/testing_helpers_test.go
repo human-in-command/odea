@@ -322,6 +322,10 @@ func (r *lot1aOrchRepo) ListOpenSessionsForArbitration(context.Context, int64) (
 	return nil, nil
 }
 
+func (r *lot1aOrchRepo) CountOpenSessionsByAccount(context.Context, int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
+}
+
 func (r *lot1aOrchRepo) FindAliveChainLaunch(_ context.Context, _ domain.RequesterKind, _, _ *int64, _ int64, _ string, _ time.Time) (domain.Action, bool, error) {
 	if r.aliveChainLaunch != nil {
 		return *r.aliveChainLaunch, true, nil

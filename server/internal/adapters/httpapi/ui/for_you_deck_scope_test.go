@@ -2,6 +2,8 @@ package ui
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"sort"
 	"testing"
@@ -9,6 +11,8 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	"odea/server/internal/reqcache"
 )
 
 var scopeTestNow = time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
@@ -327,6 +331,149 @@ func TestDocumentsScopeKeepsEveryRow(t *testing.T) {
 	}
 }
 
+func TestHandleUIListDocumentsEnablesDeckInboxCache(t *testing.T) {
+	t.Parallel()
+	var sawCache bool
+	bridge := &scopeTestBridge{
+		fx: scopeTestFixtureSet{rows: []httpx.DeckInboxQueryRow{scopeTestRow(1, "read", nil)}},
+		onListInbox: func(ctx context.Context) {
+			sawCache = reqcache.DeckInboxFrom(ctx) != nil
+		},
+	}
+	h := NewHandler(Deps{
+		Clock:   ports.NewFakeClock(scopeTestNow),
+		Content: bridge,
+		Reads: &httpx.ReadModel{
+			Clock: ports.NewFakeClock(scopeTestNow),
+			LoadContexts: func(context.Context, int64, []int64) map[int64]httpx.ThreadContext {
+				return map[int64]httpx.ThreadContext{}
+			},
+		},
+	})
+	rec := httptest.NewRecorder()
+	h.HandleUIListDocumentsParity(rec, operatorRequest("/api/v3/ui/documents?view=all&limit=50"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if !sawCache {
+		t.Fatal("HandleUIListDocumentsParity must enable reqcache.WithDeckInbox on the request context")
+	}
+}
+
+func TestForYouTightenedSQLScopeParityWithJudge(t *testing.T) {
+	t.Parallel()
+	opened := func(r *httpx.DeckInboxQueryRow) { r.OpenedAt = scopeTestTime(-time.Minute) }
+	filed := func(r *httpx.DeckInboxQueryRow) {
+		opened(r)
+		r.FiledAt = scopeTestTime(-time.Minute)
+	}
+	roundOne := 1
+	fx := scopeTestFixtureSet{
+		toReview: map[int64]int{
+			21: 1,
+			24: 1,
+			25: 1,
+			26: 1,
+			27: 1,
+		},
+		news: map[int64]DeckNews{
+			19: {Modified: 1},
+			22: {Added: 1},
+		},
+		rows: []httpx.DeckInboxQueryRow{
+			scopeTestRow(18, "read", filed),
+			scopeTestRow(19, "read", filed),
+			scopeTestRow(20, "read", func(r *httpx.DeckInboxQueryRow) {
+				filed(r)
+				r.ReadyAt = scopeTestTime(-10 * time.Second)
+			}),
+			scopeTestRow(21, "read", opened),
+			scopeTestRow(22, "read", opened),
+			scopeTestRow(23, "read", opened),
+			scopeTestRow(24, "read", func(r *httpx.DeckInboxQueryRow) {
+				opened(r)
+				r.DeckState = "reviewed"
+				r.ReviewedAt = scopeTestTime(-2 * time.Minute)
+				r.DismissedAt = scopeTestTime(-time.Minute)
+			}),
+			scopeTestRow(25, "read", func(r *httpx.DeckInboxQueryRow) {
+				opened(r)
+				r.DeckState = "reviewed"
+				r.ReviewedAt = scopeTestTime(-2 * time.Minute)
+				r.DismissedAt = scopeTestTime(-time.Minute)
+				r.ThreadState = "closed"
+				r.ThreadClosedAt = scopeTestTime(-time.Minute)
+			}),
+			scopeTestRow(26, "decide", func(r *httpx.DeckInboxQueryRow) {
+				opened(r)
+				r.ThreadState = "closed"
+				r.ThreadClosedAt = scopeTestTime(-time.Minute)
+			}),
+			scopeTestRow(27, "decide", opened),
+			scopeTestRow(28, "decide", func(r *httpx.DeckInboxQueryRow) {
+				filed(r)
+				r.DeckState = "draft"
+				r.Round = 2
+				r.AnsweredRound = &roundOne
+			}),
+		},
+	}
+
+	sqlScopeKeeps := func(r httpx.DeckInboxQueryRow) bool {
+		if r.ArchivedAt != nil || r.Audience == "agents" || (r.DeckState == "draft" && r.Round <= 1) {
+			return false
+		}
+		if r.DeckState == "reviewed" {
+			takenOut := r.FiledAt == nil && r.DismissedAt != nil &&
+				(r.ReviewedAt == nil || !r.DismissedAt.Before(*r.ReviewedAt)) &&
+				(r.AnsweredRound == nil || *r.AnsweredRound != r.Round) &&
+				r.ThreadState == "open"
+			if !takenOut {
+				return false
+			}
+		}
+		if r.Nature == "decide" && r.DeckState != "draft" && r.ThreadState != "open" {
+			return false
+		}
+		hasNews := fx.news[r.ID].HasAny()
+		if r.FiledAt != nil {
+			newerReady := r.DeckState == "ready" && r.ReadyAt != nil && r.ReadyAt.After(*r.FiledAt)
+			if !newerReady && (r.DeckState == "draft" || !hasNews) {
+				return false
+			}
+		}
+		if r.Nature != "decide" && r.DeckState != "draft" && r.OpenedAt != nil {
+			newerReady := r.ReadyAt != nil && r.OpenedAt.Before(*r.ReadyAt)
+			hasChoices := fx.toReview[r.ID] > 0
+			if !newerReady && !hasNews && !hasChoices {
+				return false
+			}
+		}
+		return true
+	}
+
+	var filtered []httpx.DeckInboxQueryRow
+	for _, r := range fx.rows {
+		if sqlScopeKeeps(r) {
+			filtered = append(filtered, r)
+		}
+	}
+	allDocs, allDecks := scopeTestSelect(fx.rows, fx.toReview, fx.news)
+	keptDocs, keptDecks := scopeTestSelect(filtered, fx.toReview, fx.news)
+	if !reflect.DeepEqual(allDocs, keptDocs) || !reflect.DeepEqual(allDecks, keptDecks) {
+		t.Fatalf("parity mismatch: all=(%v, %v), kept=(%v, %v)", allDocs, allDecks, keptDocs, keptDecks)
+	}
+	keptSet := map[int64]bool{}
+	for _, r := range filtered {
+		keptSet[r.ID] = true
+	}
+	for _, dropped := range []int64{18, 23, 25, 26, 28} {
+		if keptSet[dropped] {
+			t.Errorf("deck %d should be filtered out by tightened for_you scope", dropped)
+		}
+	}
+}
+
 // scopeTestBridge serves the fixture and applies the for_you filter the way the store does.
 type scopeTestBridge struct {
 	fx          scopeTestFixtureSet
@@ -338,13 +485,17 @@ type scopeTestBridge struct {
 	waitReads   int
 	waitIDs     []int64
 	waits       map[int64]domain.DeckWait
+	onListInbox func(context.Context)
 }
 
 func (b *scopeTestBridge) ListHumanSelfAgentIDs(_ context.Context, _ int64) (map[int64]struct{}, error) {
 	return map[int64]struct{}{}, nil
 }
 
-func (b *scopeTestBridge) ListDeckInboxRows(_ context.Context, _ int64, _ *int64, _ []int64, scope domain.DeckInboxScope) ([]httpx.DeckInboxQueryRow, error) {
+func (b *scopeTestBridge) ListDeckInboxRows(ctx context.Context, _ int64, _ *int64, _ []int64, scope domain.DeckInboxScope) ([]httpx.DeckInboxQueryRow, error) {
+	if b.onListInbox != nil {
+		b.onListInbox(ctx)
+	}
 	b.scopes = append(b.scopes, scope)
 	if scope == domain.DeckInboxScopeForYou {
 		return scopeTestKeptRows(b.fx.rows), nil

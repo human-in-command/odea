@@ -24,15 +24,39 @@ func TestDeckInboxScopeWhereParts(t *testing.T) {
 		handedDeckSQL,
 		"(COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'" +
 			" OR (dr.filed_at IS NULL AND dr.dismissed_at IS NOT NULL" +
-			" AND d.answered_round IS DISTINCT FROM COALESCE(d.round, 1)))",
+			" AND (d.reviewed_at IS NULL OR dr.dismissed_at >= d.reviewed_at)" +
+			" AND d.answered_round IS DISTINCT FROM COALESCE(d.round, 1)" +
+			" AND t.state = 'open'))",
+		"(COALESCE(d.nature, 'read') <> 'decide' OR COALESCE(NULLIF(d.state, ''), 'published') = 'draft' OR t.state = 'open')",
+		"(dr.filed_at IS NULL" +
+			" OR (COALESCE(NULLIF(d.state, ''), 'published') = 'ready' AND d.ready_at IS NOT NULL AND d.ready_at > dr.filed_at)" +
+			" OR (COALESCE(NULLIF(d.state, ''), 'published') <> 'draft' AND " + deckHasPotentialNewsSQL + "))",
+		"(COALESCE(d.nature, 'read') = 'decide'" +
+			" OR COALESCE(NULLIF(d.state, ''), 'published') = 'draft'" +
+			" OR dr.opened_at IS NULL" +
+			" OR (d.ready_at IS NOT NULL AND dr.opened_at < d.ready_at)" +
+			" OR " + deckHasPotentialNewsSQL +
+			" OR " + deckHasBlockChoicesSQL + ")",
 	}
 	if !reflect.DeepEqual(forYou, want) {
 		t.Fatalf("for_you scope filters:\nwant %q\ngot  %q", want, forYou)
 	}
 	for _, part := range forYou {
-		// a filed deck can come back after a change: the scope must never drop it
-		if strings.Contains(part, "dr.filed_at IS NOT NULL") {
-			t.Fatalf("for_you scope must not filter filed decks: %q", part)
+		// a filed deck can come back after a change or newer ready_at: never drop it unconditionally
+		if part == "dr.filed_at IS NULL" || strings.Contains(part, "dr.filed_at IS NOT NULL") {
+			t.Fatalf("for_you scope must keep filed decks that can come back: %q", part)
+		}
+	}
+}
+
+func TestDeckFactSourcesDropsDuplicatePreviewScan(t *testing.T) {
+	sources := deckFactSources()
+	for _, s := range sources {
+		if s.name == "preview_blocks" {
+			t.Fatalf("deckFactSources must not scan blocks a second time for preview_blocks")
+		}
+		if s.name == deckFactTurnBlocks && s.columns != deckTurnBlocksColumnCount {
+			t.Fatalf("turn_blocks columns = %d, want %d", s.columns, deckTurnBlocksColumnCount)
 		}
 	}
 }

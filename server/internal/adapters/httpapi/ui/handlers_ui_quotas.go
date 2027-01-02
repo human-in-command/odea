@@ -34,6 +34,8 @@ type quotaAccount struct {
 	marks               accountMarks
 	toolChoices         map[string][]domain.InventoryChoice
 	subscription        domain.ToolAccount
+	shareRead           bool
+	shareless           bool
 }
 
 func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) *quotaAccountItem {
@@ -120,6 +122,8 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			allowances:          s.Allowances,
 			marks:               s.Marks,
 			toolChoices:         s.ToolChoices,
+			shareRead:           s.ShareRead,
+			shareless:           s.Shareless,
 		})
 	}
 	return accounts, nil
@@ -163,16 +167,35 @@ func betterQuotaWindow(candidate, prev quotaDedupEntry) bool {
 		(candidate.measuredAt.Equal(prev.measuredAt) && candidate.hasUtil && (!prev.hasUtil || candidate.util > prev.util))
 }
 
-func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.Time, known map[int64]struct{}) (map[int64]map[string]quotaDedupEntry, map[int64][]string, error) {
+type loadedQuotaWindows struct {
+	dedupByAcc map[int64]map[string]quotaDedupEntry
+	dedupOrder map[int64][]string
+	shareRead  map[int64]bool
+	shareless  map[int64]bool
+}
+
+func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.Time, known map[int64]struct{}) (loadedQuotaWindows, error) {
 	qRows, err := h.deps.UI.ListUIQuotaWindows(ctx, userID)
 	if err != nil {
-		return nil, nil, err
+		return loadedQuotaWindows{}, err
 	}
 
-	dedupByAcc := make(map[int64]map[string]quotaDedupEntry)
-	dedupOrder := make(map[int64][]string)
+	out := loadedQuotaWindows{
+		dedupByAcc: make(map[int64]map[string]quotaDedupEntry),
+		dedupOrder: make(map[int64][]string),
+		shareRead:  make(map[int64]bool),
+		shareless:  make(map[int64]bool),
+	}
 	scopesSet := make(map[string]struct{})
 	for _, q := range qRows {
+		if sr, sl := domain.QuotaWindowReportsShare(q.Source, q.Utilization != nil, q.ResetsAt != nil); sr || sl {
+			if sr {
+				out.shareRead[q.ToolAccountID] = true
+			}
+			if sl {
+				out.shareless[q.ToolAccountID] = true
+			}
+		}
 		// A window whose reset has elapsed carries no current signal; serving it would pin a stale
 		// 100% alert on the UI (same rule as the domain's credit switch).
 		if q.ResetsAt != nil && !q.ResetsAt.After(now) {
@@ -185,20 +208,30 @@ func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 			continue
 		}
 		dedupKey, candidate := quotaWindowCandidate(q, now)
-		byKey := dedupByAcc[q.ToolAccountID]
+		byKey := out.dedupByAcc[q.ToolAccountID]
 		if byKey == nil {
 			byKey = make(map[string]quotaDedupEntry)
-			dedupByAcc[q.ToolAccountID] = byKey
+			out.dedupByAcc[q.ToolAccountID] = byKey
 		}
 		if prev, exists := byKey[dedupKey]; !exists {
 			byKey[dedupKey] = candidate
-			dedupOrder[q.ToolAccountID] = append(dedupOrder[q.ToolAccountID], dedupKey)
+			out.dedupOrder[q.ToolAccountID] = append(out.dedupOrder[q.ToolAccountID], dedupKey)
 		} else if betterQuotaWindow(candidate, prev) {
 			byKey[dedupKey] = candidate
 		}
 	}
 	_ = scopesSet
-	return dedupByAcc, dedupOrder, nil
+	return out, nil
+}
+
+func applyQuotaAccountWindowReadings(accounts []quotaAccount, shareRead, shareless map[int64]bool) {
+	for i := range accounts {
+		id := accounts[i].entry.ID
+		sr := accounts[i].shareRead || shareRead[id]
+		sl := accounts[i].shareless || shareless[id]
+		accounts[i].subscription.RemainderUnreadable = !domain.RemainderReadable(accounts[i].subscription, sr, sl)
+		accounts[i].pauseCaps = domain.PauseCapabilities(accounts[i].subscription)
+	}
 }
 
 func sortQuotaWindows(wins []quotaWindowItem, accountType, provider string) {
@@ -406,10 +439,11 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 	for _, acc := range accountsIn {
 		known[acc.entry.ID] = struct{}{}
 	}
-	dedupByAcc, dedupOrder, err := h.loadQuotaWindows(ctx, userID, now, known)
+	loadedWins, err := h.loadQuotaWindows(ctx, userID, now, known)
 	if err != nil {
 		return nil, nil, err
 	}
+	applyQuotaAccountWindowReadings(accountsIn, loadedWins.shareRead, loadedWins.shareless)
 	machines, slots, err := h.deps.UI.ListUIQuotaMachines(ctx, userID, now)
 	if err != nil {
 		return nil, nil, err
@@ -429,7 +463,7 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 	if includeUsage && usageSummary.Unreadable {
 		unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
 	}
-	accounts := h.assembleQuotaAccounts(now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
+	accounts := h.assembleQuotaAccounts(now, accountsIn, loadedWins.dedupByAcc, loadedWins.dedupOrder, usageSummary, slots, active)
 	for i := range accounts {
 		enrichQuotaAccess(&accounts[i], accountsIn[i], machines)
 	}

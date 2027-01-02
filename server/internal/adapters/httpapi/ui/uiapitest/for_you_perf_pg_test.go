@@ -221,4 +221,62 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	if several := drafted(); several != one1 {
 		t.Errorf("for-you with one draft = %d queries, with three = %d", one1, several)
 	}
+
+	multiRound := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, round, ready_at, created_at) VALUES ($1, 'Multi Round', 'decide', 'human', $2, 'ready', 2, $3, $3) RETURNING id`, th1, agentOwn, now)
+	mustExec(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'round 2 choice', 'to_review', 2, $3, $3, $3, $4, $4)`, multiRound, th1, agentOwn, now)
+	mustExec(`INSERT INTO messages (thread_id, team_id, author_agent, kind, content, event, event_data, created_at) VALUES ($1, $2, $3, 'system', 'feedback sent', 'document', jsonb_build_object('deck', true, 'document_id', $4::bigint, 'round', 1, 'feedback', true), $5)`, th1, team1, humanOwn, multiRound, now)
+	recMulti, countMulti := forYou()
+	if recMulti.Code != http.StatusOK {
+		t.Fatalf("for-you with multi-round deck = %d: %s", recMulti.Code, recMulti.Body.String())
+	}
+	if !strings.Contains(recMulti.Body.String(), `"Multi Round"`) {
+		t.Fatalf("multi-round deck missing from for-you response")
+	}
+
+	for i := 0; i < 3; i++ {
+		filedID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Filed Quietly', 'read', 'human', $2, 'ready', $3) RETURNING id`, th1, agentOwn, now)
+		blkID := one(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'quiet body', 'to_review', 1, $3, $3, $3, $4, $4) RETURNING id`, filedID, th1, agentOwn, now)
+		mustExec(`INSERT INTO deck_reads (user_id, deck_id, seen_at, max_block_id, opened_at, filed_at) VALUES ($1, $2, $3, $4, $3, $3)`, owner, filedID, now, blkID)
+	}
+	recFiled, countFiled := forYou()
+	if recFiled.Code != http.StatusOK {
+		t.Fatalf("for-you with filed decks = %d: %s", recFiled.Code, recFiled.Body.String())
+	}
+	if strings.Contains(recFiled.Body.String(), `"Filed Quietly"`) {
+		t.Fatalf("filed deck without news must not appear in for-you response")
+	}
+	if countFiled != countMulti {
+		t.Errorf("filed decks without news changed query count: before=%d, after=%d", countMulti, countFiled)
+	}
+
+	listDocuments := func() (*httptest.ResponseRecorder, int) {
+		reqCtx, counter := dbtrace.WithCounter(ctx)
+		req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/documents?view=all&limit=50", nil).WithContext(reqCtx)
+		req.RemoteAddr = "127.0.0.1:12345"
+		req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
+		req.Header.Set("X-Odea-Interface", "1")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec, int(counter.Count())
+	}
+	docsRec1, docsCount1 := listDocuments()
+	if docsRec1.Code != http.StatusOK {
+		t.Fatalf("GET /api/v3/ui/documents = %d, want 200: %s", docsRec1.Code, docsRec1.Body.String())
+	}
+	const docsCeiling = 14
+	t.Logf("GET /api/v3/ui/documents db_round_trips=%d (ceiling=%d)", docsCount1, docsCeiling)
+	if docsCount1 > docsCeiling {
+		t.Fatalf("GET /api/v3/ui/documents issued %d queries, exceeds ceiling %d", docsCount1, docsCeiling)
+	}
+	for i := 0; i < 4; i++ {
+		extraID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Extra Doc', 'decide', 'human', $2, 'ready', $3) RETURNING id`, th1, agentOwn, now)
+		mustExec(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'extra body', 'to_review', 1, $3, $3, $3, $4, $4)`, extraID, th1, agentOwn, now)
+	}
+	docsRec2, docsCount2 := listDocuments()
+	if docsRec2.Code != http.StatusOK {
+		t.Fatalf("GET /api/v3/ui/documents after seeding = %d: %s", docsRec2.Code, docsRec2.Body.String())
+	}
+	if docsCount2 != docsCount1 {
+		t.Errorf("GET /api/v3/ui/documents query count scaled with deck count: before=%d, after=%d", docsCount1, docsCount2)
+	}
 }

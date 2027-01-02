@@ -5,11 +5,33 @@ import (
 	"fmt"
 
 	"odea/server/internal/domain"
+	contentports "odea/server/internal/ports/content"
+	"odea/server/internal/reqcache"
+)
+
+const (
+	deckTurnBlocksColumnCount = 37
+	turnColDeckID             = 1
+	turnColThreadID           = 2
+	turnColType               = 3
+	turnColContent            = 4
+	turnColBlockKeyID         = 8
+	turnColAttachmentID       = 14
+	turnColAttThreadID        = 18
+	turnColAttName            = 19
+	turnColAttType            = 20
+	turnColAttKeyID           = 21
 )
 
 func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []int64) (map[int64][]domain.Block, error) {
 	out := make(map[int64][]domain.Block, len(deckIDs))
 	if len(deckIDs) == 0 {
+		return out, nil
+	}
+	if facts := reqcache.DeckInboxFrom(ctx); facts != nil && facts.Loaded && deckFactsCover(facts, deckIDs) {
+		if err := r.fillPrepBlocksFromCache(facts, deckIDs, out); err != nil {
+			return nil, err
+		}
 		return out, nil
 	}
 	querier := QuerierFromContext(ctx, r.pool)
@@ -61,17 +83,58 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 	return out, rows.Err()
 }
 
+func (r *ContentRepo) fillPrepBlocksFromCache(facts *reqcache.DeckInboxFacts, deckIDs []int64, out map[int64][]domain.Block) error {
+	var missing []int64
+	for _, id := range deckIDs {
+		if cached, ok := facts.PrepBlocks[id]; ok {
+			if len(cached) > 0 {
+				out[id] = cached
+			}
+			continue
+		}
+		missing = append(missing, id)
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	rows, ok := loadedDeckRows(facts, deckFactTurnBlocks, turnColDeckID, missing)
+	if !ok {
+		return fmt.Errorf("deck inbox cache missing turn blocks")
+	}
+	defer rows.Close()
+	if facts.PrepBlocks == nil {
+		facts.PrepBlocks = make(map[int64][]domain.Block, len(missing))
+	}
+	if facts.PreviewBlocks == nil {
+		facts.PreviewBlocks = make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
+	}
+	for _, id := range missing {
+		facts.PrepBlocks[id] = nil
+		facts.PreviewBlocks[id] = nil
+	}
+	for rows.Next() {
+		blk, preview, err := r.scanDeckTurnBlockRow(rows)
+		if err != nil {
+			return err
+		}
+		facts.PrepBlocks[blk.DeckID] = append(facts.PrepBlocks[blk.DeckID], blk)
+		facts.PreviewBlocks[blk.DeckID] = append(facts.PreviewBlocks[blk.DeckID], preview)
+		out[blk.DeckID] = append(out[blk.DeckID], blk)
+	}
+	return rows.Err()
+}
+
 // Every requested deck gets an entry, even with no live block or open remark.
 func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error) {
 	out := make(map[int64]domain.Deck, len(deckIDs))
 	if len(deckIDs) == 0 {
 		return out, nil
 	}
-	blockRows, err := r.deckRows(ctx, deckFactTurnBlocks, 1, deckIDs, deckTurnBlocksSQL("$1"), deckIDs)
+	blockRows, err := r.deckRows(ctx, deckFactTurnBlocks, turnColDeckID, deckIDs, deckTurnBlocksSQL("$1"), deckIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list deck turn blocks: %w", err)
 	}
-	blockIndex, err := r.scanDeckTurnBlocks(blockRows, out)
+	blockIndex, err := r.scanDeckTurnBlocks(ctx, deckIDs, blockRows, out)
 	blockRows.Close()
 	if err != nil {
 		return nil, err
@@ -92,27 +155,70 @@ func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (m
 	return out, remarkRows.Err()
 }
 
-func (r *ContentRepo) scanDeckTurnBlocks(rows deckRowSource, out map[int64]domain.Deck) (map[int64]int, error) {
+func (r *ContentRepo) scanDeckTurnBlocks(ctx context.Context, deckIDs []int64, rows deckRowSource, out map[int64]domain.Deck) (map[int64]int, error) {
 	index := map[int64]int{}
+	facts := reqcache.DeckInboxFrom(ctx)
+	cacheBlocks := facts != nil && facts.Loaded && deckFactsCover(facts, deckIDs)
+	if cacheBlocks {
+		if facts.PreviewBlocks == nil {
+			facts.PreviewBlocks = make(map[int64][]contentports.DeckPreviewBlockRow, len(deckIDs))
+		}
+		if facts.PrepBlocks == nil {
+			facts.PrepBlocks = make(map[int64][]domain.Block, len(deckIDs))
+		}
+		for _, id := range deckIDs {
+			facts.PreviewBlocks[id] = nil
+			facts.PrepBlocks[id] = nil
+		}
+	}
 	for rows.Next() {
-		var b domain.Block
-		var own blockChoiceColumns
-		if err := rows.Scan(&b.ID, &b.DeckID, &b.ThreadID, &b.Type, &b.Content, &b.Status, &b.PanelID,
-			&own.choices, &own.blockKeyID, &own.deckNature, &own.deckChoices, &own.deckThreadID, &own.deckKeyID,
-			&b.Caption, &b.AttachmentID, &b.UpdatedBy, &b.UpdatedAt, &b.UpdatedByActor.AgentType); err != nil {
-			return nil, fmt.Errorf("scan deck turn block: %w", err)
+		b, preview, err := r.scanDeckTurnBlockRow(rows)
+		if err != nil {
+			return nil, err
 		}
-		if err := r.decryptScannedBlock(&b, &own); err != nil {
-			return nil, fmt.Errorf("decrypt deck turn block %d: %w", b.ID, err)
-		}
-		b.Choices = own.resolve(b)
 		dk := out[b.DeckID]
 		dk.ID = b.DeckID
 		dk.Blocks = append(dk.Blocks, b)
 		out[b.DeckID] = dk
 		index[b.ID] = len(dk.Blocks) - 1
+		if cacheBlocks {
+			facts.PreviewBlocks[b.DeckID] = append(facts.PreviewBlocks[b.DeckID], preview)
+			facts.PrepBlocks[b.DeckID] = append(facts.PrepBlocks[b.DeckID], b)
+		}
 	}
 	return index, rows.Err()
+}
+
+func (r *ContentRepo) scanDeckTurnBlockRow(rows deckRowSource) (domain.Block, contentports.DeckPreviewBlockRow, error) {
+	var (
+		b       domain.Block
+		own     blockChoiceColumns
+		claim   panelClaimColumns
+		preview contentports.DeckPreviewBlockRow
+	)
+	if err := rows.Scan(
+		&b.ID, &b.DeckID, &b.ThreadID, &b.Type, &b.Content, &b.Status, &b.PanelID,
+		&own.choices, &own.blockKeyID, &own.deckNature, &own.deckChoices, &own.deckThreadID, &own.deckKeyID,
+		&b.Caption, &b.AttachmentID, &b.UpdatedBy, &b.UpdatedAt, &b.UpdatedByActor.AgentType,
+		&preview.AttachmentThreadID, &preview.AttachmentName, &preview.AttachmentContentType, &preview.AttachmentContentKeyID,
+		&b.Beside, &b.Position, &b.CreatedBy, &b.Author.AgentType,
+		&claim.sessionID, &claim.since, &claim.announcedAt, &claim.endedAt,
+		&claim.agentID, &claim.agentType, &claim.name, &claim.machine, &claim.repo, &claim.code, &claim.role,
+	); err != nil {
+		return b, preview, fmt.Errorf("scan deck turn block: %w", err)
+	}
+	if err := r.decryptScannedBlock(&b, &own); err != nil {
+		return b, preview, fmt.Errorf("decrypt deck turn block %d: %w", b.ID, err)
+	}
+	b.Choices = own.resolve(b)
+	b.Claim = claim.claim()
+	preview.DeckID = b.DeckID
+	preview.BlockType = b.Type
+	preview.AttachmentID = b.AttachmentID
+	if b.Type == "text" && b.Content != nil {
+		preview.Content = domain.TruncateRunes(*b.Content, 2048)
+	}
+	return b, preview, nil
 }
 
 // A remark on an archived block is not read.
@@ -136,10 +242,19 @@ func deckTurnBlocksSQL(idsParam string) string {
 	return `
 		SELECT b.id, b.deck_id, b.thread_id, b.type, b.content, b.status, b.panel_id,
 		       b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id,
-		       b.caption, b.attachment_id, b.updated_by, b.updated_at, COALESCE(ua.agent_type, '')
+		       b.caption, b.attachment_id, b.updated_by, b.updated_at, COALESCE(ua.agent_type, ''),
+		       COALESCE(a.thread_id, 0), COALESCE(a.name, ''), COALESCE(a.content_type, ''), a.content_key_id,
+		       b.beside, b.position, b.created_by, COALESCE(ca.agent_type, ''),
+		       b.writer_session, b.writing_since, b.announced_at, ws.ended_at,
+		       ws.agent_id, wa.agent_type, wa.name, wm.name, wa.repo, ws.code, ws.role
 		FROM blocks b
 		JOIN decks dk ON dk.id = b.deck_id
 		LEFT JOIN agents ua ON ua.id = b.updated_by
+		LEFT JOIN attachments a ON a.id = b.attachment_id
+		LEFT JOIN agents ca ON ca.id = b.created_by
+		LEFT JOIN sessions ws ON ws.id = b.writer_session
+		LEFT JOIN agents wa ON wa.id = ws.agent_id
+		LEFT JOIN machines wm ON wm.id = wa.machine_id
 		WHERE b.deck_id = ANY(` + idsParam + `::bigint[]) AND b.archived_at IS NULL
 		ORDER BY b.deck_id, b.position ASC, b.id ASC
 	`
