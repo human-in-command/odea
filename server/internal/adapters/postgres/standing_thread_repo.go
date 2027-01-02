@@ -91,7 +91,11 @@ func (r *CrewRepo) LeaveStandingThreads(ctx context.Context, threadIDs []int64, 
 	`, threadIDs, now); err != nil {
 		return fmt.Errorf("leave the standing threads %v: %w", threadIDs, err)
 	}
-	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM crew_thread_readers WHERE thread_id = ANY($1::bigint[])`, threadIDs); err != nil {
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		DELETE FROM crew_thread_readers approved USING crew_threads ct, crews c
+		WHERE approved.thread_id = ANY($1::bigint[]) AND ct.thread_id = approved.thread_id AND c.id = ct.crew_id
+		  AND (ct.linked_at IS NULL OR c.removed_at IS NOT NULL)
+	`, threadIDs); err != nil {
 		return fmt.Errorf("end the approvals of threads %v: %w", threadIDs, err)
 	}
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM crew_thread_pins WHERE thread_id = ANY($1::bigint[])`, threadIDs); err != nil {

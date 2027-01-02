@@ -16,10 +16,16 @@ type linkedThread struct {
 	firstNewMessageID int64
 }
 
+func pastGuardedSQL(linked string) string {
+	return `(` + linked + `.left_plan_at IS NULL OR EXISTS (
+		SELECT 1 FROM crews guarding WHERE guarding.id = ` + linked + `.crew_id AND guarding.removed_at IS NULL
+	))`
+}
+
 func outsideStoppedAtSQL(threadIDColumn string) string {
 	return `(
 		SELECT linked.linked_at FROM crew_threads linked
-		WHERE linked.thread_id = ` + threadIDColumn + ` AND linked.left_plan_at IS NULL AND NOT EXISTS (
+		WHERE linked.thread_id = ` + threadIDColumn + ` AND ` + pastGuardedSQL("linked") + ` AND NOT EXISTS (
 			SELECT 1 FROM crew_thread_readers approved WHERE approved.thread_id = linked.thread_id AND approved.party = 'outside'
 		)
 	)`
@@ -44,7 +50,7 @@ func thereBeforeLinkSQL(participant string) string {
 
 var invitedBeforeLinkSQL = `EXISTS (
 			SELECT 1 FROM crew_threads linked
-			WHERE linked.thread_id = t.id AND pi.created_at < linked.linked_at AND linked.left_plan_at IS NULL
+			WHERE linked.thread_id = t.id AND pi.created_at < linked.linked_at AND ` + pastGuardedSQL("linked") + `
 			  AND NOT EXISTS (
 				SELECT 1 FROM crew_thread_readers approved
 				WHERE approved.thread_id = linked.thread_id
@@ -76,14 +82,14 @@ func readLinkedThreads(ctx context.Context, querier Querier, threadIDs []int64, 
 		), 0) + 1, COALESCE(approved.party, ''), COALESCE(approved.seat_key, '')
 		FROM crew_threads ct
 		LEFT JOIN crew_thread_readers approved ON approved.thread_id = ct.thread_id
-		WHERE ct.thread_id = ANY($1::bigint[]) AND ct.linked_at IS NOT NULL AND ct.left_plan_at IS NULL
+		WHERE ct.thread_id = ANY($1::bigint[]) AND ct.linked_at IS NOT NULL AND `+pastGuardedSQL("ct")+`
 	`, threadIDs, briefMessageID); err != nil {
 		return nil, fmt.Errorf("read who may read the past of threads %v: %w", threadIDs, err)
 	}
 	return linked, nil
 }
 
-var leftLinkedThreadUnapprovedSQL = unapprovedInLinkedThreadSQL("$1", "t.id", " AND linked.left_plan_at IS NULL")
+var leftLinkedThreadUnapprovedSQL = unapprovedInLinkedThreadSQL("$1", "t.id", " AND "+pastGuardedSQL("linked"))
 
 func unapprovedInLinkedThreadSQL(session, thread, whileLinkedSQL string) string {
 	return `EXISTS (

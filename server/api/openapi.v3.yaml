@@ -48424,6 +48424,10 @@ components:
                 - unlimited
         setup:
           $ref: '#/components/schemas/StructureCrewSetupJSON'
+        staying_threads:
+          type: array
+          items:
+            type: string
         structure_id:
           type: integer
         structure_name:

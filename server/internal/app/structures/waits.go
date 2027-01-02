@@ -18,7 +18,11 @@ func (s *Service) waitsOf(ctx context.Context, ownerUserID int64, change crewCha
 	if !domain.WaitingGesture(change.record.Gesture).Valid() {
 		return waits, nil
 	}
-	for _, move := range change.moves {
+	for _, planned := range change.moves {
+		move, err := s.withLinked(ctx, planned)
+		if err != nil {
+			return nil, err
+		}
 		former, err := s.waitIn(ctx, ownerUserID, move.Crew)
 		if err != nil {
 			return nil, err
@@ -42,6 +46,11 @@ func (s *Service) waitsOf(ctx context.Context, ownerUserID int64, change crewCha
 		}
 	}
 	return waits, nil
+}
+
+func (s *Service) withLinked(ctx context.Context, move domain.CrewMove) (domain.CrewMove, error) {
+	known, err := s.threads.ListStandingThreads(ctx, move.Crew.ID)
+	return move.WithLinkedThreads(known), err
 }
 
 func (s *Service) replaceWait(ctx context.Context, former heldWait, next domain.CrewWait, isWaiting bool) error {
@@ -81,7 +90,11 @@ func (s *Service) waitIn(ctx context.Context, ownerUserID int64, crew domain.Cre
 	if err != nil {
 		return nil, err
 	}
-	held := heldWait{waiting: *waiting, wait: domain.CrewWait{Move: moves[0], Asked: waiting.Asked}, target: target}
+	move, err := s.withLinked(ctx, moves[0])
+	if err != nil {
+		return nil, err
+	}
+	held := heldWait{waiting: *waiting, wait: domain.CrewWait{Move: move, Asked: waiting.Asked}, target: target}
 	if waiting.Gesture == domain.CrewChangeRemove {
 		held.wait.Move.After, held.wait.Move.IsRemoval = domain.StructureSnapshot{}, true
 	}

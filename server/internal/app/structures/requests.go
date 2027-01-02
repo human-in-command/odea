@@ -64,7 +64,15 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	}
 	card.Comparison = domain.CompareStructures(before, after)
 	card.SessionsBefore, card.SessionsAfter = before.Structure.Plan.SessionsWhenFull(), after.Structure.Plan.SessionsWhenFull()
+	for index := range moves {
+		if moves[index], err = s.withLinked(ctx, moves[index]); err != nil {
+			return RequestCard{}, err
+		}
+	}
 	card.HeldSeats = domain.HeldSeatsOf(moves)
+	if request.Gesture != domain.CrewChangeRemove {
+		card.StayingThreads = domain.ThreadsStayingOpen(moves)
+	}
 	card.Crews = make([]domain.CrewAtWork, 0, len(moves))
 	for _, move := range moves {
 		crew := move.Crew

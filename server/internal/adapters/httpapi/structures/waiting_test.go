@@ -24,6 +24,10 @@ type waitingCrew struct {
 	facts   domain.CrewRemovalFacts
 }
 
+func (store *waitingCrew) KeepDetachedReaders(context.Context, int64, int64, []domain.SeatKey) error {
+	return nil
+}
+
 func (crew *waitingCrew) GetWaitingChange(context.Context, int64) (*domain.WaitingCrewChange, error) {
 	return crew.waiting, nil
 }
