@@ -207,6 +207,13 @@ func HandoffSuccessorWaitingContent(predecessor string) string {
 	return fmt.Sprintf("handoff: the successor of %s waits: no model allowed by the seat is free", predecessor)
 }
 
+func HandoffSuccessorWaitingWithCauseContent(predecessor string, cause HandoffWaitCause) string {
+	if cause == HandoffWaitLevelsUnread {
+		return fmt.Sprintf("handoff: the successor of %s waits: its seat levels could not be read", predecessor)
+	}
+	return HandoffSuccessorWaitingContent(predecessor)
+}
+
 func HandoffSuccessorCancelledContent(predecessor string) string {
 	return fmt.Sprintf("handoff: %s closed before its successor launched; its handoff note is kept", predecessor)
 }

@@ -86,6 +86,10 @@ type switchCrewModeBody struct {
 	Reason string          `json:"reason" api:"max=500"`
 }
 
+type resumeCrewBody struct {
+	LiftAbsence bool `json:"lift_absence"`
+}
+
 func (body draftBody) draft() (structuresapp.Draft, *domain.Refusal) {
 	plan, refusal := domain.ReadStructurePlan(body.Plan)
 	if refusal != nil {

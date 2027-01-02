@@ -260,6 +260,51 @@ func (h *Handler) handleDeleteWakeup(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) handlePauseWakeup(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	threadID, err := httpx.ParsePositiveID(req.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	number, err := httpx.ParsePositiveInt(req.PathValue("number"), "number")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	wakeup, err := h.deps.Messaging.PauseWakeup(req.Context(), actor, threadID, number)
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(resp, http.StatusOK, pauseWakeupPayload{
+		Wakeup: wakeupToJSON(wakeup, h.deps.Clock.Now().UTC(), h.deps.Location),
+	})
+}
+
+func (h *Handler) handleResumeWakeup(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	threadID, err := httpx.ParsePositiveID(req.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	number, err := httpx.ParsePositiveInt(req.PathValue("number"), "number")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	res, err := h.deps.Messaging.ResumeWakeup(req.Context(), actor, threadID, number)
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(resp, http.StatusOK, pauseWakeupPayload{
+		Wakeup:                wakeupToJSON(res.Wakeup, h.deps.Clock.Now().UTC(), h.deps.Location),
+		MissedReportMessageID: res.MissedReportMessageID,
+	})
+}
+
 type wakeupPresentation = domain.WakeupPresentation
 
 type optionalInt64 struct {
@@ -293,3 +338,5 @@ type createWakeupPayload = apiv3.CreateWakeupResponse
 type listWakeupsPayload = apiv3.ListWakeupsResponse
 
 type deleteWakeupPayload = apiv3.DeleteWakeupResponse
+
+type pauseWakeupPayload = apiv3.PauseWakeupResponse

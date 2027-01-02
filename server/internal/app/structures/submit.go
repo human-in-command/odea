@@ -114,13 +114,21 @@ func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, chan
 		if wait, waiting := waits[move.Crew.ID]; waiting {
 			err = s.askSeats(ctx, record.ID, wait)
 		} else {
-			err = s.move(ctx, editor.OwnerUserID, record.Gesture, move, change.target)
+			var movedMissed []domain.MissedWakeupNotice
+			movedMissed, err = s.move(ctx, editor.OwnerUserID, record.Gesture, move, change.target)
+			change.missed = append(change.missed, movedMissed...)
 		}
 		if err != nil {
 			return err
 		}
 	}
-	return s.closeOutdated(ctx, editor.OwnerUserID, *change)
+	if err := s.closeOutdated(ctx, editor.OwnerUserID, *change); err != nil {
+		return err
+	}
+	if change.onMissed != nil && len(change.missed) > 0 {
+		change.onMissed(change.missed)
+	}
+	return nil
 }
 
 func (s *Service) installCrew(ctx context.Context, ownerUserID int64, change crewChange) (domain.Crew, error) {

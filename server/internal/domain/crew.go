@@ -11,6 +11,8 @@ type Crew struct {
 	Mode         CrewMode
 	CreatedAt    time.Time
 	RemovedAt    *time.Time
+	PausedAt     *time.Time
+	PausedBySeat SeatKey
 }
 
 func (crew Crew) FollowedVersion(lastValidated int) int {

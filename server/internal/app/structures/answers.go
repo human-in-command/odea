@@ -10,6 +10,7 @@ import (
 func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int64, decision Decision) (StructureView, error) {
 	var isOutdated bool
 	var shownID int64
+	var missed []domain.MissedWakeupNotice
 	err := s.answer(ctx, actor, requestID, domain.StructureChangeApplied, decision.Reason,
 		func(txCtx context.Context, editor domain.StructureEditor, target domain.StructureRecord, request domain.StructureChangeRecord, stands bool) error {
 			if !stands {
@@ -24,6 +25,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 			if err := s.apply(txCtx, editor, &change, decision.IsAppliedNow); err != nil {
 				return err
 			}
+			missed = append(missed, change.missed...)
 			shownID = change.record.ShownStructure()
 			return s.tellAuthor(txCtx, target, change.record)
 		})
@@ -37,6 +39,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 	if refusal != nil {
 		return StructureView{}, refusal
 	}
+	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
 	return s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: shownID})
 }
 

@@ -3,13 +3,14 @@ package domain
 import "slices"
 
 type CrewSituation struct {
-	CrewID   int64
-	IsShared bool
-	Plan     StructurePlan
-	Owner    int64
-	Sessions []CrewSession
-	Threads  []CrewThread
-	Absences []CrewAbsence
+	CrewID         int64
+	IsShared       bool
+	Plan           StructurePlan
+	Owner          int64
+	Sessions       []CrewSession
+	Threads        []CrewThread
+	Absences       []CrewAbsence
+	PausedManually bool
 }
 
 func (situation CrewSituation) session(lineage int64) CrewSession {
@@ -103,11 +104,13 @@ func (situation CrewSituation) pausingSeats() []SeatKey {
 }
 
 func (situation CrewSituation) IsPaused() bool {
-	return len(situation.pausingSeats()) > 0
+	return situation.PausedManually || len(situation.pausingSeats()) > 0
 }
 
 func (situation CrewSituation) lacks(seat SeatKey) bool {
-	return slices.ContainsFunc(situation.Absences, func(absence CrewAbsence) bool { return absence.Seat == seat })
+	return slices.ContainsFunc(situation.Absences, func(absence CrewAbsence) bool {
+		return absence.Seat == seat && !absence.PauseLifted
+	})
 }
 
 func (situation CrewSituation) classify(member CrewMember) CrewMember {

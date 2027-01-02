@@ -77,5 +77,6 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 	messagingSvc.SetLogger(logger)
 	messagingSvc.SetLocation(cfg.Location)
 	messagingSvc.SetSecretKeys(st.secretKeys)
+	messagingSvc.SetWakeupPauses(repos.messaging)
 	return messagingSvc
 }

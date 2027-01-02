@@ -54,7 +54,9 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 		LEFT JOIN users u ON u.id = `+wakeupOwnerUserIDSQL+`
 		WHERE w.state = 'active'
 		  AND w.next_fire_at <= $1
+		  AND w.paused_at IS NULL
 		  AND NOT COALESCE(u.wakeups_paused, FALSE)
+		  AND NOT `+wakeupBlockedByPausedCrewSQL("w")+`
 		ORDER BY w.next_fire_at ASC, w.id ASC
 		LIMIT $2
 		FOR UPDATE OF w SKIP LOCKED

@@ -135,6 +135,8 @@ func completeHandoffTransition(ctx context.Context, pool *pgxpool.Pool, crypto c
 			    successor_session_id = $2,
 			    done_at = $3,
 			    due_at = NULL,
+			    wait_cause = NULL,
+			    waiting_since = NULL,
 			    handoff_note = $4,
 			    reason = $5,
 			    parameters = $6,

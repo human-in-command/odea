@@ -151,6 +151,10 @@ func (s *Service) AfterHandoffAttached(ctx context.Context, handoffID int64, suc
 	if err != nil {
 		return
 	}
+	if oldSess.EndedAt != nil {
+		_ = s.stores.Handoffs.SetHandoffEnd(ctx, handoff.ID, domain.HandoffEndClosed, nil)
+		return
+	}
 	var fallbackCredit, creditSwitch bool
 	if len(handoff.Parameters) > 0 {
 		p := readHandoffParameters(handoff.Parameters)
@@ -229,7 +233,7 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 	handoffParams := readHandoffParameters(handoff.Parameters)
 	prep, err := s.prepareHandoffDepositLaunch(ctx, actor, sess, handoff, handoffParams)
 	if errors.Is(err, domain.ErrOutsideLevels) {
-		return s.depositWaitingNote(ctx, sess, handoff, trimmed, now)
+		return s.depositWaitingNote(ctx, sess, handoff, trimmed, domain.HandoffWaitCauseOf(err), now)
 	}
 	if err != nil {
 		return domain.Handoff{}, domain.Action{}, err

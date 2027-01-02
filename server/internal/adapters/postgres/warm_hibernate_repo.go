@@ -523,6 +523,15 @@ func (r *OrchestrationRepo) HibernatedHandoffExists(ctx context.Context, session
 	return exists, nil
 }
 
+func (r *OrchestrationRepo) DepositedHandoffExists(ctx context.Context, sessionID int64) (bool, error) {
+	return hasSurvivingDepositedHandoff(ctx, QuerierFromContext(ctx, r.pool), sessionID)
+}
+
+func (r *OrchestrationRepo) AbandonDepositedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
+	affected, err := abandonDepositedHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, cause, reason, now)
+	return affected > 0, err
+}
+
 // Only a row still hibernated moves: a wake-up that claimed it first is never undone.
 // A false result means the caller must refuse the gesture.
 func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {

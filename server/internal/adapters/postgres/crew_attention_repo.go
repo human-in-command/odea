@@ -24,6 +24,7 @@ func (r *CrewRepo) ReadAttentionFacts(ctx context.Context, ownerUserID, crewID i
 			return readAttentionObservations(ctx, querier, crewID, domain.AttentionLooksBackTo(now), &facts)
 		},
 		func() error { return readAttentionThreads(ctx, querier, ownerUserID, crewID, now, &facts) },
+		func() error { return readAttentionWaitingHandoffs(ctx, querier, crewID, &facts) },
 	} {
 		if err := read(); err != nil {
 			return facts, fmt.Errorf("read what needs attention in crew %d: %w", crewID, err)
@@ -162,4 +163,36 @@ func readAttentionThreads(ctx context.Context, querier Querier, ownerUserID, cre
 		           SELECT 1 FROM gateways g WHERE g.thread_id = p.thread_id AND g.agent_id = p.agent_id AND g.revoked_at IS NULL AND g.expires_at > $3)))
 		ORDER BY ct.thread_id, p.joined_at, p.id
 	`, crewID, ownerUserID, now)
+}
+
+func readAttentionWaitingHandoffs(ctx context.Context, querier Querier, crewID int64, facts *domain.AttentionFacts) error {
+	return eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var handoff domain.AttentionHandoff
+		var seat, cause string
+		if err := rows.Scan(&handoff.HandoffID, &seat, &handoff.Since, &cause, &handoff.ThreadID); err != nil {
+			return err
+		}
+		handoff.Seat = domain.SeatKey(seat)
+		handoff.Cause = domain.HandoffWaitCause(cause)
+		facts.Handoffs = append(facts.Handoffs, handoff)
+		return nil
+	}, `
+		SELECT h.id, held.seat_key, COALESCE(h.waiting_since, h.deposited_at, h.requested_at),
+		       COALESCE(h.wait_cause, 'no_model'),
+		       COALESCE((
+		           SELECT tp.thread_id
+		           FROM thread_participants tp
+		           JOIN threads t ON t.id = tp.thread_id
+		           WHERE tp.session_id = h.session_id AND t.state = 'open' AND t.archived_at IS NULL
+		           ORDER BY t.last_activity_at DESC, t.id DESC
+		           LIMIT 1
+		       ), 0)
+		FROM handoffs h
+		JOIN sessions s ON s.id = h.session_id
+		JOIN seat_holds held ON held.crew_id = $1 AND held.lineage_id = s.lineage_id AND held.ended_at IS NULL
+		     AND held.seat_key IS NOT NULL
+		WHERE h.state = 'handoff_note'
+		  AND (h.wait_cause IS NOT NULL OR h.waiting_since IS NOT NULL)
+		ORDER BY h.id
+	`, crewID)
 }
