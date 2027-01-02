@@ -22,6 +22,7 @@ export type TrackedThread = {
   access: import('./thread-panels.ts').AccessPanel|null;
   gateway: import('./thread-panels.ts').ActionPanel|null;
   perms: HTMLElement;
+  agreements: HTMLElement;
   secrets: HTMLElement;
   bubbles: HTMLElement;
   after: number;
