@@ -271,6 +271,7 @@ type PulseResponse struct {
 	ScopeProject            *string                `json:"scope_project,omitempty"`
 	HiddenListeningSessions *int                   `json:"hidden_listening_sessions,omitempty"`
 	ScheduledWakeups        []PulseScheduledWakeup `json:"scheduled_wakeups,omitempty"`
+	OpenSeats               []OpenSeatEntry        `json:"open_seats,omitempty"`
 	WindowS                 int                    `json:"window_s"`
 	ExpireAfterH            int                    `json:"expire_after_h"`
 	SessionsByType          PulseSessionsByType    `json:"sessions_by_type"`

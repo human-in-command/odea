@@ -15,6 +15,8 @@ func (change StructureChangeRecord) waitingLine() string {
 
 func (change StructureChangeRecord) untilAnswered() string {
 	switch change.Gesture {
+	case CrewChangeArchive:
+		return "The structure stays in use until they agree."
 	case CrewChangeInstall:
 		return "The crew is not installed until they agree."
 	case CrewChangeEditDraft:

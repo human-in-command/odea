@@ -3,21 +3,29 @@ package domain
 import "encoding/json"
 
 type QuietMessageFacts struct {
-	IsSystem      bool
-	Event         string
-	EventData     []byte
-	IsAimedAtIt   bool
-	IsFromOwner   bool
-	IsRequestToIt bool
-	IsAnswerToIt  bool
+	IsSystem          bool
+	Event             string
+	EventData         []byte
+	IsAimedAtIt       bool
+	IsFromOwner       bool
+	IsRequestToIt     bool
+	IsAnswerToIt      bool
+	IsWokenForSeat    bool
+	IsLeftToColleague bool
 }
 
 func (facts QuietMessageFacts) CallsParticipant() bool {
 	if facts.IsSystem {
-		return isWakeUpRinging(facts.Event, facts.EventData) ||
-			(facts.IsAimedAtIt && CarriesSystemAnswer(facts.Event, facts.EventData))
+		if facts.IsAimedAtIt && CarriesSystemAnswer(facts.Event, facts.EventData) {
+			return true
+		}
+		return !facts.IsLeftToColleague &&
+			(isWakeUpRinging(facts.Event, facts.EventData) || (facts.IsWokenForSeat && facts.IsAimedAtIt))
 	}
-	return facts.IsFromOwner || facts.IsRequestToIt || facts.IsAnswerToIt
+	if facts.IsRequestToIt || facts.IsAnswerToIt {
+		return true
+	}
+	return !facts.IsLeftToColleague && (facts.IsFromOwner || facts.IsWokenForSeat)
 }
 
 func isWakeUpRinging(event string, eventData []byte) bool {

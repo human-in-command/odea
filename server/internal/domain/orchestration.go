@@ -156,11 +156,13 @@ type Action struct {
 	Result               []byte
 	ResultSessionID      *int64
 	ReplacesSessionID    *int64
+	AgreementID          *int64
 	RequestedAt          time.Time
 	FinishedAt           *time.Time
 }
 
 type Handoff struct {
+	WaitsForLevels     bool
 	ID                 int64
 	SessionID          int64
 	AgentID            int64

@@ -53,6 +53,7 @@ func workingCrew() CrewSituation {
 		End: PlanThreadEnd{Kind: PlanThreadEndsFreely},
 	}
 	crew := CrewSituation{
+		CrewID: 9, IsShared: true,
 		Owner: ownerAccount,
 		Plan: StructurePlan{
 			Seats: []Seat{top, left, right, low},
@@ -166,7 +167,7 @@ func TestJudgeOpenThread(t *testing.T) {
 		{"naming a guest who is not listed", nil, StructureGesture{By: leftMember, Template: "task", Named: []CrewMember{guestMember}}, sayNo, StructureReasonOutside, `tell seat "top"`},
 		{"at the request of the outside", nil, StructureGesture{By: guestMember, Target: seatMember("left", 0)}, sayYes, StructureReasonForeseen, ""},
 		{"at the request of the outside, at the total", visits, StructureGesture{By: guestMember, Target: seatMember("left", 0)}, sayNo, StructureReasonLimitReached, "Try again later"},
-		{"from outside to a closed seat", nil, StructureGesture{By: guestMember, Target: seatMember("top", 0)}, sayNo, StructureReasonOutside, `Ask seat "left"`},
+		{"from outside to a closed seat", nil, StructureGesture{By: guestMember, Target: seatMember("top", 0)}, sayNo, StructureReasonOutside, `crew:9/left`},
 		{"from outside when no seat is open", neverOpens, StructureGesture{By: guestMember, Target: seatMember("top", 0)}, sayNo, StructureReasonOutside, "Nothing here is open"},
 		{"from another agent to the top", nil, StructureGesture{By: strangerMember, Target: seatMember("top", 0)}, sayYes, StructureReasonNeverRefused, ""},
 		{"from another agent to a seat", nil, StructureGesture{By: strangerMember, Target: seatMember("left", 0)}, askAgreement, StructureReasonNotForeseen, `seat "top"`},
@@ -187,7 +188,7 @@ func TestJudgeEnterThread(t *testing.T) {
 		{"another agent of the owner", nil, StructureGesture{By: strangerMember, Thread: task}, askAgreement, StructureReasonNotForeseen, `seat "left"`},
 		{"a seat in the thread of the owner", nil, StructureGesture{By: lowMember, Thread: standingCrewThread("owner")}, askAgreement, StructureReasonNotForeseen, "the owner"},
 		{"a listed guest", nil, StructureGesture{By: guestMember, Thread: openedThread("visit")}, sayYes, StructureReasonForeseen, ""},
-		{"an unlisted guest", nil, StructureGesture{By: guestMember, Thread: task}, sayNo, StructureReasonOutside, `Ask seat "left"`},
+		{"an unlisted guest", nil, StructureGesture{By: guestMember, Thread: task}, sayNo, StructureReasonOutside, `crew:9/left`},
 		{"another guest than the one inside", nil, StructureGesture{By: CrewMember{Party: PlanPartyOutside, Guest: 2}, Thread: openedThread("task", guestMember)}, sayNo, StructureReasonOutside, ""},
 		{"the owner inviting a guest into a task", nil, StructureGesture{By: ownerMember, Target: guestMember, Thread: task}, sayYes, StructureReasonNeverRefused, ""},
 		{"the owner inviting a guest into their own thread", nil, StructureGesture{By: ownerMember, Target: guestMember, Thread: standingCrewThread("owner")}, sayNo, StructureReasonOutside, "Invite them into another thread"},
@@ -292,7 +293,7 @@ func TestJudgeWake(t *testing.T) {
 		{"a seat that is not in this thread", nil, StructureGesture{By: leftMember, Target: rightMember, Thread: openedThread("task")}, askAgreement, StructureReasonNotForeseen, `seat "top"`},
 		{"from another agent", nil, StructureGesture{By: strangerMember, Target: lowMember}, askAgreement, StructureReasonNotForeseen, `seat "left"`},
 		{"from a guest of the thread", nil, StructureGesture{By: guestMember, Target: leftMember, Thread: openedThread("visit")}, sayYes, StructureReasonForeseen, ""},
-		{"from outside", nil, StructureGesture{By: guestMember, Target: lowMember}, sayNo, StructureReasonOutside, `Ask seat "left"`},
+		{"from outside", nil, StructureGesture{By: guestMember, Target: lowMember}, sayNo, StructureReasonOutside, `crew:9/left`},
 	})
 }
 
@@ -472,7 +473,7 @@ func TestARefusalToTheOutsideNamesNoClosedSeat(t *testing.T) {
 				answer := JudgeStructureGesture(situation, StructureGesture{
 					Kind: kind, By: guestMember, Target: seatMember(seat, 0), Thread: openedThread("task"),
 				})
-				text := answer.Why + " " + answer.WhatToDo
+				text := strings.ReplaceAll(answer.Why+" "+answer.WhatToDo, SeatAddress(9, "left"), "an open seat")
 				for _, secret := range []string{`"top"`, `"right"`, `"low"`, "structure", "plan ", "crew"} {
 					if strings.Contains(text, secret) {
 						t.Errorf("%s: %q tells the outside about %s", kind, text, secret)
@@ -657,4 +658,30 @@ func TestASessionLaunchedSecondAsksToJoinItsColleague(t *testing.T) {
 	if answer.Verdict != askAgreement || answer.Approver.Seat != "top" {
 		t.Errorf("got %+v, want the agreement of the seat above both", answer)
 	}
+}
+
+func TestLimitsLoweredBelowExistingAllowNothingNewUntilBelow(t *testing.T) {
+	launchLow := StructureGesture{Kind: StructureGestureLaunchSession, By: leftMember, Target: seatMember("low", 0), Level: CognitiveLevelBasic}
+	openTask := StructureGesture{Kind: StructureGestureOpenThread, By: leftMember, Template: "task"}
+	two := 2
+	one := 1
+	checkGestures(t, StructureGestureLaunchSession, []judgedGesture{
+		{"held_by lowered below existing", func(crew *CrewSituation) {
+			crew.Sessions = append(crew.Sessions, CrewSession{Lineage: 99, Seat: "low", Level: CognitiveLevelStandard, CanAnswer: true})
+			crew.Plan.Seats[3].HeldBy = PlanCount{AtMost: 1}
+		}, launchLow, sayNo, StructureReasonLimitReached, "held by 2 of 1"},
+		{"sessions_under lowered below existing", func(crew *CrewSituation) {
+			crew.Plan.Seats[0].SessionsUnder = &two
+		}, launchLow, sayNo, StructureReasonLimitReached, "4 sessions under"},
+	})
+	checkGestures(t, StructureGestureOpenThread, []judgedGesture{
+		{"total threads lowered below existing", func(crew *CrewSituation) {
+			crew.Threads = append(crew.Threads, openedThread("visit"), openedThread("visit"), openedThread("visit"))
+			crew.Plan.Seats[1].OpensThreads.Total = &PlanCount{AtMost: 2}
+		}, openTask, sayNo, StructureReasonLimitReached, "3 threads open, for 2 at most"},
+		{"template limit lowered below existing", func(crew *CrewSituation) {
+			crew.Threads = append(crew.Threads, openedThread("task"), openedThread("task"))
+			crew.Plan.Seats[1].OpensThreads.Templates[0].AtMost = &one
+		}, openTask, sayNo, StructureReasonLimitReached, "2 threads open from template"},
+	})
 }

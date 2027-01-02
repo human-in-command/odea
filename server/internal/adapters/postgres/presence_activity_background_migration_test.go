@@ -8,23 +8,21 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestPresenceActivityBackgroundMigration000109(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000109_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000109_")); err != nil {
-		t.Fatalf("migrate pre-000109: %v", err)
-	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ephemeral_session_presence (session_id, last_seen_at, activity_state, activity_detail, expires_at)
 		VALUES (1, now(), 'idle', 'job de fond', now() + interval '1 hour')
 	`); err != nil {
 		t.Fatalf("seed presence: %v", err)
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000109_")); err != nil {
 		t.Fatalf("migrate 000109: %v", err)
 	}
 

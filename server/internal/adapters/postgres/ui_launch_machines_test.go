@@ -7,16 +7,14 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 // A connected machine with no installation still lists, so the launch payload can say it lacks an agent
 // instead of claiming no machine (#1039).
 func TestUIRepoListLaunchMachinesPG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 13, 15, 0, 0, 0, time.UTC)
 	authRepo := postgres.NewAuthRepo(pool)
 	machineRepo := postgres.NewMachineRepo(pool)
@@ -83,11 +81,8 @@ func TestUIRepoListLaunchMachinesPG17(t *testing.T) {
 
 // First-thread detection (#1039): a stranger's thread does not count.
 func TestUIRepoUserHasAnyThreadPG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 13, 15, 0, 0, 0, time.UTC)
 	authRepo := postgres.NewAuthRepo(pool)
 	machineRepo := postgres.NewMachineRepo(pool)

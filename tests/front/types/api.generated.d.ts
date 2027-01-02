@@ -1940,6 +1940,7 @@ export interface Apiv3InviteAddedResponse {
   participant: Apiv3Participant;
   thread: Apiv3Thread;
   warning?: string;
+  warning_codes?: Apiv3InviteWarningCode[];
   session_redirects?: Apiv3SessionRedirect[];
 }
 
@@ -1952,6 +1953,7 @@ export interface Apiv3InviteOfflineResponse {
   thread_id: number;
   expires_at: string;
   warning: string;
+  warning_codes?: Apiv3InviteWarningCode[];
   thread: Apiv3Thread;
 }
 
@@ -1972,6 +1974,9 @@ export type Apiv3InvitePendingState = 'accepted' | 'expired' | 'pending';
 
 /** Go: odea/shared/apiv3.InviteStatus */
 export type Apiv3InviteStatus = 'pending_owner_approval' | 'waiting_for_session';
+
+/** Go: odea/shared/apiv3.InviteWarningCode */
+export type Apiv3InviteWarningCode = 'already_present_without_history' | 'client_zdr_in_non_zdr_thread' | 'history_withheld' | 'non_zdr_in_client_zdr_thread' | 'non_zdr_in_client_zdr_thread_with_history' | 'waiting_for_session';
 
 /** Go: odea/shared/apiv3.JoinRequestCreatedResponse */
 export interface Apiv3JoinRequestCreatedResponse {
@@ -2743,6 +2748,15 @@ export interface Apiv3OnboardingVersions {
   targets: Record<string, Apiv3OnboardingTarget> | null;
 }
 
+/** Go: odea/shared/apiv3.OpenSeatEntry */
+export interface Apiv3OpenSeatEntry {
+  address: string;
+  seat: string;
+  seat_name: string;
+  crew_name: string;
+  structure_purpose?: string;
+}
+
 /** Go: odea/shared/apiv3.OutOfCreditResponse */
 export interface Apiv3OutOfCreditResponse {
   recorded: boolean;
@@ -3015,6 +3029,8 @@ export interface Apiv3ProjectListResponse {
   forge_aliases?: Apiv3ForgeAlias[];
   machines?: Apiv3ProjectMachine[];
   confidentiality_notice?: string;
+  open_seats?: Apiv3OpenSeatEntry[];
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.ProjectListSummary */
@@ -3174,6 +3190,7 @@ export interface Apiv3PulseResponse {
   scope_project?: string;
   hidden_listening_sessions?: number;
   scheduled_wakeups?: Apiv3PulseScheduledWakeup[];
+  open_seats?: Apiv3OpenSeatEntry[];
   window_s: number;
   expire_after_h: number;
   sessions_by_type: Apiv3PulseSessionsByType;
@@ -4196,6 +4213,7 @@ export interface Apiv3Thread {
   refers_to: number | null;
   participants: Apiv3Participant[] | null;
   hint?: string;
+  reminders?: Apiv3ConductReminder[];
   session_redirects?: Apiv3SessionRedirect[];
 }
 
@@ -4648,7 +4666,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'structure_crews' | 'structure_requests' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_seats' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'structure_crews' | 'structure_requests' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UnusedCredit */
 export type Apiv3UnusedCredit = 'kept' | 'lost';
@@ -5392,6 +5410,8 @@ export interface Apiv3WhoHandlesResponse {
   results: Apiv3WhoHandlesResult[] | null;
   hint: string | null;
   confidentiality_notice?: string;
+  open_seats?: Apiv3OpenSeatEntry[];
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.WhoHandlesResult */
@@ -7814,7 +7834,7 @@ export interface DomainMandateEvent {
 }
 
 /** Go: odea/server/internal/domain.MessageEvent */
-export type DomainMessageEvent = 'access_changed' | 'answer_automatic' | 'answer_corrected' | 'answer_missing' | 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_expired' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
+export type DomainMessageEvent = 'access_changed' | 'answer_automatic' | 'answer_corrected' | 'answer_missing' | 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_expired' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_unanswered' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
 /** Go: odea/server/internal/domain.MessageSecretState */
 export type DomainMessageSecretState = 'erased' | 'pending';
@@ -7991,6 +8011,15 @@ export interface DomainReopenedEvent {
 
 /** Go: odea/server/internal/domain.RepositoryAlertKind */
 export type DomainRepositoryAlertKind = 'conflicting_edits' | 'dispute_unanswered' | 'human_version_modified';
+
+/** Go: odea/server/internal/domain.RequestUnansweredCause */
+export type DomainRequestUnansweredCause = 'crew_removed' | 'past_closed' | 'seat_left';
+
+/** Go: odea/server/internal/domain.RequestUnansweredEvent */
+export interface DomainRequestUnansweredEvent {
+  request_id: number;
+  cause: DomainRequestUnansweredCause;
+}
 
 /** Go: odea/server/internal/domain.RequestWithdrawnEvent */
 export interface DomainRequestWithdrawnEvent {
@@ -8214,7 +8243,7 @@ export interface DomainSubscriptionProperties {
 }
 
 /** Go: odea/server/internal/domain.ThreadEvent */
-export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainAnswerMissingEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionExpiredEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainStepAddedEvent | DomainStepRemovedEvent | DomainStepStatusEvent | DomainWaitingTurnEvent | DomainWakeEvent;
+export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainAnswerMissingEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionExpiredEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestUnansweredEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainStepAddedEvent | DomainStepRemovedEvent | DomainStepStatusEvent | DomainWaitingTurnEvent | DomainWakeEvent;
 
 /** Go: odea/server/internal/domain.ThreadSheetState */
 export type DomainThreadSheetState = 'approved' | 'hidden' | 'not_showable' | 'pending';
@@ -8403,6 +8432,7 @@ export interface EventDataByName {
   removed: DomainRemovedEvent;
   renamed: DomainRenamedEvent;
   reopened: DomainReopenedEvent;
+  request_unanswered: DomainRequestUnansweredEvent;
   request_withdrawn: DomainRequestWithdrawnEvent;
   secret_for_human: DomainSecretForHumanEvent;
   step_added: DomainStepAddedEvent;
@@ -9668,6 +9698,29 @@ export interface StructuresReplacedThreadJSON {
   closes: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/structures.seatedCrewJSON */
+export interface StructuresSeatedCrewJSON {
+  id: number;
+  name: string;
+  repository_id?: number;
+  version: number;
+  mode: DomainCrewMode;
+  holders: Record<string, number> | null;
+  documents?: Record<string, StructureDocumentJSON>;
+  waiting_change?: CrewWaitingChangeJSON;
+  seated: Record<string, StructuresSeatedSessionJSON[] | null> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/structures.seatedSessionJSON */
+export interface StructuresSeatedSessionJSON {
+  id: number;
+  code: string;
+  display_name: string;
+  repo: string;
+  machine: string;
+  state: Apiv3SessionState;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/structures.structureChangeAnswerJSON */
 export interface StructuresStructureChangeAnswerJSON {
   reason?: string;
@@ -9733,7 +9786,7 @@ export interface StructuresStructureJSON {
   structure: DomainStructure;
   documents: Record<string, StructureDocumentJSON> | null;
   missing?: StructuresStructureMissingJSON;
-  crews: StructureCrewJSON[] | null;
+  crews: StructuresSeatedCrewJSON[] | null;
   attention?: StructuresAttentionJSON[];
   archived_at?: string;
 }
@@ -12872,6 +12925,7 @@ export interface Routes {
   'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
   'DELETE /api/v3/ui/account/browsers/{browser_id}': AuthUiBrowserSignOutResponseJSON;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
+  'DELETE /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}': StructuresStructureJSON;
   'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
   'DELETE /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRemovedJSON;
@@ -13155,6 +13209,7 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
   'POST /api/v3/structures': StructuresAgentStructureJSON;
+  'POST /api/v3/structures/{structure_id}/archive': StructuresAgentStructureJSON;
   'POST /api/v3/structures/{structure_id}/crews': StructuresAgentStructureJSON;
   'POST /api/v3/structures/{structure_id}/versions': StructuresAgentStructureJSON;
   'POST /api/v3/structures/{structure_id}/versions/{number}/validate': StructuresAgentStructureJSON;

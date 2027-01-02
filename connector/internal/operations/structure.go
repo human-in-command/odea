@@ -16,6 +16,7 @@ const (
 	structureTextHelp    = "odea help structure-text says how to write it; odea structure <n> --json prints one to start from"
 	structureEditUsage   = `odea structure edit <n> --version <n> --reason "<why>" --file <path>`
 	structureValidateUse = `odea structure validate <n> --version <n> --reason "<why>"`
+	structureArchiveUse  = `odea structure archive <n> --reason "<why>"`
 )
 
 var structureOptions = map[string][]string{
@@ -23,6 +24,7 @@ var structureOptions = map[string][]string{
 	"new":      {"reason"},
 	"edit":     {"version", "reason"},
 	"validate": {"version", "reason"},
+	"archive":  {"reason"},
 }
 
 type structureWriteBody struct {
@@ -31,7 +33,7 @@ type structureWriteBody struct {
 	Reason      string          `json:"reason"`
 }
 
-type structureValidateBody struct {
+type structureReasonBody struct {
 	Reason string `json:"reason"`
 }
 
@@ -63,6 +65,8 @@ func (g *Operations) structure(args A, text *string) (Output, error) {
 		return g.structureEdit(target, args, text)
 	case "validate":
 		return g.structureValidate(target, args)
+	case "archive":
+		return g.structureArchive(target, args)
 	}
 	if target == "" {
 		return g.structureCall("GET", structuresPath, nil)
@@ -155,7 +159,19 @@ func (g *Operations) structureValidate(target string, args A) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return g.structureCall("POST", path+"/versions/"+strconv.FormatInt(version, 10)+"/validate", structureValidateBody{Reason: reason})
+	return g.structureCall("POST", path+"/versions/"+strconv.FormatInt(version, 10)+"/validate", structureReasonBody{Reason: reason})
+}
+
+func (g *Operations) structureArchive(target string, args A) (Output, error) {
+	reason := strings.TrimSpace(args.String("reason"))
+	if reason == "" {
+		return Output{}, usage("--reason is missing: the fact that calls for this archive, and what you do not know", structureArchiveUse)
+	}
+	path, err := g.structurePath(target)
+	if err != nil {
+		return Output{}, err
+	}
+	return g.structureCall("POST", path+"/archive", structureReasonBody{Reason: reason})
 }
 
 func (g *Operations) structurePath(target string) (string, error) {
@@ -174,7 +190,7 @@ func (g *Operations) structurePath(target string) (string, error) {
 	}
 	switch len(found) {
 	case 0:
-		return "", usage(fmt.Sprintf("no structure is called %q", target), "odea structure lists them; new, edit and validate write")
+		return "", usage(fmt.Sprintf("no structure is called %q", target), "odea structure lists them; new, edit, validate and archive write")
 	case 1:
 		return structuresPath + "/" + found[0], nil
 	}

@@ -9,16 +9,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestRemoveAdminTokenMigration000031(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000031_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000031_")); err != nil {
-		t.Fatalf("migrate pre-000031: %v", err)
-	}
 	if _, err := pool.Exec(ctx, `
 		WITH u AS (
 			INSERT INTO users (login, display_name, email)

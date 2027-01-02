@@ -42,10 +42,10 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		if err := continueSessionLineage(txCtx, querier, domain.LineageCauseHandoff, predecessorSessionID, successorSessionID); err != nil {
 			return err
 		}
-		if err := freeEndedSeats(txCtx, querier, now, predecessorSessionID, successorSessionID); err != nil {
+		if err := freeEndedSeats(txCtx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, predecessorSessionID, successorSessionID); err != nil {
 			return err
 		}
-		return returnLineageToSeat(txCtx, querier, r.crypto, successorSessionID, now)
+		return returnLineageToSeat(txCtx, r.pool, querier, r.crypto, successorSessionID, now)
 	}); err != nil {
 		return false, nil, err
 	}

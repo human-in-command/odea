@@ -183,7 +183,7 @@ export const TEXTS: Record<string, string> = {
   'structures.seat_name': 'Name',
   'structures.thread_name': 'Thread name',
   'structures.remove': 'Remove',
-  'structures.remove_seat': 'Remove this seat',
+  'structures.remove_seat': 'Delete this seat',
   'structures.remove_thread': 'Remove this thread',
   'structures.remove_top': 'The top seat can be removed when only one seat is under it.',
   'structures.stable': 'standing',

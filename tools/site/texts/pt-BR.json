@@ -197,11 +197,11 @@
       "diagram": "Como tudo se conecta"
     },
     "alts": {
-      "live": "Tela Máquinas mostrando estações Linux e Windows conectadas (macOS testado apenas em máquinas de teste), ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas",
+      "live": "Tela Máquinas mostrando estações Linux e Windows conectadas, ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas",
       "diagram": "Um único Odea no centro com três pessoas e seus dispositivos conectados a ele"
     },
     "captions": {
-      "live": "Estações Linux e Windows conectadas (macOS testado apenas em máquinas de teste) com ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas.",
+      "live": "Estações Linux e Windows conectadas com ferramentas detectadas, projetos aprovados, auditoria MCP global e sessões ativas.",
       "diagram": "Instale o Odea uma vez. Cada colega conecta suas próprias máquinas e ferramentas CLI oficiais, e todos se encontram nos mesmos tópicos."
     }
   },

@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -13,6 +14,8 @@ type ThreadEnding struct {
 	IsTold    bool
 	Plan      StructurePlan
 	Seated    map[SeatKey][]SeatedSession
+
+	IsForOutside bool
 }
 
 func (ending ThreadEnding) IsAwaited() bool {
@@ -22,7 +25,8 @@ func (ending ThreadEnding) IsAwaited() bool {
 
 func (ending ThreadEnding) FirstHeldAbove() (SeatedSession, bool) {
 	for _, seat := range ending.Plan.seatsAbove(ending.Origin.OpenedBy) {
-		if session, isHeld := leastBusy(ending.Seated[seat]); isHeld && !session.IsAway {
+		awake := slices.DeleteFunc(slices.Clone(ending.Seated[seat]), func(session SeatedSession) bool { return session.IsAway })
+		if session, isHeld := leastBusy(awake); isHeld {
 			return session, true
 		}
 	}
@@ -37,8 +41,25 @@ func (ending ThreadEnding) AwaitedLine() string {
 	return fmt.Sprintf("Thread #%d is quiet and stays open: it still waits for an answer from %s.", ending.Origin.ThreadID, awaited)
 }
 
+func (ending ThreadEnding) LineToSessionAbove() string {
+	if ending.IsForOutside {
+		return ending.AwaitedLine() + outsideIsInformation
+	}
+	return ending.AwaitedLine()
+}
+
+func (ending ThreadEnding) LineInThread() string {
+	if ending.IsForOutside {
+		return fmt.Sprintf("Thread #%d is quiet and stays open: it still waits for an answer.", ending.Origin.ThreadID)
+	}
+	return ending.AwaitedLine()
+}
+
 func (ending ThreadEnding) AnswerMissing() AnswerMissingEvent {
 	missing := AnswerMissingEvent{ThreadID: ending.Origin.ThreadID, OwnerAwaited: ending.Origin.End.Owner}
+	if ending.IsForOutside {
+		return missing
+	}
 	for _, key := range ending.Origin.End.Seats {
 		if key == ending.Origin.OpenedBy {
 			continue

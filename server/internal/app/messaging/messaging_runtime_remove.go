@@ -386,6 +386,7 @@ func (s *Service) removeParticipantInTx(txCtx context.Context, actor domain.Acto
 		AgentID:     target.agentID,
 		ByAgentID:   aid,
 		BySessionID: lineSessionID(ident.sessionID),
+		SessionID:   lineSessionID(target.sessionID),
 		Cause:       domain.RemoveCauseRequested,
 		Removed:     targetDisplayRef,
 	})

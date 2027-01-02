@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestQuietThreadsMigration000175(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000175_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000175_")); err != nil {
-		t.Fatalf("migrate pre-000175: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
 	pgExec(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 1, 'Support', 'Answers customers', '{}')`, structure)
@@ -25,7 +23,7 @@ func TestQuietThreadsMigration000175(t *testing.T) {
 	thread := seed.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Review', $1, 'personal', $2) RETURNING id`, seed.claude, seed.user)
 	pgExec(t, ctx, pool, `INSERT INTO crew_threads (thread_id, crew_id, structure_id, version_number, plan_object, plan_key, opened_by_seat) VALUES ($1, $2, $3, 1, 'template', 'review', 'desk')`, thread, crew, structure)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000175_")); err != nil {
 		t.Fatalf("migrate 000175: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000175_quiet_awaited_threads.sql")

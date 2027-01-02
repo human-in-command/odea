@@ -212,6 +212,7 @@ const userThreadMemberSQL = `(
 				  AND m.owner_user_id = $1
 				  AND COALESCE(mb.role, 'member') <> 'guest'
 			)
+			OR ` + crewOwnerSeesTeamThreadSQL + `
 		)
 	)
 )`

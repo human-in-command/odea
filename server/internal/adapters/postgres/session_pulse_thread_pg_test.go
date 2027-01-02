@@ -7,14 +7,12 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestPulseThreadFilterPG18(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Now().UTC().Truncate(time.Second)
 	insert := func(query string, args ...any) int64 {
 		t.Helper()

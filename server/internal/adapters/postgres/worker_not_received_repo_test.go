@@ -8,15 +8,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	workerports "odea/server/internal/ports/worker"
+	"odea/server/internal/testpg"
 )
 
 // Receipt lag is the only fault the not-received alert reads (#1039).
 func TestWorkerRepoMessageNotReceivedCandidatesPG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 13, 15, 0, 0, 0, time.UTC)
 	authRepo := postgres.NewAuthRepo(pool)
 	machineRepo := postgres.NewMachineRepo(pool)
@@ -163,11 +161,8 @@ func TestWorkerRepoMessageNotReceivedCandidatesPG17(t *testing.T) {
 // The successor is not late on what the sessions it replaced wrote (#2187): the chain is walked through handoffs.
 // A message from a session outside the chain still lags for the successor.
 func TestWorkerRepoMessageNotReceivedRelayChainPG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
 	authRepo := postgres.NewAuthRepo(pool)
 	machineRepo := postgres.NewMachineRepo(pool)

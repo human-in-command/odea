@@ -2,10 +2,12 @@ package launch
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (s *Service) SetGestureObserver(observer shared.GestureRule) { s.gestures = observer }
@@ -26,9 +28,9 @@ func (s *Service) observeLaunch(ctx context.Context, input launchCreationInput, 
 	return s.observeGesture(ctx, asked)
 }
 
-func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput) error {
+func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput, level domain.CognitiveLevel) error {
 	asked := domain.AskGesture(domain.StructureGestureLaunchSession, 0, actor)
-	asked.Seat, asked.OpensThread = domain.SeatKey(strings.TrimSpace(in.Seat)), true
+	asked.Seat, asked.OpensThread, asked.Run.Level = domain.SeatKey(strings.TrimSpace(in.Seat)), true, level
 	return s.observeGesture(ctx, asked)
 }
 
@@ -36,8 +38,55 @@ func (s *Service) observeRepeatedLaunch(ctx context.Context, failed domain.Actio
 	if failed.RequesterSessionID == nil {
 		return nil
 	}
+	return s.observeGesture(ctx, repeatedLaunch(domain.StructureGestureLaunchSession, failed))
+}
+
+func (s *Service) withRetryBounds(ctx context.Context, failed domain.Action) context.Context {
+	return s.keepOwnerChoice(ctx, s.withSeatBounds(ctx, failed), failed)
+}
+
+func (s *Service) keepOwnerChoice(ctx, bounded context.Context, failed domain.Action) context.Context {
+	params, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](failed.Parameters)
+	if params.HandoffID != nil {
+		handoff, err := s.stores.Relief.GetHandoffByActionID(ctx, failed.ID)
+		if err == nil && handoff.RequesterKind == domain.RequesterKindHuman && domain.HandoffNamedSetup(handoff.Parameters) {
+			return ctx
+		}
+		return bounded
+	}
+	chosen := domain.CognitiveLevel(domain.ParseActionLaunchLevel(failed.Parameters))
+	levels := shared.LevelBoundsIn(bounded)
+	if failed.RequesterKind != domain.RequesterKindHuman || chosen == "" || !levels.IsBounded() || levels.Admits(chosen) {
+		return bounded
+	}
+	return shared.WithLevelBounds(ctx, domain.SeatLevels{Lowest: chosen, Highest: chosen})
+}
+
+func (s *Service) withSeatBounds(ctx context.Context, failed domain.Action) context.Context {
+	var levels domain.SeatLevels
+	for _, sessionID := range replacedSessions(failed) {
+		levels = shared.LevelBoundsOf(ctx, s.gestures, domain.AskSeatLevels(domain.RecordedActor{Session: sessionID}))
+		if levels.IsBounded() {
+			return shared.WithLevelBounds(ctx, levels)
+		}
+	}
+	return shared.WithLevelBounds(ctx, shared.LevelBoundsOf(ctx, s.gestures, repeatedLaunch(domain.StructureGestureLaunchSession, failed)))
+}
+
+func replacedSessions(failed domain.Action) []int64 {
+	params, _ := apiv3.DecodeActionParameters[apiv3.SpawnParameters](failed.Parameters)
+	var sessions []int64
+	for _, sessionID := range []*int64{failed.TargetSessionID, params.PredecessorSessionID, failed.ReplacesSessionID} {
+		if id := deref(sessionID); id != 0 && !slices.Contains(sessions, id) {
+			sessions = append(sessions, id)
+		}
+	}
+	return sessions
+}
+
+func repeatedLaunch(kind domain.StructureGestureKind, failed domain.Action) domain.AskedGesture {
 	asked := domain.AskedGesture{
-		Kind: domain.StructureGestureLaunchSession, By: domain.RecordedActor{Session: *failed.RequesterSessionID}, Repeats: failed.ID,
+		Kind: kind, By: domain.RecordedActor{Session: deref(failed.RequesterSessionID)}, Repeats: failed.ID,
 		Run: domain.AskedRun{Level: domain.CognitiveLevel(domain.ParseActionLaunchLevel(failed.Parameters))},
 	}
 	if failed.RequesterAgentID != nil {
@@ -46,7 +95,7 @@ func (s *Service) observeRepeatedLaunch(ctx context.Context, failed domain.Actio
 	if failed.OriginThreadID != nil {
 		asked.Thread = *failed.OriginThreadID
 	}
-	return s.observeGesture(ctx, asked)
+	return asked
 }
 
 func (s *Service) observeEffort(ctx context.Context, actor domain.Actor, session domain.SessionDetail, effort string) error {
@@ -54,4 +103,20 @@ func (s *Service) observeEffort(ctx context.Context, actor domain.Actor, session
 	asked.Targets = []domain.RecordedActor{{Agent: session.AgentID, Session: session.ID}}
 	asked.Run = domain.AskedRun{Tool: session.AgentType, Model: session.Model, Effort: effort}
 	return s.observeGesture(ctx, asked)
+}
+
+func (s *Service) isWithinRetryBounds(ctx context.Context, actor domain.Actor, sel launchSelection) bool {
+	levels := shared.LevelBoundsIn(ctx)
+	if !levels.IsBounded() {
+		return true
+	}
+	return levels.Admits(domain.CognitiveLevel(s.launchedLevel(ctx, actor, sel)))
+}
+
+func (s *Service) launchedLevel(ctx context.Context, actor domain.Actor, sel launchSelection) string {
+	choices, legacy, err := s.accounts.LevelConfigOf(ctx, actor.UserID)
+	if err != nil {
+		return ""
+	}
+	return domain.ResolveSessionLevel(sel.Tool, sel.Model, sel.effort, choices, legacy)
 }

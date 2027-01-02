@@ -9,14 +9,12 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestHandoffContextEnrichmentPG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	now := time.Now().UTC().Truncate(time.Second)
 

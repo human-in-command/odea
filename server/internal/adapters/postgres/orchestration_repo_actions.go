@@ -29,22 +29,27 @@ func (r *OrchestrationRepo) CreateAction(ctx context.Context, a domain.Action) (
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("create action %q: %w", a.Type, err)
 	}
+	var agreedWith *int64
+	if a.Type == domain.ActionTypeSessionSpawn {
+		agreedWith = a.ParentActionID
+	}
 	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_session_id, target_installation_id, target_tool_account_id,
 			requester_kind, requester_agent_id, requester_session_id, requester_handle,
 			origin_thread_id, parent_action_id, depth, state, parameters, result,
-			result_session_id, requested_at, finished_at, content_key_id, replaces_session_id
+			result_session_id, requested_at, finished_at, content_key_id, replaces_session_id, agreement_id
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-			(SELECT s.id FROM sessions s WHERE s.id = $17::bigint), $15, $16, $18, $19
+			(SELECT s.id FROM sessions s WHERE s.id = $17::bigint), $15, $16, $18, $19,
+			COALESCE($20::bigint, (SELECT parent.agreement_id FROM actions parent WHERE parent.id = $21::bigint))
 		)
 		RETURNING `+actionSelectColumns("")+`
 	`, a.Type, a.TargetSessionID, a.TargetInstallationID, a.TargetToolAccountID,
 		a.RequesterKind, a.RequesterAgentID, a.RequesterSessionID, a.RequesterHandle,
 		a.OriginThreadID, a.ParentActionID, depth, state, nullableJSON(sealed.parameters), nullableJSON(sealed.result),
-		a.RequestedAt, a.FinishedAt, resultSessionID, sealed.keyID, a.ReplacesSessionID))
+		a.RequestedAt, a.FinishedAt, resultSessionID, sealed.keyID, a.ReplacesSessionID, a.AgreementID, agreedWith))
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("create action %q: %w", a.Type, err)
 	}

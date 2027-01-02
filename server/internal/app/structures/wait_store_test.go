@@ -21,6 +21,8 @@ type waitStore struct {
 	readers    map[int64][]int64
 	stopping   []domain.StoppingSession
 	stopped    []int64
+	readyWaits map[domain.SeatKey]domain.ReadyWait
+	ownerWaits map[int64]domain.OwnerPause
 }
 
 func (store *memoryStore) seat(crewID int64, seat domain.SeatKey, sessions ...int64) {
@@ -32,7 +34,7 @@ func (store *memoryStore) seat(crewID int64, seat domain.SeatKey, sessions ...in
 	}
 	for _, session := range sessions {
 		store.seatPlaces[crewID] = append(store.seatPlaces[crewID], domain.SeatPlaceLoad{
-			SeatPlace: domain.SeatPlace{HoldID: session, Seat: seat, SessionID: session, IsAwake: true},
+			SeatPlace: domain.SeatPlace{HoldID: session, Seat: seat, SessionID: session, Lineage: session, IsAwake: true},
 		})
 		store.seated[seat] = append(store.seated[seat], session)
 		store.crews[crewID-1].Held[seat]++

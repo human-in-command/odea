@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -88,15 +89,23 @@ func TestTheAnswerToAnInvitationSaysHowToOpenThePast(t *testing.T) {
 	for name, tc := range map[string]struct {
 		invitation ThreadInvitation
 		readsFrom  int64
-		want       string
+		wantCode   InviteWarningCode
+		wantText   string
 	}{
-		"somebody new":                {ThreadInvitation{HasHistory: true}, 41, InviteHistoryWithheld},
-		"somebody already there":      {ThreadInvitation{HasHistory: true, IsFromOwner: true, Present: present}, 30, InviteAlreadyThere},
-		"somebody who reads the past": {ThreadInvitation{HasHistory: true, Present: &ThreadParticipant{}}, 0, ""},
-		"without the history":         {ThreadInvitation{}, 41, ""},
+		"somebody new":                {ThreadInvitation{HasHistory: true}, 41, InviteWarningHistoryWithheld, InviteHistoryWithheld},
+		"somebody already there":      {ThreadInvitation{HasHistory: true, IsFromOwner: true, Present: present}, 30, InviteWarningAlreadyPresentWithoutHistory, InviteAlreadyThere},
+		"somebody who reads the past": {ThreadInvitation{HasHistory: true, Present: &ThreadParticipant{}}, 0, "", ""},
+		"without the history":         {ThreadInvitation{}, 41, "", ""},
 	} {
-		if got := tc.invitation.HistoryNote(tc.readsFrom); got != tc.want {
-			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		gotCode, gotText := tc.invitation.HistoryWarning(tc.readsFrom)
+		if gotCode != tc.wantCode || gotText != tc.wantText {
+			t.Errorf("%s: (%q, %q), want (%q, %q)", name, gotCode, gotText, tc.wantCode, tc.wantText)
 		}
+	}
+	if got := JoinInviteWarningCodes("", ""); got != nil {
+		t.Errorf("empty join = %v, want nil", got)
+	}
+	if got := JoinInviteWarningCodes(InviteWarningHistoryWithheld, "", InviteWarningWaitingForSession); !slices.Equal(got, []InviteWarningCode{InviteWarningHistoryWithheld, InviteWarningWaitingForSession}) {
+		t.Errorf("join = %v, want [history_withheld waiting_for_session]", got)
 	}
 }

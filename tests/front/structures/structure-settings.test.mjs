@@ -125,6 +125,46 @@ test('a running agent is said available or unreachable', async () => {
   assert.deepEqual(box.querySelectorAll('.st-meta').map((line) => line.textContent), ['disponible', 'injoignable', 'au travail']);
 });
 
+test('seated agents are listed three at first, confirmed in the card head, and show a refusal', async () => {
+  const session = (id, state = 'listening') => ({ id, code: `s${id}`, display_name: `Agent ${id}`, repo: 'demo', machine: 'box', state });
+  const crew = { id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: 5 },
+    seated: { billing: [session(1, 'listening'), session(2, 'busy'), session(3, 'unreachable'), session(4), session(5)] } };
+  const removed = [];
+  let reply = '';
+  const box = crewSeat(crew, { key: 'billing', held_by: 6 }, {
+    launch() {}, running: async () => [], place: async () => '',
+    remove: async (id) => { removed.push(id); return reply; },
+  });
+  const act = (root, name) => root.querySelectorAll('button').find((button) => button.dataset.act === name);
+  const cards = () => box.querySelectorAll('.st-seated .st-card');
+  assert.equal(cards().length, 3);
+  assert.equal(cards()[0].querySelector('.st-meta').textContent, 'demo · box · disponible');
+  assert.equal(act(box, 'seat-more').textContent, 'Voir les 2 autres');
+  act(box, 'seat-more').click();
+  assert.equal(cards().length, 5);
+  assert.equal(act(box, 'seat-more'), undefined);
+
+  const firstHead = cards()[0].querySelector('.st-card-head');
+  act(firstHead, 'seat-unseat').click();
+  assert.equal(act(firstHead, 'seat-unseat'), undefined);
+  assert.equal(act(firstHead, 'seat-unseat-confirm').textContent, 'Retirer');
+  assert.equal(act(firstHead, 'seat-unseat-cancel').textContent, 'Annuler');
+  act(firstHead, 'seat-unseat-cancel').click();
+  assert.equal(act(firstHead, 'seat-unseat').textContent, 'Retirer du poste');
+
+  reply = 'session busy';
+  act(firstHead, 'seat-unseat').click();
+  act(firstHead, 'seat-unseat-confirm').click();
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(removed, [1]);
+  assert.equal(box.querySelector('.st-seated .st-note').textContent, 'session busy');
+  assert.equal(act(firstHead, 'seat-unseat-confirm').disabled, false);
+
+  const phone = crewSeat(crew, { key: 'billing', held_by: 6 }, { launch() {}, running: async () => [], place: async () => '' });
+  assert.equal(phone.querySelectorAll('.st-seated .st-card').length, 3);
+  assert.equal(act(phone, 'seat-unseat'), undefined);
+});
+
 test('a seat open to outside through a template tells the owner who may write to it, on desktop and phone', () => {
   const outsideTemplate = { key: 'request', name: 'Demande', participants: [
     { party: 'seat', seat: 'intake', entry: 'present', woken_by_all: true },

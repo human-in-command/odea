@@ -44,14 +44,14 @@ func (entry PlanThreadEntry) InvitedReadsFrom(invitation ThreadInvitation) int64
 	}
 }
 
-func (invitation ThreadInvitation) HistoryNote(readsFrom int64) string {
+func (invitation ThreadInvitation) HistoryWarning(readsFrom int64) (InviteWarningCode, string) {
 	switch {
 	case !invitation.HasHistory || readsFrom == 0:
-		return ""
+		return "", ""
 	case invitation.Present != nil:
-		return InviteAlreadyThere
+		return InviteWarningAlreadyPresentWithoutHistory, InviteAlreadyThere
 	default:
-		return InviteHistoryWithheld
+		return InviteWarningHistoryWithheld, InviteHistoryWithheld
 	}
 }
 

@@ -102,6 +102,12 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 	`, agents, sessions, asked.Thread); err != nil {
 		return domain.GestureSurroundings{}, fmt.Errorf("read who a gesture touches: %w", err)
 	}
+	if asked.Repeats != 0 {
+		var err error
+		if around.Reserved, err = readReservedCrew(ctx, QuerierFromContext(ctx, r.pool), asked.Repeats); err != nil {
+			return domain.GestureSurroundings{}, err
+		}
+	}
 	return around, nil
 }
 
@@ -110,12 +116,16 @@ func (r *StructureObservationRepo) ReadCrewWork(ctx context.Context, crewID int6
 	work := domain.CrewWork{CrewID: crewID}
 	var stored, mode string
 	var keyID *string
+	lockSQL := ""
+	if asked.LocksCrew() && canLockInTx(ctx) {
+		lockSQL = "\n\t\tFOR NO KEY UPDATE OF c"
+	}
 	err := querier.QueryRow(ctx, `
 		SELECT c.structure_id, c.version_number, c.mode, st.owner_user_id, c.created_at, v.plan, v.content_key_id
 		FROM crews c
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
-		WHERE c.id = $1 AND c.removed_at IS NULL
+		WHERE c.id = $1 AND c.removed_at IS NULL`+lockSQL+`
 	`, crewID).Scan(&work.StructureID, &work.Version, &mode, &work.Situation.Owner, &work.StartedAt, &stored, &keyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.CrewWork{}, false, nil
@@ -144,12 +154,51 @@ func (r *StructureObservationRepo) ReadCrewWork(ctx context.Context, crewID int6
 	if work.Situation.Sessions, err = readCrewSessions(ctx, querier, crewID, asked.Repeats, work.Choices); err != nil {
 		return work, false, err
 	}
+	if work.Situation.IsShared, err = isSharedWithOwner(ctx, querier, asked.By.Session, work.Situation.Owner); err != nil {
+		return work, false, err
+	}
 	if asked.NeedsOpenThreads() {
 		if work.Situation.Threads, err = readCrewOpenThreads(ctx, querier, crewID, asked.Thread); err != nil {
 			return work, false, err
 		}
 	}
 	return work, true, nil
+}
+
+func isSharedWithOwner(ctx context.Context, querier Querier, writerSessionID, ownerUserID int64) (bool, error) {
+	if writerSessionID == 0 {
+		return false, nil
+	}
+	var isShared bool
+	if err := querier.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			JOIN availabilities mine ON mine.agent_id = s.agent_id AND mine.liaison_session_id = s.id
+			WHERE s.id = $1 AND m.owner_user_id <> $2
+			  AND mine.revoked_at IS NULL AND (mine.expires_at IS NULL OR mine.expires_at > now())
+			  AND mine.direction IN ('open', 'both')
+			  AND mine.team_id IN (`+sharingTeamsSQL("m.owner_user_id", "$2")+`)
+		)
+	`, writerSessionID, ownerUserID).Scan(&isShared); err != nil {
+		return false, fmt.Errorf("read whether session %d shares an agent with account %d: %w", writerSessionID, ownerUserID, err)
+	}
+	return isShared, nil
+}
+
+func readReservedCrew(ctx context.Context, querier Querier, actionID int64) (int64, error) {
+	var crewID int64
+	err := querier.QueryRow(ctx, `
+		SELECT h.crew_id FROM seat_holds h
+		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
+		WHERE h.action_id = $1 ORDER BY h.id DESC LIMIT 1
+	`, actionID).Scan(&crewID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("read the crew holding a place for launch %d: %w", actionID, err)
+	}
+	return crewID, nil
 }
 
 func readRepeatedSeat(ctx context.Context, querier Querier, crewID, actionID int64) (domain.SeatKey, error) {

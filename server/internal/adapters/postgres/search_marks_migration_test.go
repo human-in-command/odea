@@ -14,13 +14,9 @@ import (
 )
 
 func TestSearchMarksMigration000100(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000100_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000100_")); err != nil {
-		t.Fatalf("migrate pre-000100: %v", err)
-	}
 
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	var userID, machineID, agentID, threadID, messageID, deckID, docID, blockID, decisionID int64

@@ -78,6 +78,30 @@ func TestAQuietThreadThatWaitsForItsAnswerStaysOpenAndIsToldOnce(t *testing.T) {
 	}
 }
 
+func TestTheSeatAboveEntersAQuietThreadOpenedFromOutside(t *testing.T) {
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	held, unheld := awaitedEnding(1, map[domain.SeatKey][]domain.SeatedSession{"lead": {{SessionID: 30}}}), awaitedEnding(2, nil)
+	held.IsForOutside, unheld.IsForOutside = true, true
+	repo := &noAgentWorkerRepo{endings: map[int64]domain.ThreadEnding{1: held, 2: unheld}}
+	svc := &Service{
+		tx:     stubTxManager{},
+		stores: Stores{ThreadFreshness: &coldThreads{due: []int64{1, 2}}, ThreadEndings: repo, ThreadOutputs: repo},
+		cfg:    Config{ColdCloseAfter: 72 * time.Hour, ArchiveAfter: 720 * time.Hour},
+	}
+	if _, _, err := svc.sweepThreadFreshness(context.Background(), now); err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if !slices.Equal(repo.climbed, [][2]int64{{1, 30}}) || !slices.Equal(repo.told, []int64{30}) {
+		t.Errorf("entered = %v, told = %v, want the session above in thread 1", repo.climbed, repo.told)
+	}
+	if !slices.Equal(repo.toldLines, []string{held.LineToSessionAbove()}) {
+		t.Errorf("the session above read %q, want the line of a thread from outside", repo.toldLines)
+	}
+	if at := slices.Index(repo.events, "answer_missing"); at < 0 || string(repo.eventData[at]) != `{"thread_id":2}` || strings.Contains(strings.Join(repo.lines, " "), "reader") {
+		t.Errorf("lines = %v, want one that does not name the awaited seat", repo.lines)
+	}
+}
+
 func TestAThreadWhoseEndCannotBeReadDoesNotStopTheSweep(t *testing.T) {
 	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
 	old := now.Add(-30 * time.Hour)

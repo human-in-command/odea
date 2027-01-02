@@ -39,3 +39,8 @@ test('the read keeps the state and the reason of a request on the version shown'
   delete answer.request;
   assert.equal((await source.load()).request, undefined);
 });
+
+test('unseating sends DELETE on the crew seat session route', async () => {
+  await source.unseat(4, 'billing', 9);
+  assert.deepEqual(sent.at(-1), { method: 'DELETE', path: '/api/v3/ui/crews/4/seats/billing/sessions/9', body: undefined });
+});

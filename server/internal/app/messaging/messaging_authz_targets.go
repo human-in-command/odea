@@ -12,6 +12,9 @@ import (
 )
 
 func (s *Service) resolveTargetInScope(ctx context.Context, actor domain.Actor, raw string, threadID int64, teamID *int64) (resolvedTarget, error) {
+	if refusal := domain.RefuseSeatAddressHere(raw); refusal != nil {
+		return resolvedTarget{}, refusal
+	}
 	base := strings.TrimSpace(raw)
 	if idx := strings.IndexByte(base, '#'); idx >= 0 {
 		base = strings.TrimSpace(base[:idx])
@@ -169,11 +172,7 @@ func (s *Service) resolveTarget(ctx context.Context, actor domain.Actor, raw str
 			return target, nil
 		}
 		if errors.Is(err, domain.ErrNotFound) {
-			return resolvedTarget{}, domain.NotFound(
-				apiv3.CodeUnknownAgent,
-				fmt.Sprintf("Unknown agent %q.", raw),
-				"Verify the agent@machine address and ensure the agent has declared a session.",
-			)
+			return resolvedTarget{}, domain.RefuseUnknownAgent(raw)
 		}
 		return resolvedTarget{}, err
 	}

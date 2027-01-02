@@ -30,7 +30,7 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 	}
 	now := s.clock.Now().UTC()
 	if handoff.State != domain.HandoffStateNote ||
-		handoff.TriggerKind == domain.HandoffTriggerHibernate ||
+		handoff.TriggerKind == domain.HandoffTriggerHibernate || handoff.DepositedAt != nil ||
 		handoff.DueAt == nil || handoff.DueAt.After(now) {
 		return false, nil
 	}
@@ -49,6 +49,9 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 	}
 	handoffParams := readHandoffParameters(handoff.Parameters)
 	prep, err := s.rescueHandoffSetup(ctx, sess, handoff, handoffParams)
+	if errors.Is(err, domain.ErrOutsideLevels) {
+		s.signalLongWait(ctx, sess, handoff, now)
+	}
 	if err != nil {
 		return false, err
 	}
@@ -83,7 +86,7 @@ func (s *Service) rescueHandoffSetup(
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
+	prep, isRechosen, prepErr := s.replayHandoffLaunch(ctx, sess, handoffParams, RequestHandoffInput{
 		ToolAccountID:  storedAccountID,
 		Tool:           storedTool,
 		Model:          storedModel,
@@ -93,8 +96,9 @@ func (s *Service) rescueHandoffSetup(
 		Reason:         handoff.Reason,
 		TriggerKind:    handoff.TriggerKind,
 		SetupByOdea:    !handoffParams.RequesterNamed,
+		OwnerChose:     handoffParams.ownerChose(handoff),
 	})
-	if errors.Is(prepErr, domain.ErrUnavailable) {
+	if stopsPreparation(prepErr) {
 		return preparedHandoff{}, prepErr
 	}
 	if prepErr != nil {
@@ -116,6 +120,9 @@ func (s *Service) rescueHandoffSetup(
 			return preparedHandoff{}, err
 		}
 		prep.Project = project
+		if prep, err = s.boundedKeptSetup(ctx, sess, handoff, handoffParams, prep); err != nil {
+			return preparedHandoff{}, err
+		}
 	}
 	prep.LaunchChoice = domain.ChoiceOf(handoffParams.Choice)
 	if prep.TargetAccountID == nil && handoffParams.ToolAccountID > 0 {
@@ -126,8 +133,12 @@ func (s *Service) rescueHandoffSetup(
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	if !rearbitrated {
-		prep.LevelFallback = handoffParams.levelFallback()
+	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, &prep)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	if !rearbitrated && !isLowered {
+		prep.keepStoredFallback(handoffParams, isRechosen)
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}

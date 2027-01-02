@@ -8,16 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestSessionSecretHashMigration000083(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000083_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000083_")); err != nil {
-		t.Fatalf("migrate pre-000083: %v", err)
-	}
 
 	var userID, machineID, agentID, sessionID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('owner83', 'Owner', 'owner83@example.test') RETURNING id`).Scan(&userID); err != nil {
@@ -36,7 +33,7 @@ func TestSessionSecretHashMigration000083(t *testing.T) {
 		t.Fatalf("seed session: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000083_")); err != nil {
 		t.Fatalf("migrate 000083: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000083_session_secret_hash.sql")

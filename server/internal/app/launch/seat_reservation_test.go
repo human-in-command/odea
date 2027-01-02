@@ -34,7 +34,7 @@ func TestOnlyASessionLaunchesIntoASeat(t *testing.T) {
 	}{
 		"a session": {
 			domain.Actor{Kind: domain.ActorSession, SessionID: 5},
-			&domain.SeatLaunch{ActionID: 9, LauncherSessionID: 5, Seat: "desk", Level: domain.CognitiveLevelBasic},
+			&domain.SeatLaunch{ActionID: 9, LauncherSessionID: 5, Seat: "desk"},
 		},
 		"the owner": {domain.Actor{Kind: domain.ActorOperator}, nil},
 	} {
@@ -83,5 +83,32 @@ func TestASeatIsRefusedBeforeAnythingIsCreated(t *testing.T) {
 	var refusal *domain.Refusal
 	if _, err := service.reserveLaunchedSeatInTx(context.Background(), launchCreationInput{actor: session, in: LaunchSessionInput{Seat: "desk"}}, 9); !errors.As(err, &refusal) {
 		t.Errorf("a plan changed meanwhile: %v, want a refusal", err)
+	}
+}
+
+type recordedOpeningRule struct {
+	asked []domain.AskedGesture
+}
+
+func (rule *recordedOpeningRule) ObserveGesture(_ context.Context, asked domain.AskedGesture) error {
+	rule.asked = append(rule.asked, asked)
+	return nil
+}
+
+func (rule *recordedOpeningRule) FindCrewOwner(context.Context, int64) int64 { return 0 }
+
+func (rule *recordedOpeningRule) StopGesture(_ context.Context, stopped *domain.StoppedGesture, _ domain.KeptGesture) error {
+	return stopped.WithoutAgreement()
+}
+
+func TestOpeningLaunchForwardsResolvedLevelToTheRule(t *testing.T) {
+	rule := &recordedOpeningRule{}
+	service := &Service{gestures: rule}
+	actor := domain.Actor{Kind: domain.ActorSession, AgentID: 3, SessionID: 5}
+	if err := service.observeOpeningLaunch(context.Background(), actor, LaunchSessionInput{Seat: " desk "}, domain.CognitiveLevelStandard); err != nil {
+		t.Fatalf("observeOpeningLaunch: %v", err)
+	}
+	if len(rule.asked) != 1 || rule.asked[0].Seat != "desk" || !rule.asked[0].OpensThread || rule.asked[0].Run.Level != domain.CognitiveLevelStandard {
+		t.Errorf("asked = %+v, want seat desk, OpensThread, level standard", rule.asked)
 	}
 }

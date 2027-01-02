@@ -34,17 +34,22 @@ func (r *CrewRepo) FindSeatedOpener(ctx context.Context, sessionID int64) (domai
 		return opener, false, fmt.Errorf("read the seat of session %d: %w", sessionID, err)
 	}
 	opener.Seat = domain.SeatKey(seat)
+	opener, err = r.lockSeatedCrew(ctx, opener, crewID)
+	return opener, err == nil, err
+}
+
+func (r *CrewRepo) lockSeatedCrew(ctx context.Context, opener domain.SeatedOpener, crewID int64) (domain.SeatedOpener, error) {
 	crew, err := r.LockCrew(ctx, opener.OwnerUserID, crewID)
 	if err != nil {
-		return opener, false, err
+		return opener, err
 	}
 	opener.Crew, opener.Documents = crew.Crew, crew.Documents
 	versions := &StructureRepo{pool: r.pool, crypto: r.crypto}
 	if opener.Version, err = versions.GetStructureVersion(ctx, opener.OwnerUserID, crew.StructureID, crew.Version); err != nil {
-		return opener, false, err
+		return opener, err
 	}
 	opener.Seated, err = listSeatedSessions(ctx, QuerierFromContext(ctx, r.pool), crewID)
-	return opener, err == nil, err
+	return opener, err
 }
 
 func listSeatedSessions(ctx context.Context, querier Querier, crewID int64) (map[domain.SeatKey][]domain.SeatedSession, error) {
@@ -52,14 +57,16 @@ func listSeatedSessions(ctx context.Context, querier Querier, crewID int64) (map
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var seat string
 		var session domain.SeatedSession
-		if err := rows.Scan(&seat, &session.SessionID, &session.AgentID, &session.Address, &session.IsAway, &session.OpenRequests); err != nil {
+		if err := rows.Scan(&seat, &session.SessionID, &session.AgentID, &session.Address, &session.IsAway, &session.Since, &session.OpenRequests); err != nil {
 			return err
 		}
 		seated[domain.SeatKey(seat)] = append(seated[domain.SeatKey(seat)], session)
 		return nil
 	}, `
-		SELECT h.seat_key, s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code, s.ended_at IS NOT NULL, (
+		SELECT h.seat_key, s.id, s.agent_id, a.name || '@' || m.name || '#' || s.code, s.ended_at IS NOT NULL,
+		       (SELECT min(earliest.started_at) FROM sessions earliest WHERE earliest.lineage_id = l.id), (
 			SELECT count(*) FROM request_statuses rs JOIN messages q ON q.id = rs.message_id
+			JOIN threads asked ON asked.id = q.thread_id AND asked.state = 'open' AND asked.archived_at IS NULL
 			WHERE rs.session_id = s.id AND q.kind = 'request' AND q.deleted_at IS NULL AND q.withdrawn_at IS NULL
 			  AND `+openRequestRowSQL("q", "rs")+`
 		)

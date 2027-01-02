@@ -103,6 +103,9 @@ func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass
 		`, passed, pass.FromSessions, pass.ToSession); err != nil {
 			return fmt.Errorf("drop the requests that session %d already has: %w", pass.ToSession, err)
 		}
+		if err := restartSeatWaits(txCtx, querier, passed, pass, now); err != nil {
+			return err
+		}
 		if _, err := querier.Exec(txCtx, `
 			UPDATE request_statuses rs
 			SET agent_id = holder.agent_id, session_id = holder.id, started_at = NULL, eta_minutes = NULL,
@@ -120,9 +123,30 @@ func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass
 		`, passed, pass.FromSessions, pass.ToSession); err != nil {
 			return fmt.Errorf("address requests to session %d: %w", pass.ToSession, err)
 		}
-		return r.enterForRequests(txCtx, querier, passed, pass.ToSession, now)
+		return enterForRequests(txCtx, querier, r.crypto, passed, pass.ToSession, now)
 	})
 	return passed, err
+}
+
+func restartSeatWaits(ctx context.Context, querier Querier, messageIDs []int64, pass domain.SeatRequestPass, now time.Time) error {
+	if _, err := querier.Exec(ctx, `
+		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, has_announced, left_seats, wakes_holder)
+		SELECT receiving.crew_id, rs.id, receiving.seat_key, $4::timestamptz, rs.eta_minutes IS NOT NULL,
+		       array_remove(ARRAY[NULLIF(leaving.seat_key, receiving.seat_key)], NULL), TRUE
+		FROM request_statuses rs
+		JOIN messages m ON m.id = rs.message_id
+		JOIN sessions former ON former.id = rs.session_id
+		JOIN sessions holder ON holder.id = $3
+		JOIN seat_holds receiving ON receiving.lineage_id = holder.lineage_id AND receiving.ended_at IS NULL AND receiving.seat_key IS NOT NULL
+		LEFT JOIN seat_holds leaving ON leaving.lineage_id = former.lineage_id AND leaving.crew_id = receiving.crew_id AND leaving.ended_at IS NULL
+		WHERE rs.message_id = ANY($1::bigint[]) AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`
+		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL
+		DO UPDATE SET crew_id = EXCLUDED.crew_id, seat_key = EXCLUDED.seat_key, asked_at = EXCLUDED.asked_at, reminded_at = NULL, wakes_holder = TRUE,
+		              has_announced = seat_waits.has_announced OR EXCLUDED.has_announced, left_seats = seat_waits.left_seats || EXCLUDED.left_seats
+	`, messageIDs, pass.FromSessions, pass.ToSession, now); err != nil {
+		return fmt.Errorf("count again the time of the requests passed to session %d: %w", pass.ToSession, err)
+	}
+	return nil
 }
 
 func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRequestPass) ([]int64, error) {
@@ -145,7 +169,11 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 		  AND ((t.scope = 'personal' AND t.owner_user_id = $4)
 		       OR EXISTS (SELECT 1 FROM thread_participants already
 		                  WHERE already.thread_id = t.id AND already.agent_id = holder.agent_id
-		                    AND (already.session_id IS NULL OR already.session_id = holder.id)))
+		                    AND (already.session_id IS NULL OR already.session_id = holder.id))
+		       OR (t.scope = 'team' AND EXISTS (SELECT 1 FROM crew_threads ct
+		                  JOIN structures st ON st.id = ct.structure_id AND st.owner_user_id = $4
+		                  JOIN seat_holds h ON h.crew_id = ct.crew_id AND h.lineage_id = holder.lineage_id AND h.ended_at IS NULL
+		                  WHERE ct.thread_id = t.id AND ct.plan_object = 'template')))
 		ORDER BY m.id
 	`, pass.MessageIDs, pass.FromSessions, pass.ToSession, pass.OwnerUserID); err != nil {
 		return nil, fmt.Errorf("list the requests that session %d may take over: %w", pass.ToSession, err)
@@ -153,10 +181,11 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 	return requests, nil
 }
 
-func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messageIDs []int64, sessionID int64, now time.Time) error {
+func enterForRequests(ctx context.Context, querier Querier, crypto contentCrypto, messageIDs []int64, sessionID int64, now time.Time) error {
 	type entry struct {
 		threadID, first int64
 		ownerUserID     *int64
+		teamID          *int64
 		session         string
 	}
 	if err := holdThreads(ctx, querier, `id IN (SELECT asked.thread_id FROM messages asked WHERE asked.id = ANY($1::bigint[]))`, messageIDs); err != nil {
@@ -165,7 +194,7 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 	var entries []entry
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var entered entry
-		err := rows.Scan(&entered.threadID, &entered.first, &entered.ownerUserID, &entered.session)
+		err := rows.Scan(&entered.threadID, &entered.first, &entered.ownerUserID, &entered.teamID, &entered.session)
 		entries = append(entries, entered)
 		return err
 	}, `
@@ -184,8 +213,16 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 			                    AND (already.session_id IS NULL OR already.session_id = entrant.id))
 			ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
 			RETURNING thread_id, reads_from
+		), granted AS (
+			INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at)
+			SELECT t.id, entrant.agent_id, st.owner_user_id, $3::timestamptz
+			FROM entered CROSS JOIN entrant
+			JOIN threads t ON t.id = entered.thread_id AND t.scope = 'team'
+			JOIN crew_threads ct ON ct.thread_id = t.id
+			JOIN structures st ON st.id = ct.structure_id
+			ON CONFLICT (thread_id, agent_id) WHERE revoked_at IS NULL DO NOTHING
 		)
-		SELECT entered.thread_id, entered.reads_from, t.owner_user_id, entrant.address
+		SELECT entered.thread_id, entered.reads_from, t.owner_user_id, t.team_id, entrant.address
 		FROM entered JOIN threads t ON t.id = entered.thread_id CROSS JOIN entrant
 		ORDER BY entered.thread_id
 	`, sessionID, messageIDs, now); err != nil {
@@ -203,7 +240,7 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 		if err != nil {
 			return fmt.Errorf("encode the entry of session %d in thread %d: %w", sessionID, entered.threadID, err)
 		}
-		if _, err := insertLaunchSystemMessage(ctx, querier, r.crypto, entered.threadID, entered.ownerUserID, nil, "joined: "+entered.session, &event, event, eventData, now); err != nil {
+		if _, err := insertLaunchSystemMessage(ctx, querier, crypto, entered.threadID, entered.ownerUserID, entered.teamID, "joined: "+entered.session, &event, event, eventData, now); err != nil {
 			return err
 		}
 	}

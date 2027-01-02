@@ -10,16 +10,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestHotScanIndexesMigration000095(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000095_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000095_")); err != nil {
-		t.Fatalf("migrate pre-000095: %v", err)
-	}
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
 		if err := pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {

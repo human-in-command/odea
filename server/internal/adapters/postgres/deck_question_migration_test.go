@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestDeckQuestionMigration000077(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000077_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000077_")); err != nil {
-		t.Fatalf("migrate pre-000077: %v", err)
-	}
 	var userID, machineID, agentID, threadID, deckID, blockID int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()
@@ -33,7 +31,7 @@ func TestDeckQuestionMigration000077(t *testing.T) {
 	seed(&blockID, `INSERT INTO blocks (deck_id, thread_id, position, round, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at)
 		VALUES ($1, $2, 1, 1, 'text', 'Body', NULL, 1, $3, $3, $3, now(), now()) RETURNING id`, deckID, threadID, agentID)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000077_")); err != nil {
 		t.Fatalf("migrate 000077: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000077_deck_question_block_recommended.sql")
@@ -77,7 +75,7 @@ func TestDeckQuestionMigration000077(t *testing.T) {
 		t.Fatalf("120 characters must be accepted: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000077_")); err != nil {
 		t.Fatalf("second migrate run: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT recommended FROM blocks WHERE id = $1`, blockID).Scan(&recommended); err != nil || recommended == nil || *recommended != 2 {

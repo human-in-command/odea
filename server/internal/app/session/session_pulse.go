@@ -84,6 +84,10 @@ func (s *Service) GetPulseSnapshot(ctx context.Context, userID, threadID int64) 
 	return snap, nil
 }
 
+func (s *Service) ListOpenSeats(ctx context.Context, actor domain.Actor, unread *UnreadParts) []domain.OpenSeatEntry {
+	return shared.ReadOpenSeats(ctx, s.stores.OpenSeats, actor, unread)
+}
+
 func (s *Service) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]sessionports.PulseLaunchThreadRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil

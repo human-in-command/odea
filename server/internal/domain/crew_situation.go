@@ -3,6 +3,8 @@ package domain
 import "slices"
 
 type CrewSituation struct {
+	CrewID   int64
+	IsShared bool
 	Plan     StructurePlan
 	Owner    int64
 	Sessions []CrewSession
@@ -41,6 +43,22 @@ func (situation CrewSituation) heldBy(seat SeatKey) int {
 		}
 	}
 	return held
+}
+
+func (situation CrewSituation) HasFreePlace(seat, countsFor SeatKey) bool {
+	if seat == "" {
+		if _, planned := situation.Plan.seat(countsFor); !planned {
+			return false
+		}
+		_, reached := situation.sessionsUnderLimit(CrewMember{}, append([]SeatKey{countsFor}, situation.Plan.seatsAbove(countsFor)...))
+		return !reached
+	}
+	planned, known := situation.Plan.seat(seat)
+	if !known || !planned.HeldBy.HasRoom(situation.heldBy(seat)) {
+		return false
+	}
+	_, reached := situation.sessionsUnderLimit(CrewMember{}, situation.Plan.seatsAbove(seat))
+	return !reached
 }
 
 func (situation CrewSituation) sessionsUnder(seat SeatKey) int {
