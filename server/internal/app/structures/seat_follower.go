@@ -109,23 +109,30 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crew domain.Follow
 	return requests + agreements + pauseChanges, errors.Join(pauseErr, requestErr, agreementErr)
 }
 
+func (follower *SeatFollower) ownerLevels(ctx context.Context, ownerID int64, levelsByOwner map[int64]map[domain.CognitiveLevel]bool, levelReadErr map[int64]error) (map[domain.CognitiveLevel]bool, bool, error) {
+	if available, seen := levelsByOwner[ownerID]; seen {
+		return available, true, nil
+	}
+	if _, failed := levelReadErr[ownerID]; failed {
+		return nil, false, nil
+	}
+	available, err := follower.levels.AvailableCognitiveLevels(ctx, ownerID)
+	if err != nil {
+		levelReadErr[ownerID] = err
+		return nil, false, err
+	}
+	levelsByOwner[ownerID] = available
+	return available, true, nil
+}
+
 func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domain.CrewWork, levelsByOwner map[int64]map[domain.CognitiveLevel]bool, levelReadErr map[int64]error) (int, []domain.CrewAbsence, error) {
 	if follower.pauses == nil || follower.levels == nil || work.Mode != domain.CrewBlocks {
 		return 0, work.Situation.Absences, nil
 	}
 	ownerID := work.Situation.Owner
-	available, seen := levelsByOwner[ownerID]
-	if !seen {
-		if _, failed := levelReadErr[ownerID]; failed {
-			return 0, work.Situation.Absences, nil
-		}
-		var err error
-		available, err = follower.levels.AvailableCognitiveLevels(ctx, ownerID)
-		if err != nil {
-			levelReadErr[ownerID] = err
-			return 0, work.Situation.Absences, err
-		}
-		levelsByOwner[ownerID] = available
+	available, isRead, err := follower.ownerLevels(ctx, ownerID, levelsByOwner, levelReadErr)
+	if err != nil || !isRead {
+		return 0, work.Situation.Absences, err
 	}
 	now := follower.clock.Now().UTC()
 	diff := domain.EvaluateCrewLevelAbsences(work.Situation.Plan, work.Situation.Sessions, available, work.Situation.Absences, now)
@@ -154,7 +161,6 @@ func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domai
 		}
 		return nil
 	}
-	var err error
 	if follower.txMgr != nil {
 		err = follower.txMgr.WithinTx(ctx, run)
 	} else {
