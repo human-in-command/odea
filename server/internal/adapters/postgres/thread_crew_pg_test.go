@@ -73,7 +73,7 @@ func TestGetSessionSeatPG(t *testing.T) {
 	crew := bench.install(supportPlan(""), nil)
 	seated, colleague, outsider := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
 	bench.hold(crew, "desk", seated)
-	bench.hold(crew, "lead", colleague)
+	bench.hold(crew, "desk", colleague)
 
 	check := func(name string, target int64, actor domain.Actor, want bool) {
 		t.Helper()
