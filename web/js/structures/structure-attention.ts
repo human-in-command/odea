@@ -4,6 +4,8 @@ import { flawOf } from './structure-acts.ts';
 import { type Attention, type AttentionLine, attentionLines, type AttentionSource } from './structure-attention-pure.ts';
 import { structureLines } from './structure-catalog-pure.ts';
 import { choice } from './structure-fields.ts';
+import { fillOutcomeNode, runFillCrew } from './structure-fill.ts';
+import type { FillOutcome, FillResults } from './structure-fill.ts';
 import type { Seat } from './structure-model-pure.ts';
 import { head } from './structure-panel.ts';
 import { type Loaded, source } from './structure-source.ts';
@@ -22,7 +24,8 @@ export function paintAttentionButton(button: HTMLElement, view: Loaded): void {
 }
 
 function sources(view: Loaded, repaint: () => void): AttentionSource[] {
-  const own = { structure: view.id, name: view.structure.name, attention: view.attention || [], seats: view.structure.plan.seats };
+  const pausedCrews = new Set(view.crews.filter((crew) => crew.paused).map((crew) => crew.id));
+  const own: AttentionSource = { structure: view.id, name: view.structure.name, attention: view.attention || [], seats: view.structure.plan.seats, pausedCrews };
   if (!all) return [own];
   return [own, ...elsewhere(view).map((line) => {
     const key = `${line.id}:${line.version}`;
@@ -37,12 +40,20 @@ function sources(view: Loaded, repaint: () => void): AttentionSource[] {
   })];
 }
 
-function attentionCard(line: AttentionLine, settle: (line: AttentionLine) => void, reload: () => Promise<void>): HTMLElement {
+function attentionCard(
+  line: AttentionLine,
+  settle: (line: AttentionLine) => void,
+  reload: () => Promise<void>,
+  fillOutcome: FillOutcome | undefined,
+  onFill: (crew: number) => Promise<void>,
+): HTMLElement {
   const isLift = Boolean(line.act && 'lift_pause' in line.act.target);
+  const fillTarget = line.secondary && 'fill_crew' in line.secondary.target ? line.secondary.target : null;
   const status = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
+  const report = fillOutcomeNode(fillOutcome);
   const primary = line.act ? h('button', {
     type: 'button',
-    class: line.secondary || isLift ? 'btn small primary' : 'btn small',
+    class: (line.secondary && !fillTarget) || isLift ? 'btn small primary' : 'btn small',
     dataset: { act: 'settle' },
     text: line.act.label,
     onclick: () => {
@@ -58,22 +69,47 @@ function attentionCard(line: AttentionLine, settle: (line: AttentionLine) => voi
   }) as HTMLButtonElement : null;
   const secondary = line.secondary ? h('button', {
     type: 'button',
-    class: 'btn small',
-    dataset: { act: 'settle-secondary' },
+    class: fillTarget ? 'btn small primary' : 'btn small',
+    dataset: fillTarget ? { act: 'fill-crew', crew: fillTarget.crew } : { act: 'settle-secondary' },
     text: line.secondary.label,
-    onclick: () => { if (line.secondary) settle({ ...line, act: line.secondary }); },
+    onclick: () => {
+      if (fillTarget) {
+        if (secondary) secondary.disabled = true;
+        report?.remove();
+        void onFill(fillTarget.crew);
+        return;
+      }
+      if (line.secondary) settle({ ...line, act: line.secondary });
+    },
   }) as HTMLButtonElement : null;
-  const actions = secondary ? h('div', { class: 'st-card-acts' }, primary, secondary) : primary;
+  const actions = secondary
+    ? h('div', { class: 'st-card-acts' }, ...(fillTarget ? [secondary, primary] : [primary, secondary]))
+    : primary;
   return h('li', { class: 'st-card' },
     h('strong', { text: line.title }),
     h('p', { class: 'st-meta', text: line.where }),
     actions,
-    isLift ? status : null) as HTMLElement;
+    isLift ? status : null,
+    report) as HTMLElement;
 }
 
 export function paintAttention(panel: HTMLElement, view: Loaded, editable: boolean, onClose: () => void, repaint: () => void,
-  settle: (line: AttentionLine) => void, reload: () => Promise<void> = async () => {}): void {
+  settle: (line: AttentionLine) => void, reload: () => Promise<void> = async () => {},
+  fills: FillResults = new Map(), onFill: ((crew: number) => Promise<void>) | null = null): void {
   const lines = attentionLines(sources(view, repaint), new Date(), editable, all);
+  const runFill = onFill || ((crew: number) => runFillCrew(crew, fills, reload).finally(repaint));
+  const shownFills = new Set<number>();
+  const cards = lines.map((line) => {
+    const crewId = line.secondary && 'fill_crew' in line.secondary.target ? line.secondary.target.crew : null;
+    const outcome = crewId !== null && !shownFills.has(crewId) ? fills.get(crewId) : undefined;
+    if (crewId !== null && outcome) shownFills.add(crewId);
+    return attentionCard(line, settle, reload, outcome, runFill);
+  });
+  for (const [crewId, outcome] of fills) {
+    if (shownFills.has(crewId)) continue;
+    const crewName = view.crews.find((crew) => crew.id === crewId)?.name;
+    cards.unshift(h('li', { class: 'st-card' }, crewName ? h('strong', { text: crewName }) : null, fillOutcomeNode(outcome)) as HTMLElement);
+  }
   clear(panel);
   appendAll(panel, [
     head(tp('structures.attention'), onClose),
@@ -81,6 +117,6 @@ export function paintAttention(panel: HTMLElement, view: Loaded, editable: boole
       all = value;
       repaint();
     }),
-    h('ul', { class: 'st-list' }, lines.map((line) => attentionCard(line, settle, reload))),
+    h('ul', { class: 'st-list' }, cards),
   ]);
 }
