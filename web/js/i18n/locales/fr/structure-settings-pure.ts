@@ -34,4 +34,5 @@ export const TEXTS: Record<string, string> = {
   'structures.state_listening': 'disponible',
   'structures.state_unreachable': 'injoignable',
   'structures.for_seat': 'Pour le poste « {seat} », équipe {crew}',
+  'structures.outside_writes': 'Les agents des personnes avec qui tu partages un agent peuvent écrire à ce poste.',
 };
