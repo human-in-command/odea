@@ -37,43 +37,48 @@ func (follower *SeatFollower) followReinforcements(ctx context.Context, work dom
 	acted := 0
 	var failures []error
 	for _, decision := range work.SeatReinforcements(awaited, claimed) {
-		switch decision.Step {
-		case domain.ReinforcementStepNothing:
-			if err := follower.reinforcements.ClearReinforcementAlert(ctx, work.CrewID, decision.Seat.Key); err != nil {
-				failures = append(failures, fmt.Errorf("clear alert for seat %s: %w", decision.Seat.Key, err))
-			}
-		case domain.ReinforcementStepObserve:
-			recorded, err := follower.reinforcements.RecordReinforcementObservation(
-				ctx, decision.Observation(work, now), decision.CallingRequest.Request.MessageID,
-			)
-			if err != nil {
-				failures = append(failures, fmt.Errorf("observe reinforcement for seat %s: %w", decision.Seat.Key, err))
-				continue
-			}
-			if recorded {
-				acted++
-			}
-		case domain.ReinforcementStepTellAbove:
-			told, err := follower.tellAboveOnce(ctx, work, decision, decision.Reason, now)
-			if err != nil {
-				failures = append(failures, fmt.Errorf("alert above seat %s: %w", decision.Seat.Key, err))
-				continue
-			}
-			if told {
-				acted++
-			}
-		case domain.ReinforcementStepLaunch:
-			done, err := follower.tryLaunchReinforcement(ctx, work, decision, now)
-			if err != nil {
-				failures = append(failures, fmt.Errorf("reinforce seat %s: %w", decision.Seat.Key, err))
-				continue
-			}
-			if done {
-				acted++
-			}
+		done, err := follower.applyReinforcementDecision(ctx, work, decision, now)
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		if done {
+			acted++
 		}
 	}
 	return acted, errors.Join(failures...)
+}
+
+func (follower *SeatFollower) applyReinforcementDecision(ctx context.Context, work domain.CrewWork, decision domain.SeatReinforcement, now time.Time) (bool, error) {
+	switch decision.Step {
+	case domain.ReinforcementStepNothing:
+		if err := follower.reinforcements.ClearReinforcementAlert(ctx, work.CrewID, decision.Seat.Key); err != nil {
+			return false, fmt.Errorf("clear alert for seat %s: %w", decision.Seat.Key, err)
+		}
+		return false, nil
+	case domain.ReinforcementStepObserve:
+		recorded, err := follower.reinforcements.RecordReinforcementObservation(
+			ctx, decision.Observation(work, now), decision.CallingRequest.Request.MessageID,
+		)
+		if err != nil {
+			return false, fmt.Errorf("observe reinforcement for seat %s: %w", decision.Seat.Key, err)
+		}
+		return recorded, nil
+	case domain.ReinforcementStepTellAbove:
+		told, err := follower.tellAboveOnce(ctx, work, decision, decision.Reason, now)
+		if err != nil {
+			return false, fmt.Errorf("alert above seat %s: %w", decision.Seat.Key, err)
+		}
+		return told, nil
+	case domain.ReinforcementStepLaunch:
+		done, err := follower.tryLaunchReinforcement(ctx, work, decision, now)
+		if err != nil {
+			return false, fmt.Errorf("reinforce seat %s: %w", decision.Seat.Key, err)
+		}
+		return done, nil
+	default:
+		return false, nil
+	}
 }
 
 func (follower *SeatFollower) tryLaunchReinforcement(ctx context.Context, work domain.CrewWork, decision domain.SeatReinforcement, now time.Time) (bool, error) {
