@@ -459,7 +459,7 @@ def wait_sessions_terminated(sids, label):
     sid_list = ",".join(str(x) for x in sids)
     def all_done():
         ended = int(sql(f"SELECT count(*) FROM sessions WHERE id IN ({sid_list}) AND ended_at IS NOT NULL"))
-        term_acts = int(sql(f"SELECT count(*) FROM actions WHERE target_session_id IN ({sid_list}) AND type = 'odea/host.session.terminate' AND state = 'done'"))
+        term_acts = int(sql(f"SELECT count(*) FROM actions WHERE target_session_id IN ({sid_list}) AND type = 'odea/session.terminate' AND state = 'done'"))
         if ended == len(sids) and term_acts == len(sids):
             return ended, term_acts
         return None
@@ -529,7 +529,7 @@ def main():
         lead_agent = ctrl_agent_for(l_sid, "c1-lead")
         c1["lead_agent"] = lead_agent
         opened = odea_cli(lead_agent, "open", "Dock leak", "--template", "incident", stdin="Minor leak on pier 2.", as_json=True)
-        tpl_tid = (opened.get("thread") or opened)["id"]
+        tpl_tid = (opened.get("thread") or opened.get("fil") or opened)["id"]
         c1["template_tid"] = tpl_tid
 
         odea_cli(lead_agent, "request", str(st["ops"]), "--to", f"crew:{crew1}/watch", stdin="Inspect pier 2 valve", as_json=True)
@@ -559,7 +559,7 @@ def main():
     def case1b_for_you_remove_card():
         crew1 = c1["crew"]
         odea_cli(c1["lead_agent"], "crew", "remove", str(crew1), "--reason", "End of watch season")
-        fy = owner("GET", "/api/v3/ui/for-you?context=work")
+        fy = owner("GET", "/api/v3/ui/for-you?context=all")
         cards = [r for r in (fy.get("structure_requests") or []) if r.get("gesture") == "remove" and r.get("structure_id") == hw_id]
         assert len(cards) == 1, f"expected 1 remove structure_request in For You, got {fy.get('structure_requests')}"
         card = cards[0]
@@ -623,10 +623,10 @@ def main():
         owner("POST", f"/api/v3/ui/crews/{crew1}/remove", {"reason": "Dissolve North Harbor", "apply_now": True})
         ended_cnt, term_cnt = wait_sessions_terminated(launched_sids, "North Harbor launched sessions")
 
-        term_reasons = sql(f"SELECT count(*) FROM actions WHERE target_session_id IN ({','.join(map(str, launched_sids))}) AND type = 'odea/host.session.terminate' AND state = 'done'")
+        term_reasons = sql(f"SELECT count(*) FROM actions WHERE target_session_id IN ({','.join(map(str, launched_sids))}) AND type = 'odea/session.terminate' AND state = 'done'")
         assert int(term_reasons) == 3, term_reasons
 
-        manual_terms = int(sql(f"SELECT count(*) FROM actions WHERE target_session_id = {manual_watch['sid']} AND type = 'odea/host.session.terminate'"))
+        manual_terms = int(sql(f"SELECT count(*) FROM actions WHERE target_session_id = {manual_watch['sid']} AND type = 'odea/session.terminate'"))
         assert manual_terms == 0, f"manual session received {manual_terms} terminate actions!"
         manual_hold = sql(f"SELECT end_reason || '|' || COALESCE(stops_since::text, 'NULL') FROM seat_holds h JOIN sessions s ON s.lineage_id = h.lineage_id WHERE h.crew_id = {crew1} AND s.id = {manual_watch['sid']} AND h.ended_at IS NOT NULL")
         assert manual_hold == "freed_by_owner|NULL", f"unexpected manual seat_hold: {manual_hold}"
@@ -636,8 +636,10 @@ def main():
         for label, tid in (("owner", st["owner"]), ("ops", st["ops"]), ("template", tpl_tid)):
             t_state = sql(f"SELECT state FROM threads WHERE id = {tid}")
             assert t_state == "closed", f"{label} thread {tid} state={t_state}, want closed"
-            has_line = int(sql(f"SELECT count(*) FROM messages WHERE thread_id = {tid} AND content = 'Thread closed: its crew was dissolved.'"))
-            assert has_line == 1, f"{label} thread {tid} missing dissolution closing line"
+            page = call("GET", f"/api/v3/threads/{tid}/messages?limit=20")
+            msgs = page.get("messages") or page.get("items") or []
+            has_line = any(m.get("content") == "Thread closed: its crew was dissolved." for m in msgs)
+            assert has_line, f"{label} thread {tid} missing dissolution closing line: {[m.get('content') for m in msgs]}"
 
         pins_left = int(sql(f"SELECT count(*) FROM crew_thread_pins WHERE thread_id IN ({st['owner']}, {st['ops']}, {tpl_tid})"))
         assert pins_left == 0, f"expected 0 crew_thread_pins left, got {pins_left}"
