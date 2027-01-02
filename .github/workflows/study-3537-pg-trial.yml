@@ -158,7 +158,8 @@ jobs:
         run: |
           set -euo pipefail
           RTEMP="$RUNNER_TEMP"
-          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")" ;; esac
+          IS_WIN=false
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")"; IS_WIN=true ;; esac
           DL="$RTEMP/dl"
           INST="$RTEMP/pg-install"
           mkdir -p "$DL" "$INST"
@@ -174,6 +175,8 @@ jobs:
 
           if [ "$EXT" = "tar.gz" ]; then
             tar -xzf "$DL/$ASSET" -C "$INST"
+          elif [ "$IS_WIN" = true ]; then
+            python -m zipfile -e "$(cygpath -w "$DL/$ASSET")" "$(cygpath -w "$INST")"
           else
             unzip -q "$DL/$ASSET" -d "$INST"
           fi
@@ -210,7 +213,11 @@ jobs:
           test "$EXPECTED" = "$ACTUAL"
           ARCHIVE_BYTES=$(wc -c < "$DL/$JAR" | tr -d ' ')
 
-          unzip -q "$DL/$JAR" -d "$JAR_EX"
+          if [ "$IS_WIN" = true ]; then
+            python -m zipfile -e "$(cygpath -w "$DL/$JAR")" "$(cygpath -w "$JAR_EX")"
+          else
+            unzip -q "$DL/$JAR" -d "$JAR_EX"
+          fi
           TXZ="$(find "$JAR_EX" -maxdepth 2 -name '*.txz' | head -n 1)"
           test -n "$TXZ"
           if [ "$IS_WIN" = true ]; then
@@ -230,7 +237,8 @@ jobs:
         run: |
           set -euo pipefail
           RTEMP="$RUNNER_TEMP"
-          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")" ;; esac
+          IS_WIN=false
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")"; IS_WIN=true ;; esac
           DL="$RTEMP/dl"
           INST="$RTEMP/pg-install"
           mkdir -p "$DL" "$INST"
@@ -260,7 +268,11 @@ jobs:
             echo "::warning::EDB ${EDB_FILE}.sha256 returned HTTP ${SHA_CODE} (checksum absent on this platform)"
           fi
           ARCHIVE_BYTES=$(wc -c < "$DL/$EDB_FILE" | tr -d ' ')
-          unzip -q "$DL/$EDB_FILE" -d "$INST"
+          if [ "$IS_WIN" = true ]; then
+            python -m zipfile -e "$(cygpath -w "$DL/$EDB_FILE")" "$(cygpath -w "$INST")"
+          else
+            unzip -q "$DL/$EDB_FILE" -d "$INST"
+          fi
           echo "archive_bytes=$ARCHIVE_BYTES" >> "$GITHUB_OUTPUT"
           echo "skip_trial=false" >> "$GITHUB_OUTPUT"
 
@@ -289,7 +301,7 @@ jobs:
             -e PG_VERSION="$PG_VERSION" \
             almalinux:8 \
             bash -euo pipefail -c '
-              dnf install -y -q gcc make zlib-devel bzip2 tar gzip findutils binutils
+              dnf install -y -q gcc make bison flex perl zlib-devel bzip2 tar gzip findutils binutils
               mkdir -p /tmp/build
               tar -xjf "/src/postgresql-${PG_VERSION}.tar.bz2" -C /tmp/build --strip-components=1
               cd /tmp/build
@@ -322,6 +334,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq patchelf
           tar -xzf "$OUT/odea-pg-raw.tar.gz" -C "$STAGE"
+          chmod -R u+w "$STAGE"
           for f in "$STAGE"/bin/*; do
             patchelf --set-rpath '$ORIGIN/../lib' "$f"
           done
@@ -530,6 +543,7 @@ jobs:
           cat > "$RTEMP/build_win.bat" <<'BAT'
           @echo off
           setlocal enabledelayedexpansion
+          set "MSYS2_ARG_CONV_EXCL=*"
           for /f "usebackq tokens=*" %%i in (`"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VS_DIR=%%i"
           if not defined VS_DIR (
             echo ERROR: Visual Studio not found >&2
@@ -542,8 +556,7 @@ jobs:
             call "%VS_DIR%\VC\Auxiliary\Build\vcvarsall.bat" x64
           )
           set "PATH=%WFB_WIN%;%PATH%"
-          where perl.exe >nul 2>&1
-          if errorlevel 1 if exist "C:\Strawberry\perl\bin\perl.exe" set "PATH=%PATH%;C:\Strawberry\perl\bin"
+          if exist "C:\Strawberry\perl\bin\perl.exe" set "PATH=C:\Strawberry\perl\bin;%PATH%"
           where perl.exe >nul 2>&1
           if errorlevel 1 if exist "C:\Program Files\Git\usr\bin\perl.exe" set "PATH=%PATH%;C:\Program Files\Git\usr\bin"
           where cl.exe || exit /b 1
@@ -591,9 +604,9 @@ jobs:
           meson install -C "%PG_BLD_WIN%" || exit /b 1
           copy /Y "%ZLIB_INS_WIN%\bin\*.dll" "%PG_PREFIX_WIN%\bin\" >nul || exit /b 1
           echo === dumpbin /dependents postgres.exe ===
-          dumpbin /dependents "%PG_PREFIX_WIN%\bin\postgres.exe" || true
+          dumpbin /dependents "%PG_PREFIX_WIN%\bin\postgres.exe" || ver >nul
           echo === dumpbin /dependents pg_dump.exe ===
-          dumpbin /dependents "%PG_PREFIX_WIN%\bin\pg_dump.exe" || true
+          dumpbin /dependents "%PG_PREFIX_WIN%\bin\pg_dump.exe" || ver >nul
           BAT
 
           export WFB_WIN="$(cygpath -w "$WFB")"
@@ -604,7 +617,8 @@ jobs:
           export PG_BLD_WIN="$(cygpath -w "$RTEMP/pg-bld")"
           export PG_PREFIX_WIN="$(cygpath -w "$RTEMP/pg-prefix")"
 
-          cmd //c "$(cygpath -w "$RTEMP/build_win.bat")"
+          export MSYS2_ARG_CONV_EXCL="*"
+          cmd /c "$(cygpath -w "$RTEMP/build_win.bat")"
 
           PREFIX="$RTEMP/pg-prefix"
           rm -rf "$PREFIX/include" "$PREFIX/lib/pgxs" "$PREFIX/lib/pkgconfig" "$PREFIX/share/doc" "$PREFIX/share/man"
@@ -715,8 +729,8 @@ jobs:
           printf '%s\n' "$PG_PW" > "$PWFILE"
 
           if [ "$IS_WIN" = true ]; then
-            icacls "$(cygpath -w "$TRIAL_DIR")" /grant "*S-1-5-11:(OI)(CI)F" /T /Q >/dev/null
-            icacls "$(cygpath -w "$PG_ROOT")" /grant "*S-1-5-11:(OI)(CI)RX" /T /Q >/dev/null
+            MSYS2_ARG_CONV_EXCL="*" icacls "$(cygpath -w "$TRIAL_DIR")" /grant "*S-1-5-11:(OI)(CI)F" /T /Q >/dev/null
+            MSYS2_ARG_CONV_EXCL="*" icacls "$(cygpath -w "$PG_ROOT")" /grant "*S-1-5-11:(OI)(CI)RX" /T /Q >/dev/null
           else
             chmod 700 "$TRIAL_DIR"
             chmod 600 "$PWFILE"
@@ -865,7 +879,7 @@ jobs:
           	}
           	var unacc string
           	must(pool.QueryRow(ctx, `SELECT unaccent('Été à Noël — café')`).Scan(&unacc))
-          	if unacc != "Ete a Noel — cafe" {
+          	if unacc != "Ete a Noel - cafe" {
           		fatalf("unexpected unaccent output: %q", unacc)
           	}
           	var folded string
@@ -878,9 +892,12 @@ jobs:
           	if !ftsMatch {
           		fatalf("agora_search FTS check failed")
           	}
+          	lockConn, err := pool.Acquire(ctx)
+          	must(err)
           	var locked, unlocked bool
-          	must(pool.QueryRow(ctx, `SELECT pg_try_advisory_lock(3537)`).Scan(&locked))
-          	must(pool.QueryRow(ctx, `SELECT pg_advisory_unlock(3537)`).Scan(&unlocked))
+          	must(lockConn.QueryRow(ctx, `SELECT pg_try_advisory_lock(3537)`).Scan(&locked))
+          	must(lockConn.QueryRow(ctx, `SELECT pg_advisory_unlock(3537)`).Scan(&unlocked))
+          	lockConn.Release()
           	if !locked || !unlocked {
           		fatalf("advisory lock check failed: locked=%v unlocked=%v", locked, unlocked)
           	}
