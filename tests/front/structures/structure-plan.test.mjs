@@ -29,7 +29,7 @@ test('a thread made temporary ends, and made standing again never does', () => {
   const temporary = editThread(plan, 'thread-3', { field: 'temporary', value: true });
   assert.equal(temporary.templates[0].end.kind, 'freely');
   const opened = editThread(temporary, 'thread-3', { field: 'opener', seat: 'seat-2', value: true });
-  assert.deepEqual(opened.seats[1].opens_threads, { total: 1, templates: [{ template: 'thread-3' }] });
+  assert.deepEqual(opened.seats[1].opens_threads, { total: 'unlimited', templates: [{ template: 'thread-3' }] });
   const standing = editThread(opened, 'thread-3', { field: 'temporary', value: false });
   assert.equal(standing.templates.length, 0);
   assert.equal(standing.threads.at(-1).end.kind, 'never');

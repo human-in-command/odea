@@ -11,12 +11,18 @@ const answer = (view) => {
 Object.assign(source, {
   load: async () => server.view,
   create: async (structure) => answer({ id: 1, version: 1, state: 'draft', documents: {}, crews: [], structure }),
+  version: async (id, number) => {
+    server.calls.push(`version ${id} ${number}`);
+    return server.followed || server.view;
+  },
   versions: async () => [],
   repositories: async () => ({}),
   archive: async (id, reason) => { server.calls.push(`archive ${id} ${reason}`); },
   restore: async (id) => { server.calls.push(`restore ${id}`); },
   archiveReason: async () => '',
   library: async () => [],
+  running: async () => server.running || [],
+  place: async (crew, seat, session) => { server.calls.push(`place ${crew} ${seat} ${session}`); },
   save: async (view) => answer({ ...view, version: view.version + 1, state: 'draft' }),
   validate: async (view) => answer({ ...view, state: 'validated', validated_version: view.version }),
   saveLayout: async (view, layout) => {
