@@ -31987,6 +31987,17 @@ components:
           type: integer
         warning:
           type: string
+        warning_codes:
+          type: array
+          items:
+            type: string
+            enum:
+              - already_present_without_history
+              - client_zdr_in_non_zdr_thread
+              - history_withheld
+              - non_zdr_in_client_zdr_thread
+              - non_zdr_in_client_zdr_thread_with_history
+              - waiting_for_session
     Apiv3InviteOfflineResponse:
       type: object
       required:
@@ -32018,6 +32029,17 @@ components:
           type: integer
         warning:
           type: string
+        warning_codes:
+          type: array
+          items:
+            type: string
+            enum:
+              - already_present_without_history
+              - client_zdr_in_non_zdr_thread
+              - history_withheld
+              - non_zdr_in_client_zdr_thread
+              - non_zdr_in_client_zdr_thread_with_history
+              - waiting_for_session
     Apiv3InvitePendingResponse:
       type: object
       required:
