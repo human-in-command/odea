@@ -128,6 +128,8 @@ func launch(m contract.Machine, argv []string, entry *os.File, output, errs io.W
 			return runUninstall(m, argv[1:], output)
 		case "update":
 			return runUpdate(m, argv[1:], output)
+		case "server":
+			return runServer(argv[1:], output)
 		}
 	}
 	return command(m, argv, entry, output, errs)

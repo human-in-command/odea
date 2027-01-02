@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+
+	"odea/connector/internal/serverenv"
 )
 
 // The returned error never includes stdout or stderr: they may contain secrets.
@@ -16,6 +18,7 @@ func RunHelper(folder, helper string) (map[string]string, error) {
 	defer cancel()
 	cmd := helperCommand(ctx, helper)
 	cmd.Dir = folder
+	cmd.Env = serverenv.StripSecrets(cmd.Environ())
 	cmd.Stderr = io.Discard
 	var output bound
 	output.n = MaxHelperOutput

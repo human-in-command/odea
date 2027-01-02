@@ -18,6 +18,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/serverenv"
 )
 
 // The login timeouts (variables: tests shorten them).
@@ -117,7 +118,7 @@ type claudeLogin struct {
 func (c *Claude) Reconnect() (contract.Login, error) {
 	cmdl := loginCommand(c)
 	cmd := exec.Command(cmdl[0], cmdl[1:]...)
-	env := os.Environ()
+	env := serverenv.StripSecrets(os.Environ())
 	if c.root != machine.Expand("~/.claude") {
 		env = append(env, "CLAUDE_CONFIG_DIR="+c.root)
 	}

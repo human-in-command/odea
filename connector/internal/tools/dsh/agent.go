@@ -9,6 +9,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
+	"odea/connector/internal/serverenv"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
@@ -136,7 +137,7 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	}
 	inst := &contract.Installation{Tool: Tool, Binary: b}
 	a.vmu.Lock()
-	v := a.version.Read(b, func() string { return a.versionOf(b, os.Environ()) })
+	v := a.version.Read(b, func() string { return a.versionOf(b, serverenv.StripSecrets(os.Environ())) })
 	a.vmu.Unlock()
 	if v != "" {
 		inst.Version, inst.SourceVersion = v, "dsh --version"

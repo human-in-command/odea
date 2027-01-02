@@ -3,6 +3,8 @@ package machine
 import (
 	"sort"
 	"strings"
+
+	"odea/connector/internal/serverenv"
 )
 
 type EnvBuilder struct {
@@ -45,21 +47,27 @@ func (b *EnvBuilder) Env() []string {
 
 // Order matters: the tool's own variables come last, so they win over the machine's configuration and the role.
 func LaunchEnv(base, excludedList []string, extra map[string]string, role string, extras ...[2]string) []string {
-	b := NewEnvBuilder()
-	b.Filter(base, excludedList)
+	builder := NewEnvBuilder()
+	builder.Filter(serverenv.StripSecrets(base), excludedList)
 	keys := make([]string, 0, len(extra))
-	for k := range extra {
-		keys = append(keys, k)
+	for key := range extra {
+		if serverenv.IsSecretKey(key) {
+			continue
+		}
+		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	for _, k := range keys {
-		b.Set(k, extra[k])
+	for _, key := range keys {
+		builder.Set(key, extra[key])
 	}
 	if role != "" {
-		b.Set("ODEA_ROLE", role)
+		builder.Set("ODEA_ROLE", role)
 	}
-	for _, s := range extras {
-		b.Set(s[0], s[1])
+	for _, pair := range extras {
+		if serverenv.IsSecretKey(pair[0]) {
+			continue
+		}
+		builder.Set(pair[0], pair[1])
 	}
-	return b.Env()
+	return builder.Env()
 }

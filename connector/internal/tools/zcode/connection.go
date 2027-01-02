@@ -12,6 +12,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/loginpilot"
+	"odea/connector/internal/serverenv"
 	"odea/connector/internal/zcodevault"
 )
 
@@ -121,7 +122,7 @@ var loginCommand = func(z *ZCode) []string {
 }
 
 func (z *ZCode) Reconnect() (contract.Login, error) {
-	env := os.Environ()
+	env := serverenv.StripSecrets(os.Environ())
 	if scriptCLI(z.Binary()) != "" {
 		env = append(env, "ELECTRON_RUN_AS_NODE=1")
 	}

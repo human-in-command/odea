@@ -4,11 +4,16 @@ package machine
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"time"
+
+	"odea/connector/internal/serverenv"
 )
 
 func CommandWithTimeout(timeout time.Duration, name string, args ...string) (cmd *exec.Cmd, end func()) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	return exec.CommandContext(ctx, name, args...), cancel
+	cmd = exec.CommandContext(ctx, name, args...)
+	cmd.Env = serverenv.StripSecrets(os.Environ())
+	return cmd, cancel
 }
