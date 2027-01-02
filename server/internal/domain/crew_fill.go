@@ -12,16 +12,26 @@ import (
 const CrewFillBriefText = "You have been started to take your seat. Read your welcome sheet, your seat brief, and your seat limits. Do not look for work on your own, and do not post in any thread to announce your arrival. Wait for instructions or requests, and end this turn with Done."
 
 var (
-	ErrCrewFillNotNeeded = errors.New("seat does not need to be filled")
-	ErrCrewFillNoPlace   = errors.New("seat has no free place for crew fill")
-	ErrCrewFillPaused    = errors.New("crew is paused and cannot be filled")
+	ErrCrewFillNotNeeded      = errors.New("seat does not need to be filled")
+	ErrCrewFillNoPlace        = errors.New("seat has no free place for crew fill")
+	ErrCrewFillPaused         = errors.New("crew is paused and cannot be filled")
+	ErrCrewFillWaitingRemoval = errors.New("crew is waiting to be dissolved and cannot be filled")
 )
 
 func ShouldAutoFillOnInstall(caller StructureCaller, version StructureVersion) bool {
 	return caller.IsOwner || version.State() == StructureVersionValidated
 }
 
-func CheckCrewFill(isPaused bool) *Refusal {
+func CheckCrewFill(isPaused, waitingRemoval bool) *Refusal {
+	if waitingRemoval {
+		refusal := Conflict(
+			apiv3.CodeStructureRefuses,
+			"This crew is waiting to be dissolved.",
+			"Cancel the waiting dissolution before filling its empty seats.",
+		)
+		refusal.Cause = ErrCrewFillWaitingRemoval
+		return refusal
+	}
 	if !isPaused {
 		return nil
 	}
@@ -58,6 +68,9 @@ func (levels SeatLevels) PreferredAutoLevel() CognitiveLevel {
 func (work CrewWork) CheckFillSeat(seat SeatKey) error {
 	if work.IsRemoved {
 		return ErrCrewFillNotNeeded
+	}
+	if work.WaitingRemoval {
+		return ErrCrewFillWaitingRemoval
 	}
 	if work.Situation.IsPaused() {
 		return ErrCrewFillPaused
@@ -157,8 +170,10 @@ func PickCrewFillReason(current, next CrewFillReason) CrewFillReason {
 func crewFillReasonRank(reason CrewFillReason) int {
 	switch reason {
 	case CrewFillNoPlace:
-		return 5
+		return 6
 	case CrewFillLevelMax:
+		return 5
+	case CrewFillNoProject:
 		return 4
 	case CrewFillNoAgent:
 		return 3

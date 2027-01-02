@@ -83,7 +83,17 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 		shownDocuments = slices.AppendSeq(shownDocuments, maps.Values(after.Documents))
 	}
 	card.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, ownerUserID, shownDocuments)
-	return card, err
+	if err != nil {
+		return card, err
+	}
+	if request.Gesture == domain.CrewChangeRemove && len(moves) == 1 && s.removalPreview != nil {
+		preview, err := s.buildRemovalPreview(ctx, ownerUserID, moves[0].Crew, target)
+		if err != nil {
+			return card, err
+		}
+		card.RemovalPreview = &preview
+	}
+	return card, nil
 }
 
 func (s *Service) movesShown(ctx context.Context, ownerUserID int64, request domain.StructureChangeRecord, target domain.StructureVersion) ([]domain.CrewMove, error) {

@@ -3,7 +3,7 @@ import type { Crew } from './structure-lists-pure.ts';
 import { LEVELS } from './structure-model-pure.ts';
 import type { Level } from './structure-model-pure.ts';
 
-export const FILL_REASONS = ['no_machine', 'no_agent', 'level_max', 'no_place', 'launch_failed'] as const;
+export const FILL_REASONS = ['no_project', 'no_machine', 'no_agent', 'level_max', 'no_place', 'launch_failed'] as const;
 export type FillReason = typeof FILL_REASONS[number];
 
 export interface FillSeat {
@@ -30,6 +30,7 @@ export interface FillSeatLine {
 }
 
 const REASON_KEYS: Record<FillReason, string> = {
+  no_project: 'structures.fill_reason_no_project',
   no_machine: 'structures.fill_reason_no_machine',
   no_agent: 'structures.fill_reason_no_agent',
   level_max: 'structures.fill_reason_level_max',

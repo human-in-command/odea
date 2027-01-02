@@ -32,6 +32,10 @@ type agentReasonBody struct {
 	Reason string `json:"reason" api:"required,min=1,max=500"`
 }
 
+type agentArchiveStructureBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
 type agentCrewModeBody struct {
 	agentReasonBody
 	Mode domain.CrewMode `json:"mode" api:"required"`

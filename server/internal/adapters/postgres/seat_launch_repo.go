@@ -83,8 +83,8 @@ func seatOfLauncher(ctx context.Context, querier Querier, sessionID int64) (laun
 	err := querier.QueryRow(ctx, `
 		SELECT h.crew_id, st.owner_user_id, COALESCE(h.seat_key, ''), COALESCE(h.seat_key, h.counts_for_key)
 		FROM sessions launcher
-		JOIN seat_holds h ON h.lineage_id = launcher.lineage_id AND h.ended_at IS NULL
-		JOIN crews c ON c.id = h.crew_id
+		JOIN seat_holds h ON h.lineage_id = launcher.lineage_id AND h.ended_at IS NULL AND h.stops_since IS NULL
+		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
 		JOIN structures st ON st.id = c.structure_id
 		WHERE launcher.id = $1
 	`, sessionID).Scan(&launcher.crewID, &launcher.ownerUserID, &seat, &countsFor)

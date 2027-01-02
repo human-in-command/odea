@@ -15,6 +15,7 @@ func TestDeliverySessionStateDeliveryHeld(t *testing.T) {
 		"switching subscription": {DeliverySessionState{HeldAt: &now}, true},
 		"subscription suspended": {DeliverySessionState{Suspended: true}, true},
 		"credit paused":          {DeliverySessionState{CreditPaused: true}, true},
+		"terminating":            {DeliverySessionState{Terminating: true}, true},
 	}
 	for name, tc := range cases {
 		if got := tc.st.DeliveryHeld(); got != tc.want {

@@ -40,6 +40,39 @@ func (caller StructureCaller) CheckStructureArchive(record StructureRecord, crew
 	return CheckStructureReason(reason)
 }
 
+func (caller StructureCaller) CheckStructureArchiveDissolve(record StructureRecord, crews, leaving []CrewAtWork, reason string) (*CrewAtWork, *Refusal) {
+	if !caller.IsOwner {
+		return nil, Forbidden(apiv3.CodeNotOwner, "Only the owner of a structure can dissolve its crew when archiving.",
+			"Ask the owner to archive the structure.")
+	}
+	if record.ArchivedAt != nil {
+		return nil, Conflict(apiv3.CodeAlreadyDone, "This structure is already archived.", "Restore it to use it again.")
+	}
+	if refusal := CheckStructureReason(reason); refusal != nil {
+		return nil, refusal
+	}
+	if slices.ContainsFunc(crews, func(crew CrewAtWork) bool { return crew.StructureID != record.ID }) {
+		return nil, caller.CheckStructureArchive(record, crews, leaving, reason)
+	}
+	var active []CrewAtWork
+	for _, crew := range slices.Concat(crews, leaving) {
+		if !slices.ContainsFunc(active, func(seen CrewAtWork) bool { return seen.ID == crew.ID }) {
+			active = append(active, crew)
+		}
+	}
+	switch len(active) {
+	case 0:
+		return nil, nil
+	case 1:
+		only := active[0]
+		return &only, nil
+	default:
+		return nil, Conflict(apiv3.CodeStructureFollowed,
+			fmt.Sprintf("This structure still has %d active crews (%s): archiving cannot dissolve multiple crews at once.", len(active), caller.namesOf(active)),
+			"Dissolve the crews individually or move them to another structure, then archive it.")
+	}
+}
+
 func CheckStructureRestore(record StructureRecord, reason string) *Refusal {
 	if record.ArchivedAt == nil {
 		return Conflict(apiv3.CodeAlreadyDone, "This structure is not archived.", "Use it as it is.")

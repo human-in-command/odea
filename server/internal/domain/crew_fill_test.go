@@ -16,7 +16,7 @@ func TestCrewFillClosedLists(t *testing.T) {
 		t.Fatalf("unexpected crew fill statuses: %v", AllCrewFillStatuses())
 	}
 	checkPlanList(t, "crew fill reasons", AllCrewFillReasons())
-	if len(AllCrewFillReasons()) != 5 || CrewFillReason("unknown").Valid() {
+	if len(AllCrewFillReasons()) != 6 || CrewFillReason("unknown").Valid() {
 		t.Fatalf("unexpected crew fill reasons: %v", AllCrewFillReasons())
 	}
 }
@@ -94,12 +94,20 @@ func TestPreferredAutoLevelAndMaxSafety(t *testing.T) {
 }
 
 func TestCheckCrewFillAndCheckFillSeat(t *testing.T) {
-	if CheckCrewFill(false) != nil {
+	if CheckCrewFill(false, false) != nil {
 		t.Fatal("unpaused crew should be fillable")
 	}
-	refusal := CheckCrewFill(true)
+	refusal := CheckCrewFill(true, false)
 	if refusal == nil || refusal.Code != apiv3.CodeStructureRefuses || !errors.Is(refusal, ErrCrewFillPaused) || !strings.Contains(refusal.WhatToDo, "Resume the crew before filling its empty seats.") {
 		t.Fatalf("paused refusal = %+v", refusal)
+	}
+	removing := CheckCrewFill(false, true)
+	if removing == nil || removing.Code != apiv3.CodeStructureRefuses || !errors.Is(removing, ErrCrewFillWaitingRemoval) || !strings.Contains(removing.WhatToDo, "Cancel the waiting dissolution") {
+		t.Fatalf("waiting removal refusal = %+v", removing)
+	}
+	both := CheckCrewFill(true, true)
+	if both == nil || both.Code != apiv3.CodeStructureRefuses || !errors.Is(both, ErrCrewFillWaitingRemoval) {
+		t.Fatalf("paused + waiting removal refusal = %+v, want waiting removal", both)
 	}
 
 	underOne := 1
@@ -143,6 +151,11 @@ func TestCheckCrewFillAndCheckFillSeat(t *testing.T) {
 	if err := work.CheckFillSeat("dev"); !errors.Is(err, ErrCrewFillPaused) {
 		t.Errorf("auto-paused crew: %v", err)
 	}
+	work.Situation.Absences = nil
+	work.WaitingRemoval = true
+	if err := work.CheckFillSeat("dev"); !errors.Is(err, ErrCrewFillWaitingRemoval) {
+		t.Errorf("waiting removal crew: %v", err)
+	}
 }
 
 func TestClassifyAndPickCrewFillReason(t *testing.T) {
@@ -173,6 +186,9 @@ func TestClassifyAndPickCrewFillReason(t *testing.T) {
 	if got := PickCrewFillReason(CrewFillNoAgent, CrewFillNoMachine); got != CrewFillNoAgent {
 		t.Errorf("PickCrewFillReason(no_agent, no_machine) = %q", got)
 	}
+	if got := PickCrewFillReason(CrewFillNoAgent, CrewFillNoProject); got != CrewFillNoProject {
+		t.Errorf("PickCrewFillReason(no_agent, no_project) = %q", got)
+	}
 }
 
 func TestCountEmptySeatsAndRenderStructureInstalledFill(t *testing.T) {
@@ -200,11 +216,14 @@ func TestCountEmptySeatsAndRenderStructureInstalledFill(t *testing.T) {
 			Seats: []CrewFillSeat{
 				{Seat: "lead", Name: "Lead", Status: CrewFillLaunched, ActionID: 10},
 				{Seat: "dev", Name: "Developer", Status: CrewFillFailed, Reason: CrewFillLevelMax},
+				{Seat: "qa", Name: "QA", Status: CrewFillFailed, Reason: CrewFillNoProject},
 			},
 		},
 	}
 	rendered := RenderStructureInstalled(sheet)
-	if !strings.Contains(rendered, `Seats started: lead ("Lead").`) || !strings.Contains(rendered, `Seats left empty: dev ("Developer"): seat only accepts max level.`) {
+	if !strings.Contains(rendered, `Seats started: lead ("Lead").`) ||
+		!strings.Contains(rendered, `dev ("Developer"): seat only accepts max level`) ||
+		!strings.Contains(rendered, `qa ("QA"): no project chosen for this crew`) {
 		t.Fatalf("rendered installed sheet missing fill details:\n%s", rendered)
 	}
 	draftSheet := StructureSheet{

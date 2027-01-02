@@ -82,6 +82,21 @@ func (r *CrewRepo) SettleCrewChange(ctx context.Context, changeID, crewID int64,
 	return nil
 }
 
+func (r *CrewRepo) CancelWaitingRemoval(ctx context.Context, changeID, crewID int64, now time.Time) error {
+	querier := QuerierFromContext(ctx, r.pool)
+	if _, err := querier.Exec(ctx, `
+		DELETE FROM seat_waits WHERE change_id = $1 AND crew_id = $2
+	`, changeID, crewID); err != nil {
+		return fmt.Errorf("drop seat waits of cancelled removal %d in crew %d: %w", changeID, crewID, err)
+	}
+	if _, err := querier.Exec(ctx, `
+		DELETE FROM structure_change_seats WHERE change_id = $1 AND crew_id = $2
+	`, changeID, crewID); err != nil {
+		return fmt.Errorf("drop ready marks of cancelled removal %d in crew %d: %w", changeID, crewID, err)
+	}
+	return r.SettleCrewChange(ctx, changeID, crewID, domain.CrewChangeReplaced, now)
+}
+
 func (r *CrewRepo) SaveReadiness(ctx context.Context, changeID, crewID int64, asked []domain.SeatReadiness) error {
 	for _, seat := range asked {
 		if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `

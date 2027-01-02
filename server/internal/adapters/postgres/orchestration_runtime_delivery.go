@@ -61,6 +61,13 @@ const deliveryHeldSQL = `(
 		             AND hs.credit_switch
 		       )`
 
+const deliveryTerminatingSQL = `EXISTS (
+		           SELECT 1 FROM actions term
+		           WHERE term.target_session_id = s.id
+		             AND term.type = $2
+		             AND term.state IN ('requested', 'in_progress')
+		       )`
+
 func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
@@ -76,7 +83,7 @@ func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, session
 	err := q.QueryRow(ctx, `
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
 		       sd.deliverer,
-		       `+deliveryHeldSQL+`, s.ended_at, `+sessionHandedOverSQL+`, s.inbox_msg_cursor, s.inbox_bc_cursor,
+		       `+deliveryHeldSQL+`, `+deliveryTerminatingSQL+`, s.ended_at, `+sessionHandedOverSQL+`, s.inbox_msg_cursor, s.inbox_bc_cursor,
 		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
 		       s.adapter, a.agent_type,
 		       COALESCE(s.model, ''), s.tool_account_id, s.installation_id
@@ -85,9 +92,9 @@ func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, session
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 		WHERE s.id = $1
-	`, sessionID).Scan(
+	`, sessionID, domain.ActionTypeSessionTerminate).Scan(
 		&st.SessionID, &st.AgentID, &st.MachineID, &st.OwnerUserID, &st.Code, &st.WakeMode,
-		&deliverer, &st.HeldAt, &st.EndedAt, &st.HandedOver, &st.InboxMsgCursor, &st.InboxBCCursor,
+		&deliverer, &st.HeldAt, &st.Terminating, &st.EndedAt, &st.HandedOver, &st.InboxMsgCursor, &st.InboxBCCursor,
 		&blocked, &st.DeliveryBlockedAuthor, &st.TurnFailureKind,
 		&adapter, &agentType, &model, &toolAccountID, &installationID,
 	)
@@ -125,7 +132,7 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
 		       sd.deliverer,
-		       `+deliveryHeldSQL+`, s.ended_at, `+sessionHandedOverSQL+`, s.inbox_msg_cursor, s.inbox_bc_cursor,
+		       `+deliveryHeldSQL+`, `+deliveryTerminatingSQL+`, s.ended_at, `+sessionHandedOverSQL+`, s.inbox_msg_cursor, s.inbox_bc_cursor,
 		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
 		       s.adapter, a.agent_type,
 		       COALESCE(s.model, ''), s.tool_account_id, s.installation_id
@@ -134,7 +141,7 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 		WHERE s.id = ANY($1::bigint[])
-	`, sessionIDs)
+	`, sessionIDs, domain.ActionTypeSessionTerminate)
 	if err != nil {
 		return nil, fmt.Errorf("get delivery states for %d sessions: %w", len(sessionIDs), err)
 	}
@@ -155,7 +162,7 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 		)
 		if err := rows.Scan(
 			&st.SessionID, &st.AgentID, &st.MachineID, &st.OwnerUserID, &st.Code, &st.WakeMode,
-			&deliverer, &st.HeldAt, &st.EndedAt, &st.HandedOver, &st.InboxMsgCursor, &st.InboxBCCursor,
+			&deliverer, &st.HeldAt, &st.Terminating, &st.EndedAt, &st.HandedOver, &st.InboxMsgCursor, &st.InboxBCCursor,
 			&blocked, &st.DeliveryBlockedAuthor, &st.TurnFailureKind,
 			&adapter, &agentType, &model, &toolAccountID, &installationID,
 		); err != nil {

@@ -33,9 +33,6 @@ func (move CrewMove) KeptSeats() []SeatKey {
 }
 
 func (move CrewMove) SeatsToStop() []SeatKey {
-	if move.IsRemoval {
-		return nil
-	}
 	var stopped []SeatKey
 	for _, seat := range move.Before.Structure.Plan.Seats {
 		if move.takesSeat(seat.Key) {
@@ -98,17 +95,8 @@ func (move CrewMove) LinesToSeats(holders map[SeatKey][]string, human WelcomeAsk
 	_, humanName := welcomeHumanNames(human)
 	for _, former := range move.Before.Structure.Plan.Seats {
 		next, kept := move.After.Structure.Plan.seat(former.Key)
-		if !kept && !move.IsRemoval {
-			passed := ""
-			if count := move.TakenOver[former.Key]; count > 0 {
-				passed = welcomeCounted(count, "open request") + " went to a seat above, and "
-			}
-			lines[former.Key] = fmt.Sprintf("Your seat %q left the structure of the crew %q: %syour session is being stopped.", former.Name, move.Crew.Name, passed)
-			continue
-		}
 		if !kept {
-			lines[former.Key] = fmt.Sprintf("You no longer hold the seat %q of the crew %q. Its brief and its limits no longer apply to you. Go on with your task.",
-				former.Name, move.Crew.Name)
+			lines[former.Key] = move.LineToStoppedSeat(former.Key)
 			continue
 		}
 		changed := move.changesOfSeat(former, next, holders, humanName)
@@ -120,6 +108,24 @@ func (move CrewMove) LinesToSeats(holders map[SeatKey][]string, human WelcomeAsk
 		}
 	}
 	return lines
+}
+
+func (move CrewMove) LineToStoppedSeat(key SeatKey) string {
+	if move.IsRemoval {
+		return fmt.Sprintf("Your crew %q was dissolved: your session is being stopped.", move.Crew.Name)
+	}
+	name := move.Before.Structure.Plan.NameOfSeat(key)
+	passed := ""
+	if count := move.TakenOver[key]; count > 0 {
+		passed = welcomeCounted(count, "open request") + " went to a seat above, and "
+	}
+	return fmt.Sprintf("Your seat %q left the structure of the crew %q: %syour session is being stopped.", name, move.Crew.Name, passed)
+}
+
+func (move CrewMove) LineToFreedSeat(key SeatKey) string {
+	name := move.Before.Structure.Plan.NameOfSeat(key)
+	return fmt.Sprintf("You no longer hold the seat %q of the crew %q. Its brief and its limits no longer apply to you. Go on with your task.",
+		name, move.Crew.Name)
 }
 
 func (move CrewMove) changesOfSeat(former, next Seat, holders map[SeatKey][]string, humanName string) []string {
