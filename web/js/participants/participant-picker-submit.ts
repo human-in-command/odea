@@ -19,7 +19,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { approvalRequested } from '../machines/machines-pure.ts';
-import { appendOutcome, confirmableRefusal, launchRequest } from './participant-picker-pure.ts';
+import { appendOutcome, confirmableRefusal, inviteWarningText, launchRequest } from './participant-picker-pure.ts';
 import type { PendingConfirmation } from './participant-picker-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
@@ -176,7 +176,8 @@ async function addParticipants(ctx: PickerContext, entries: { line: number, ref:
     const reqBody = { agent: e.ref, history: histo.checked };
     try {
       const answer = (await api('POST', `/api/v3/ui/threads/${opts.tid}/participants`, reqBody)) as Invited | null;
-      if (answer?.warning && !answer.pending_invitation) warnings.push(answer.warning);
+      const note = inviteWarningText(answer);
+      if (note) warnings.push(note);
       ctx.withdraw(e.line);
     } catch (e2) {
       const err = (e2 as ApiFailure);
