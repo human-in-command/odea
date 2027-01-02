@@ -115,7 +115,7 @@ function paintList(shown: Screen): void {
       editable() ? archivingOf(shown) : null);
   }
   if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close, shelfOf(shelfHost, () => paintList(shown)));
-  if (shown.list === 'attention') return paintAttention(shown.panel, shown.view, editable(), close, () => paintList(shown), (line) => void settle(shown, line));
+  if (shown.list === 'attention') return paintAttention(shown.panel, shown.view, editable(), close, () => paintList(shown), (line) => void settle(shown, line), () => loadStructures());
   if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => {
     pickCrew(shown, id);
@@ -130,7 +130,7 @@ function pickCrew(shown: Screen, id: number): void {
 }
 
 async function settle(shown: Screen, { structure, act }: AttentionLine): Promise<void> {
-  if (!act) return;
+  if (!act || 'lift_pause' in act.target) return;
   if ('thread' in act.target) return navigate(`/threads/${act.target.thread}`);
   if (structure !== shown.view.id) await openStructure(structure);
   if (screen?.view.id !== structure) return;

@@ -131,14 +131,14 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	if err := expirePendingEntryRequestsForSession(ctx, q, sessionID, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
-	if err := sayWaitingHandoffsCancelled(ctx, r.pool, r.crypto, sessionID, now); err != nil {
-		return domain.SessionDetail{}, err
-	}
-	// Silently cancel pending handoff_note handoffs without notifying the
-	// operator (seen_at is set so "For You" never claims a closed session
-	// "remains in place"). Never touch hibernated or launch-state handoffs.
-	if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
-		return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
+	if domain.HandoffSurvivesSessionEnd(reason) {
+		if _, err := silentlyCancelUndepositedHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
+			return domain.SessionDetail{}, fmt.Errorf("abandon undeposited handoff_note handoffs for session %d: %w", sessionID, err)
+		}
+	} else {
+		if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
+			return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
+		}
 	}
 	if err := freeEndedSeats(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, sessionID); err != nil {
 		return domain.SessionDetail{}, err
@@ -197,9 +197,14 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	if hibernated || beingReplaced {
-		// Keep open threads, creator role, and mandates intact while the
-		// session sleeps in a hibernated handoff awaiting wake-up.
+	waitingHandoff := false
+	if domain.HandoffSurvivesSessionEnd(endReason) {
+		waitingHandoff, err = hasSurvivingDepositedHandoff(ctx, q, sessionID)
+		if err != nil {
+			return err
+		}
+	}
+	if hibernated || beingReplaced || waitingHandoff {
 		return nil
 	}
 	sess, err := r.GetSessionByID(ctx, sessionID)

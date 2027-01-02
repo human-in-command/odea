@@ -110,6 +110,7 @@ const DIRECT_EVENT_ICONS: Record<string, EventIconKind> = {
   end_failed: 'echec',
   closed_cold: 'echec',
   closed_no_agent: 'echec',
+  crew_paused: 'waiting_turn',
 };
 
 const FAMILY_FALLBACK_ICONS = new Map<string, EventIconKind>([

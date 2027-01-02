@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	attentionRepeatCount  = 3
-	attentionRepeatWindow = 7 * 24 * time.Hour
+	attentionRepeatCount      = 3
+	attentionRepeatWindow     = 7 * 24 * time.Hour
+	attentionHandoffWaitAfter = time.Hour
 )
 
 func (facts AttentionFacts) Attention(now time.Time) []Attention {
@@ -20,6 +21,8 @@ func (facts AttentionFacts) Attention(now time.Time) []Attention {
 	found = append(found, facts.lateAgreements(now)...)
 	found = append(found, facts.repeatedGestures(now)...)
 	found = append(found, facts.crowdedThreads()...)
+	found = append(found, facts.waitingHandoffs(now)...)
+	found = append(found, facts.pausedSeats()...)
 	for index := range found {
 		found[index].CrewID, found[index].CrewName = facts.Crew.ID, facts.Crew.Name
 	}
@@ -27,7 +30,7 @@ func (facts AttentionFacts) Attention(now time.Time) []Attention {
 		return cmp.Or(left.Since.Compare(right.Since), cmp.Compare(left.Kind, right.Kind), cmp.Compare(left.Seat, right.Seat),
 			cmp.Compare(left.ThreadID, right.ThreadID), cmp.Compare(left.MessageID, right.MessageID),
 			cmp.Compare(left.AgreementID, right.AgreementID), cmp.Compare(left.Gesture, right.Gesture),
-			cmp.Compare(left.Constraint, right.Constraint))
+			cmp.Compare(left.Constraint, right.Constraint), cmp.Compare(left.WaitCause, right.WaitCause))
 	})
 	return found
 }
@@ -242,4 +245,49 @@ func (plan StructurePlan) unforeseenListeners(thread AttentionThread) []time.Tim
 		}
 	}
 	return unforeseen
+}
+
+func (facts AttentionFacts) waitingHandoffs(now time.Time) []Attention {
+	var found []Attention
+	for _, handoff := range facts.Handoffs {
+		if handoff.Since.IsZero() || !now.After(handoff.Since.Add(attentionHandoffWaitAfter)) {
+			continue
+		}
+		cause := handoff.Cause
+		if !cause.Valid() {
+			cause = HandoffWaitNoModel
+		}
+		next := AttentionChangeStructure
+		if cause == HandoffWaitLevelsUnread && handoff.ThreadID != 0 {
+			next = AttentionOpenThread
+		}
+		found = append(found, Attention{
+			Kind:      AttentionHandoffWaiting,
+			NextStep:  next,
+			Since:     handoff.Since,
+			Seat:      handoff.Seat,
+			ThreadID:  handoff.ThreadID,
+			WaitCause: cause,
+		})
+	}
+	return found
+}
+
+func (facts AttentionFacts) pausedSeats() []Attention {
+	if facts.Crew.Mode == CrewObserves {
+		return nil
+	}
+	var found []Attention
+	for _, absence := range facts.Work.Situation.Absences {
+		if absence.PauseLifted {
+			continue
+		}
+		found = append(found, Attention{
+			Kind:     AttentionCrewPaused,
+			NextStep: AttentionLiftPause,
+			Since:    absence.AbsentSince,
+			Seat:     absence.Seat,
+		})
+	}
+	return found
 }

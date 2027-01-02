@@ -98,6 +98,11 @@ type Service struct {
 	location        *time.Location
 	secretKeys      domain.SecretKeyRing
 	gestures        shared.GestureRule
+	wakeupPauses    messagingports.WakeupPauseRepository
+}
+
+func (s *Service) SetWakeupPauses(repo messagingports.WakeupPauseRepository) {
+	s.wakeupPauses = repo
 }
 
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {

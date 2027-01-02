@@ -25,6 +25,9 @@ type ThreadWakeup struct {
 	SetBySession        *string              `json:"set_by_session"`
 	SetOn               string               `json:"set_on"`
 	State               WakeupState          `json:"state"`
+	Paused              bool                 `json:"paused,omitempty"`
+	PausedAt            *string              `json:"paused_at,omitempty"`
+	MissedDueAt         *string              `json:"missed_due_at,omitempty"`
 	StructureOrigin     *StructureOrigin     `json:"structure_origin,omitempty"`
 	StructureAgreements []StructureAgreement `json:"structure_agreements,omitempty"`
 	ThreadID            int64                `json:"thread_id"`

@@ -163,6 +163,8 @@ type Action struct {
 
 type Handoff struct {
 	WaitsForLevels     bool
+	WaitCause          HandoffWaitCause
+	WaitingSince       *time.Time
 	ID                 int64
 	SessionID          int64
 	AgentID            int64

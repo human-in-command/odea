@@ -131,3 +131,38 @@ func (handler *Handler) handleNameDocuments(resp http.ResponseWriter, req *http.
 	view, err := handler.svc.NameDocuments(req.Context(), actor, crewID, body.Documents)
 	handler.answer(resp, req, http.StatusOK, view, err)
 }
+
+func (handler *Handler) handlePauseCrew(resp http.ResponseWriter, req *http.Request) {
+	actor, err := httpx.RequireUIOperator(req)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	view, err := handler.svc.PauseCrew(req.Context(), actor, crewID)
+	handler.answer(resp, req, http.StatusOK, view, err)
+}
+
+func (handler *Handler) handleResumeCrew(resp http.ResponseWriter, req *http.Request) {
+	actor, err := httpx.RequireUIOperator(req)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	var body resumeCrewBody
+	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	view, err := handler.svc.ResumeCrew(req.Context(), actor, crewID, body.LiftAbsence)
+	handler.answer(resp, req, http.StatusOK, view, err)
+}

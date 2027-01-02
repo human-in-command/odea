@@ -202,7 +202,7 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 		prep, prepErr = s.prepareHandoffLaunch(ctx, sess, in)
 		prep.LaunchChoice = domain.HandoffLaunchChoice(handoffNamesExplicitChoice(in))
 		if errors.Is(prepErr, domain.ErrOutsideLevels) {
-			prep.WaitsForLevels, prepErr = true, nil
+			prep.WaitsForLevels, prep.WaitCause, prepErr = true, domain.HandoffWaitCauseOf(prepErr), nil
 		}
 		if prepErr != nil {
 			ownerID := sess.OwnerUserID
@@ -347,6 +347,11 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 		if err := s.observeRequestedSetup(txCtx, actor, c); err != nil {
 			return err
 		}
+		var waitingSince *time.Time
+		if c.prep.WaitsForLevels && c.prep.WaitCause.Valid() {
+			ws := c.now
+			waitingSince = &ws
+		}
 		h, txErr := s.stores.HandoffCore.CreateHandoff(txCtx, domain.Handoff{
 			SessionID:          c.sess.ID,
 			AgentID:            c.sess.AgentID,
@@ -363,6 +368,8 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			TriggerKind:        c.trigger,
 			TriggerContext:     c.in.TriggerContext,
 			TriggerThreshold:   c.in.TriggerThreshold,
+			WaitCause:          c.prep.WaitCause,
+			WaitingSince:       waitingSince,
 		})
 		if txErr != nil {
 			var ref *domain.Refusal
@@ -389,7 +396,7 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			return txErr
 		}
 		if note := strings.TrimSpace(c.in.HandoffNote); note != "" && c.prep.WaitsForLevels {
-			kept, lines, err := s.keepWaitingNoteTx(txCtx, c.sess, h.ID, note, c.now)
+			kept, lines, err := s.keepWaitingNoteTx(txCtx, c.sess, h.ID, note, c.prep.WaitCause, c.now)
 			created, stageLines = kept, lines
 			created.WaitsForLevels = true
 			return err

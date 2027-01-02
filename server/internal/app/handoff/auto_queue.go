@@ -463,7 +463,7 @@ func (s *Service) tryLaunchQueuedDepositedHandoff(
 	if sErr != nil {
 		return false, false, sErr
 	}
-	if sess.EndedAt != nil {
+	if sess.EndedAt != nil && !domain.HandoffSurvivesSessionEnd(sess.EndReason) {
 		if s.stores.Handoffs != nil {
 			if _, cErr := s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(ctx, sess.ID, domain.HandoffAbandonSessionEnded, "session ended before queued launch", now); cErr != nil {
 				return false, false, cErr
@@ -487,7 +487,7 @@ func (s *Service) tryLaunchQueuedDepositedHandoff(
 	}
 	prep, launchParams, dropPrep, prepErr := s.prepareQueuedDepositedLaunch(ctx, actor, sess, h, now)
 	if errors.Is(prepErr, domain.ErrOutsideLevels) {
-		s.signalLongWait(ctx, sess, h, now)
+		s.signalLongWait(ctx, sess, h, domain.HandoffWaitCauseOf(prepErr), now)
 		return false, false, prepErr
 	}
 	if prepErr != nil {

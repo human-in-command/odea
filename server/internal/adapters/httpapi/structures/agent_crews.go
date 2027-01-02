@@ -70,6 +70,35 @@ func (handler *Handler) handleAgentReady(resp http.ResponseWriter, req *http.Req
 	handler.answerAgent(resp, req, http.StatusOK, sheet, err, domain.RenderCrewReady)
 }
 
+func (handler *Handler) handleAgentPauseCrew(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	sheet, err := handler.svc.PauseCrewForAgent(req.Context(), actor, crewID)
+	handler.answerAgent(resp, req, http.StatusOK, sheet, err, domain.RenderCrewPaused)
+}
+
+func (handler *Handler) handleAgentResumeCrew(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	var body resumeCrewBody
+	if req.Body != nil && req.ContentLength != 0 {
+		if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(resp, req, handler.logger, err)
+			return
+		}
+	}
+	sheet, err := handler.svc.ResumeCrewForAgent(req.Context(), actor, crewID, body.LiftAbsence)
+	handler.answerAgent(resp, req, http.StatusOK, sheet, err, domain.RenderCrewResumed)
+}
+
 func (handler *Handler) agentCrew(resp http.ResponseWriter, req *http.Request, body any) (domain.Actor, int64, error) {
 	actor, _ := httpx.ActorFromContext(req.Context())
 	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")

@@ -42,7 +42,7 @@ func (r *SessionRepo) ListPulseScheduledWakeups(ctx context.Context, actor domai
 		       COALESCE(a.id, 0), COALESCE(a.name, ''), COALESCE(m.name, ''), COALESCE(a.agent_type, ''),
 		       COALESCE(a.user_id, m.owner_user_id, 0),
 		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
-		       COALESCE(paused.wakeups_paused, FALSE)
+		       (COALESCE(paused.wakeups_paused, FALSE) OR w.paused_at IS NOT NULL OR ` + wakeupBlockedByPausedCrewSQL("w") + `)
 		FROM wakeups w
 		JOIN threads t ON t.id = w.thread_id
 		LEFT JOIN agents a ON a.id = w.set_by_agent

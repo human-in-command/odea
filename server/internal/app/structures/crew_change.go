@@ -8,6 +8,8 @@ type crewChange struct {
 	moves     []domain.CrewMove
 	documents map[domain.PlanDocumentKey]int64
 	onInstall func(domain.Crew)
+	onMissed  func([]domain.MissedWakeupNotice)
+	missed    []domain.MissedWakeupNotice
 }
 
 func (change crewChange) touched() []domain.StructureChangeCrew {

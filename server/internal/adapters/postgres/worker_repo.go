@@ -300,7 +300,9 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 		LEFT JOIN users u ON u.id = `+wakeupOwnerUserIDSQL+`
 		WHERE w.state = 'active'
 		  AND w.next_fire_at <= $1
+		  AND w.paused_at IS NULL
 		  AND NOT COALESCE(u.wakeups_paused, FALSE)
+		  AND NOT `+wakeupBlockedByPausedCrewSQL("w")+`
 		ORDER BY w.next_fire_at ASC, w.id ASC
 		LIMIT $2
 		FOR UPDATE OF w SKIP LOCKED
@@ -357,7 +359,7 @@ func (r *WorkerRepo) CountWakeupRecipients(ctx context.Context, threadID int64) 
 			FROM thread_participants tp
 			JOIN handoffs h ON h.session_id = tp.session_id
 			WHERE tp.thread_id = $1
-			  AND h.state = 'hibernated'
+			  AND (h.state = 'hibernated' OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL))
 		)
 	`, threadID).Scan(&total)
 	if err != nil {

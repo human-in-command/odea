@@ -22,6 +22,7 @@ const STOP_REASONS: Record<string, string> = {
   thread_closed: 'ev.wakeup_reason_thread_closed',
   thread_archived: 'ev.wakeup_reason_thread_archived',
   missing_recipient: 'ev.wakeup_reason_missing_recipient',
+  ended_during_pause: 'ev.wakeup_reason_ended_during_pause',
 };
 
 const STEP_STATES: Record<string, string> = {
@@ -58,6 +59,14 @@ function stopText(d: EventDataOf<'wake'>) {
   if (d.reason === 'withdrawn') {
     return who ? tp('ev.wakeup_withdrawn_by', { n: d.number, qui: readableName(who) })
       : tp('ev.wakeup_withdrawn', { n: d.number });
+  }
+  if (d.reason === 'missed_during_pause') {
+    const when = d.next_fire_at ? dateTime(d.next_fire_at) : '';
+    const text = String(d.text || '').trim();
+    if (when && text) return tp('ev.wakeup_missed_at_text', { n: d.number, when, text });
+    if (when) return tp('ev.wakeup_missed_at', { n: d.number, when });
+    if (text) return tp('ev.wakeup_missed_text', { n: d.number, text });
+    return tp('ev.wakeup_missed', { n: d.number });
   }
   const key = d.reason && Object.hasOwn(STOP_REASONS, d.reason) ? STOP_REASONS[d.reason] : null;
   return tp('ev.wakeup_stopped', { n: d.number, raison: key ? tp(key) : d.reason });
@@ -102,6 +111,12 @@ export const NOTICE_RENDERERS = {
       : tp('ev.answer_missing_no_one', { n: d.thread_id }));
   },
   request_unanswered: (d: EventDataOf<'request_unanswered'>) => sysLine('question', 'warn', null, tp(UNANSWERED_CAUSES[d.cause] || 'ev.request_unanswered', { n: d.request_id })),
+  crew_paused: (d: EventDataOf<'crew_paused'>) => {
+    const seats = (d.seats || []).map((name) => tp('ev.crew_paused_seat', { name })).join(tp('ev.crew_paused_and'));
+    return sysLine('echec', 'warn', null, seats
+      ? tp('ev.crew_paused', { crew: d.crew_name || '', seats })
+      : tp('ev.crew_paused_bare', { crew: d.crew_name || '' }));
+  },
   question_closed: (d: EventDataOf<'question_closed'>) => {
     const who = readableName(actorName(d));
     return sysLine('question', null, who, tp('ev.closed_question', { qui: who }));

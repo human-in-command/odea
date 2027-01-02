@@ -204,6 +204,8 @@ func (r *MessagingRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limi
 	rows, err := q.Query(ctx, wakeupSelect+`
 		WHERE wk.state = 'active'
 		  AND wk.next_fire_at <= $1
+		  AND wk.paused_at IS NULL
+		  AND NOT `+wakeupBlockedByPausedCrewSQL("wk")+`
 		ORDER BY wk.next_fire_at ASC, wk.id ASC
 		LIMIT $2
 		FOR UPDATE OF wk SKIP LOCKED
@@ -266,7 +268,8 @@ const wakeupSelect = `
 	       wk.interval_seconds, COALESCE(wk.days, ''), wk.ends_at, wk.next_fire_at,
 	       wk.fire_count, wk.last_fired_at, wk.last_message_id, wk.last_delivered_count,
 	       COALESCE(wk.set_by_agent, 0), wk.set_by_session, COALESCE(a.name, ''), COALESCE(m.name, ''),
-	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, wk.end_reason, wk.finished_at
+	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, wk.end_reason, wk.finished_at,
+	       wk.paused_at, COALESCE(wk.paused_by_seat, ''), wk.missed_due_at
 	FROM wakeups wk
 	LEFT JOIN agents a ON a.id = wk.set_by_agent
 	LEFT JOIN machines m ON m.id = a.machine_id
@@ -274,9 +277,10 @@ const wakeupSelect = `
 
 func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 	var (
-		wakeup    domain.Wakeup
-		keyID     *string
-		endReason *string
+		wakeup       domain.Wakeup
+		keyID        *string
+		endReason    *string
+		pausedBySeat string
 	)
 	err := row.Scan(
 		&wakeup.ID, &wakeup.ThreadID, &wakeup.Number, &wakeup.Body, &keyID, &wakeup.FirstFireAt,
@@ -284,6 +288,7 @@ func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 		&wakeup.FireCount, &wakeup.LastFiredAt, &wakeup.LastMessageID, &wakeup.LastDeliveredCount,
 		&wakeup.SetByAgent, &wakeup.SetBySession, &wakeup.SetByName, &wakeup.SetByMachine,
 		&wakeup.SetByType, &wakeup.SetAt, &wakeup.State, &endReason, &wakeup.FinishedAt,
+		&wakeup.PausedAt, &pausedBySeat, &wakeup.MissedDueAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -291,6 +296,7 @@ func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 		}
 		return domain.Wakeup{}, fmt.Errorf("scan wakeup: %w", err)
 	}
+	wakeup.PausedBySeat = domain.SeatKey(pausedBySeat)
 	if wakeup.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", wakeup.ThreadID), keyID, wakeup.Body); err != nil {
 		return domain.Wakeup{}, fmt.Errorf("open wakeup %d body: %w", wakeup.ID, err)
 	}

@@ -157,6 +157,9 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 		State:           domain.WakeupState(w.State),
 		EndReason:       httpx.NullableStrPtr(w.EndReason),
 		FinishedAt:      httpx.NullableTimeStr(w.FinishedAt),
+		Paused:          w.IsPaused(),
+		PausedAt:        httpx.NullableTimeStr(w.PausedAt),
+		MissedDueAt:     httpx.NullableTimeStr(w.MissedDueAt),
 	}
 }
 

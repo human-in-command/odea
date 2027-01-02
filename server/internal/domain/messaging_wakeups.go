@@ -37,6 +37,13 @@ type Wakeup struct {
 	State              string
 	EndReason          string
 	FinishedAt         *time.Time
+	PausedAt           *time.Time
+	PausedBySeat       SeatKey
+	MissedDueAt        *time.Time
+}
+
+func (w Wakeup) IsPaused() bool {
+	return w.PausedAt != nil
 }
 
 func (w Wakeup) SetByHandle() string {

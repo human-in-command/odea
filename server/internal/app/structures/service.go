@@ -1,6 +1,8 @@
 package structures
 
 import (
+	"time"
+
 	"odea/server/internal/ports"
 	structuresports "odea/server/internal/ports/structures"
 )
@@ -34,6 +36,8 @@ type Service struct {
 	threadChanges structuresports.StandingThreadChangeRepository
 	occupants     structuresports.SeatOccupantRepository
 	releases      structuresports.SeatReleaseRepository
+	pauses        structuresports.CrewPauseRepository
+	location      *time.Location
 	stopper       structuresports.SessionStopper
 	bus           ports.EventBus
 	clock         ports.Clock
@@ -53,3 +57,7 @@ func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock 
 }
 
 func (s *Service) SetSessionStopper(stopper structuresports.SessionStopper) { s.stopper = stopper }
+
+func (s *Service) SetCrewPauses(pauses structuresports.CrewPauseRepository, location *time.Location) {
+	s.pauses, s.location = pauses, location
+}

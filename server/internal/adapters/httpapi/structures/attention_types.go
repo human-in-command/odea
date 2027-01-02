@@ -21,6 +21,7 @@ type attentionJSON struct {
 	Count         int                             `json:"count,omitempty"`
 	Gesture       domain.StructureGestureKind     `json:"gesture,omitempty"`
 	Constraint    apiv3.StructureOriginConstraint `json:"constraint,omitempty"`
+	WaitCause     domain.HandoffWaitCause         `json:"wait_cause,omitempty"`
 }
 
 func attentionToJSON(found []domain.Attention) []attentionJSON {
@@ -30,7 +31,7 @@ func attentionToJSON(found []domain.Attention) []attentionJSON {
 			Kind: attention.Kind, NextStep: attention.NextStep, Since: attention.Since.UTC(), CrewID: attention.CrewID,
 			CrewName: attention.CrewName, Seat: attention.Seat, ThreadID: attention.ThreadID, ThreadSubject: attention.ThreadSubject, MessageID: attention.MessageID,
 			AgreementID: attention.AgreementID, Count: attention.Count, Gesture: attention.Gesture,
-			Constraint: apiv3.StructureOriginConstraint(attention.Constraint),
+			Constraint: apiv3.StructureOriginConstraint(attention.Constraint), WaitCause: attention.WaitCause,
 		})
 	}
 	return shown

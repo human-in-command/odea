@@ -36,6 +36,9 @@ func (waiting handoffWait) insteadOf(err error) (preparedHandoff, error) {
 	if outside == nil && waiting.isChosen {
 		return preparedHandoff{}, err
 	}
+	if waiting.bounded.isUnread {
+		return waiting.prep, unreadLevelsRefusal("The levels of the seat of this session could not be read.")
+	}
 	return waiting.prep, outsideRefusal("No model within the levels of the seat of this session is available.")
 }
 
@@ -45,11 +48,17 @@ func outsideRefusal(why string) error {
 	return refusal
 }
 
+func unreadLevelsRefusal(why string) error {
+	refusal := domain.Conflict(apiv3.CodeStructureRefuses, why, "The handoff waits until the levels of its seat can be read.")
+	refusal.Cause = errors.Join(domain.ErrOutsideLevels, domain.ErrLevelsUnread)
+	return refusal
+}
+
 func (bounded boundedSetup) moved() bool { return !bounded.isUnread && bounded.from != bounded.to }
 
 func (bounded boundedSetup) check(tool, model, effort string, asked handoffAsked, found *domain.LevelFallback) (*domain.LevelFallback, error) {
 	if bounded.isUnread {
-		return nil, outsideRefusal("The levels of the seat of this session could not be read.")
+		return nil, unreadLevelsRefusal("The levels of the seat of this session could not be read.")
 	}
 	if !bounded.levels.IsBounded() {
 		return found, nil
