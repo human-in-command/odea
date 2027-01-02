@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -52,7 +53,7 @@ func TestCLIPermission(t *testing.T) {
 	if !strings.Contains(l, "Shell(odea) added") {
 		t.Fatalf("ligne : %s", l)
 	}
-	if st, _ := os.Stat(path); st.Mode().Perm() != 0o640 {
+	if st, _ := os.Stat(path); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 {
 		t.Fatalf("droits : %v", st.Mode().Perm())
 	}
 	root := loadConfig(t, path)
@@ -183,7 +184,7 @@ func TestCLIPermissionCreationAndRefusal(t *testing.T) {
 	if strings.Contains(l, fakeSecret) || !strings.Contains(l, "added") {
 		t.Fatalf("ligne : %s", l)
 	}
-	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(path); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Fatalf("droits du fichier créé : %v", st.Mode().Perm())
 	}
 	root := loadConfig(t, path)

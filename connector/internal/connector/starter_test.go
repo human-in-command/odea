@@ -17,7 +17,7 @@ import (
 
 func fakeStore(t *testing.T) (*starterStore, string) {
 	t.Helper()
-	home := t.TempDir()
+	home := machine.RealPath(t.TempDir())
 	s := newStarterStore(home, filepath.Join(home, ".odea", "state", "starter.json"))
 	s.hasGit = func() bool { return true }
 	s.gitInit = func(dir string) error { return os.Mkdir(filepath.Join(dir, ".git"), 0o755) }

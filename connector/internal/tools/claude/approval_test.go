@@ -87,8 +87,9 @@ func TestApprovalWrittenStaysIdentical(t *testing.T) {
 		t.Fatal(err)
 	}
 	key, written, err := ApproveFolder(f, folder+"/")
-	if err != nil || !written || key != folder {
-		t.Fatalf("%q %v %v", key, written, err)
+	wantKey := ProjectKey(folder)
+	if err != nil || !written || key != wantKey {
+		t.Fatalf("%q %v %v (want %q)", key, written, err, wantKey)
 	}
 	expected := strings.Replace(configBefore, `        "a.go"
       ]
@@ -96,7 +97,7 @@ func TestApprovalWrittenStaysIdentical(t *testing.T) {
   },`, `        "a.go"
       ]
     },
-    "`+folder+`": {
+    "`+wantKey+`": {
       "hasTrustDialogAccepted": true
     }
   },`, 1)
@@ -124,18 +125,25 @@ func TestApprovalWrittenStaysIdentical(t *testing.T) {
 }
 
 func TestApprovalAlreadyDoneNotRewritten(t *testing.T) {
-	_, f := writeConfig(t, configBefore)
+	cfg := configBefore
+	already := "/home/x/projects"
+	if runtime.GOOS == "windows" {
+		cfg = strings.ReplaceAll(cfg, "/home/x/projects", "C:/home/x/projects")
+		already = `C:\home\x\projects`
+	}
+	_, f := writeConfig(t, cfg)
 	old := time.Now().Add(-time.Hour).Truncate(time.Second)
 	if err := os.Chtimes(f, old, old); err != nil {
 		t.Fatal(err)
 	}
 	bf, _ := os.Stat(f)
-	key, written, err := ApproveFolder(f, "/home/x/projects")
-	if err != nil || written || key != "/home/x/projects" {
+	wantKey := ProjectKey(already)
+	key, written, err := ApproveFolder(f, already)
+	if err != nil || written || key != wantKey {
 		t.Fatalf("%q %v %v", key, written, err)
 	}
 	ap, _ := os.Stat(f)
-	if !ap.ModTime().Equal(bf.ModTime()) || !os.SameFile(bf, ap) || read(t, f) != configBefore {
+	if !ap.ModTime().Equal(bf.ModTime()) || !os.SameFile(bf, ap) || read(t, f) != cfg {
 		t.Error("fichier déjà approuvé réécrit")
 	}
 }
@@ -155,7 +163,7 @@ func TestApprovalOtherIndentationAccepted(t *testing.T) {
   },`, `        "a.go"
       ]
     },
-    "`+folder+`": {
+    "`+ProjectKey(folder)+`": {
       "hasTrustDialogAccepted": true
     }
   },`, 1)
@@ -195,7 +203,7 @@ func TestApprovalEscapedAccents(t *testing.T) {
       "note": "été 😀 \u0001 à",
       "lastCost": 1.0
     },
-    "` + folder + `": {
+    "` + ProjectKey(folder) + `": {
       "hasTrustDialogAccepted": true
     }
   },
@@ -352,7 +360,7 @@ func TestLaunchApprovesFirst(t *testing.T) {
 	if !IsApproved(folder, Projects(f)) {
 		t.Error("pas approuvé avant le lancement")
 	}
-	if len(journal) != 1 || !strings.Contains(journal[0], "folder approved for Claude Code: "+folder) {
+	if len(journal) != 1 || !strings.Contains(journal[0], "folder approved for Claude Code: "+ProjectKey(folder)) {
 		t.Errorf("journal : %v", journal)
 	}
 	if len(pauses) != 1 || pauses[0] != trustRereadDelay {

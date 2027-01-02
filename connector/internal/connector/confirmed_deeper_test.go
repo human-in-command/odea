@@ -22,15 +22,19 @@ func TestRereadDeclaresConfirmedDeeperReposAndPlainFolders(t *testing.T) {
 	deepPlain := filepath.Join(root, "d1", "d2", "d3", "d4", "deep-notes")
 	excludedRepo := filepath.Join(excludedRoot, "secret")
 	missingPath := filepath.Join(root, "d1", "d2", "d3", "d4", "missing")
-	for _, p := range []string{
-		filepath.Join(shallowRepo, ".git"),
-		filepath.Join(deepRepo, ".git"),
-		deepPlain,
-		filepath.Join(excludedRepo, ".git"),
-	} {
-		if err := os.MkdirAll(p, 0o755); err != nil {
+	for _, p := range []string{shallowRepo, deepRepo, excludedRepo} {
+		gitDir := filepath.Join(p, ".git")
+		for _, sub := range []string{"objects", "refs"} {
+			if err := os.MkdirAll(filepath.Join(gitDir, sub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(gitDir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.MkdirAll(deepPlain, 0o755); err != nil {
+		t.Fatal(err)
 	}
 
 	o := &approvalTool{}
@@ -43,8 +47,17 @@ func TestRereadDeclaresConfirmedDeeperReposAndPlainFolders(t *testing.T) {
 		installations: map[string]*contract.Installation{o.Name(): {Binary: "/bin/cursor-agent"}},
 		repos:         map[string]repos{},
 		choices: Choices{
-			"roots":        {root: "confirmed", excludedRoot: "excluded"},
-			"repositories": {deepRepo: "confirmed", deepPlain: "confirmed", missingPath: "confirmed", excludedRepo: "confirmed", root: "confirmed", "/": "confirmed", machine.PersonalFolder(): "confirmed"},
+			"roots": {root: "confirmed", excludedRoot: "excluded"},
+			"repositories": {
+				machine.RepositoryKey(deepRepo):                        "confirmed",
+				machine.RepositoryKey(deepPlain):                       "confirmed",
+				machine.RepositoryKey(missingPath):                     "confirmed",
+				machine.RepositoryKey(excludedRepo):                    "confirmed",
+				machine.RepositoryKey(root):                            "confirmed",
+				"/":                                                    "confirmed",
+				filepath.VolumeName(root) + string(filepath.Separator): "confirmed",
+				machine.RepositoryKey(machine.PersonalFolder()):        "confirmed",
+			},
 		},
 		rules: &contract.Rules{
 			Roots:    []string{root},

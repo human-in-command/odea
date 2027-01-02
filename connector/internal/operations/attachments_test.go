@@ -36,13 +36,14 @@ func TestSafeName(t *testing.T) {
 }
 
 func TestAbsolutePath(t *testing.T) {
-	base := filepath.FromSlash("/home/x/depot")
+	base := filepath.Join(t.TempDir(), "depot")
+	absFile := filepath.Join(t.TempDir(), "a.png")
 	sep := string(filepath.Separator)
 	for _, c := range []struct{ toPath, expected string }{
 		{"", ""},
 		{"capture.png", filepath.Join(base, "capture.png")},
 		{"pieces" + sep, filepath.Join(base, "pieces") + sep},
-		{filepath.FromSlash("/tmp/a.png"), filepath.FromSlash("/tmp/a.png")},
+		{absFile, absFile},
 	} {
 		if got := AbsolutePath(c.toPath, base); got != c.expected {
 			t.Errorf("CheminAbsolu(%q) = %q, attendu %q", c.toPath, got, c.expected)
