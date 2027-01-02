@@ -59,23 +59,18 @@ func TestAPastRequestOfAnAgentGoesToTheOwnerWhenNoSeatIsApprovedPG(t *testing.T)
 	links.hold(links.crew, "night", night)
 	links.hold(links.crew, "till", till)
 	byTimeout := links.asked(links.thread, asker, till)
-	byEnd := links.asked(links.thread, asker, till)
 	links.link()
 
-	if followed := links.followWaits(links.now.Add(2 * time.Hour)); followed != 2 {
-		t.Fatalf("reminders: followed %d, want 2", followed)
+	if followed := links.followWaits(links.now.Add(2 * time.Hour)); followed != 1 {
+		t.Fatalf("reminder: followed %d, want 1", followed)
 	}
-	if followed := links.followWaits(links.now.Add(4 * time.Hour)); followed != 2 {
-		t.Fatalf("move up: followed %d, want 2", followed)
+	if followed := links.followWaits(links.now.Add(4 * time.Hour)); followed != 1 {
+		t.Fatalf("move up: followed %d, want 1", followed)
 	}
 	links.openAt("unanswered agent request skips unapproved seats to the owner", byTimeout, 0, true)
-	links.openAt("second request also went to the owner", byEnd, 0, true)
 
-	otherTill := links.declare("eeeee")
-	links.join(otherTill, links.now)
-	links.hold(links.crew, "till", otherTill)
-	onEnd := links.asked(links.thread, asker, otherTill)
-	links.close(otherTill, apiv3.SessionEndStopRequested)
+	onEnd := links.asked(links.thread, asker, till)
+	links.close(till, apiv3.SessionEndStopRequested)
 	links.openAt("ended session hands unapproved past agent request to the owner", onEnd, 0, true)
 	links.reads("unapproved desk cannot read it", desk, onEnd, false)
 	links.reads("unapproved night cannot read it", night, onEnd, false)
@@ -161,9 +156,59 @@ func TestAPastRequestOfTheOwnerClosesWhenNoSeatIsApprovedPG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list thread messages: %v", err)
 	}
-	if !slices.ContainsFunc(page.Items, func(msg domain.Message) bool { return msg.Content == want && msg.Event == string(domain.EventKindRequestUnanswered) }) {
+	if !slices.ContainsFunc(page.Items, func(msg domain.Message) bool {
+		return msg.Content == want && msg.Event == string(domain.EventKindRequestUnanswered)
+	}) {
 		t.Errorf("want exact silent closing line %q in %+v", want, page.Items)
 	}
 	links.reads("unapproved desk cannot read it", desk, early, false)
 	links.reads("unapproved night cannot read it", night, early, false)
+}
+
+func TestAPastRequestOfAnotherCrewFollowsOwnerAgentsApprovalPG(t *testing.T) {
+	open := domain.PlanParticipant{Party: domain.PlanPartyOwnerAgents, Entry: domain.PlanParticipantMayEnter}
+	_, links := newLinkBench(t, ownerThere, open)
+	other := links.install(ledPlan(true), nil)
+	lead, desk, asker := links.declare("aaaaa"), links.declare("bbbbb"), links.declare("ccccc")
+	links.join(desk, links.now)
+	links.hold(other, "lead", lead)
+	links.hold(other, "desk", desk)
+	fromAgent := links.asked(links.thread, asker, desk)
+	links.link()
+
+	if followed := links.followWaits(links.now.Add(2 * time.Hour)); followed != 1 {
+		t.Fatalf("reminder: followed %d, want 1", followed)
+	}
+	if followed := links.followWaits(links.now.Add(4 * time.Hour)); followed != 1 {
+		t.Fatalf("move up: followed %d, want 1", followed)
+	}
+	links.openAt("other crew lead takes agent past request when owner_agents is approved", fromAgent, lead, true)
+	links.reads("other crew lead reads agent past request", lead, fromAgent, true)
+
+	links.close(lead, apiv3.SessionEndStopRequested)
+	freshLead := links.declare("ddddd")
+	links.hold(other, "lead", freshLead)
+	fromOwner := links.ownerAsked(links.thread, desk)
+	links.close(desk, apiv3.SessionEndStopRequested)
+	links.openAt("other crew lead takes owner past request when owner_agents is approved", fromOwner, freshLead, true)
+	links.closedLines(links.thread, 0)
+	links.reads("other crew lead reads owner past request", freshLead, fromOwner, true)
+
+	_, closed := newLinkBench(t, ownerThere)
+	otherClosed := closed.install(ledPlan(true), nil)
+	otherLead, otherDesk, otherAsker := closed.declare("aaaaa"), closed.declare("bbbbb"), closed.declare("ccccc")
+	closed.join(otherDesk, closed.now)
+	closed.hold(otherClosed, "lead", otherLead)
+	closed.hold(otherClosed, "desk", otherDesk)
+	closedAgent := closed.asked(closed.thread, otherAsker, otherDesk)
+	closedOwner := closed.ownerAsked(closed.thread, otherDesk)
+	closed.link()
+
+	closed.close(otherDesk, apiv3.SessionEndStopRequested)
+	closed.openAt("without owner_agents, agent past request skips other crew lead to the owner", closedAgent, 0, true)
+	closed.openAt("without owner_agents, owner past request closes instead of going to other crew lead", closedOwner, otherDesk, false)
+	closed.openAt("without owner_agents, owner past request is not handed to the owner", closedOwner, 0, false)
+	closed.closedLines(closed.thread, 1)
+	closed.reads("without owner_agents, other crew lead cannot read agent request", otherLead, closedAgent, false)
+	closed.reads("without owner_agents, other crew lead cannot read owner request", otherLead, closedOwner, false)
 }
