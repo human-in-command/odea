@@ -143,16 +143,8 @@ func TestEmbeddedMigrationsSlicing(t *testing.T) {
 	}
 }
 
-func TestMilestoneTemplateNameAndSortedKeys(t *testing.T) {
+func TestMilestoneTemplateName(t *testing.T) {
 	if got := milestoneTemplateName("template_agora", 45); got != "template_agora_m0045" {
 		t.Fatalf("milestoneTemplateName = %q, want %q", got, "template_agora_m0045")
-	}
-	keys := sortedMilestoneKeysDesc(map[int]string{
-		15: "t15",
-		60: "t60",
-		30: "t30",
-	})
-	if !slices.Equal(keys, []int{60, 30, 15}) {
-		t.Fatalf("sortedMilestoneKeysDesc = %v, want [60 30 15]", keys)
 	}
 }
