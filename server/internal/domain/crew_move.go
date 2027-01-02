@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -68,22 +69,17 @@ func (move CrewMove) ApproverInstead(asked CrewMember) CrewMember {
 	return CrewMember{Party: PlanPartyOwner}
 }
 
-func (move CrewMove) ReceiverOf(key SeatKey, loads []SeatPlaceLoad) (SeatPlaceLoad, bool) {
+func (move CrewMove) ReceiversOf(key SeatKey, loads []SeatPlaceLoad) []SeatPlaceLoad {
+	var receivers []SeatPlaceLoad
 	for _, above := range move.Before.Structure.Plan.seatsAbove(key) {
 		if move.takesSeat(above) {
 			continue
 		}
-		var receiver SeatPlaceLoad
-		for _, load := range loads {
-			if load.Seat == above && load.SessionID != 0 && (receiver.SessionID == 0 || load.OpenRequests < receiver.OpenRequests) {
-				receiver = load
-			}
-		}
-		if receiver.SessionID != 0 {
-			return receiver, true
-		}
+		held := slices.DeleteFunc(slices.Clone(loads), func(load SeatPlaceLoad) bool { return load.Seat != above || load.SessionID == 0 })
+		slices.SortStableFunc(held, func(one, other SeatPlaceLoad) int { return cmp.Compare(one.OpenRequests, other.OpenRequests) })
+		receivers = append(receivers, held...)
 	}
-	return SeatPlaceLoad{}, false
+	return receivers
 }
 
 func (move CrewMove) heldSeatsToBeReady() []CrewHeldSeat {
@@ -105,7 +101,7 @@ func (move CrewMove) LinesToSeats(holders map[SeatKey][]string, human WelcomeAsk
 		if !kept && !move.IsRemoval {
 			passed := ""
 			if count := move.TakenOver[former.Key]; count > 0 {
-				passed = welcomeCounted(count, "open request") + " went to the seat above, and "
+				passed = welcomeCounted(count, "open request") + " went to a seat above, and "
 			}
 			lines[former.Key] = fmt.Sprintf("Your seat %q left the structure of the crew %q: %syour session is being stopped.", former.Name, move.Crew.Name, passed)
 			continue

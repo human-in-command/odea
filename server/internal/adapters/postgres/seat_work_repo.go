@@ -19,7 +19,7 @@ func (r *CrewRepo) ListOpenRequests(ctx context.Context, sessionIDs, threadIDs [
 		var request domain.SeatWorkRequest
 		var subject string
 		var keyID *string
-		if err := rows.Scan(&request.MessageID, &request.ThreadID, &subject, &keyID); err != nil {
+		if err := rows.Scan(&request.MessageID, &request.ThreadID, &subject, &keyID, &request.IsBeforeLink); err != nil {
 			return err
 		}
 		var err error
@@ -27,7 +27,7 @@ func (r *CrewRepo) ListOpenRequests(ctx context.Context, sessionIDs, threadIDs [
 		requests = append(requests, request)
 		return err
 	}, `
-		SELECT DISTINCT m.id, t.id, t.subject, t.content_key_id
+		SELECT DISTINCT m.id, t.id, t.subject, t.content_key_id, `+askedBeforeLinkSQL("m")+`
 		FROM request_statuses rs
 		JOIN messages m ON m.id = rs.message_id
 		JOIN threads t ON t.id = m.thread_id
@@ -64,6 +64,24 @@ func (r *CrewRepo) ListOpenedThreads(ctx context.Context, crewID int64, seat dom
 		return nil, fmt.Errorf("list the threads opened by seat %s of crew %d: %w", seat, crewID, err)
 	}
 	return threads, nil
+}
+
+func (r *CrewRepo) ListRequestReaders(ctx context.Context, messageIDs, sessionIDs []int64) (map[int64][]int64, error) {
+	readers := map[int64][]int64{}
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var messageID, sessionID int64
+		err := rows.Scan(&messageID, &sessionID)
+		readers[messageID] = append(readers[messageID], sessionID)
+		return err
+	}, `
+		SELECT m.id, holder.id
+		FROM messages m JOIN sessions holder ON holder.id = ANY($2::bigint[])
+		WHERE m.id = ANY($1::bigint[]) AND NOT `+pastRequestClosedSQL("m", "holder")+`
+		ORDER BY m.id, holder.id
+	`, messageIDs, sessionIDs); err != nil {
+		return nil, fmt.Errorf("list which of the sessions %v may read the requests %v: %w", sessionIDs, messageIDs, err)
+	}
+	return readers, nil
 }
 
 func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass, now time.Time) ([]int64, error) {
@@ -121,6 +139,7 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 		JOIN sessions holder ON holder.id = $3
 		LEFT JOIN sessions author ON author.id = m.author_session
 		WHERE m.id = ANY($1::bigint[]) AND author.lineage_id IS DISTINCT FROM holder.lineage_id
+		  AND NOT `+pastRequestClosedSQL("m", "holder")+`
 		  AND EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`)
 		  AND NOT EXISTS (SELECT 1 FROM request_statuses rs WHERE rs.message_id = m.id AND rs.session_id = holder.id AND NOT `+openRequestRowSQL("m", "rs")+`)
 		  AND ((t.scope = 'personal' AND t.owner_user_id = $4)
@@ -136,14 +155,17 @@ func listRequestsToPass(ctx context.Context, querier Querier, pass domain.SeatRe
 
 func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messageIDs []int64, sessionID int64, now time.Time) error {
 	type entry struct {
-		threadID, before int64
-		ownerUserID      *int64
-		session          string
+		threadID, first int64
+		ownerUserID     *int64
+		session         string
+	}
+	if err := holdThreads(ctx, querier, `id IN (SELECT asked.thread_id FROM messages asked WHERE asked.id = ANY($1::bigint[]))`, messageIDs); err != nil {
+		return err
 	}
 	var entries []entry
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var entered entry
-		err := rows.Scan(&entered.threadID, &entered.before, &entered.ownerUserID, &entered.session)
+		err := rows.Scan(&entered.threadID, &entered.first, &entered.ownerUserID, &entered.session)
 		entries = append(entries, entered)
 		return err
 	}, `
@@ -152,10 +174,10 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 			FROM sessions s JOIN agents a ON a.id = s.agent_id JOIN machines m ON m.id = a.machine_id
 			WHERE s.id = $1
 		), asked AS (
-			SELECT thread_id, min(id) - 1 AS before FROM messages WHERE id = ANY($2::bigint[]) GROUP BY thread_id
+			SELECT thread_id, min(id) AS first_id FROM messages WHERE id = ANY($2::bigint[]) GROUP BY thread_id
 		), entered AS (
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-			SELECT asked.thread_id, entrant.agent_id, entrant.id, 'member', $3::timestamptz, NULL, asked.before
+			SELECT asked.thread_id, entrant.agent_id, entrant.id, 'member', `+enteredAtSQL("$3", "asked.thread_id")+`, NULL, asked.first_id
 			FROM asked CROSS JOIN entrant
 			WHERE NOT EXISTS (SELECT 1 FROM thread_participants already
 			                  WHERE already.thread_id = asked.thread_id AND already.agent_id = entrant.agent_id
@@ -172,7 +194,7 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 	for _, entered := range entries {
 		if _, err := querier.Exec(ctx, `
 			INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode) VALUES ($1, $2, $3, $4, 'push')
-		`+upsertThreadReceiptConflictSQL, sessionID, entered.threadID, entered.before, now); err != nil {
+		`+upsertThreadReceiptConflictSQL, sessionID, entered.threadID, entered.first-1, now); err != nil {
 			return fmt.Errorf("seed the receipt of session %d in thread %d: %w", sessionID, entered.threadID, err)
 		}
 		event, eventData, err := domain.EncodeEventFields(domain.JoinedEvent{
@@ -185,5 +207,5 @@ func (r *CrewRepo) enterForRequests(ctx context.Context, querier Querier, messag
 			return err
 		}
 	}
-	return nil
+	return openPastToApprovedSeats(ctx, querier, `tp.session_id = $1`, sessionID)
 }

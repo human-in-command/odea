@@ -573,7 +573,7 @@ func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Reque
 		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
 		return
 	}
-	rt.mux.ServeHTTP(writer, request)
+	rt.contentHandler.ServeThreadItem(rt.mux, writer, request)
 }
 
 func (rt *Router) toolAccounts() *toolaccountsapp.Service {

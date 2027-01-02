@@ -280,7 +280,7 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 	}
 	insTag, err := q.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-		VALUES ($1, $2, $3, $4, $5, NULL, $6)
+		VALUES ($1, $2, $3, $4, `+enteredAtSQL("$5", "$1")+`, NULL, $6)
 		ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
 	`, ot.threadID, successorAgentID, successorSessionID, succRole, now, ot.readsFrom)
 	if err != nil {

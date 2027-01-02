@@ -37,7 +37,7 @@ var quietMessageFactsSQL = `
 	LEFT JOIN thread_receipts tr ON tr.session_id = s.id AND tr.thread_id = tp.thread_id
 	JOIN threads th ON th.id = tp.thread_id
 	JOIN messages m ON m.thread_id = tp.thread_id
-	     AND m.id > GREATEST(tp.reads_from, COALESCE(tr.received_upto, 0))
+	     AND m.id > GREATEST(tp.reads_from - 1, COALESCE(tr.received_upto, 0))
 	CROSS JOIN LATERAL (
 	    SELECT EXISTS (
 	               SELECT 1 FROM agents author
@@ -264,7 +264,7 @@ func rewindToHeldMessages(ctx context.Context, querier Querier, sessionID int64,
 		JOIN thread_participants tp ON tp.session_id = s.id AND NOT tp.woken_by_all
 		LEFT JOIN thread_receipts tr ON tr.session_id = s.id AND tr.thread_id = tp.thread_id
 		JOIN messages m ON m.thread_id = tp.thread_id
-		     AND m.id > GREATEST(tp.reads_from, COALESCE(tr.received_upto, 0))
+		     AND m.id > GREATEST(tp.reads_from - 1, COALESCE(tr.received_upto, 0))
 		WHERE s.id = $1
 		  AND m.id <= s.inbox_msg_cursor
 		  AND m.deleted_at IS NULL
