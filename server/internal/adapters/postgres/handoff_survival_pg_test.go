@@ -20,7 +20,7 @@ func TestDepositedHandoffSurvivesInvoluntaryStopAndRelaysPG(t *testing.T) {
 		VALUES ($1, $2, $3, 'request', 'Handle ticket', $4, $5) RETURNING id`, thread, bench.claude, peer, bench.user, bench.now)
 	pgExec(t, ctx, bench.pool, `INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3)`, reqMsg, bench.claude, desk)
 
-	handoffs := postgres.NewOrchestrationRepo(bench.pool)
+	handoffs := bench.launches()
 	due := bench.now.Add(time.Hour)
 	created, err := handoffs.CreateHandoff(ctx, domain.Handoff{
 		SessionID: desk, AgentID: bench.claude, State: domain.HandoffStateNote, RequesterKind: domain.RequesterKindHuman,
@@ -33,7 +33,7 @@ func TestDepositedHandoffSurvivesInvoluntaryStopAndRelaysPG(t *testing.T) {
 		t.Fatalf("keep note: %v", err)
 	}
 
-	if _, err := postgres.NewSessionRepo(bench.pool).CloseSession(ctx, desk, apiv3.SessionEndSessionLeft, bench.now.Add(time.Minute)); err != nil {
+	if _, err := bench.sessionRepo().CloseSession(ctx, desk, apiv3.SessionEndSessionLeft, bench.now.Add(time.Minute)); err != nil {
 		t.Fatalf("close session involuntarily: %v", err)
 	}
 	survived, err := handoffs.GetHandoffByID(ctx, created.ID)
@@ -54,7 +54,7 @@ func TestDepositedHandoffSurvivesInvoluntaryStopAndRelaysPG(t *testing.T) {
 		t.Errorf("seat hold ended prematurely: count = %d, want 1", openHold)
 	}
 
-	workerRepo := postgres.NewWorkerRepo(bench.pool)
+	workerRepo := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
 	active, err := workerRepo.ListActiveHandoffs(ctx)
 	if err != nil || len(active) != 1 || !active[0].SessionEnded || active[0].SessionEndReason != apiv3.SessionEndSessionLeft || !active[0].NoteDeposited {
 		t.Fatalf("ListActiveHandoffs = %+v, %v", active, err)
@@ -65,7 +65,7 @@ func TestDepositedHandoffSurvivesInvoluntaryStopAndRelaysPG(t *testing.T) {
 	}
 
 	launchAct, err := handoffs.CreateAction(ctx, domain.Action{
-		Type: domain.ActionTypeSessionSpawn, RequesterKind: domain.RequesterKindAgent,
+		Type: domain.ActionTypeSessionSpawn, TargetSessionID: &desk, RequesterKind: domain.RequesterKindAgent,
 		RequesterAgentID: &bench.claude, RequesterSessionID: &desk, RequesterHandle: "claude@m",
 		State: domain.ActionStateRequested, RequestedAt: bench.now.Add(2 * time.Minute),
 	})
