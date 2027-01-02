@@ -8,6 +8,7 @@ import { createSummaryFlipStore } from './summary-flip-pure.ts';
 import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.ts';
 import { mermaidKey, mermaidStale } from './mermaid-theme-pure.ts';
 import { openImage } from '../viewer/viewer.ts';
+import { createIndexedMessageMap } from './message-index-pure.ts';
 import { createMessageActions, eraseWindow, menuPoints } from './messages-actions.ts';
 import { createMessageCardRenderer, deliveryEl,
   withdrawnOf } from './messages-card.ts';
@@ -23,7 +24,7 @@ export type RefsResponse = import('../core/refs-pure.ts').RefsResponse;
 export type CardMessage = import('./messages-card.ts').CardMessage;
 export type MessagePage = { items?: ThreadLine[] | null, refs?: RefsResponse | null };
 
-export let msgsById = new Map();
+export let msgsById = createIndexedMessageMap<CardMessage>();
 const resolvedRefs = createRefsStore();
 
 export function rememberRefs(refs: RefsResponse | null | undefined, checkedTexts: string[] = []) {
@@ -446,7 +447,7 @@ streamApi = createMessageStream({
 });
 
 export function clearMsgsById(preserveExpanded = false) {
-  msgsById = new Map();
+  msgsById = createIndexedMessageMap<CardMessage>();
   eventPills.resetThreadDocs(preserveExpanded);
 }
 
