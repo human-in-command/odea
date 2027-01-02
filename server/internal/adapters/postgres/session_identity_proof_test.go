@@ -7,16 +7,13 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestUISessionListReportsSecretBinding(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	var userID, machineID, agentID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('owner1642', 'Owner', 'owner1642@example.test') RETURNING id`).Scan(&userID); err != nil {

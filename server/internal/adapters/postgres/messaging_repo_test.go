@@ -12,16 +12,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
@@ -281,12 +278,8 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 
 // Close and reopen are guarded on the stored state: a stale transition refuses with 409 rather than overwrite a newer state.
 func TestMessagingRepoCloseReopenGuarded(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)

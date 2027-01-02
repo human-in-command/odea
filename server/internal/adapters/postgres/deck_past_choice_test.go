@@ -12,15 +12,13 @@ import (
 	"odea/server/internal/ports"
 	contentports "odea/server/internal/ports/content"
 	"odea/server/internal/testhttp"
+	"odea/server/internal/testpg"
 )
 
 func TestChoiceOnThePreviousVersion(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	var userID, machineID, agentID, threadID int64
 	seed := func(dest *int64, query string, args ...any) {

@@ -11,15 +11,13 @@ import (
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestLeaveThreadAndSessionEndRequestsPG(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
 
 	insertID := func(query string, args ...any) int64 {

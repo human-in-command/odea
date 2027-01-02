@@ -22,15 +22,12 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 )
 
 func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	now := time.Date(2026, 12, 1, 16, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
