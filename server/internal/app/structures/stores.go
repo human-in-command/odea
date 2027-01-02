@@ -18,6 +18,11 @@ type Stores struct {
 	ThreadEntries structuresports.StandingThreadEntryRepository
 	CrewDocuments structuresports.CrewDocumentRepository
 	PlanWakeups   structuresports.PlanWakeupRepository
+	Agreements    structuresports.AgreementRepository
+	Relays        structuresports.RelayRepository
+	Attention     structuresports.AttentionRepository
+	Works         structuresports.CrewWorkRepository
+	Readable      threadAudience
 	Waiting       structuresports.WaitingChangeRepository
 	Places        structuresports.SeatPlaceRepository
 	Work          structuresports.SeatWorkRepository

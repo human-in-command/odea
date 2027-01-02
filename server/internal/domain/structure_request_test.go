@@ -35,6 +35,9 @@ func TestARequestStandsWhileNothingMoved(t *testing.T) {
 		"remove, crew replaced":       {StructureChangeRecord{Gesture: CrewChangeRemove, Version: 2, Crews: touched}, draft, crews(Crew{ID: 4, StructureID: 9, Version: 2}), false},
 		"remove, crew removed":        {StructureChangeRecord{Gesture: CrewChangeRemove, Version: 2, Crews: touched}, draft, crews(Crew{ID: 4, StructureID: 1, Version: 2, RemovedAt: &removedAt}), false},
 		"remove, crew unknown":        {StructureChangeRecord{Gesture: CrewChangeRemove, Version: 2, Crews: touched}, draft, nil, false},
+		"archive":                     {StructureChangeRecord{Gesture: CrewChangeArchive, Version: 3}, draft, nil, true},
+		"archive, a newer version":    {StructureChangeRecord{Gesture: CrewChangeArchive, Version: 2}, draft, nil, false},
+		"archive, already archived":   {StructureChangeRecord{Gesture: CrewChangeArchive, Version: 3}, StructureRecord{LastVersion: 3, ArchivedAt: &removedAt}, nil, false},
 	} {
 		if got := example.change.StillStands(example.target, example.crews); got != example.want {
 			t.Errorf("%s: stands %t, want %t", name, got, example.want)
@@ -93,7 +96,7 @@ func TestWhatTheAuthorOfARequestIsTold(t *testing.T) {
 		StructureChangeOutdated: `The structure changed since your request #3 about the structure "Support": nothing was applied, and the request is closed. Read the structure again before you ask again.`,
 	} {
 		change := StructureChangeRecord{ID: 3, Version: 2, Gesture: CrewChangeEditDraft, State: state, Answer: &StructureChangeAnswer{Reason: " Fine "}}
-		if got := change.LineToAuthor("Support"); got != want {
+		if got := change.LineToAuthor("Support", false); got != want {
 			t.Errorf("%s: %s", state, got)
 		}
 	}
@@ -190,5 +193,17 @@ func TestACrewThatIsNotSeenIsCountedWithoutItsName(t *testing.T) {
 	shown := change.SeenWith([]CrewAtWork{{Crew: Crew{ID: 2}}})
 	if len(shown.Crews) != 1 || shown.Crews[0].CrewName != "Bakery" || shown.HiddenCrews != 1 || change.Crews[0].CrewName != "Shop" {
 		t.Errorf("shown = %+v, kept %+v", shown, change)
+	}
+}
+
+func TestWhatTheAuthorIsToldOfAnArchivedStructure(t *testing.T) {
+	for gesture, want := range map[CrewChangeGesture]string{
+		CrewChangeValidate: `The structure "Support" is archived: your request #4 is closed, and nothing was applied. Ask the owner to restore it, or duplicate it and work on the copy.`,
+		CrewChangeArchive:  `The structure "Support" is archived: your request #4 is closed.`,
+	} {
+		change := StructureChangeRecord{ID: 4, Gesture: gesture, State: StructureChangeOutdated}
+		if got := change.LineToAuthor("Support", true); got != want {
+			t.Errorf("%s: %q", gesture, got)
+		}
 	}
 }

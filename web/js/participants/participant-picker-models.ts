@@ -204,7 +204,7 @@ export function createModels(ctx: PickerContext): ModelsApi {
 
   function linesAll(): ReturnType<ModelsApi['linesAll']> {
     if (!embeddedDraft()) return lines.slice();
-    return [...lines, {
+    return [...(ctx.opts.seat ? [] : lines), {
       id: -1,
       state: 'nouvelle',
       machine: draft.machine,

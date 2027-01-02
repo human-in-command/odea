@@ -37,10 +37,11 @@ function opener(plan: Plan, key: string, seat: string, opens: boolean): Plan {
   return {
     ...plan,
     seats: plan.seats.map((candidate) => {
-      if (candidate.key !== seat) return candidate;
+      if (candidate.key !== seat || (!opens && !candidate.opens_threads)) return candidate;
       const others = (candidate.opens_threads?.templates || []).filter((entry) => entry.template !== key);
       const templates = opens ? [...others, { template: key }] : others;
-      const total = candidate.opens_threads?.total || (opens ? 1 : 0);
+      const held = candidate.opens_threads?.total ?? 'unlimited';
+      const total = opens && held === 0 ? 1 : held;
       return { ...candidate, opens_threads: { ...candidate.opens_threads, total, templates } };
     }),
   };

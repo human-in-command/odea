@@ -1193,6 +1193,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/agreements:
+    get:
+      operationId: get_agreements
+      summary: List the agreements that wait for the seat of the caller, or for the owner
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AgreementsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/agreements/{agreement_id}/answer:
+    post:
+      operationId: post_agreements_agreement_id_answer
+      summary: Accept or refuse what a seat below asks; a refusal needs a reason
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      parameters:
+        - name: agreement_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerAgreementBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3Agreement'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/breadcrumbs:
     get:
       operationId: get_breadcrumbs
@@ -5605,7 +5663,7 @@ paths:
       operationId: get_threads_thread_id
       summary: Get threads/<thread_id>
       description: >-
-        crew, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure.
+        crew, structure_seat and structure_origin are absent unless the reader is the owner or an agent of the crew. crew is the crew of this thread, with the structure it follows now. structure_seat is the seat a participant holds now in that crew. structure_origin is what the structure created, and its version is the version of the structure, not of the crew. On a thread, kind `thread` means the structure opened it; kind `template` means an agent opened it from a template of the structure. structure_agreements follows the same rule as structure_origin, crew by crew; it says who asked and who accepted what the plan does not foresee.
       tags:
         - agents
       security:
@@ -26503,6 +26561,23 @@ components:
       required:
         - documents
       title: NameCrewDocumentsBody
+    AnswerAgreementBody:
+      properties:
+        answer:
+          type: string
+          enum:
+            - yes
+            - no
+          title: Answer
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+        - answer
+      title: AnswerAgreementBody
     AcceptStructureRequestBody:
       properties:
         reason:
@@ -27070,6 +27145,92 @@ components:
             - 'null'
         tool_account_id:
           type: integer
+    Apiv3Agreement:
+      type: object
+      required:
+        - act
+        - approver
+        - created_at
+        - crew_id
+        - gesture
+        - id
+        - state
+        - structure_id
+        - why
+      properties:
+        act:
+          type: string
+        answer_reason:
+          type: string
+        approver:
+          type: string
+          enum:
+            - owner
+            - seat
+        approver_seat:
+          type: string
+        asked_by:
+          type: string
+        asker_reason:
+          type: string
+        asker_seat:
+          type: string
+        created_at:
+          type: string
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        gesture:
+          type: string
+          enum:
+            - close_thread
+            - enter_thread
+            - launch_session
+            - leave_thread
+            - open_thread
+            - rename_thread
+            - reopen_thread
+            - wake
+        id:
+          type: integer
+        made_thread_id:
+          type: integer
+        new_goal:
+          type: string
+        new_subject:
+          type: string
+        state:
+          type: string
+          enum:
+            - accepted
+            - made
+            - not_made
+            - pending
+            - refused
+        structure_id:
+          type: integer
+        targets:
+          type: array
+          items:
+            type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+        why:
+          type: string
+    Apiv3AgreementsResponse:
+      type: object
+      required:
+        - agreements
+      properties:
+        agreements:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Agreement'
     Apiv3Announcement:
       type: object
       required:
@@ -33849,6 +34010,10 @@ components:
         - next_cursor
         - total
       properties:
+        agreements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3Agreement'
         has_more:
           type: boolean
         items:
@@ -37399,6 +37564,35 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3StructureAgreement:
+      type: object
+      required:
+        - accepted_as
+        - accepted_by
+        - asked_by
+        - crew_id
+        - structure_id
+        - version
+      properties:
+        accepted_as:
+          type: string
+          enum:
+            - owner
+            - seat
+        accepted_by:
+          type: string
+        accepted_seat:
+          type: string
+        asked_by:
+          type: string
+        asker_seat:
+          type: string
+        crew_id:
+          type: integer
+        structure_id:
+          type: integer
+        version:
+          type: integer
     Apiv3StructureOrigin:
       type: object
       required:
@@ -38804,6 +38998,10 @@ components:
             - done
             - stopped
             - withdrawn
+        structure_agreements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3StructureAgreement'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         thread_id:
@@ -48634,6 +48832,10 @@ components:
             - open
         steps:
           $ref: '#/components/schemas/Apiv3ThreadSteps'
+        structure_agreements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3StructureAgreement'
         structure_origin:
           $ref: '#/components/schemas/Apiv3StructureOrigin'
         subject:
@@ -51660,6 +51862,84 @@ components:
             $ref: '#/components/schemas/StructuresStructureLineJSON'
         text:
           type: string
+    StructuresAttentionJSON:
+      type: object
+      required:
+        - crew_id
+        - crew_name
+        - kind
+        - next_step
+        - since
+      properties:
+        agreement_id:
+          type: integer
+        constraint:
+          type: string
+          enum:
+            - answer_within
+            - brief
+            - documents
+            - end
+            - goal
+            - held_by
+            - levels
+            - opens_threads
+            - participants
+            - place
+            - questions_owner
+            - reinforce_at
+            - sessions_end
+            - sessions_under
+            - wakeups
+            - woken_by_all
+        count:
+          type: integer
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        gesture:
+          type: string
+          enum:
+            - alert_above
+            - change_level
+            - close_thread
+            - enter_thread
+            - launch_session
+            - leave_thread
+            - open_thread
+            - question_owner
+            - rename_thread
+            - reopen_thread
+            - reply
+            - wake
+        kind:
+          type: string
+          enum:
+            - agreement_late
+            - gesture_repeated
+            - request_late
+            - seat_empty
+            - seat_overloaded
+            - thread_crowded
+        message_id:
+          type: integer
+        next_step:
+          type: string
+          enum:
+            - answer_agreement
+            - change_structure
+            - launch_session
+            - open_thread
+            - place_session
+        seat:
+          type: string
+        since:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
     StructuresStructureChangeAnswerJSON:
       type: object
       required:
@@ -51813,6 +52093,10 @@ components:
       properties:
         archived_at:
           type: string
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuresAttentionJSON'
         crews:
           type:
             - array
@@ -51855,6 +52139,10 @@ components:
       properties:
         archived_at:
           type: string
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuresAttentionJSON'
         id:
           type: integer
         name:
@@ -55432,6 +55720,7 @@ components:
       type: object
       required:
         - abandoned_handoffs
+        - agreements
         - badge
         - compactions
         - context_sessions
@@ -55463,6 +55752,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForYouHandoffJSON'
+        agreements:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Agreement'
         badge:
           type: integer
         compactions:

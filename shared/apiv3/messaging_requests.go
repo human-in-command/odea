@@ -191,6 +191,7 @@ type MyRequestsResponse struct {
 	Total      int             `json:"total"`
 	HasMore    bool            `json:"has_more"`
 	NextCursor *string         `json:"next_cursor"`
+	Agreements []Agreement     `json:"agreements,omitempty"`
 }
 
 // RequestThread identifies the thread of a request detail.

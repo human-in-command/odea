@@ -146,8 +146,8 @@ func CheckPlanWakeupWithdraw(actor Actor, access CrewWakeupAccess) *Refusal {
 		)
 	}
 	if actor.Kind != ActorOperator && access.Mode == CrewBlocks {
-		return Forbidden(
-			apiv3.CodeAccessDenied,
+		return Conflict(
+			apiv3.CodeStructureRefuses,
 			"This crew blocks withdrawing a wake-up scheduled by its structure.",
 			"Propose a change to the structure, or ask the owner to withdraw it.",
 		)

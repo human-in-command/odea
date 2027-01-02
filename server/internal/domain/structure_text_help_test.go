@@ -57,7 +57,7 @@ func TestTheStructureHelpIsExact(t *testing.T) {
 			}
 		}
 	}
-	for _, sentence := range []string{"not that it is an approval", "guides the agent and forbids nothing"} {
+	for _, sentence := range []string{"not that it says yes", "guides the agent and forbids nothing"} {
 		if !strings.Contains(told, sentence) {
 			t.Errorf("the help does not say %q", sentence)
 		}

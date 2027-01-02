@@ -20,6 +20,7 @@ type structureJSON struct {
 	Documents        map[domain.PlanDocumentKey]httpx.StructureDocumentJSON `json:"documents"`
 	Missing          *structureMissingJSON                                  `json:"missing,omitempty"`
 	Crews            []httpx.StructureCrewJSON                              `json:"crews"`
+	Attention        []attentionJSON                                        `json:"attention,omitempty"`
 	ArchivedAt       *time.Time                                             `json:"archived_at,omitempty"`
 }
 
@@ -43,6 +44,7 @@ type structureLineJSON struct {
 	State            domain.StructureVersionState `json:"state"`
 	Version          int                          `json:"version"`
 	ValidatedVersion int                          `json:"validated_version,omitempty"`
+	Attention        []attentionJSON              `json:"attention,omitempty"`
 	ArchivedAt       *time.Time                   `json:"archived_at,omitempty"`
 }
 
@@ -71,7 +73,7 @@ func structureToJSON(view structuresapp.StructureView) structureJSON {
 		FollowedVersion: view.Record.FollowedVersion(), Request: request,
 		ID: view.Record.ID, Version: view.Version.Number, State: view.Version.State(), ValidatedVersion: view.Record.LastValidated,
 		Structure: shown, Documents: httpx.StructureDocumentsOf(view.Version.Documents, view.DocumentTitles), Missing: missingToJSON(view.Missing),
-		Crews:      httpx.StructureCrewsOf(view.Crews, view.DocumentTitles),
+		Crews: httpx.StructureCrewsOf(view.Crews, view.DocumentTitles), Attention: attentionToJSON(view.Attention),
 		ArchivedAt: utcOrNil(view.Record.ArchivedAt),
 	}
 }
@@ -87,12 +89,13 @@ func missingToJSON(missing *domain.Refusal) *structureMissingJSON {
 	}
 }
 
-func structuresToJSON(records []domain.StructureRecord) structureListJSON {
+func structuresToJSON(records []domain.StructureRecord, attention map[int64][]domain.Attention) structureListJSON {
 	lines := make([]structureLineJSON, 0, len(records))
 	for _, record := range records {
 		lines = append(lines, structureLineJSON{
 			ID: record.ID, Name: record.Name, Purpose: record.Purpose, State: record.State(),
-			Version: record.LastVersion, ValidatedVersion: record.LastValidated, ArchivedAt: utcOrNil(record.ArchivedAt),
+			Version: record.LastVersion, ValidatedVersion: record.LastValidated, Attention: attentionToJSON(attention[record.ID]),
+			ArchivedAt: utcOrNil(record.ArchivedAt),
 		})
 	}
 	return structureListJSON{Structures: lines}

@@ -10,6 +10,7 @@ type GestureActor struct {
 	IsPerson bool
 	IsGuest  bool
 	Hold     SeatHold
+	Address  string
 }
 
 func (actor GestureActor) memberOf(crewID int64) CrewMember {
@@ -25,6 +26,18 @@ func (actor GestureActor) memberOf(crewID int64) CrewMember {
 		return CrewMember{}
 	}
 	return CrewMember{Party: PlanPartyOwnerAgents, Account: actor.Account, Lineage: actor.Lineage}
+}
+
+func GestureAddress(actor GestureActor, name, machine, code, login string) string {
+	switch {
+	case actor.IsPerson:
+		return FormatHumanHandle(login)
+	case name == "", machine == "":
+		return ""
+	case code == "":
+		return name + "@" + machine
+	}
+	return name + "@" + machine + "#" + code
 }
 
 func (actor GestureActor) seatIn(crewID int64) SeatKey {

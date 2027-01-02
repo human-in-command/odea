@@ -58,6 +58,16 @@ func (move CrewMove) SeatToCountFor(key SeatKey) SeatKey {
 	return ""
 }
 
+func (move CrewMove) ApproverInstead(asked CrewMember) CrewMember {
+	if asked.Party != PlanPartySeat || !move.takesSeat(asked.Seat) {
+		return asked
+	}
+	if above := move.SeatToCountFor(asked.Seat); above != "" {
+		return CrewMember{Party: PlanPartySeat, Seat: above}
+	}
+	return CrewMember{Party: PlanPartyOwner}
+}
+
 func (move CrewMove) ReceiverOf(key SeatKey, loads []SeatPlaceLoad) (SeatPlaceLoad, bool) {
 	for _, above := range move.Before.Structure.Plan.seatsAbove(key) {
 		if move.takesSeat(above) {

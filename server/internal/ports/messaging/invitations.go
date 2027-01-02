@@ -17,6 +17,7 @@ type OfflineInvitationInput struct {
 	ReadsFrom      int64
 	CreatedAt      time.Time
 	ExpiresAt      time.Time
+	AgreementID    int64
 }
 
 type PendingAgentInviteRepository interface {

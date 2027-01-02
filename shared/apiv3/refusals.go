@@ -20,6 +20,8 @@ const (
 	CodeExpired                 RefusalCode = "expired"
 	CodeStaleVersion            RefusalCode = "stale_version"
 	CodeStructureUnchanged      RefusalCode = "structure_unchanged"
+	CodeStructureRefuses        RefusalCode = "structure_refuses"
+	CodeStructureAgreement      RefusalCode = "structure_agreement_needed"
 	CodeStructureRequestPending RefusalCode = "structure_request_pending"
 	CodeStructureArchived       RefusalCode = "structure_archived"
 	CodeStructureFollowed       RefusalCode = "structure_followed"

@@ -58,15 +58,21 @@ func (r *OrchestrationRepo) SignalCurrentRelay(ctx context.Context, sessionID in
 	return signalCurrentRelay(ctx, QuerierFromContext(ctx, r.pool), r.crypto, sessionID, line, now)
 }
 
+const keepsItsPlaceSQL = `(relay.ended_at IS NULL OR EXISTS (
+	SELECT 1 FROM handoffs asleep WHERE asleep.session_id = relay.id AND asleep.state IN ('hibernated', 'launch')))`
+
 func signalCurrentRelay(ctx context.Context, querier Querier, crypto contentCrypto, sessionID int64, line string, now time.Time) error {
+	return signalRelay(ctx, querier, crypto, sessionID, `relay.ended_at IS NULL`, line, now)
+}
+
+func signalRelay(ctx context.Context, querier Querier, crypto contentCrypto, sessionID int64, conditionSQL, line string, now time.Time) error {
 	var relayID, agentID int64
 	err := querier.QueryRow(ctx, `
 		SELECT relay.id, relay.agent_id
 		FROM sessions s
 		LEFT JOIN session_lineages l ON l.id = s.lineage_id
 		JOIN sessions relay ON relay.id = COALESCE(l.current_session_id, s.id)
-		WHERE s.id = $1 AND relay.ended_at IS NULL
-	`, sessionID).Scan(&relayID, &agentID)
+		WHERE s.id = $1 AND `+conditionSQL, sessionID).Scan(&relayID, &agentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}

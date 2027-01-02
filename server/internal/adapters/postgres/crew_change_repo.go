@@ -150,14 +150,14 @@ func (r *CrewRepo) TellSession(ctx context.Context, sessionID int64, line string
 func (r *CrewRepo) GetStructureCaller(ctx context.Context, ownerUserID, sessionID int64) (domain.StructureCaller, error) {
 	var caller domain.StructureCaller
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT s.repository_id,
+		SELECT s.repository_id, COALESCE(s.lineage_id, -s.id),
 		       ARRAY(SELECT relay.id FROM sessions relay WHERE relay.id = s.id OR relay.lineage_id = s.lineage_id ORDER BY relay.id),
 		       COALESCE((SELECT h.crew_id FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), 0),
 		       COALESCE((SELECT h.seat_key FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), ''),
 		       EXISTS (SELECT 1 FROM availabilities av WHERE av.liaison_session_id = s.id AND av.revoked_at IS NULL)
 		FROM sessions s
 		WHERE s.id = $1 AND s.ended_at IS NULL AND `+sessionOwnerUserIDSQL("$1")+` = $2
-	`, sessionID, ownerUserID).Scan(&caller.RepositoryID, &caller.Sessions, &caller.CrewID, &caller.Seat, &caller.IsLiaison)
+	`, sessionID, ownerUserID).Scan(&caller.RepositoryID, &caller.Lineage, &caller.Sessions, &caller.CrewID, &caller.Seat, &caller.IsLiaison)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = domain.ErrNotFound
 	}

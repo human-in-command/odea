@@ -9,9 +9,11 @@ type CrewWork struct {
 	CrewID       int64
 	StructureID  int64
 	Version      int
+	Mode         CrewMode
 	Situation    CrewSituation
 	Choices      []LevelModelChoice
 	RepeatedSeat SeatKey
+	Answers      []CrewAnswer
 }
 
 func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int64) {
@@ -29,10 +31,19 @@ func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int
 }
 
 func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []StructureObservation {
+	if asked.OpensThread {
+		return nil
+	}
+	return work.answers(asked, around)
+}
+
+func (work CrewWork) answers(asked AskedGesture, around GestureSurroundings) []StructureObservation {
 	var observed []StructureObservation
+	isAgreed := work.isAgreed(asked, around)
 	for _, gesture := range work.gesturesOf(asked, around) {
 		answer := JudgeStructureGesture(work.Situation, gesture)
-		if answer.Reason == StructureReasonNotConcerned {
+		isMadeOnAgreement := isAgreed && answer.Verdict == StructureVerdictAgreement
+		if answer.Reason == StructureReasonNotConcerned || isMadeOnAgreement {
 			continue
 		}
 		author := work.Situation.classify(gesture.By)
@@ -46,17 +57,32 @@ func (work CrewWork) Observe(asked AskedGesture, around GestureSurroundings) []S
 	return observed
 }
 
+func (work CrewWork) Judge(asked AskedGesture, around GestureSurroundings) StructureAnswer {
+	if work.Mode != CrewBlocks || asked.Repeats != 0 {
+		return allowGesture(StructureReasonNotConcerned)
+	}
+	return work.judgeBlocking(asked, around)
+}
+
+func (work CrewWork) judgeBlocking(asked AskedGesture, around GestureSurroundings) StructureAnswer {
+	blocking := slices.DeleteFunc(work.gesturesOf(asked, around), func(gesture StructureGesture) bool { return gesture.Kind.isOnlyObserved() })
+	return JudgeStructureGestures(work.Situation, blocking)
+}
+
 func (work CrewWork) gesturesOf(asked AskedGesture, around GestureSurroundings) []StructureGesture {
 	gesture := StructureGesture{
 		Kind: asked.Kind, By: around.author(asked, work.CrewID), Thread: around.threadSeenBy(work.CrewID, asked.Thread),
 	}
+	gesture.Thread.Answers = work.Answers
 	switch asked.Kind {
 	case StructureGestureOpenThread:
 		for _, named := range asked.Named {
 			gesture.Named = append(gesture.Named, around.find(named).memberOf(work.CrewID))
 		}
-		gesture.Template, gesture.Thread = cmp.Or(asked.Template, gesture.Thread.Key), CrewThread{}
-		if work.Situation.baseSeat(gesture.By) == "" {
+		gesture.Template, gesture.Thread = gesture.Thread.Key, CrewThread{}
+		if work.Situation.baseSeat(gesture.By) != "" {
+			gesture.Template = cmp.Or(asked.Template, gesture.Template)
+		} else {
 			gesture.Target = work.Situation.Plan.seatAskedToOpen(gesture.Named)
 		}
 		return []StructureGesture{gesture}
@@ -115,6 +141,13 @@ func (work CrewWork) launching(asked AskedGesture, launch StructureGesture) []St
 	}
 	entry.Target = launched
 	var gestures []StructureGesture
+	if asked.OpensThread && isOurs {
+		opening := StructureGesture{Kind: StructureGestureOpenThread, By: launch.By}
+		entry.Thread = CrewThread{
+			OpenedBy: work.Situation.baseSeat(launch.By), End: PlanThreadEnd{Kind: PlanThreadEndsFreely}, Present: []CrewMember{launch.By},
+		}
+		gestures = append(gestures, opening)
+	}
 	if isOurs {
 		gestures = append(gestures, launch)
 	}

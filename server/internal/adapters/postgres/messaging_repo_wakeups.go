@@ -349,7 +349,7 @@ func (r *MessagingRepo) FindThreadCrewPlan(ctx context.Context, threadID int64) 
 			return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, fmt.Errorf("decode crew plan of thread %d: %w", threadID, err)
 		}
 	}
-	origin.End = plan.EndOfThread(origin.Kind, origin.Key)
+	origin = origin.PlannedIn(plan)
 	return origin, plan, isRemoved, true, nil
 }
 

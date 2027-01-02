@@ -6,7 +6,7 @@ export type Option = {
   id: string;
   label: string;
   detail?: string;
-  reason?: {field: string, placeholder: string};
+  reason?: {field: string, placeholder: string, required?: boolean, always?: boolean};
 };
 
 /** The lettered answers of a question, then "Send". */
@@ -16,6 +16,7 @@ export function choiceBlock<T extends Option>(options: T[], { held, send }: {hel
   const reason = h('input', { class: 'pt-permission-reason', type: 'text', maxlength: '200', hidden: true });
   let inFlight = false;
   const chosen = () => options.find((o) => o.id === held.id);
+  const lacksReason = () => !!chosen()?.reason?.required && !reason.value.trim();
   const buttons = options.map((option, i) => h('button', { class: 'pt-copt', type: 'button', 'aria-pressed': 'false' },
     h('span', { class: 'pt-k', text: String.fromCharCode(65 + i) }),
     h('span', { class: 'pt-copt-t' }, h('span', { class: 'pt-copt-l', text: option.label }),
@@ -27,16 +28,16 @@ export function choiceBlock<T extends Option>(options: T[], { held, send }: {hel
       b.setAttribute('aria-pressed', String(on));
       b.disabled = inFlight;
     });
-    const wanted = chosen()?.reason;
+    const wanted = chosen()?.reason || options.find((o) => o.reason?.always)?.reason;
     reason.hidden = !wanted;
     reason.placeholder = wanted?.placeholder || '';
     reason.setAttribute('aria-label', wanted?.placeholder || '');
     reason.disabled = inFlight;
-    button.disabled = inFlight || !chosen();
+    button.disabled = inFlight || !chosen() || lacksReason();
   };
   const submit = async () => {
     const option = chosen();
-    if (!option || inFlight) return;
+    if (!option || inFlight || lacksReason()) return;
     inFlight = true;
     clear(stat);
     paint();
@@ -53,7 +54,7 @@ export function choiceBlock<T extends Option>(options: T[], { held, send }: {hel
     paint();
   }));
   reason.value = held.reason;
-  reason.addEventListener('input', () => { held.reason = reason.value; });
+  reason.addEventListener('input', () => { held.reason = reason.value; paint(); });
   reason.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
   });

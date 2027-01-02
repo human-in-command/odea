@@ -2,7 +2,8 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { isRequest, permissionSignature } from '../threads/permission-pure.ts';
 import { SCREENS, compactionView, consentView, disconnectionView, enrollmentView, factorView, filled, gatewayView,
   inviteView, joinView, loginView, makeView, projectAlertView, repositoryView, secretApprovalViews,
-  sessionEndViews, subscriptionRequestViews } from './for-you-system-kinds-pure.ts';
+  sessionEndViews, structureRequestViews, subscriptionRequestViews } from './for-you-system-kinds-pure.ts';
+import { agreementView } from './for-you-agreement-pure.ts';
 
 export type SystemView = import('./for-you-system-kinds-pure.ts').SystemView;
 export type Names = import('./for-you-system-kinds-pure.ts').Names;
@@ -59,9 +60,11 @@ export const noChoiceHeld = (): {id: string|null, reason: string} => ({ id: null
 export function systemViews(data: Record<string, any> | null | undefined, names: Names): SystemView[] {
   const each = (list: string, view: (item: any) => SystemView) => (data?.[list] || []).map(view);
   return [
+    ...structureRequestViews(data?.structure_requests || []),
     ...subscriptionRequestViews(data?.subscription_requests || [], names),
     ...secretApprovalViews(data?.secret_approvals || [], names),
     ...sessionEndViews(data?.session_ends || [], names),
+    ...each('agreements', (a) => agreementView(a, names)),
     ...each('permissions', (p) => permissionView(p, names)),
     ...each('pending_agent_invites', inviteView),
     ...each('gateway_proposals', gatewayView),

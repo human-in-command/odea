@@ -215,9 +215,14 @@ func TestAnAcceptedRequestWaitsForTheHeldSeats(t *testing.T) {
 		t.Fatalf("asked = %+v, %v", asked.Request, err)
 	}
 	store.seat(1, "billing", 52)
+	waiting, _ := service.settler.agreements.(*agreementStore)
+	waiting.agreements = []domain.CrewAgreement{{ID: 1, State: domain.CrewAgreementPending, NeededAgreement: domain.NeededAgreement{CrewID: 1}}}
 	shown, err := service.Accept(ctx, alice, asked.Request.ID, Decision{})
 	if err != nil || len(shown.Crews) != 1 || shown.Crews[0].Waiting == nil || store.crews[0].RemovedAt != nil || store.changes[1].State != domain.StructureChangeApplied {
 		t.Errorf("accepted = %+v, %v", shown.Crews, err)
+	}
+	if waiting.agreements[0].State != domain.CrewAgreementPending {
+		t.Errorf("an agreement fell before the crew is removed: %+v", waiting.agreements[0])
 	}
 	if told := store.told[helper.SessionID]; !strings.Contains(told, "once the seats concerned are ready") {
 		t.Errorf("the author was told %q", told)
@@ -227,6 +232,9 @@ func TestAnAcceptedRequestWaitsForTheHeldSeats(t *testing.T) {
 	}
 	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "billing", 52), 1, "", false); err != nil || store.crews[0].RemovedAt == nil || len(store.stopping) != 0 || store.opened[0].isClosed {
 		t.Errorf("removed: %v, %+v, stopping %v", err, store.crews[0], store.stopping)
+	}
+	if waiting.agreements[0].State != domain.CrewAgreementNotMade {
+		t.Errorf("an agreement of the removed crew still waits: %+v", waiting.agreements[0])
 	}
 }
 

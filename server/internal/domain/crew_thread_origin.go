@@ -9,9 +9,15 @@ type CrewThreadOrigin struct {
 	Kind        StructureObject
 	Key         PlanThreadKey
 	OpenedBy    SeatKey
+	AboveOpener []SeatKey
 	End         PlanThreadEnd
 	IsKept      bool
 	IsClosed    bool
+}
+
+func (origin CrewThreadOrigin) PlannedIn(plan StructurePlan) CrewThreadOrigin {
+	origin.End, origin.AboveOpener = plan.EndOfThread(origin.Kind, origin.Key), plan.seatsAbove(origin.OpenedBy)
+	return origin
 }
 
 func (origin CrewThreadOrigin) Origin() StructureOrigin {

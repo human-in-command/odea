@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
@@ -143,7 +144,7 @@ func (s *Service) PostGatewayMessage(ctx context.Context, actor domain.Actor, co
 		return 0, domain.GatewayRecord{}, err
 	}
 	body := strings.TrimSpace(content)
-	if len(body) < apiv3.MessageMinLen || len(body) > apiv3.MessageMaxLen {
+	if length := utf8.RuneCountInString(body); length < apiv3.MessageMinLen || length > apiv3.MessageMaxLen {
 		return 0, domain.GatewayRecord{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Message content must be between 1 and 32,000 characters.",
@@ -216,7 +217,7 @@ func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in
 		return 0, domain.GatewayRecord{}, err
 	}
 	body := strings.TrimSpace(in.Content)
-	if len(body) < apiv3.MessageMinLen || len(body) > apiv3.MessageMaxLen {
+	if length := utf8.RuneCountInString(body); length < apiv3.MessageMinLen || length > apiv3.MessageMaxLen {
 		return 0, domain.GatewayRecord{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Question content must be between 1 and 32,000 characters.",
@@ -225,7 +226,7 @@ func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in
 		)
 	}
 	summary := strings.TrimSpace(in.Summary)
-	if len(summary) > apiv3.SummaryMaxLen {
+	if utf8.RuneCountInString(summary) > apiv3.SummaryMaxLen {
 		return 0, domain.GatewayRecord{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Summary must be at most %d characters.", apiv3.SummaryMaxLen),
@@ -246,7 +247,7 @@ func (s *Service) AskGatewayQuestion(ctx context.Context, actor domain.Actor, in
 		return err
 	})
 	if err != nil {
-		return 0, domain.GatewayRecord{}, err
+		return 0, domain.GatewayRecord{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return msgID, gw, nil
 }
@@ -336,7 +337,9 @@ func (s *Service) appendGatewayQuestion(ctx context.Context, gw domain.GatewayRe
 			"Ask the operator to join the thread first.",
 		)
 	}
-	s.observeGuestQuestion(ctx, thread.ID, gw.AgentID, humanIDs)
+	if err := s.observeGuestQuestion(ctx, thread.ID, gw.AgentID, humanIDs); err != nil {
+		return 0, err
+	}
 	id, err := s.stores.GatewayMessages.AppendThreadRequest(ctx, thread, gw.AgentID, body, summary, optionsJSON, recommended, humanIDs, now)
 	if err != nil {
 		return 0, err

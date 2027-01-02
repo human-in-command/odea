@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,19 @@ type stubTargetedWakeupRepo struct {
 	isPlanWakeup  bool
 	planRecords   []domain.PlanWakeupRecord
 	createdPlan   []domain.Wakeup
+	createdWakes  []domain.Wakeup
+	lineageID     int64
+}
+
+func (r *stubTargetedWakeupRepo) CreateWakeup(_ context.Context, w domain.Wakeup) (domain.Wakeup, error) {
+	w.ID = int64(len(r.createdWakes) + 1)
+	w.Number = len(r.createdWakes) + 1
+	r.createdWakes = append(r.createdWakes, w)
+	return w, nil
+}
+
+func (r *stubTargetedWakeupRepo) ResolveSessionLineageID(context.Context, int64) (int64, error) {
+	return r.lineageID, nil
 }
 
 func (r *stubTargetedWakeupRepo) FindThreadCrewAudience(context.Context, int64, int64) (domain.CrewAudience, bool, error) {
@@ -251,22 +265,24 @@ func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
 	guestGateway := domain.Actor{Kind: domain.ActorGateway, UserID: ownerID, GatewayID: 8, GatewayThreadID: 100}
 
 	for _, tc := range []struct {
-		name     string
-		mode     domain.CrewMode
-		actor    domain.Actor
-		wantOK   bool
-		wantHint string
+		name       string
+		mode       domain.CrewMode
+		actor      domain.Actor
+		wantOK     bool
+		wantStatus int
+		wantCode   apiv3.RefusalCode
+		wantHint   string
 	}{
 		{name: "owner in observe", mode: domain.CrewObserves, actor: ownerActor, wantOK: true},
 		{name: "owner in block", mode: domain.CrewBlocks, actor: ownerActor, wantOK: true},
 		{name: "agent in observe", mode: domain.CrewObserves, actor: agentActor, wantOK: true},
-		{name: "agent in block", mode: domain.CrewBlocks, actor: agentActor, wantOK: false, wantHint: "Propose a change to the structure"},
-		{name: "foreign in observe", mode: domain.CrewObserves, actor: foreignActor, wantOK: false, wantHint: "Ask the crew owner"},
-		{name: "foreign in block", mode: domain.CrewBlocks, actor: foreignActor, wantOK: false, wantHint: "Ask the crew owner"},
-		{name: "guest session in observe", mode: domain.CrewObserves, actor: guestSession, wantOK: false, wantHint: "Ask the crew owner"},
-		{name: "guest session in block", mode: domain.CrewBlocks, actor: guestSession, wantOK: false, wantHint: "Ask the crew owner"},
-		{name: "guest gateway in observe", mode: domain.CrewObserves, actor: guestGateway, wantOK: false, wantHint: "Ask the crew owner"},
-		{name: "guest gateway in block", mode: domain.CrewBlocks, actor: guestGateway, wantOK: false, wantHint: "Ask the crew owner"},
+		{name: "agent in block", mode: domain.CrewBlocks, actor: agentActor, wantStatus: 409, wantCode: apiv3.CodeStructureRefuses, wantHint: "Propose a change to the structure"},
+		{name: "foreign in observe", mode: domain.CrewObserves, actor: foreignActor, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
+		{name: "foreign in block", mode: domain.CrewBlocks, actor: foreignActor, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
+		{name: "guest session in observe", mode: domain.CrewObserves, actor: guestSession, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
+		{name: "guest session in block", mode: domain.CrewBlocks, actor: guestSession, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
+		{name: "guest gateway in observe", mode: domain.CrewObserves, actor: guestGateway, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
+		{name: "guest gateway in block", mode: domain.CrewBlocks, actor: guestGateway, wantStatus: 403, wantCode: apiv3.CodeAccessDenied, wantHint: "Ask the crew owner"},
 	} {
 		thread := domain.Thread{
 			ID: 100, Subject: "Daily", State: domain.ThreadStateOpen,
@@ -300,8 +316,8 @@ func TestDeletePlanWakeupAccessAndModeRules(t *testing.T) {
 			continue
 		}
 		var ref *domain.Refusal
-		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != apiv3.CodeAccessDenied {
-			t.Fatalf("%s: got err=%v, want 403 access_denied", tc.name, err)
+		if !errors.As(err, &ref) || ref.Status != tc.wantStatus || ref.Code != tc.wantCode {
+			t.Fatalf("%s: got err=%v, want %d %s", tc.name, err, tc.wantStatus, tc.wantCode)
 		}
 		if tc.wantHint != "" && !strings.Contains(ref.WhatToDo, tc.wantHint) {
 			t.Fatalf("%s: whatToDo=%q, want substring %q", tc.name, ref.WhatToDo, tc.wantHint)
@@ -342,5 +358,101 @@ func TestRestoreStandingThreadWakeupsOnReopenKeepsWithdrawn(t *testing.T) {
 	}
 	if len(repo.createdPlan) != 1 || repo.createdPlan[0].Body != "Stopped Shop wake" {
 		t.Fatalf("createdPlan = %+v, want only Stopped Shop wake", repo.createdPlan)
+	}
+}
+
+type keepingWakeRule struct {
+	asked []domain.AskedGesture
+	kept  []domain.KeptGesture
+	hold  bool
+}
+
+func (r *keepingWakeRule) ObserveGesture(_ context.Context, asked domain.AskedGesture) error {
+	r.asked = append(r.asked, asked)
+	if r.hold {
+		return &domain.StoppedGesture{
+			Refusal: domain.Conflict(apiv3.CodeStructureAgreement, "Needs agreement.", "Wait."),
+			Needed:  &domain.NeededAgreement{CrewID: 3, Gesture: domain.StructureGestureWake, Thread: asked.Thread},
+		}
+	}
+	return nil
+}
+
+func (r *keepingWakeRule) FindCrewOwner(context.Context, int64) int64 { return 0 }
+
+func (r *keepingWakeRule) StopGesture(_ context.Context, stopped *domain.StoppedGesture, kept domain.KeptGesture) error {
+	r.kept = append(r.kept, kept)
+	return stopped.Refusal
+}
+
+func TestCreateWakeupKeptAndReplayedPreservesSeatsAndSelf(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	ownerID, sessID, teamID := int64(7), int64(42), int64(5)
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 11, SessionID: sessID}
+	thread := domain.Thread{
+		ID: 100, Subject: "Daily", State: domain.ThreadStateOpen,
+		Scope: domain.ThreadScopeTeam, TeamID: &teamID, OwnerUserID: &ownerID, CreatedBy: 11,
+	}
+	base := &stubLifecycleLeaveRepo{thread: thread, participants: wakeupAuthorParticipants(ownerID, sessID)}
+	repo := &stubTargetedWakeupRepo{
+		stubLifecycleLeaveRepo: base,
+		audience:               domain.CrewAudience{OwnerUserID: ownerID, HoldsSeat: true},
+		activeCrew:             true,
+		origin:                 domain.CrewThreadOrigin{ThreadID: 100, CrewID: 3, Kind: domain.StructureObjectThread, Key: "daily", IsKept: true},
+		plan: domain.StructurePlan{
+			Seats:   []domain.Seat{{Key: "desk"}, {Key: "billing"}},
+			Threads: []domain.PlanThread{{Key: "daily", Participants: []domain.PlanParticipant{{Party: domain.PlanPartySeat, Seat: "desk"}, {Party: domain.PlanPartySeat, Seat: "billing"}}}},
+		},
+		planFound: true,
+		lineageID: 55,
+	}
+	rule := &keepingWakeRule{hold: true}
+	svc := newLifecycleLeaveTestService(base, now)
+	svc.auth = repo
+	svc.stores.AgentIdentity = repo
+	svc.stores.Availability = readAccessAvailability{}
+	svc.stores.TeamMembership = repo
+	svc.stores.Wakeups = repo
+	svc.stores.PlanWakeups = repo
+	svc.SetGestureObserver(rule)
+
+	if _, err := svc.CreateWakeup(context.Background(), actor, CreateWakeupInput{
+		ThreadID: 100, Body: "Check desk", In: "10m", Seats: []string{"desk", "billing"},
+	}); err == nil {
+		t.Fatal("expected kept agreement error on seat wakeup")
+	}
+	if _, err := svc.CreateWakeup(context.Background(), actor, CreateWakeupInput{
+		ThreadID: 100, Body: "Check self", In: "10m", Self: true,
+	}); err == nil {
+		t.Fatal("expected kept agreement error on self wakeup")
+	}
+	if len(rule.kept) != 2 || len(repo.createdWakes) != 0 {
+		t.Fatalf("kept=%d created=%d, want 2 kept and 0 created", len(rule.kept), len(repo.createdWakes))
+	}
+
+	rule.hold = false
+	for _, kept := range rule.kept {
+		stored, err := kept.Stored()
+		if err != nil {
+			t.Fatal(err)
+		}
+		reloaded, err := domain.ReadKeptGesture(stored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reloaded.Asker = actor
+		if _, err := svc.RepeatKeptGesture(context.Background(), reloaded); err != nil {
+			t.Fatalf("RepeatKeptGesture(%s): %v", stored, err)
+		}
+	}
+	if len(repo.createdWakes) != 2 {
+		t.Fatalf("createdWakes = %d, want 2", len(repo.createdWakes))
+	}
+	if !slices.Equal(repo.createdWakes[0].TargetSeats, []domain.SeatKey{"desk", "billing"}) || repo.createdWakes[0].TargetCrewID == nil || *repo.createdWakes[0].TargetCrewID != 3 {
+		t.Fatalf("replayed seat wakeup = %+v", repo.createdWakes[0])
+	}
+	if repo.createdWakes[1].TargetLineageID == nil || *repo.createdWakes[1].TargetLineageID != 55 || len(repo.createdWakes[1].TargetSeats) != 0 {
+		t.Fatalf("replayed self wakeup = %+v", repo.createdWakes[1])
 	}
 }

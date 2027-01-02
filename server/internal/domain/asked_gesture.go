@@ -5,6 +5,7 @@ type AskedGesture struct {
 	Thread      int64
 	By          RecordedActor
 	Person      int64
+	Machine     int64
 	Targets     []RecordedActor
 	TargetSeats []SeatKey
 	Self        bool
@@ -13,9 +14,15 @@ type AskedGesture struct {
 	Template    PlanThreadKey
 	Run         AskedRun
 	Repeats     int64
+	OpensThread bool
+	Given       []GivenAgreement
 }
 
 func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGesture {
+	isLaunch := kind == StructureGestureLaunchSession || kind == StructureGestureOpenThread
+	if isLaunch && actor.Kind == ActorMachine && actor.AgentID == 0 {
+		return AskedGesture{Kind: kind, Thread: threadID, Machine: actor.UserID}
+	}
 	if actor.Kind == ActorOperator || actor.AgentID == 0 {
 		return AskedGesture{Kind: kind, Thread: threadID, Person: actor.UserID}
 	}
@@ -32,7 +39,11 @@ func (asked AskedGesture) NeedsLevels() bool {
 }
 
 func (asked AskedGesture) NeedsOpenThreads() bool {
-	return asked.Kind == StructureGestureOpenThread || asked.Kind == StructureGestureReopenThread
+	return asked.Kind == StructureGestureOpenThread || asked.Kind == StructureGestureReopenThread || asked.OpensThread
+}
+
+func (asked AskedGesture) NeedsAnswersFor(crewID int64, origin CrewThreadOrigin) bool {
+	return asked.Kind == StructureGestureCloseThread && origin.CrewID == crewID && origin.End.Kind == PlanThreadEndsAfterAnswer
 }
 
 func (asked AskedGesture) concernsOnlyItsActors() bool {

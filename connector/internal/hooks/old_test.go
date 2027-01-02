@@ -3,7 +3,6 @@ package hooks
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -136,10 +135,8 @@ func TestRemoveOldOnFile(t *testing.T) {
 		!strings.Contains(string(b), "agora cale claude demarrer") {
 		t.Fatalf("fichier réécrit inattendu :\n%s", b)
 	}
-	if runtime.GOOS != "windows" {
-		if st, _ := os.Stat(path); st.Mode().Perm() != 0o640 {
-			t.Fatalf("mode changé : %v", st.Mode().Perm())
-		}
+	if st, _ := os.Stat(path); st.Mode().Perm() != 0o640 {
+		t.Fatalf("mode changé : %v", st.Mode().Perm())
 	}
 	if s, _ := filepath.Glob(filepath.Join(d, "sauvegardes", "*")); len(s) != 1 {
 		t.Fatalf("une sauvegarde attendue : %v", s)

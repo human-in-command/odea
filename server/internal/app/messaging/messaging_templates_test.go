@@ -18,7 +18,6 @@ type templateStore struct {
 	wakeups  []domain.StructureOrigin
 	pins     []domain.CrewPin
 	entered  []int64
-	asked    []domain.AskedGesture
 	isSeated bool
 }
 
@@ -47,10 +46,6 @@ func (store *templateStore) PinThreadDocuments(_ context.Context, _ int64, pins 
 	return nil
 }
 
-func (store *templateStore) ObserveGesture(_ context.Context, asked domain.AskedGesture) {
-	store.asked = append(store.asked, asked)
-}
-
 func reviewTemplateStore() *templateStore {
 	present := func(seat domain.SeatKey) domain.PlanParticipant {
 		return domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: seat, Entry: domain.PlanParticipantPresent}
@@ -77,7 +72,6 @@ func openFromTemplate(templates *templateStore, input CreateThreadInput) (*creat
 	repo := &createWithoutMeRepo{stubLifecycleLeaveRepo: &stubLifecycleLeaveRepo{}}
 	svc := serviceFor(repo, time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC))
 	svc.stores.CrewTemplates = templates
-	svc.SetGestureObserver(templates)
 	detail, err := svc.CreateThread(context.Background(), creatorActor(), input)
 	return repo, detail, err
 }
@@ -93,9 +87,6 @@ func TestAThreadOpensWithWhatItsTemplateSays(t *testing.T) {
 	}
 	if ids := participantAgentIDs(repo.participants); !ids[11] || !ids[21] || len(ids) != 2 {
 		t.Errorf("participants = %+v, want the opener and the reader", repo.participants)
-	}
-	if len(templates.asked) != 1 || templates.asked[0].Template != "review" || len(templates.asked[0].Named) != 1 {
-		t.Errorf("the rule was asked %+v, want the template and the reader it calls", templates.asked)
 	}
 	if len(templates.origins) != 1 || templates.origins[0].ThreadID != 100 || templates.origins[0].Version != 3 || templates.origins[0].OpenedBy != "dev" {
 		t.Errorf("origins = %+v", templates.origins)
@@ -116,6 +107,20 @@ func TestAThreadOpensWithWhatItsTemplateSays(t *testing.T) {
 	}
 	if detail.OpeningHint == "" {
 		t.Error("the opener is not told about the empty seat")
+	}
+}
+
+func TestTheRuleKnowsWhichTemplateOpensTheThread(t *testing.T) {
+	repo := &createWithoutMeRepo{stubLifecycleLeaveRepo: &stubLifecycleLeaveRepo{}}
+	rule := &entryRule{isForeseen: true}
+	svc := serviceFor(repo, time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC))
+	svc.stores.CrewTemplates = reviewTemplateStore()
+	svc.SetGestureObserver(rule)
+	if _, err := svc.CreateThread(t.Context(), creatorActor(), CreateThreadInput{Subject: "Review the till", Template: "review"}); err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if len(rule.asked) != 1 || rule.asked[0].Kind != domain.StructureGestureOpenThread || rule.asked[0].Template != "review" || len(rule.asked[0].Named) != 1 {
+		t.Errorf("the rule was asked %+v, want the template and the reader it calls", rule.asked)
 	}
 }
 

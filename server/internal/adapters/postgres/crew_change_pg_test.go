@@ -19,7 +19,9 @@ func (bench *structureBench) service() *structuresapp.Service {
 		Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Loads: bench.crews, Changes: bench.crews, Callers: bench.crews,
 		Owners: bench.sessionRepo(), Threads: bench.crews, ThreadEntries: bench.crews, CrewDocuments: bench.crews,
 		PlanWakeups: bench.crews,
-		Waiting:     bench.crews, Places: bench.crews, Work: bench.crews, ThreadChanges: bench.crews,
+		Agreements:  bench.crews, Relays: bench.crews, Attention: bench.crews, Readable: everyThread{},
+		Works:   postgres.NewStructureObservationRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring),
+		Waiting: bench.crews, Places: bench.crews, Work: bench.crews, ThreadChanges: bench.crews,
 	}, nil, ports.RealClock{})
 }
 
@@ -233,4 +235,14 @@ func TestASessionThatArrivesDuringAChangeIsToldPG(t *testing.T) {
 	}
 	bench.told(arriving, 1)
 	bench.told(lead, 1)
+}
+
+type everyThread struct{}
+
+func (everyThread) LoadThread(context.Context, int64) (domain.Thread, error) {
+	return domain.Thread{}, nil
+}
+
+func (everyThread) CanReadThread(context.Context, domain.Actor, int64) (bool, error) {
+	return true, nil
 }

@@ -10,7 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in CreateWakeupInput) (CreateWakeupResult, error) {
+func (s *Service) makeWakeup(ctx context.Context, actor domain.Actor, in CreateWakeupInput) (CreateWakeupResult, error) {
 	if !actor.IsAuthenticated() {
 		return CreateWakeupResult{}, domain.ErrUnauthorized
 	}
@@ -48,7 +48,9 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 		asked := domain.AskGesture(domain.StructureGestureWake, th.ID, actor)
 		asked.Self = targetSelf
 		asked.TargetSeats = targetSeats
-		s.observeGesture(txCtx, asked)
+		if err := s.observeGesture(txCtx, asked); err != nil {
+			return err
+		}
 
 		firstFire := sched.FirstFireAt
 		endsAt := sched.EndsAt
@@ -401,4 +403,33 @@ func (s *Service) postWakeupWithdrawnLine(txCtx context.Context, th domain.Threa
 		EventData:       wakeData,
 		CreatedAt:       now,
 	})
+}
+
+func (s *Service) restoreStandingThreadWakeupsOnReopen(ctx context.Context, threadID int64, now time.Time) error {
+	if s.stores.PlanWakeups == nil || s.stores.Wakeups == nil {
+		return nil
+	}
+	origin, plan, isRemoved, found, err := s.stores.Wakeups.FindThreadCrewPlan(ctx, threadID)
+	if err != nil || !found || isRemoved || origin.Kind != domain.StructureObjectThread || !origin.IsKept {
+		return err
+	}
+	var desired []domain.PlanWakeup
+	for _, pt := range plan.Threads {
+		if pt.Key == origin.Key {
+			desired = pt.Wakeups
+			break
+		}
+	}
+	if len(desired) == 0 {
+		return nil
+	}
+	existing, err := s.stores.PlanWakeups.ListPlanWakeups(ctx, threadID)
+	if err != nil {
+		return err
+	}
+	change := domain.SettlePlanWakeups(origin.CrewID, threadID, origin.CrewName, existing, desired, desired, now, s.location)
+	if err := s.stores.PlanWakeups.StopPlanWakeups(ctx, change.StopIDs, "plan_changed", now); err != nil {
+		return err
+	}
+	return s.stores.PlanWakeups.CreatePlanWakeups(ctx, origin, change.Create)
 }
