@@ -12,13 +12,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (links *linkBench) validate(number int, plan domain.StructurePlan) {
+func (links *linkBench) validate(number, known int, plan domain.StructurePlan) {
 	links.t.Helper()
 	draft := structuresapp.Draft{Name: "Support", Purpose: "Answers customers", Plan: plan, Reason: "Shorter"}
 	if _, err := links.service().Save(links.ctx, links.owner(), links.structure, number-1, draft, true); err != nil {
 		links.t.Fatalf("save version %d: %v", number, err)
 	}
-	if _, err := links.service().Validate(links.ctx, links.owner(), links.structure, number, 0, structuresapp.Decision{IsAppliedNow: true}); err != nil {
+	if _, err := links.service().Validate(links.ctx, links.owner(), links.structure, number, known, structuresapp.Decision{IsAppliedNow: true}); err != nil {
 		links.t.Fatalf("validate version %d: %v", number, err)
 	}
 }
@@ -36,7 +36,7 @@ func newLeftBench(t *testing.T) (context.Context, *linkBench, int64, int64) {
 	links.hold(links.crew, "desk", desk)
 	links.hold(links.crew, "night", night)
 	links.link()
-	links.validate(2, withoutDaily())
+	links.validate(2, 0, withoutDaily())
 	return ctx, links, desk, night
 }
 
@@ -86,7 +86,7 @@ func TestALinkedThreadThatLeavesThePlanStaysOpenAndKeepsItsPastPG(t *testing.T) 
 func TestALaunchIntoAThreadThatLeftThePlanReadsFromItsBriefPG(t *testing.T) {
 	_, links := newLinkBench(t, ownerThere, nightThere)
 	links.link()
-	links.validate(2, withoutDaily())
+	links.validate(2, 0, withoutDaily())
 	brief := links.say(links.thread, "Ship the orders")
 	launched := links.attachLaunch(links.crew, &links.thread, brief, "aaaaa")
 	links.reads("launched in an unapproved seat", launched, brief, true)
@@ -115,7 +115,7 @@ func TestAReliefDoesNotOpenThePastOfAThreadThatLeftThePlanPG(t *testing.T) {
 	links.hold(links.crew, "night", first)
 	links.link()
 	links.addNightDesk()
-	links.validate(3, withoutDaily())
+	links.validate(3, 2, withoutDaily())
 	links.attach(links.reliefOf(first), first, refused)
 	pending := links.reliefOf(refused)
 	pgExec(t, ctx, links.pool, `DELETE FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, links.thread, refused)
@@ -132,7 +132,7 @@ func TestTheApprovalOfAThreadThatLeftDoesNotPassToAnotherSeatPG(t *testing.T) {
 	withoutDesk.Seats = withoutDesk.Seats[1:]
 	withoutDesk.Seats[0].Above = ""
 	withoutDesk.Threads = nil
-	links.validate(3, withoutDesk)
+	links.validate(3, 2, withoutDesk)
 	links.approvedSeats("the seat is gone", 0)
 }
 
@@ -151,7 +151,7 @@ func TestARequestFromBeforeTheLinkStillClimbsToAnApprovedSeatPG(t *testing.T) {
 	early := links.request(asked)
 	pgExec(t, ctx, links.pool, `UPDATE messages SET created_at = $2 WHERE id = $1`, early, time.Now().Add(-time.Minute))
 	links.link()
-	links.validate(2, withoutDaily())
+	links.validate(2, 0, withoutDaily())
 	awaited, err := links.crews.ListAwaitedRequests(ctx, links.crew)
 	if err != nil || len(awaited) != 1 || !slices.Contains(awaited[0].Past.ApprovedSeats, domain.SeatKey("desk")) {
 		t.Errorf("awaited = %+v, %v", awaited, err)
@@ -168,6 +168,9 @@ func TestAnotherStructureEmptiesTheApprovalOfAThreadThatLeftPG(t *testing.T) {
 func TestDissolvingTheCrewEndsTheGuardOfALeftThreadPG(t *testing.T) {
 	_, links, _, night := newLeftBench(t)
 	links.remove(links.crew)
+	if rows := links.id(`SELECT count(*) FROM crew_thread_readers WHERE thread_id = $1`, links.thread); rows != 0 {
+		t.Errorf("a dissolved crew still keeps %d approved readers", rows)
+	}
 	entry, _, err := links.messages().FindPlanThreadEntry(links.ctx, links.thread, night)
 	if err != nil || entry.Approval.IsLinked {
 		t.Errorf("a dissolved crew still guards the thread: %+v, %v", entry.Approval, err)

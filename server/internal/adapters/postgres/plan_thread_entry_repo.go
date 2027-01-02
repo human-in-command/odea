@@ -73,7 +73,7 @@ func (r *MessagingRepo) FindAgentReadsFrom(ctx context.Context, threadID, agentI
 	err := querier.QueryRow(ctx, `
 		SELECT COALESCE((SELECT max(there.reads_from) FROM thread_participants there WHERE there.thread_id = linked.thread_id AND there.agent_id = $2), 0)
 		FROM crew_threads linked
-		WHERE linked.thread_id = $1 AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NOT NULL AND `+pastGuardedSQL("linked"),
+		WHERE linked.thread_id = $1 AND linked.linked_at IS NOT NULL AND `+pastGuardedSQL("linked"),
 		threadID, agentID).Scan(&limit)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
