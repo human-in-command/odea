@@ -24,4 +24,5 @@ type SessionMetadataStore interface {
 	UpdateSessionReasoning(ctx context.Context, sessionID int64, reasoning string, now time.Time) error
 	SetSessionTaskContract(ctx context.Context, sessionID int64, contractJSON []byte) error
 	SetSessionPromptCacheTTL(ctx context.Context, sessionID int64, ttl string) error
+	SetSessionToolVersionMajor(ctx context.Context, sessionID int64, installationID *int64, major string) error
 }

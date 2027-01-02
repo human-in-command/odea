@@ -3,10 +3,22 @@ package handoff
 import (
 	"cmp"
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
+
+func isMajorRefusal(err error) bool {
+	var ref *domain.Refusal
+	if !errors.As(err, &ref) {
+		return false
+	}
+	return ref.Code == apiv3.CodeUntestedMajorVersion || ref.Code == apiv3.CodeToolNotDetected
+}
 
 func (prep preparedHandoff) judgedForMax(asked RequestHandoffInput) preparedHandoff {
 	if !prep.WaitsForLevels {
@@ -24,7 +36,7 @@ func (prep preparedHandoff) judgedForMax(asked RequestHandoffInput) preparedHand
 	return prep
 }
 
-func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail, claimed domain.Handoff, stored handoffParameters, prep *preparedHandoff) (bool, error) {
+func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail, claimed domain.Handoff, stored handoffParameters, hibernationWake bool, prep *preparedHandoff) (bool, error) {
 	if claimed.RequesterKind == domain.RequesterKindHuman || stored.ApprovedBy > 0 {
 		return false, nil
 	}
@@ -52,8 +64,10 @@ func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail,
 		Tool: kept.Tool, Model: kept.Model, Reasoning: kept.Reasoning,
 		Reason: claimed.Reason, TriggerKind: claimed.TriggerKind,
 		UnknownRank: domain.StandardRank, OwnerChose: true,
+		HibernationWake: hibernationWake,
+		HasHandoffNote:  strings.TrimSpace(claimed.HandoffNote) != "",
 	})
-	if stopsPreparation(err) {
+	if stopsPreparation(err) || isMajorRefusal(err) {
 		return false, err
 	}
 	if err != nil {
@@ -63,4 +77,30 @@ func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail,
 	alt.FallbackCredit = alt.FallbackCredit || prep.FallbackCredit
 	*prep = alt
 	return true, nil
+}
+
+func (s *Service) verifyWakeMajor(ctx context.Context, sess domain.SessionDetail, hasHandoffNote bool, prep *preparedHandoff) error {
+	if prep == nil || strings.TrimSpace(prep.Tool) == "" {
+		return nil
+	}
+	installations := prep.Project.machine
+	if len(installations) == 0 && s.stores.Installations != nil && sess.MachineID > 0 {
+		loaded, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
+		if err != nil {
+			return domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
+		}
+		installations = loaded
+	}
+	inst := toolaccountsapp.FindInstallationByIDOrTool(installations, prep.TargetInstID, prep.Tool)
+	if inst == nil {
+		return nil
+	}
+	currentTool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
+	sameTool := strings.EqualFold(domain.NormalizeToolAlias(prep.Tool), domain.NormalizeToolAlias(currentTool))
+	dec, ref := domain.ResolveHibernationWakeMajor(sess.ToolVersionMajor, sameTool, hasHandoffNote, *inst, sess.MachineName)
+	if ref != nil {
+		return ref
+	}
+	prep.TargetMajor = dec.TargetMajor
+	return nil
 }

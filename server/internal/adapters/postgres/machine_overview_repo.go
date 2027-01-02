@@ -276,6 +276,7 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 		       i.tested_min_version, i.tested_max_version, i.compat_status,
 		       i.available_version, i.available_checked_at,
 		       i.version_major, i.untested_major, c.confirmed_by, c.confirmed_at,
+		       i.selected_major, i.selected_major_by, i.selected_major_at,
 		       m.owner_user_id, u.id, u.state, u.result, u.content_key_id
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
@@ -313,6 +314,7 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 			&row.MeasuredAt, &row.TestedMinVersion, &row.TestedMaxVersion, &row.CompatStatus,
 			&row.AvailableVersion, &row.AvailableCheckedAt,
 			&row.VersionMajor, &row.UntestedMajor, &row.MajorConfirmedBy, &row.MajorConfirmedAt,
+			&row.SelectedMajor, &row.SelectedMajorBy, &row.SelectedMajorAt,
 			&ownerUserID, &updateID, &updateState, &updateResult, &updateKeyID,
 		); err != nil {
 			return nil, fmt.Errorf("scan machine overview installation: %w", err)
@@ -334,7 +336,86 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate machine overview installations: %w", err)
 	}
+	if err := r.hydrateOverviewInstallationMajors(ctx, machineID, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+func (r *MachineRepo) hydrateOverviewInstallationMajors(ctx context.Context, machineID int64, insts []machinesports.OverviewInstallationRow) error {
+	if len(insts) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(insts))
+	for _, inst := range insts {
+		ids = append(ids, inst.ID)
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT im.installation_id, im.version_major, im.version, im.compat_status,
+		       im.tested_min_version, im.tested_max_version, im.untested_major, im.is_default,
+		       c.confirmed_by, c.confirmed_at,
+		       COALESCE(sc.active_sessions, 0)
+		FROM installation_majors im
+		JOIN installations i ON i.id = im.installation_id
+		LEFT JOIN tool_major_confirmations c
+		  ON c.machine_id = i.machine_id AND c.tool = i.tool AND c.version_major = im.version_major
+		LEFT JOIN (
+			SELECT COALESCE(s.installation_id, i2.id) AS inst_id,
+			       s.tool_version_major,
+			       COUNT(*)::int AS active_sessions
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			LEFT JOIN installations i2
+			  ON s.installation_id IS NULL AND i2.machine_id = a.machine_id AND lower(i2.tool) = lower(a.agent_type)
+			WHERE a.machine_id = $1
+			  AND s.ended_at IS NULL
+			  AND s.tool_version_major IS NOT NULL
+			GROUP BY COALESCE(s.installation_id, i2.id), s.tool_version_major
+		) sc ON sc.inst_id = im.installation_id AND sc.tool_version_major = im.version_major
+		WHERE im.installation_id = ANY($2::bigint[])
+		ORDER BY im.installation_id ASC, im.version_major ASC
+	`, machineID, ids)
+	if err != nil {
+		return fmt.Errorf("list overview installation majors for machine %d: %w", machineID, err)
+	}
+	defer rows.Close()
+	byInst := make(map[int64][]domain.InstalledToolMajor)
+	for rows.Next() {
+		var (
+			instID      int64
+			m           domain.InstalledToolMajor
+			testedMin   *string
+			testedMax   *string
+			confirmedBy *string
+		)
+		if err := rows.Scan(
+			&instID, &m.Major, &m.Version, &m.CompatStatus,
+			&testedMin, &testedMax, &m.UntestedMajor, &m.IsDefault,
+			&confirmedBy, &m.MajorConfirmedAt, &m.ActiveSessions,
+		); err != nil {
+			return fmt.Errorf("scan overview installation major: %w", err)
+		}
+		if testedMin != nil {
+			m.TestedMinVersion = *testedMin
+		}
+		if testedMax != nil {
+			m.TestedMaxVersion = *testedMax
+		}
+		if confirmedBy != nil {
+			m.MajorConfirmedBy = *confirmedBy
+		}
+		byInst[instID] = append(byInst[instID], m)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate overview installation majors: %w", err)
+	}
+	for i := range insts {
+		if majors := byInst[insts[i].ID]; len(majors) > 0 {
+			insts[i].InstalledMajors = domain.SortInstalledToolMajors(majors)
+		}
+	}
+	return nil
 }
 
 func (r *MachineRepo) ListMachineOpenSessions(ctx context.Context, machineID int64, machineName string) ([]machinesports.OverviewMachineSessionRow, error) {

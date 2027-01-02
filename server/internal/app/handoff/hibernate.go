@@ -221,15 +221,21 @@ func (s *Service) wakeSetup(
 	claimed domain.Handoff,
 	handoffParams handoffParameters,
 ) (preparedHandoff, error) {
-	if prep, handled, err := s.wakeExplicitAPIAccountSetup(ctx, sess, handoffParams); handled {
+	hasHandoffNote := strings.TrimSpace(claimed.HandoffNote) != ""
+	if prep, handled, err := s.wakeExplicitAPIAccountSetup(ctx, sess, handoffParams, hasHandoffNote); handled {
 		if err != nil {
 			return prep, err
 		}
 		if prep, err = s.boundedKeptSetup(ctx, sess, claimed, handoffParams, prep); err != nil {
 			return prep, err
 		}
-		_, err = s.departBelowMax(ctx, sess, claimed, handoffParams, &prep)
-		return prep, err
+		if _, err = s.departBelowMax(ctx, sess, claimed, handoffParams, true, &prep); err != nil {
+			return prep, err
+		}
+		if err = s.verifyWakeMajor(ctx, sess, hasHandoffNote, &prep); err != nil {
+			return prep, err
+		}
+		return prep, nil
 	}
 	storedTool, storedModel := handoffParams.Tool, handoffParams.Model
 	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
@@ -240,14 +246,16 @@ func (s *Service) wakeSetup(
 		return preparedHandoff{}, err
 	}
 	prep, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Level:          wakeLevel,
-		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
-		Reason:         claimed.Reason,
-		TriggerKind:    claimed.TriggerKind,
-		UnknownRank:    domain.StandardRank,
-		SetupByOdea:    !handoffParams.RequesterNamed,
-		OwnerChose:     handoffParams.ownerChose(claimed),
-		WakeCreditWait: true,
+		Level:           wakeLevel,
+		PromptCacheTTL:  reprepareCacheRequest(handoffParams.PromptCacheTTL),
+		Reason:          claimed.Reason,
+		TriggerKind:     claimed.TriggerKind,
+		UnknownRank:     domain.StandardRank,
+		SetupByOdea:     !handoffParams.RequesterNamed,
+		OwnerChose:      handoffParams.ownerChose(claimed),
+		WakeCreditWait:  true,
+		HibernationWake: true,
+		HasHandoffNote:  hasHandoffNote,
 	})
 	if err != nil {
 		return preparedHandoff{}, err
@@ -284,8 +292,11 @@ func (s *Service) wakeSetup(
 			}
 		}
 	}
-	isLowered, err := s.departBelowMax(ctx, sess, claimed, handoffParams, &prep)
+	isLowered, err := s.departBelowMax(ctx, sess, claimed, handoffParams, true, &prep)
 	if err != nil {
+		return preparedHandoff{}, err
+	}
+	if err := s.verifyWakeMajor(ctx, sess, hasHandoffNote, &prep); err != nil {
 		return preparedHandoff{}, err
 	}
 	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {

@@ -415,7 +415,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, &prep)
+	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, false, &prep)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
@@ -442,12 +442,15 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
 		return preparedHandoff{}, err
 	}
-	consent, err := s.handoffSetupRefusal(ctx, actor.Kind, sess, prep.Tool)
+	targetMajor, consent, err := s.handoffSetupRefusal(ctx, actor.Kind, sess, prep.Tool)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
 	if consent != nil {
 		return preparedHandoff{}, depositRefusal(consent, actor.Kind)
+	}
+	if prep.TargetMajor == "" {
+		prep.TargetMajor = targetMajor
 	}
 	return prep, nil
 }

@@ -99,6 +99,10 @@ type Installation struct {
 	UntestedMajor    bool
 	MajorConfirmedBy string
 	MajorConfirmedAt *time.Time
+	InstalledMajors  []InstalledToolMajor
+	SelectedMajor    string
+	SelectedMajorBy  string
+	SelectedMajorAt  *time.Time
 
 	AvailableVersion   string
 	AvailableCheckedAt *time.Time

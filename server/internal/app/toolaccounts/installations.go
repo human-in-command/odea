@@ -240,6 +240,7 @@ func (s *Service) upsertSingleInstallationInTx(txCtx context.Context, actor doma
 		compat = domain.EvaluateCompatStatus(item.Version, item.TestedMinVersion, item.TestedMaxVersion)
 	}
 	available, checkedAt := domain.ReadAvailableVersion(item.AvailableVersion, item.AvailableCheckedAt)
+	majors := normalizeDeclaredMajors(item)
 	saved, err := s.stores.Installations.UpsertInstallation(txCtx, domain.Installation{
 		MachineID:        actor.MachineID,
 		MachineName:      actor.MachineName,
@@ -254,6 +255,7 @@ func (s *Service) upsertSingleInstallationInTx(txCtx context.Context, actor doma
 		CompatStatus:     compat,
 		VersionMajor:     strings.TrimSpace(item.VersionMajor),
 		UntestedMajor:    item.UntestedMajor && strings.TrimSpace(item.VersionMajor) != "",
+		InstalledMajors:  majors,
 
 		AvailableVersion:   available,
 		AvailableCheckedAt: checkedAt,
@@ -262,6 +264,38 @@ func (s *Service) upsertSingleInstallationInTx(txCtx context.Context, actor doma
 		return domain.Installation{}, err
 	}
 	return s.attachInstallationAccountsInTx(txCtx, saved, item, accID, instAccounts, now)
+}
+
+func normalizeDeclaredMajors(item InstallationItemInput) []domain.InstalledToolMajor {
+	if len(item.InstalledMajors) == 0 {
+		return nil
+	}
+	defaultMajor := strings.TrimSpace(item.VersionMajor)
+	out := make([]domain.InstalledToolMajor, 0, len(item.InstalledMajors))
+	seen := make(map[string]bool, len(item.InstalledMajors))
+	for _, m := range item.InstalledMajors {
+		major := strings.TrimSpace(m.Major)
+		ver := strings.TrimSpace(m.Version)
+		if major == "" || ver == "" || seen[major] {
+			continue
+		}
+		seen[major] = true
+		compat := strings.TrimSpace(m.CompatStatus)
+		if compat == "" || !isValidCompatStatus(compat) {
+			compat = domain.EvaluateCompatStatus(ver, m.TestedMinVersion, m.TestedMaxVersion)
+		}
+		isDef := m.IsDefault || (defaultMajor != "" && major == defaultMajor)
+		out = append(out, domain.InstalledToolMajor{
+			Major:            major,
+			Version:          ver,
+			CompatStatus:     compat,
+			TestedMinVersion: strings.TrimSpace(m.TestedMinVersion),
+			TestedMaxVersion: strings.TrimSpace(m.TestedMaxVersion),
+			UntestedMajor:    m.UntestedMajor,
+			IsDefault:        isDef,
+		})
+	}
+	return domain.SortInstalledToolMajors(out)
 }
 
 func (s *Service) attachInstallationAccountsInTx(txCtx context.Context, saved domain.Installation, item InstallationItemInput, accID *int64, instAccounts []domain.InstallationAccount, now time.Time) (domain.Installation, error) {

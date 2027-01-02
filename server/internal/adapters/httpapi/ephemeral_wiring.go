@@ -13,11 +13,13 @@ import (
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	runtimehttp "odea/server/internal/adapters/httpapi/runtime"
+	toolaccountshttp "odea/server/internal/adapters/httpapi/toolaccounts"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	contentapp "odea/server/internal/app/content"
 	handoffapp "odea/server/internal/app/handoff"
 	launchapp "odea/server/internal/app/launch"
 	messagingapp "odea/server/internal/app/messaging"
+	toolaccountsapp "odea/server/internal/app/toolaccounts"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
@@ -443,4 +445,25 @@ func (a uiContentAdapter) VersionsReadUnderADraft(ctx context.Context, decks []d
 
 func (a uiContentAdapter) DeckPreviewOf(blocks []domain.Block) httpx.DeckPreview {
 	return contenthttp.DeckPreviewOf(blocks)
+}
+
+func (rt *Router) toolAccounts() *toolaccountsapp.Service {
+	if rt.deps.Launches == nil {
+		return nil
+	}
+	return rt.deps.Launches.ToolAccounts()
+}
+
+func (rt *Router) registerToolAccountRoutes() {
+	toolaccountshttp.Register(rt.mux, toolaccountshttp.Deps{
+		Clock:                   rt.deps.Clock,
+		Logger:                  rt.deps.Logger,
+		DBReady:                 rt.deps.DBReady,
+		Location:                rt.deps.Location,
+		ToolAccounts:            rt.toolAccounts(),
+		Reads:                   rt.reads(),
+		LoadSessionSpaces:       rt.loadSessionSpaces,
+		PublishedPublicKey:      rt.publishedPublicKey,
+		ServedVersionForMachine: rt.servedVersionForMachine,
+	})
 }

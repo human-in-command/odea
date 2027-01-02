@@ -29,6 +29,7 @@ type conversation struct {
 	Conversation string   `json:"conversation,omitempty"`
 	Major        string   `json:"major,omitempty"`
 	Variant      string   `json:"variant,omitempty"`
+	IsolatedDB   bool     `json:"isolated_db,omitempty"`
 	Tokens       *tokens  `json:"tokens,omitempty"`
 	Counted      *counted `json:"counted,omitempty"`
 	// Extra startup grace when the endpoint is cold (not warm).
@@ -45,9 +46,12 @@ type Agent struct {
 
 	updates updater
 
-	vmu         sync.Mutex
-	version     machine.VersionCache
-	readVersion func(binary string) string
+	vmu             sync.Mutex
+	version         machine.VersionCache
+	readVersion     func(binary string) string
+	majorVersions   map[string]*machine.VersionCache
+	majorCandidates func() []string
+	probeVersion    func(bin string) string
 
 	readModels           func(bin, provider string) (string, error)
 	readModelsWithEnv    func(bin, provider string, env []string) (string, error)
@@ -118,6 +122,7 @@ func (a *Agent) wire() {
 	a.Settling = a.noteSettling
 	a.FirstRetry = a.firstRetry
 	a.QuotaReport = a.quotaReportHook
+	a.ResolveMajorBinary = a.resolveMajorBinary
 }
 
 func (*Agent) Name() string      { return Tool }
@@ -354,7 +359,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	resend := resendBrief(l.Thread, l.BriefMsg)
 	instruction, _ := firstPrompt("", nil, l.Instruction, resend, a.Goos)
 	args := append(a.confArgs(), l.Args...)
-	drv := a.driverForBinary(bin)
+	drv := a.driverForLaunch(bin, l.ToolVersionMajor)
 	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Major: drv.Major(), PaidKey: !l.Access().FreeOnly()}
 	if _, err := OpenCodeCommand(a.Goos, bin, turn); err != nil {
 		return nil, contract.NewRefusal("%v", err)
@@ -375,6 +380,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	argv, _ := OpenCodeCommand(a.Goos, bin, turn)
 	argv = a.withServer(argv, drv)
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_OPENCODE_JOB", job})
+	sup = append(sup, a.pinLaunchMajorAndDBSup(c, bin, l.ToolVersionMajor, env)...)
 	turnspine.KeepCredential(&a.Core, c, lease)
 	launchEnv, err := a.accessEnv(root, env, l.Role, c.SpineAccess(), lease, sup...)
 	if err != nil {
