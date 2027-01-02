@@ -64,7 +64,7 @@ export function paintSeat(box: HTMLElement, seat: Seat, level: ZoomLevel, holder
 
 export function paintThread(pill: HTMLElement, thread: PlanThread, temporary: boolean, level: ZoomLevel, plan: Plan): void {
   clear(pill);
-  pill.title = thread.name;
+  pill.title = thread.goal ? `${thread.name} — ${thread.goal}` : thread.name;
   appendAll(pill, [h('b', { class: 'st-name', text: thread.name })]);
   if (level === 'far') return;
   const wake = woken(thread, plan);
@@ -74,7 +74,8 @@ export function paintThread(pill: HTMLElement, thread: PlanThread, temporary: bo
   const sign = (id: string, short: string, full: string): HTMLElement => h('span', { class: `st-f-${id}`, title: full, 'aria-label': full, text: short });
   const end = closing(thread, plan);
   appendAll(pill, level === 'near'
-    ? [h('span', { class: 'st-signs' }, h('span', { text: kind }), h('span', { text: counted('documents', documents) }), h('span', { text: counted('wakeups', wakeups) })),
+    ? [thread.goal ? h('span', { class: 'st-goal', text: thread.goal }) : null,
+      h('span', { class: 'st-signs' }, h('span', { text: kind }), h('span', { text: counted('documents', documents) }), h('span', { text: counted('wakeups', wakeups) })),
       wake ? h('span', { class: 'st-signs' }, h('span', { title: wake.full, text: tp('structures.message_wakes', { names: wake.short }) })) : null]
     : [h('span', { class: 'st-signs' },
       sign(temporary ? 'temporary' : 'standing', kind, kind),

@@ -13,7 +13,7 @@ import type { Plan } from './structure-model-pure.ts';
 import { nodeAt } from './structure-lines-pure.ts';
 import { paintPanel, paintThreadPanel } from './structure-panel.ts';
 import { paintLinkable } from './structure-link.ts';
-import { paintCrews, paintVersions } from './structure-lists.ts';
+import { crewControls, paintCrews, paintVersions } from './structure-lists.ts';
 import { paintAttention, paintAttentionButton } from './structure-attention.ts';
 import { type AttentionLine, markedBlocks } from './structure-attention-pure.ts';
 import { createFigures, type FiguresPanel } from './structure-figures.ts';
@@ -124,8 +124,11 @@ function paintList(shown: Screen): void {
   const repaintCrews = (): void => { if (screen === shown && shown.list === 'crews') paintList(shown); };
   const install = editable() && !shown.view.archived_at ? crewInstaller(shown.view, shown.fills.crews, (id) => { crewShown = id; }, loadStructures, repaintCrews) : null;
   const remove = editable() ? crewRemovalActions(loadStructures, repaintCrews) : null;
+  const controls = editable() ? crewControls((next) => {
+    if (screen === shown) { refresh(shown, withCrew(next)); paintActs(shown); repaintCrews(); }
+  }) : null;
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => { pickCrew(shown, id); paintList(shown); },
-    close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews, install, remove);
+    close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews, install, remove, controls);
 }
 
 function pickCrew(shown: Screen, id: number): void {
