@@ -19,22 +19,49 @@ const NAMED = 8;
 // 7 ms frame budget while routing, 45 ms before first board.
 const SLICE_MS = 7, FIRST_MS = 45;
 
+interface BufferAttrLike {
+  array: Float32Array | unknown[];
+  needsUpdate?: boolean;
+  setUsage?(u: unknown): void;
+}
 interface MeshLike {
-  geometry: { dispose(): void; setAttribute(name: string, attr: unknown): void };
+  geometry: {
+    dispose(): void;
+    setAttribute(name: string, attr: unknown): void;
+    setDrawRange?(start: number, count: number): void;
+  };
   material: { vertexColors?: boolean; dispose(): void };
   raycast: () => void;
   renderOrder: number;
   frustumCulled?: boolean;
+  visible?: boolean;
 }
 interface SceneLike {
   add(o: unknown): void;
   remove(o: unknown): void;
 }
+interface ColorRgb { r: unknown; g: unknown; b: unknown }
+interface MessageLayer {
+  order: number;
+  mesh: MeshLike;
+  pos: Float32Array;
+  col: Float32Array | unknown[];
+  posAttr: BufferAttrLike;
+  colAttr: BufferAttrLike;
+  cap: number;
+  used: number;
+}
+interface MessagePool {
+  owner: unknown;
+  scene: SceneLike;
+  layers: [MessageLayer, MessageLayer, MessageLayer];
+}
 interface VendorLike {
   THREE: {
-    Color: new (c: unknown) => { r: number; g: number; b: number; getHexString(): string };
+    Color: new (c: unknown) => { r: unknown; g: unknown; b: unknown; getHexString(): string };
     BufferGeometry: new () => MeshLike['geometry'];
-    Float32BufferAttribute: new (arr: number[], size: number) => unknown;
+    Float32BufferAttribute: new (arr: number[] | Float32Array | unknown[], size: number) => BufferAttrLike;
+    DynamicDrawUsage?: unknown;
     MeshBasicMaterial: new (opts: unknown) => MeshLike['material'];
     Mesh: new (g: unknown, m: unknown) => MeshLike;
     DoubleSide: unknown;
@@ -88,6 +115,7 @@ interface ThreadsGraph {
   circuitLines?: MeshLike[] | null;
   circuitTalking?: Set<string>;
   circuitMessages?: MeshLike[] | null;
+  circuitMessagePool?: MessagePool | null;
   netEnds?: Map<string, Set<string>>;
   netRepos?: Map<string, Set<string>>;
   ringColors?: Map<string, { r: number; g: number; b: number; getHexString(): string }>;
@@ -99,17 +127,6 @@ function discard(scene: SceneLike, meshes: MeshLike[] | null | undefined) {
     m.geometry.dispose();
     releaseLater(m.material);
   }
-}
-
-// forceSinglePass avoids dual-pass shader rebuilds on DoubleSide flat meshes.
-function flat(V: VendorLike, points: number[], color: unknown, opacity: number, order: number) {
-  const geometry = new V.THREE.BufferGeometry();
-  geometry.setAttribute('position', new V.THREE.Float32BufferAttribute(points, 3));
-  const mesh = new V.THREE.Mesh(geometry, new V.THREE.MeshBasicMaterial({ color, opacity,
-    transparent: true, depthWrite: false, side: V.THREE.DoubleSide, forceSinglePass: true }));
-  mesh.raycast = () => {};
-  mesh.renderOrder = order;
-  return mesh;
 }
 
 export function askBoard(towers: Tower[], plots: Plot[], untangle = false) {
@@ -284,12 +301,81 @@ export function drawCircuitThreads() {
   for (const m of g.circuitLines) scene.add(m);
 }
 
-function faded(V: VendorLike, s: Strip, color: unknown, order: number) {
-  const mesh = flat(V, s.points, 0xffffff, 1, order), c = new V.THREE.Color(color);
-  mesh.geometry.setAttribute('color', new V.THREE.Float32BufferAttribute(s.alphas.flatMap((a) => [c.r, c.g, c.b, a]), 4));
-  mesh.material.vertexColors = true;
+const MESSAGE_POOL_INIT = 256;
+
+function bindMessageBuffers(V: VendorLike, layer: MessageLayer, cap: number, nonNumericColor: boolean) {
+  layer.cap = cap;
+  layer.pos = new Float32Array(cap * 3);
+  layer.col = nonNumericColor ? new Array(cap * 4).fill(0) : new Float32Array(cap * 4);
+  layer.posAttr = new V.THREE.Float32BufferAttribute(layer.pos, 3);
+  layer.colAttr = new V.THREE.Float32BufferAttribute(layer.col, 4);
+  if (V.THREE.DynamicDrawUsage !== undefined) {
+    layer.posAttr.setUsage?.(V.THREE.DynamicDrawUsage);
+    layer.colAttr.setUsage?.(V.THREE.DynamicDrawUsage);
+  }
+  layer.mesh.geometry.setAttribute('position', layer.posAttr);
+  layer.mesh.geometry.setAttribute('color', layer.colAttr);
+}
+
+function makeMessageLayer(V: VendorLike, order: number): MessageLayer {
+  const geometry = new V.THREE.BufferGeometry();
+  const material = new V.THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 1,
+    transparent: true, depthWrite: false, side: V.THREE.DoubleSide, forceSinglePass: true, vertexColors: true });
+  material.vertexColors = true;
+  const mesh = new V.THREE.Mesh(geometry, material);
+  mesh.raycast = () => {};
+  mesh.renderOrder = order;
   mesh.frustumCulled = false;
-  return mesh;
+  mesh.visible = false;
+  const layer = { order, mesh, cap: 0, used: 0 } as MessageLayer;
+  bindMessageBuffers(V, layer, MESSAGE_POOL_INIT, false);
+  geometry.setDrawRange?.(0, 0);
+  return layer;
+}
+
+function writeMessageLayer(
+  V: VendorLike,
+  layer: MessageLayer,
+  entries: Array<{ strip: Strip; color: ColorRgb }>,
+): boolean {
+  let verts = 0, nonNumeric = false;
+  for (const e of entries) {
+    verts += e.strip.alphas.length;
+    if (typeof e.color.r !== 'number') nonNumeric = true;
+  }
+  if (!verts) {
+    if (layer.used) {
+      layer.pos.fill(0, 0, layer.used * 3);
+      layer.used = 0;
+    }
+    layer.mesh.visible = false;
+    layer.mesh.geometry.setDrawRange?.(0, 0);
+    return false;
+  }
+  const needArray = nonNumeric !== Array.isArray(layer.col);
+  if (verts > layer.cap || needArray) {
+    bindMessageBuffers(V, layer, Math.max(verts, layer.cap * 2, MESSAGE_POOL_INIT), nonNumeric);
+    layer.used = 0;
+  }
+  let p = 0, c = 0;
+  const { pos, col } = layer;
+  for (const { strip: s, color } of entries) {
+    const pts = s.points, al = s.alphas;
+    for (let i = 0; i < pts.length; i++) pos[p++] = pts[i];
+    for (let i = 0; i < al.length; i++) {
+      col[c++] = color.r as number;
+      col[c++] = color.g as number;
+      col[c++] = color.b as number;
+      col[c++] = al[i];
+    }
+  }
+  if (verts < layer.used) pos.fill(0, verts * 3, layer.used * 3);
+  layer.used = verts;
+  layer.posAttr.needsUpdate = true;
+  layer.colAttr.needsUpdate = true;
+  layer.mesh.geometry.setDrawRange?.(0, verts);
+  layer.mesh.visible = true;
+  return true;
 }
 
 export function drawCircuitMessages(
@@ -298,25 +384,62 @@ export function drawCircuitMessages(
   pulse = 1,
 ) {
   const g = graph as unknown as ThreadsGraph, V = g.V, scene = g.G!.scene();
-  discard(scene, g.circuitMessages);
-  g.circuitMessages = [];
-  const { message, invite } = paletteScene();
-  for (const { thread, invite: guest } of waiting) {
-    const at = standOf(thread);
-    if (!at || !g.nodes.has(thread) || shownOf(thread) <= 0.5) continue;
-    const { hole, crown, heart } = heldOf(at, pulse, CIRCUIT_HELD, 48);
-    const around = guest ? invite.electron.lueur : g.ringColors?.get(thread) || message.heart;
-    g.circuitMessages.push(faded(V, hole, message.shade, 5), faded(V, crown, around, 5.2), faded(V, heart, message.heart, 5.5));
+  if (g.circuitMessagePool && g.circuitMessagePool.owner !== g.G) {
+    discard(g.circuitMessagePool.scene, g.circuitMessagePool.layers.map((l) => l.mesh));
+    g.circuitMessagePool = null;
   }
-  for (const x of active) {
-    const l = g.links.get(x.lien);
-    if (!l || linkShown(l) < 1) continue;
-    const id = l.target.id, ground = g.circuitWays?.get(`${id}|${l.source.id}`);
-    const way = ground ? ground.map((p: { x: number; z: number }) => ({ x: p.x, y: MESSAGE_LIFT, z: p.z })) : [];
-    const who = (g.netEnds?.get(id)?.size || 0) + (g.circuitGoldIds?.has(id) ? 1 : 0);
-    const width = ground ? Math.max(DROP_LEAST, circuitTrackWidth(who)) : 0;
-    const made = dropOf(way, x.p, x.sens === 'livraison' ? -1 : 1, width, !ground);
-    if (made) g.circuitMessages.push(faded(V, made.shade, message.shade, 5), faded(V, made.drop, message.heart, 5.5));
+  const b5: Array<{ strip: Strip; color: ColorRgb }> = [];
+  const b52: Array<{ strip: Strip; color: ColorRgb }> = [];
+  const b55: Array<{ strip: Strip; color: ColorRgb }> = [];
+  if (waiting.length || active.length) {
+    const { message, invite } = paletteScene();
+    const shadeCol = new V.THREE.Color(message.shade);
+    const heartCol = new V.THREE.Color(message.heart);
+    const inviteCol = waiting.length ? new V.THREE.Color(invite.electron.lueur) : null;
+    for (const { thread, invite: guest } of waiting) {
+      const at = standOf(thread);
+      if (!at || !g.nodes.has(thread) || shownOf(thread) <= 0.5) continue;
+      const { hole, crown, heart } = heldOf(at, pulse, CIRCUIT_HELD, 48);
+      const rawAround = guest ? inviteCol! : g.ringColors?.get(thread);
+      const around = !rawAround ? heartCol
+        : typeof rawAround === 'object' && 'r' in rawAround ? rawAround : new V.THREE.Color(rawAround);
+      b5.push({ strip: hole, color: shadeCol });
+      b52.push({ strip: crown, color: around });
+      b55.push({ strip: heart, color: heartCol });
+    }
+    for (const x of active) {
+      const l = g.links.get(x.lien);
+      if (!l || linkShown(l) < 1) continue;
+      const id = l.target.id, ground = g.circuitWays?.get(`${id}|${l.source.id}`);
+      const way = ground ? ground.map((p: { x: number; z: number }) => ({ x: p.x, y: MESSAGE_LIFT, z: p.z })) : [];
+      const who = (g.netEnds?.get(id)?.size || 0) + (g.circuitGoldIds?.has(id) ? 1 : 0);
+      const width = ground ? Math.max(DROP_LEAST, circuitTrackWidth(who)) : 0;
+      const made = dropOf(way, x.p, x.sens === 'livraison' ? -1 : 1, width, !ground);
+      if (made) {
+        b5.push({ strip: made.shade, color: shadeCol });
+        b55.push({ strip: made.drop, color: heartCol });
+      }
+    }
   }
-  for (const mesh of g.circuitMessages) scene.add(mesh);
+  if (!b5.length && !b52.length && !b55.length) {
+    if (g.circuitMessagePool) {
+      for (const layer of g.circuitMessagePool.layers) writeMessageLayer(V, layer, []);
+    }
+    g.circuitMessages = [];
+    return;
+  }
+  if (!g.circuitMessagePool) {
+    const layers: [MessageLayer, MessageLayer, MessageLayer] = [
+      makeMessageLayer(V, 5),
+      makeMessageLayer(V, 5.2),
+      makeMessageLayer(V, 5.5),
+    ];
+    for (const l of layers) scene.add(l.mesh);
+    g.circuitMessagePool = { owner: g.G, scene, layers };
+  }
+  const [l5, l52, l55] = g.circuitMessagePool.layers;
+  writeMessageLayer(V, l5, b5);
+  writeMessageLayer(V, l52, b52);
+  writeMessageLayer(V, l55, b55);
+  g.circuitMessages = g.circuitMessagePool.layers.filter((l) => l.mesh.visible).map((l) => l.mesh);
 }
