@@ -21,6 +21,21 @@ const OPEN = 1e5, BACK = { track: 0.07, ring: 0.15, hole: 0.3 };
 
 export const reveal = { value: OPEN }, glided = { value: 0 };
 const staticRibbons = ribbonMemory();
+let cssCacheVersion = -1;
+const cssCache = new Map<string, string>();
+
+function readCssToken(version: number, name: string): string {
+  if (cssCacheVersion !== version) {
+    cssCacheVersion = version;
+    cssCache.clear();
+  }
+  let val = cssCache.get(name);
+  if (val === undefined) {
+    val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    cssCache.set(name, val);
+  }
+  return val;
+}
 
 const TRACK_VERTEX = `uniform float uK; attribute vec2 aMove; attribute float aAcross;
   varying vec2 vG; varying float vAcross;
@@ -234,7 +249,7 @@ function addPiercedRing(
 
 export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: { forward: (id: string) => number; said: (id: string) => number }): TrackMesh[] {
   const P = paletteScene(), light = P.clair, me = theHuman(), tint = projectTints(g, V);
-  const readCss = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const readCss = (name: string) => readCssToken(P.version, name);
   const paper = new V.THREE.Color(P.fond || readCss('--view-ground')), ringed = g.circuitRinged = new Set(), glide = g.circuitGlide;
   const out = new Map<string, { color: TrackColor; edge: TrackColor; kind: 'gold' | 'silver' | 'project'; shine: number; light: boolean; tier: HeatTier; opacity: number; order: number; phase: string; points: number[]; normals: number[]; across: number[]; moved: number[] }>();
   const add: AddTrack = (look, opacity, order, phase, points, normals, across, moved) => {

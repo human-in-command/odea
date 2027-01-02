@@ -3,14 +3,31 @@ export const MESSAGE_LIFT = 1.7;
 
 export interface At { x: number; z: number }
 
+const groundRingTemplates = new Map<string, number[]>();
+
 export function groundRing(at: At, radius: number, y: number, hollow = 0.62, pieces = 24) {
-  const out: number[] = [];
-  const point = (i: number, r: number) => [
-    at.x + Math.cos(i * 2 * Math.PI / pieces) * r, y, at.z + Math.sin(i * 2 * Math.PI / pieces) * r];
-  const inner = radius * hollow;
-  for (let i = 0; i < pieces; i++) {
-    out.push(...point(i, radius), ...point(i, inner), ...point(i + 1, radius),
-      ...point(i + 1, radius), ...point(i, inner), ...point(i + 1, inner));
+  const key = `${radius}|${y}|${hollow}|${pieces}`;
+  let base = groundRingTemplates.get(key);
+  if (!base) {
+    base = [];
+    const inner = radius * hollow;
+    const step = (2 * Math.PI) / pieces;
+    for (let i = 0; i < pieces; i++) {
+      const c0 = Math.cos(i * step), s0 = Math.sin(i * step);
+      const c1 = Math.cos((i + 1) * step), s1 = Math.sin((i + 1) * step);
+      base.push(
+        c0 * radius, y, s0 * radius, c0 * inner, y, s0 * inner, c1 * radius, y, s1 * radius,
+        c1 * radius, y, s1 * radius, c0 * inner, y, s0 * inner, c1 * inner, y, s1 * inner,
+      );
+    }
+    if (groundRingTemplates.size >= 32) groundRingTemplates.delete(groundRingTemplates.keys().next().value as string);
+    groundRingTemplates.set(key, base);
+  }
+  const out = new Array<number>(base.length);
+  for (let i = 0; i < base.length; i += 3) {
+    out[i] = at.x + base[i];
+    out[i + 1] = base[i + 1];
+    out[i + 2] = at.z + base[i + 2];
   }
   return out;
 }

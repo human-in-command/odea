@@ -69,10 +69,70 @@ function subtractIntervals(lo: number, hi: number, used: Array<[number, number]>
   return spans;
 }
 
+const DIR_BUCKETS = 16, PERP_CELL = 2, TRUNK_GRID_CELL = 32, HUB_GRID_CELL = 4;
+const CELL_STRIDE = 1048576;
+
+function gridKey(cx: number, cz: number): number {
+  return cx * CELL_STRIDE + cz;
+}
+
+function canonicalDir(tx: number, tz: number): { cx: number; cz: number; dirKey: string; bucket: number } {
+  let cx = tx, cz = tz;
+  if (cx < -1e-6 || (Math.abs(cx) <= 1e-6 && cz < 0)) { cx = -cx; cz = -cz; }
+  const angle = Math.atan2(cz, cx);
+  const norm = angle < 0 ? angle + Math.PI : angle >= Math.PI ? angle - Math.PI : angle;
+  const bucket = Math.min(DIR_BUCKETS - 1, Math.floor((norm / Math.PI) * DIR_BUCKETS));
+  return { cx, cz, dirKey: `${Math.round(cx * KEY_PREC)}|${Math.round(cz * KEY_PREC)}`, bucket };
+}
+
+function createLineIndex() {
+  const exact = new Map<string, Map<number, TrunkLine[]>>();
+  const byBucket: Array<Map<string, TrunkLine[]>> = Array.from({ length: DIR_BUCKETS }, () => new Map());
+  return {
+    add(line: TrunkLine) {
+      const { cx, cz, dirKey, bucket } = canonicalDir(line.tx, line.tz);
+      let perps = exact.get(dirKey);
+      if (!perps) exact.set(dirKey, perps = new Map());
+      const pb = Math.floor((line.seg.a.x * -cz + line.seg.a.z * cx) / PERP_CELL);
+      let cell = perps.get(pb);
+      if (!cell) perps.set(pb, cell = []);
+      cell.push(line);
+      let list = byBucket[bucket].get(dirKey);
+      if (!list) byBucket[bucket].set(dirKey, list = []);
+      list.push(line);
+    },
+    collect(ux: number, uz: number, midX: number, midZ: number, used: Array<[number, number]>) {
+      const { cx, cz, dirKey, bucket } = canonicalDir(ux, uz);
+      const test = (line: TrunkLine) => {
+        if (Math.abs(ux * line.tx + uz * line.tz) < 0.992) return;
+        const lat = Math.abs((midX - line.seg.a.x) * -line.tz + (midZ - line.seg.a.z) * line.tx);
+        if (lat > 0.6) return;
+        const p0 = line.seg.a.x * ux + line.seg.a.z * uz, p1 = line.seg.b.x * ux + line.seg.b.z * uz;
+        used.push([Math.min(p0, p1), Math.max(p0, p1)]);
+      };
+      const perps = exact.get(dirKey);
+      if (perps) {
+        const pb = Math.floor((midX * -cz + midZ * cx) / PERP_CELL);
+        for (let b = pb - 1; b <= pb + 1; b++) {
+          const cell = perps.get(b);
+          if (cell) for (const line of cell) test(line);
+        }
+      }
+      for (let db = -1; db <= 1; db++) {
+        const map = byBucket[(bucket + db + DIR_BUCKETS) % DIR_BUCKETS];
+        for (const [otherKey, list] of map) {
+          if (otherKey === dirKey) continue;
+          for (const line of list) test(line);
+        }
+      }
+    },
+  };
+}
+
 export function dedupeTrackWays<T extends { priority: number; way: At[]; width: number }>(items: T[]): Array<{item: T, ways: At[][], claimed: SegmentRef[]}> {
   const ordered = items.map((item, idx) => ({ item, idx })).sort((a, b) => b.item.priority - a.item.priority || a.idx - b.idx);
   const lineSpans: Map<string, Array<[number, number]>> = new Map();
-  const claimed: SegmentRef[] = [], lines: TrunkLine[] = [];
+  const claimed: SegmentRef[] = [], lineIndex = createLineIndex();
   const results: Array<{item: T, ways: At[][], claimed: SegmentRef[], idx: number}> = [];
   for (const { item, idx } of ordered) {
     const way = item.way;
@@ -84,14 +144,7 @@ export function dedupeTrackWays<T extends { priority: number; way: At[]; width: 
       const forward = info.tB >= info.tA;
       const lo = Math.min(info.tA, info.tB), hi = Math.max(info.tA, info.tB);
       const used = [...(lineSpans.get(info.key) || [])];
-      const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
-      for (const { seg, tx, tz } of lines) {
-        if (Math.abs(info.ux * tx + info.uz * tz) < 0.992) continue;
-        const lat = Math.abs((midX - seg.a.x) * -tz + (midZ - seg.a.z) * tx);
-        if (lat > 0.6) continue;
-        const p0 = seg.a.x * info.ux + seg.a.z * info.uz, p1 = seg.b.x * info.ux + seg.b.z * info.uz;
-        used.push([Math.min(p0, p1), Math.max(p0, p1)]);
-      }
+      lineIndex.collect(info.ux, info.uz, (a.x + b.x) * 0.5, (a.z + b.z) * 0.5, used);
       const kept = subtractIntervals(lo, hi, used);
       if (!forward) kept.reverse();
       const ownUsed = lineSpans.get(info.key) || [];
@@ -104,7 +157,7 @@ export function dedupeTrackWays<T extends { priority: number; way: At[]; width: 
         const p1 = { x: a.x + (b.x - a.x) * s1, z: a.z + (b.z - a.z) * s1 };
         const seg = { a: p0, b: p1, width: item.width }, line = trunkLine(seg);
         claimed.push(seg);
-        if (line) lines.push(line);
+        if (line) lineIndex.add(line);
         if (cur.length && Math.hypot(cur[cur.length - 1].x - p0.x, cur[cur.length - 1].z - p0.z) < 0.05) {
           cur.push(p1);
         } else {
@@ -174,15 +227,57 @@ function trunkLine(seg: SegmentRef): TrunkLine | null {
   return { seg, tx: dx / len, tz: dz / len, len, key: segKey(seg.a, seg.b), back: segKey(seg.b, seg.a) };
 }
 
-const trunkLineCache: WeakMap<SegmentRef[], { size: number; lines: TrunkLine[] }> = new WeakMap();
+const trunkLineCache: WeakMap<SegmentRef[], { size: number; grid: Map<number, TrunkLine[]> }> = new WeakMap();
+const hubGridCache: WeakMap<At[], { size: number; grid: Map<number, At[]> }> = new WeakMap();
 
-function cachedTrunkLines(trunks: SegmentRef[]): TrunkLine[] {
+function cachedTrunkGrid(trunks: SegmentRef[]): Map<number, TrunkLine[]> {
   let kept = trunkLineCache.get(trunks);
   if (!kept || kept.size !== trunks.length) {
-    kept = { size: trunks.length, lines: trunks.flatMap((seg) => trunkLine(seg) || []) };
+    const grid = new Map<number, TrunkLine[]>();
+    for (const seg of trunks) {
+      const line = trunkLine(seg);
+      if (!line) continue;
+      const x0 = Math.floor((Math.min(seg.a.x, seg.b.x) - 1) / TRUNK_GRID_CELL);
+      const x1 = Math.floor((Math.max(seg.a.x, seg.b.x) + 1) / TRUNK_GRID_CELL);
+      const z0 = Math.floor((Math.min(seg.a.z, seg.b.z) - 1) / TRUNK_GRID_CELL);
+      const z1 = Math.floor((Math.max(seg.a.z, seg.b.z) + 1) / TRUNK_GRID_CELL);
+      for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+        const key = gridKey(cx, cz);
+        let cell = grid.get(key);
+        if (!cell) grid.set(key, cell = []);
+        cell.push(line);
+      }
+    }
+    kept = { size: trunks.length, grid };
     trunkLineCache.set(trunks, kept);
   }
-  return kept.lines;
+  return kept.grid;
+}
+
+function cachedHubGrid(hubs: At[]): Map<number, At[]> {
+  let kept = hubGridCache.get(hubs);
+  if (!kept || kept.size !== hubs.length) {
+    const grid = new Map<number, At[]>();
+    for (const h of hubs) {
+      const key = gridKey(Math.floor(h.x / HUB_GRID_CELL), Math.floor(h.z / HUB_GRID_CELL));
+      let cell = grid.get(key);
+      if (!cell) grid.set(key, cell = []);
+      cell.push(h);
+    }
+    kept = { size: hubs.length, grid };
+    hubGridCache.set(hubs, kept);
+  }
+  return kept.grid;
+}
+
+function pointAtHub(p: At, hubGrid: Map<number, At[]>): boolean {
+  const cx = Math.floor(p.x / HUB_GRID_CELL), cz = Math.floor(p.z / HUB_GRID_CELL);
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    const cell = hubGrid.get(gridKey(cx + dx, cz + dz));
+    if (!cell) continue;
+    for (const h of cell) if (Math.hypot(h.x - p.x, h.z - p.z) < 0.5) return true;
+  }
+  return false;
 }
 
 export function circuitRibbonOf(way: At[], width: number, y: number, trunks: SegmentRef[] = [], hubs: At[] = []): {points: number[], normals: number[]} {
@@ -199,14 +294,19 @@ export function circuitRibbonOf(way: At[], width: number, y: number, trunks: Seg
     return [[p.x + nx * k, p.z + nz * k], [p.x - nx * k, p.z - nz * k]];
   });
   if (trunks.length) {
-    const atHub = (p: At) => hubs.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 0.5);
+    const hubGrid = hubs.length ? cachedHubGrid(hubs) : null;
+    const atHub = (p: At) => !!hubGrid && pointAtHub(p, hubGrid);
     const own = new Set<string>();
     for (let i = 1; i < way.length; i++) own.add(segKey(way[i - 1], way[i]));
-    const others = cachedTrunkLines(trunks);
+    const grid = cachedTrunkGrid(trunks);
+    const endPt = way[way.length - 1];
+    const endTrunks = grid.get(gridKey(Math.floor(endPt.x / TRUNK_GRID_CELL), Math.floor(endPt.z / TRUNK_GRID_CELL))) || [];
     const hEnd = heading[heading.length - 1], nEnd = { x: -hEnd.z, z: hEnd.x };
-    const [sL, sR] = atHub(way[way.length - 1]) ? [0, 0] : junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others, own);
+    const [sL, sR] = atHub(endPt) || !endTrunks.length ? [0, 0] : junctionOffsets(endPt, hEnd, nEnd, rb, hEnd.len, endTrunks, own);
+    const startPt = way[0];
+    const startTrunks = grid.get(gridKey(Math.floor(startPt.x / TRUNK_GRID_CELL), Math.floor(startPt.z / TRUNK_GRID_CELL))) || [];
     const hStart = heading[0], uStart = { x: -hStart.x, z: -hStart.z }, nStart = { x: -hStart.z, z: hStart.x };
-    const [bL, bR] = atHub(way[0]) ? [0, 0] : junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others, own);
+    const [bL, bR] = atHub(startPt) || !startTrunks.length ? [0, 0] : junctionOffsets(startPt, uStart, nStart, rb, hStart.len, startTrunks, own);
     if (way.length === 2 && (-bL - sL >= hStart.len - 1.5 || -bR - sR >= hStart.len - 1.5)) {
       return { points: [], normals: [] };
     }
@@ -247,44 +347,59 @@ export function circuitRibbonOf(way: At[], width: number, y: number, trunks: Seg
   return { points, normals };
 }
 
+const chamferRingTemplates = new Map<string, { points: number[]; normals: number[] }>();
+
 export function chamferRing(at: At, outR: number, inR: number, baseY: number, height: number, pieces: number): {points: number[], normals: number[]} {
-  const span = Math.max(0.1, outR - inR), step = (Math.PI * 2) / pieces;
-  const prof = [
-    { r: inR, h: 0 },
-    { r: inR + span * 0.24, h: height * 0.66 },
-    { r: inR + span * 0.50, h: height },
-    { r: outR - span * 0.24, h: height * 0.66 },
-    { r: outR, h: 0 },
-  ];
-  const nSlope = (dr: number, dh: number, c: number, s: number) => {
-    const sign = dr >= 0 ? 1 : -1;
-    return unit3(sign * c * Math.abs(dh), Math.abs(dr), sign * s * Math.abs(dh));
-  };
-  const points: number[] = [];
-  const normals: number[] = [];
-  for (let i = 0; i < pieces; i++) {
-    const a0 = i * step, a1 = (i + 1) * step;
-    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-    const in0 = nSlope(-1, 1.25, c0, s0), in1 = nSlope(-1, 1.25, c1, s1);
-    const topIn0 = nSlope(-1, 0.44, c0, s0), topIn1 = nSlope(-1, 0.44, c1, s1);
-    const topOut0 = nSlope(1, 0.44, c0, s0), topOut1 = nSlope(1, 0.44, c1, s1);
-    const out0 = nSlope(1, 1.25, c0, s0), out1 = nSlope(1, 1.25, c1, s1);
-        const strips: Array<[number, number, [number, number, number], [number, number, number], [number, number, number], [number, number, number]]> = [
-      [0, 1, in0, in0, in1, in1],
-      [1, 2, topIn0, [0, 1, 0], topIn1, [0, 1, 0]],
-      [2, 3, [0, 1, 0], topOut0, [0, 1, 0], topOut1],
-      [3, 4, out0, out0, out1, out1],
+  const key = `${outR}|${inR}|${baseY}|${height}|${pieces}`;
+  let base = chamferRingTemplates.get(key);
+  if (!base) {
+    const span = Math.max(0.1, outR - inR), step = (Math.PI * 2) / pieces;
+    const prof = [
+      { r: inR, h: 0 },
+      { r: inR + span * 0.24, h: height * 0.66 },
+      { r: inR + span * 0.50, h: height },
+      { r: outR - span * 0.24, h: height * 0.66 },
+      { r: outR, h: 0 },
     ];
-    for (const [k0, k1, nA0, nA1, nB0, nB1] of strips) {
-      const r0 = prof[k0].r, y0 = baseY + prof[k0].h, r1 = prof[k1].r, y1 = baseY + prof[k1].h;
-      points.push(
-        at.x + c0 * r0, y0, at.z + s0 * r0, at.x + c1 * r0, y0, at.z + s1 * r0, at.x + c0 * r1, y1, at.z + s0 * r1,
-        at.x + c1 * r0, y0, at.z + s1 * r0, at.x + c1 * r1, y1, at.z + s1 * r1, at.x + c0 * r1, y1, at.z + s0 * r1,
-      );
-      normals.push(...nA0, ...nB0, ...nA1, ...nB0, ...nB1, ...nA1);
+    const nSlope = (dr: number, dh: number, c: number, s: number) => {
+      const sign = dr >= 0 ? 1 : -1;
+      return unit3(sign * c * Math.abs(dh), Math.abs(dr), sign * s * Math.abs(dh));
+    };
+    const pts: number[] = [];
+    const nrm: number[] = [];
+    for (let i = 0; i < pieces; i++) {
+      const a0 = i * step, a1 = (i + 1) * step;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const in0 = nSlope(-1, 1.25, c0, s0), in1 = nSlope(-1, 1.25, c1, s1);
+      const topIn0 = nSlope(-1, 0.44, c0, s0), topIn1 = nSlope(-1, 0.44, c1, s1);
+      const topOut0 = nSlope(1, 0.44, c0, s0), topOut1 = nSlope(1, 0.44, c1, s1);
+      const out0 = nSlope(1, 1.25, c0, s0), out1 = nSlope(1, 1.25, c1, s1);
+      const strips: Array<[number, number, [number, number, number], [number, number, number], [number, number, number], [number, number, number]]> = [
+        [0, 1, in0, in0, in1, in1],
+        [1, 2, topIn0, [0, 1, 0], topIn1, [0, 1, 0]],
+        [2, 3, [0, 1, 0], topOut0, [0, 1, 0], topOut1],
+        [3, 4, out0, out0, out1, out1],
+      ];
+      for (const [k0, k1, nA0, nA1, nB0, nB1] of strips) {
+        const r0 = prof[k0].r, y0 = baseY + prof[k0].h, r1 = prof[k1].r, y1 = baseY + prof[k1].h;
+        pts.push(
+          c0 * r0, y0, s0 * r0, c1 * r0, y0, s1 * r0, c0 * r1, y1, s0 * r1,
+          c1 * r0, y0, s1 * r0, c1 * r1, y1, s1 * r1, c0 * r1, y1, s0 * r1,
+        );
+        nrm.push(...nA0, ...nB0, ...nA1, ...nB0, ...nB1, ...nA1);
+      }
     }
+    base = { points: pts, normals: nrm };
+    if (chamferRingTemplates.size >= 16) chamferRingTemplates.delete(chamferRingTemplates.keys().next().value as string);
+    chamferRingTemplates.set(key, base);
   }
-  return { points, normals };
+  const points = new Array<number>(base.points.length);
+  for (let i = 0; i < base.points.length; i += 3) {
+    points[i] = at.x + base.points[i];
+    points[i + 1] = base.points[i + 1];
+    points[i + 2] = at.z + base.points[i + 2];
+  }
+  return { points, normals: base.normals };
 }
 
 export function ringAcrossProfile(vertexCount: number): number[] {

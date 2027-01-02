@@ -71,6 +71,75 @@ interface FollowGraph {
 
 const teamSpots = new Map<unknown, number>();
 
+interface CachedRect { left: number; right: number; top: number; bottom: number; width: number; height: number }
+type SizedOrgEl = HTMLElement & { __orgSize?: { text: string; gen: number; w: number; h: number } };
+
+let rectDirty = true;
+let orgResizeGen = 0;
+let resizeWired = false;
+let rectObserver: ResizeObserver | null = null;
+let observedHost: HTMLElement | null = null;
+let observedDock: Element | null = null;
+let cachedDockKey = '';
+let cachedHostRect: CachedRect | null = null;
+let cachedDockRect: CachedRect | null = null;
+
+function markRectsDirty() {
+  rectDirty = true;
+  orgResizeGen += 1;
+}
+
+function ensureRectWatch(host: HTMLElement | null, dock: Element | null) {
+  if (!resizeWired && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    resizeWired = true;
+    window.addEventListener('resize', markRectsDirty);
+  }
+  if (observedHost === host && observedDock === dock) return;
+  rectDirty = true;
+  observedHost = host;
+  observedDock = dock;
+  if (rectObserver) {
+    rectObserver.disconnect();
+    rectObserver = null;
+  }
+  if (typeof ResizeObserver === 'function' && (host || dock)) {
+    rectObserver = new ResizeObserver(markRectsDirty);
+    if (host) rectObserver.observe(host);
+    if (dock) rectObserver.observe(dock);
+  }
+}
+
+function dockObstacle(host: HTMLElement | null | undefined, wL: number, hPx: number): { rect: Rect; rightEdge: number } | null {
+  const dock = document.querySelector('#view-reseau .ov-sharing-dock');
+  ensureRectWatch(host || null, dock || null);
+  const el = dock as HTMLElement | null;
+  if (!host || !el || el.hidden || el.closest('[hidden]')) return null;
+  const key = `${el.hidden}|${el.dataset?.open ?? ''}|${el.dataset?.renderSig ?? ''}|${wL}|${hPx}`;
+  if (rectDirty || cachedDockKey !== key || !cachedHostRect || !cachedDockRect) {
+    cachedHostRect = host.getBoundingClientRect();
+    cachedDockRect = el.getBoundingClientRect();
+    cachedDockKey = key;
+    rectDirty = false;
+  }
+  if (cachedDockRect.width > 0 && cachedDockRect.height > 0) {
+    const g = cachedDockRect.left - cachedHostRect.left;
+    return {
+      rect: { g, d: cachedDockRect.right - cachedHostRect.left, h2: cachedDockRect.top - cachedHostRect.top, b: cachedDockRect.bottom - cachedHostRect.top },
+      rightEdge: g,
+    };
+  }
+  return null;
+}
+
+function orgSizeOf(el: SizedOrgEl): { w: number; h: number } {
+  const text = el.textContent || '';
+  if (el.__orgSize && el.__orgSize.text === text && el.__orgSize.gen === orgResizeGen) return el.__orgSize;
+  const rawW = el.offsetWidth, rawH = el.offsetHeight;
+  const size = { text, gen: orgResizeGen, w: rawW || 120, h: rawH || 18 };
+  if (rawW > 0 && rawH > 0) el.__orgSize = size;
+  return size;
+}
+
 function placeTeams(
   out: { obstacles: Rect[] },
   screen: (v: FollowVec3) => { x: number; y: number; z: number },
@@ -190,15 +259,11 @@ export function followIslands(cam: FollowCam, hPx: number, wL: number): { ellips
   before.normalize();
   placePlates(cam, screen, right, before, screenTop, wL, out);
   // Reserve sharing dock area so labels do not slide underneath.
-  const frame = (sceneGraph() as unknown as FollowGraph).host?.getBoundingClientRect();
-  const dock = document.querySelector('#view-reseau .ov-sharing-dock');
+  const reserved = dockObstacle((sceneGraph() as unknown as FollowGraph).host, wL, hPx);
   let rightEdge = wL;
-  if (frame && dock && !dock.closest('[hidden]')) {
-    const r = dock.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      out.obstacles.push({ g: r.left - frame.left, d: r.right - frame.left, h2: r.top - frame.top, b: r.bottom - frame.top });
-      rightEdge = r.left - frame.left;
-    }
+  if (reserved) {
+    out.obstacles.push(reserved.rect);
+    rightEdge = reserved.rightEdge;
   }
   placeTeams(out, screen, screenTop, rightEdge, currentZone(wL, hPx * 2), hPx, towerBoxes(wL, hPx * 2));
   const domWrites: Array<{ el: HTMLElement; off: boolean; transform: string }> = [];
@@ -208,8 +273,8 @@ export function followIslands(cam: FollowCam, hPx: number, wL: number): { ellips
   if (b2 && orgEl) {
     const topPos = p.set(before.x * b2.orgR, 2, before.z * b2.orgR);
     const c = screen(topPos);
-    const el = orgEl;
-    const w = el.offsetWidth || 120, hh = el.offsetHeight || 18;
+    const el = orgEl as SizedOrgEl;
+    const { w, h: hh } = orgSizeOf(el);
     const z = currentZone(wL, hPx * 2);
     const x2 = Math.min(Math.max(c.x, w / 2 + 12), wL - w / 2 - 12);
     const y2 = Math.min(Math.max(c.y - 8, z.haut + hh + 6), hPx * 2 - z.bas - 6);

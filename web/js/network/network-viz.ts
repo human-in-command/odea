@@ -119,7 +119,13 @@ export function dressThread(v: ThreadViz): void {
   const b2Shared = isB2SharedThread(sized) && !closed;
   const P = paletteScene();
   const cols = b2Shared ? { aretes: P.fil.actif, coeur: P.fil.coeur } : colorsThread(state, closed);
-  v.base = threadRadius(sized);
+  const radius = threadRadius(sized);
+  const el = (graph.labels && graph.labels.get(v.n.id)) || null;
+  const look = `${P.version}|${state}|${closed ? 1 : 0}|${b2Shared ? 1 : 0}|${v.dim ? 1 : 0}|${v.n.__humanWrote ? 1 : 0}|${radius}|${dressing.opE}|${dressing.opF}|${cols.aretes}|${cols.coeur}`;
+  if (v.look === look && v.labelEl === el) return;
+  v.look = look;
+  v.labelEl = el;
+  v.base = radius;
   v.state = state; v.clos = closed; v.heartCol = cols.coeur;
   v.opE = b2Shared ? Math.max(dressing.opE, 0.96) : dressing.opE;
   v.opF = dressing.opF; v.rTarget = conf.rCible;
@@ -155,7 +161,6 @@ export function dressThread(v: ThreadViz): void {
     v.anneauH.material.color.set(paletteScene().editorial ? editorialMetalConfig().goldColor : colorsHuman().coeur);
     v.anneauH.material.opacity = v.dim ? 0.1 : state === 'eteint' ? 0.35 : 0.85;
   }
-  const el = graph.labels && graph.labels.get(v.n.id);
   if (el) for (const e of ['actif', 'pause', 'eteint']) el.classList.toggle(`fil-${e}`, e === state);
   v.tirets = undefined;
 }

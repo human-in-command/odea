@@ -1,4 +1,5 @@
-import { CIRCUIT_LEVELS, circuitTowers, glows, moveCircuitTowers } from './network-circuit-towers.ts';
+import { CIRCUIT_LEVELS, circuitTowers, glows, moveCircuitTowers, moveGlows } from './network-circuit-towers.ts';
+import type { GlowMesh } from './network-circuit-towers.ts';
 import { lightSessionColor } from './network-view-colors-pure.ts';
 import { CIRCUIT_GOLD_HOT, towerPaper } from './network-palette-pure.ts';
 import { DARK_SCENE_BACKGROUNDS, SLOT_COLORS_LIGHT, rankedShade } from '../core/tints-pure.ts';
@@ -50,6 +51,7 @@ interface BatchesGraph {
   aviz: Map<string, VizLike>;
   hviz: Map<string, VizLike>;
   columnLots?: Map<string, Lot>;
+  columnLotsOwner?: unknown;
   repoTints?: Map<string, string>;
   circuitLife?: unknown;
 }
@@ -139,21 +141,28 @@ function drawTowers(
     glow.push({ x: v.n.x as number, y: 1.1, z: v.n.z as number, size: SUN, flat: true, color: new V.THREE.Color(CIRCUIT_GOLD_HOT) as GlowDrawItem['color'], opacity: (v.dim ? 0.15 : 0.75) * (light ? 0.6 : 0.9) });
   }
   drawCircuit(g, V, scene, circuit);
-  const sig = P.version + glow.map((s) => [s.x, s.y, s.z, s.size].map((q) => q.toFixed(1)).join() + s.color.getHex() + s.opacity.toFixed(2)).join('|');
+  const sig = `${P.version}|${P.additif ? 1 : 0}`;
   const had = g.columnLots!.get('glow');
-  let objects = had?.objects;
-  if (had?.sig !== sig) {
-    if (had) discard(scene, had);
-    objects = (glow.length ? [glows(V.THREE as unknown as Parameters<typeof glows>[0], glow, P.additif)] : []) as unknown as Lot['objects'];
-    for (const o of objects) scene.add(o);
-    g.columnLots!.set('glow', { sig, objects });
+  if (had?.sig === sig) {
+    if (!glow.length && !had.objects.length) return;
+    const existing = had.objects[0] as unknown as GlowMesh | undefined;
+    if (existing && moveGlows(existing, glow)) return;
   }
+  const prevCap = had?.objects[0]
+    ? ((had.objects[0] as unknown as GlowMesh).geometry?.attributes?.iPlace?.array?.length ?? 0) / 4
+    : 0;
+  if (had) discard(scene, had);
+  const cap = Math.max(glow.length, prevCap ? prevCap * 2 : 32);
+  const objects = (glow.length ? [glows(V.THREE as unknown as Parameters<typeof glows>[0], glow, P.additif, cap)] : []) as unknown as Lot['objects'];
+  for (const o of objects) scene.add(o);
+  g.columnLots!.set('glow', { sig, objects });
 }
 
 export function drawColumnLots() {
   const g = graph as unknown as BatchesGraph, V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
-  if (!g.columnLots) g.columnLots = new Map();
+  if (!g.columnLots || (g.columnLotsOwner && g.columnLotsOwner !== g.G)) g.columnLots = new Map();
+  g.columnLotsOwner = g.G;
   const columns: Array<{ v: VizLike; shaft: ShaftCopy | null }> = [];
   for (const v of g.aviz.values()) {
     if (!v.colonne) continue;

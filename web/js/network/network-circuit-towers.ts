@@ -201,48 +201,86 @@ function stateOf(s: CircuitTower) {
   return [s.flash, s.cumulative ? 1 : 0, s.dimmed ? 1 : 0, bandAlpha];
 }
 
+export interface CircuitGlow {
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  flat: boolean;
+  color: { r: number; g: number; b: number };
+  opacity: number;
+}
+interface GlowAttribute {
+  array: Float32Array;
+  needsUpdate: boolean;
+  setUsage?(u: unknown): void;
+}
+interface GlowGeometry {
+  attributes: { iPlace: GlowAttribute; iColor: GlowAttribute };
+  setAttribute(name: string, attr: unknown): void;
+  setIndex(idx: number[]): void;
+  instanceCount: number;
+}
+export interface GlowMesh {
+  geometry: GlowGeometry;
+  visible: boolean;
+  renderOrder: number;
+  frustumCulled: boolean;
+  raycast: () => void;
+}
 interface ColorLike { r: number; g: number; b: number; lerp(c: ColorLike, a: number): ColorLike }
 interface ThreeLike {
   Color: new (c: unknown) => ColorLike;
-  InstancedBufferGeometry: new () => {
-    setAttribute(name: string, attr: unknown): void;
-    setIndex(idx: number[]): void;
-    instanceCount: number;
-  };
+  InstancedBufferGeometry: new () => GlowGeometry;
   Float32BufferAttribute: new (arr: number[], size: number) => unknown;
-  InstancedBufferAttribute: new (arr: Float32Array, size: number) => unknown;
+  InstancedBufferAttribute: new (arr: Float32Array, size: number) => GlowAttribute;
+  DynamicDrawUsage?: unknown;
   ShaderMaterial: new (opts: unknown) => unknown;
-  Mesh: new (g: unknown, m: unknown) => {
-    renderOrder: number;
-    frustumCulled: boolean;
-    raycast: () => void;
-  };
+  Mesh: new (g: GlowGeometry, m: unknown) => GlowMesh;
   FrontSide: unknown;
   DoubleSide: unknown;
   AdditiveBlending: unknown;
   NormalBlending: unknown;
 }
 
-const glowAttr = (T: ThreeLike, g: ReturnType<ThreeLike['InstancedBufferGeometry']['prototype']['constructor']>, name: string, values: number[], size: number) =>
-  g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(values), size));
+const glowAttr = (T: ThreeLike, g: GlowGeometry, name: string, values: Float32Array, size: number) => {
+  const attr = new T.InstancedBufferAttribute(values, size);
+  if (T.DynamicDrawUsage !== undefined) attr.setUsage?.(T.DynamicDrawUsage);
+  g.setAttribute(name, attr);
+};
 
-function still(mesh: { renderOrder: number; frustumCulled: boolean; raycast: () => void }) {
+function still<M extends { renderOrder: number; frustumCulled: boolean; raycast: () => void }>(mesh: M): M {
   mesh.frustumCulled = false;
   mesh.raycast = () => {};
   return mesh;
 }
 
+function setGlow(attribute: GlowAttribute, at: number, value: number) {
+  if (Math.abs(attribute.array[at] - value) < 1e-4) return;
+  attribute.array[at] = value;
+  attribute.needsUpdate = true;
+}
+
 // `add`: whether lights add up
 export function glows(
   T: ThreeLike,
-  items: { x: number; y: number; z: number; size: number; flat: boolean; color: { r: number; g: number; b: number }; opacity: number }[],
+  items: CircuitGlow[],
   add: boolean,
-) {
+  capacity = items.length,
+): GlowMesh {
+  const cap = Math.max(items.length, capacity, 1);
+  const place = new Float32Array(cap * 4);
+  const color = new Float32Array(cap * 4);
+  for (let i = 0; i < items.length; i++) {
+    const s = items[i], o = i * 4;
+    place[o] = s.x; place[o + 1] = s.y; place[o + 2] = s.z; place[o + 3] = s.flat ? -s.size : s.size;
+    color[o] = s.color.r; color[o + 1] = s.color.g; color[o + 2] = s.color.b; color[o + 3] = s.opacity;
+  }
   const g = new T.InstancedBufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  glowAttr(T, g, 'iPlace', items.flatMap((s) => [s.x, s.y, s.z, s.flat ? -s.size : s.size]), 4);
-  glowAttr(T, g, 'iColor', items.flatMap((s) => [s.color.r, s.color.g, s.color.b, s.opacity]), 4);
+  glowAttr(T, g, 'iPlace', place, 4);
+  glowAttr(T, g, 'iColor', color, 4);
   g.instanceCount = items.length;
   const mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide,
     blending: add ? T.AdditiveBlending : T.NormalBlending,
@@ -256,5 +294,25 @@ export function glows(
         #include <colorspace_fragment>
       }` }));
   mesh.renderOrder = 1;
+  mesh.visible = items.length > 0;
   return still(mesh);
+}
+
+export function moveGlows(mesh: GlowMesh, items: CircuitGlow[]): boolean {
+  const { iPlace, iColor } = mesh.geometry.attributes;
+  if (items.length * 4 > iPlace.array.length) return false;
+  for (let i = 0; i < items.length; i++) {
+    const s = items[i], o = i * 4;
+    setGlow(iPlace, o, s.x);
+    setGlow(iPlace, o + 1, s.y);
+    setGlow(iPlace, o + 2, s.z);
+    setGlow(iPlace, o + 3, s.flat ? -s.size : s.size);
+    setGlow(iColor, o, s.color.r);
+    setGlow(iColor, o + 1, s.color.g);
+    setGlow(iColor, o + 2, s.color.b);
+    setGlow(iColor, o + 3, s.opacity);
+  }
+  mesh.geometry.instanceCount = items.length;
+  mesh.visible = items.length > 0;
+  return true;
 }
