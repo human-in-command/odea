@@ -25,8 +25,7 @@ func RealPath(path string) string {
 		tail = append(tail, filepath.Base(cur))
 		cur = parent
 		if real, err := filepath.EvalSymlinks(cur); err == nil {
-			parts := make([]string, 0, 1+len(tail))
-			parts = append(parts, real)
+			parts := []string{real}
 			for i := len(tail) - 1; i >= 0; i-- {
 				parts = append(parts, tail[i])
 			}
