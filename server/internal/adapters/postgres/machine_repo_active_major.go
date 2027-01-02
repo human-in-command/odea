@@ -17,49 +17,57 @@ var _ machinesports.ActiveMajors = (*MachineRepo)(nil)
 
 func (r *MachineRepo) GetActiveMajorTarget(ctx context.Context, machineID, ownerUserID int64, tool string) (machinesports.ActiveMajorTarget, error) {
 	querier := QuerierFromContext(ctx, r.pool)
+	var target machinesports.ActiveMajorTarget
+	err := querier.QueryRow(ctx, `
+		SELECT id, name
+		FROM machines
+		WHERE id = $1 AND owner_user_id = $2 AND retired_at IS NULL
+		LIMIT 1
+	`, machineID, ownerUserID).Scan(&target.MachineID, &target.Machine)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return target, domain.ErrNotFound
+	}
+	if err != nil {
+		return target, fmt.Errorf("read active major machine %d: %w", machineID, err)
+	}
 	var (
-		target      machinesports.ActiveMajorTarget
-		instID      *int64
-		instTool    *string
+		instID      int64
+		instTool    string
 		version     *string
 		versionMaj  *string
 		compat      *string
 		testedMin   *string
 		testedMax   *string
-		untestedMaj *bool
+		untestedMaj bool
 		selected    *string
 		selectedBy  *string
 		selectedAt  *time.Time
 	)
-	err := querier.QueryRow(ctx, `
-		SELECT m.id, m.name, i.id, i.tool, i.version, i.version_major, i.compat_status,
-		       i.tested_min_version, i.tested_max_version, i.untested_major,
-		       i.selected_major, i.selected_major_by, i.selected_major_at
-		FROM machines m
-		LEFT JOIN installations i ON i.machine_id = m.id AND lower(i.tool) = lower($3)
-		WHERE m.id = $1 AND m.owner_user_id = $2 AND m.retired_at IS NULL
+	err = querier.QueryRow(ctx, `
+		SELECT id, tool, version, version_major, compat_status,
+		       tested_min_version, tested_max_version, untested_major,
+		       selected_major, selected_major_by, selected_major_at
+		FROM installations
+		WHERE machine_id = $1 AND lower(tool) = lower($2)
 		LIMIT 1
-	`, machineID, ownerUserID, tool).Scan(
-		&target.MachineID, &target.Machine, &instID, &instTool, &version, &versionMaj, &compat,
+		FOR UPDATE
+	`, machineID, tool).Scan(
+		&instID, &instTool, &version, &versionMaj, &compat,
 		&testedMin, &testedMax, &untestedMaj, &selected, &selectedBy, &selectedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return target, domain.ErrNotFound
-	}
-	if err != nil {
-		return target, fmt.Errorf("read active major target on machine %d: %w", machineID, err)
-	}
-	if instID == nil {
 		return target, nil
 	}
+	if err != nil {
+		return target, fmt.Errorf("lock installation %q on machine %d: %w", tool, machineID, err)
+	}
 	inst := domain.Installation{
-		ID:              *instID,
+		ID:              instID,
 		MachineID:       target.MachineID,
 		MachineName:     target.Machine,
+		Tool:            instTool,
+		UntestedMajor:   untestedMaj,
 		SelectedMajorAt: selectedAt,
-	}
-	if instTool != nil {
-		inst.Tool = *instTool
 	}
 	if version != nil {
 		inst.Version = *version
@@ -75,9 +83,6 @@ func (r *MachineRepo) GetActiveMajorTarget(ctx context.Context, machineID, owner
 	}
 	if testedMax != nil {
 		inst.TestedMaxVersion = *testedMax
-	}
-	if untestedMaj != nil {
-		inst.UntestedMajor = *untestedMaj
 	}
 	if selected != nil {
 		inst.SelectedMajor = *selected

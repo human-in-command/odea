@@ -166,16 +166,28 @@ func envHasKey(extra map[string]string, key string, caseInsensitive bool) bool {
 	return false
 }
 
-func (a *Agent) sideBySideDBSup(major string, extra map[string]string) [][2]string {
+func isNumericMajor(value string) bool {
+	if value == "" {
+		return false
+	}
+	for idx := 0; idx < len(value); idx++ {
+		if value[idx] < '0' || value[idx] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *Agent) sideBySideDBSup(major string, forceIsolated bool, extra map[string]string) [][2]string {
 	trimmed := strings.TrimSpace(major)
-	if trimmed == "" || trimmed == "1" {
+	if !isNumericMajor(trimmed) || trimmed == "1" {
 		return nil
 	}
 	caseInsensitive := a.Goos == "windows"
 	if envHasKey(extra, "OPENCODE_DB", caseInsensitive) || envHasKey(a.confEnv(), "OPENCODE_DB", caseInsensitive) {
 		return nil
 	}
-	if !a.coexistingMajors() {
+	if !forceIsolated && !a.coexistingMajors() {
 		return nil
 	}
 	dbPath := filepath.Join(a.stateDirPath(), "opencode-v"+trimmed+".db")
@@ -184,15 +196,17 @@ func (a *Agent) sideBySideDBSup(major string, extra map[string]string) [][2]stri
 
 func (a *Agent) pinLaunchMajorAndDBSup(conv *conversation, bin, requestedMajor string, env map[string]string) [][2]string {
 	major := strings.TrimSpace(requestedMajor)
-	if major == "" {
+	if !isNumericMajor(major) {
 		major = a.majorOfBinary(bin)
 	}
-	if major != "" {
+	sup := a.sideBySideDBSup(major, false, env)
+	if isNumericMajor(major) {
 		a.Mu.Lock()
 		conv.SetSpineToolVersionMajor(major)
 		conv.SetSpineBinary(bin)
+		conv.IsolatedDB = len(sup) > 0
 		a.Mu.Unlock()
 		a.persist()
 	}
-	return a.sideBySideDBSup(major, env)
+	return sup
 }

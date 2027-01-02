@@ -133,7 +133,7 @@ func (s *Service) rescueHandoffSetup(
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, &prep)
+	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, false, &prep)
 	if err != nil {
 		return preparedHandoff{}, err
 	}
