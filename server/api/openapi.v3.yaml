@@ -12009,6 +12009,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/launch-refusals/{refusal_id}/seen:
+    post:
+      operationId: post_ui_launch_refusals_refusal_id_seen
+      summary: Mark a Needs attention launch refusal card as seen (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: refusal_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Refusal Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiLaunchRefusalSeenResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/login:
     post:
       operationId: post_ui_login
@@ -56139,6 +56168,8 @@ components:
         - done_at
         - feedback
         - id
+        - machine
+        - machine_id
         - previous
         - project_name
         - reason
@@ -56188,6 +56219,12 @@ components:
           type: string
         id:
           type: integer
+        machine:
+          type: string
+        machine_id:
+          type:
+            - integer
+            - 'null'
         previous:
           $ref: '#/components/schemas/UiForYouSessionRef'
         project_name:
@@ -56230,6 +56267,10 @@ components:
           type:
             - string
             - 'null'
+        tried_tools:
+          type: array
+          items:
+            type: string
         trigger_kind:
           type: string
           enum:
@@ -56676,6 +56717,84 @@ components:
             - 'null'
         who:
           type: string
+    UiForYouLaunchRefusalJSON:
+      type: object
+      required:
+        - all_spaces
+        - color_hex
+        - color_slot
+        - id
+        - kind
+        - machine
+        - machine_id
+        - occurred_at
+        - project_name
+        - reason
+        - session
+        - spaces
+        - thread_id
+        - thread_subject
+      properties:
+        all_spaces:
+          type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
+        handoff_id:
+          type: integer
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - auto_handoff
+            - auto_launch
+            - hibernate_wake
+        machine:
+          type: string
+        machine_id:
+          type:
+            - integer
+            - 'null'
+        occurred_at:
+          type: string
+        project_name:
+          type:
+            - string
+            - 'null'
+        reason:
+          type: string
+        reason_code:
+          type: string
+        repo:
+          type: string
+        session:
+          anyOf:
+            - $ref: '#/components/schemas/UiForYouSessionRef'
+            - type: 'null'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
+        tried_tools:
+          type: array
+          items:
+            type: string
     UiForYouLoginJSON:
       description: forYouLoginJSON is an unseen sign-in from a new address. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -56745,6 +56864,7 @@ components:
         - guide
         - join_requests
         - launch_consents
+        - launch_refusals
         - new_logins
         - pending_agent_invites
         - permissions
@@ -56836,6 +56956,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3LaunchConsentCard'
+        launch_refusals:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouLaunchRefusalJSON'
         new_logins:
           type:
             - array
@@ -58039,6 +58165,19 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiLaunchUnavailableOfferJSON'
+    UiLaunchRefusalSeenResponseJSON:
+      type: object
+      required:
+        - id
+        - ok
+        - seen_at
+      properties:
+        id:
+          type: integer
+        ok:
+          type: boolean
+        seen_at:
+          type: string
     UiLaunchRepoJSON:
       type: object
       required:

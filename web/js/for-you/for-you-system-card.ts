@@ -70,7 +70,7 @@ function seenParts(view: SystemView, hooks: SystemHooks): CardParts {
     hooks.onSent();
     hooks.onRefresh();
   });
-  const link = view.link || (view.kind === 'handoff' && view.threadId != null ? view.screen : null);
+  const link = view.link || ((view.kind === 'handoff' || view.kind === 'launch_refusal') && view.threadId != null ? view.screen : null);
   const more = link ? h('a', { class: button ? 'link' : 'btn primary', href: link.href, text: link.label,
     onclick: (ev: Event) => { ev.preventDefault(); navigate(link.href); } }) : null;
   return { end: null, body: [], answers: null, chosen: () => null,

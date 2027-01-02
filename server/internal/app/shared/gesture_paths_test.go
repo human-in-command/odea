@@ -72,6 +72,7 @@ var notJudged = map[string]string{
 	"handoff.launchQueuedDepositedHandoffTx ActionTypeSessionSpawn": "automatic handoff",
 	"handoff.launchRescuedSuccessor ActionTypeSessionSpawn":         "Odea rescues a handoff without a note",
 	"handoff.launchWokenSuccessor ActionTypeSessionSpawn":           "Odea wakes a sleeping session",
+	"handoff.repointHandoffToNextToolTx ActionTypeSessionSpawn":     "Odea retries a refused handoff or wake-up launch on the next eligible tool",
 	"launch.spawnReliefRetry CreateHandoff":                         "Odea relieves a session whose subscription fails",
 	"messaging.addCreateThreadParticipants CreateBreadcrumb":        "tells the invited about the opening",
 	"messaging.addInviteParticipant CreateBreadcrumb":               "tells the invited about the invitation",

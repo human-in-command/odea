@@ -36,7 +36,7 @@ func (prep preparedHandoff) judgedForMax(asked RequestHandoffInput) preparedHand
 	return prep
 }
 
-func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail, claimed domain.Handoff, stored handoffParameters, hibernationWake bool, prep *preparedHandoff) (bool, error) {
+func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail, claimed domain.Handoff, stored handoffParameters, hibernationWake bool, prep *preparedHandoff, tried []string) (bool, error) {
 	if claimed.RequesterKind == domain.RequesterKindHuman || stored.ApprovedBy > 0 {
 		return false, nil
 	}
@@ -54,6 +54,9 @@ func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail,
 	if domain.RunsAtMax(kept.Tool, kept.Model, kept.Reasoning, choices, legacy) {
 		return false, nil
 	}
+	if toolAlreadyTried(tried, kept.Tool) {
+		return s.departBelowMaxAlternative(ctx, sess, claimed, kept, hibernationWake, prep, tried, choices, legacy)
+	}
 	isOwnAccount := prep.TargetAccountID != nil && sess.ToolAccountID != nil && *prep.TargetAccountID == *sess.ToolAccountID
 	if isOwnAccount && domain.NormalizeToolAlias(prep.Tool) == domain.NormalizeToolAlias(kept.Tool) {
 		prep.Model, prep.Reasoning, prep.Level = kept.Model, kept.Reasoning, kept.Level
@@ -66,8 +69,12 @@ func (s *Service) departBelowMax(ctx context.Context, sess domain.SessionDetail,
 		UnknownRank: domain.StandardRank, OwnerChose: true,
 		HibernationWake: hibernationWake,
 		HasHandoffNote:  strings.TrimSpace(claimed.HandoffNote) != "",
+		TriedTools:      tried,
 	})
 	if stopsPreparation(err) || isMajorRefusal(err) {
+		if isMajorRefusal(err) {
+			prep.Tool = kept.Tool
+		}
 		return false, err
 	}
 	if err != nil {
@@ -103,4 +110,43 @@ func (s *Service) verifyWakeMajor(ctx context.Context, sess domain.SessionDetail
 	}
 	prep.TargetMajor = dec.TargetMajor
 	return nil
+}
+
+func (s *Service) departBelowMaxAlternative(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	claimed domain.Handoff,
+	kept preparedHandoff,
+	hibernationWake bool,
+	prep *preparedHandoff,
+	tried []string,
+	choices []domain.LevelModelChoice,
+	legacy []domain.UserLevelOverride,
+) (bool, error) {
+	level := strings.TrimSpace(kept.Level)
+	if level == "" {
+		level = domain.LevelRoles[domain.StandardRank]
+	}
+	alt, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
+		Level: level, Reason: claimed.Reason, TriggerKind: claimed.TriggerKind,
+		UnknownRank: domain.StandardRank, SetupByOdea: true,
+		HibernationWake: hibernationWake,
+		HasHandoffNote:  strings.TrimSpace(claimed.HandoffNote) != "",
+		TriedTools:      tried,
+	})
+	if stopsPreparation(err) || isMajorRefusal(err) {
+		return false, err
+	}
+	if err != nil || !alt.Arbitrated || alt.ArbitratedSaturated ||
+		toolAlreadyTried(tried, alt.Tool) ||
+		domain.RunsAtMax(alt.Tool, alt.Model, alt.Reasoning, choices, legacy) {
+		return false, domain.Conflict(
+			apiv3.CodeInvalidField,
+			"No remaining eligible tool below max level could launch the successor.",
+			"Approve another tool or repository on the target machine.",
+		)
+	}
+	alt.FallbackCredit = alt.FallbackCredit || prep.FallbackCredit
+	*prep = alt
+	return true, nil
 }

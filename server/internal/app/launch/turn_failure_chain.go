@@ -200,6 +200,7 @@ func chainRetryParams(
 ) apiv3.SpawnParameters {
 	choice := domain.ChoiceOdea
 	next.Tool = plan.sel.Tool
+	next.ToolVersionMajor = plan.sel.toolVersionMajor
 	next.Model = &plan.sel.Model
 	next.MachineID = &plan.mach.ID
 	next.Machine = &plan.mach.Name

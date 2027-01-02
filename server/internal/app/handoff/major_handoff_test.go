@@ -142,7 +142,7 @@ func TestDepartBelowMaxDuringHibernationWakeEnforcesSessionMajor(t *testing.T) {
 
 	t.Run("keeps session major 1 when active major switched to unconfirmed 2", func(t *testing.T) {
 		svc, sess, claimed, prep := setupEnv("1", true)
-		lowered, err := svc.departBelowMax(context.Background(), sess, claimed, handoffParameters{}, true, prep)
+		lowered, err := svc.departBelowMax(context.Background(), sess, claimed, handoffParameters{}, true, prep, nil)
 		if err != nil || !lowered {
 			t.Fatalf("departBelowMax: lowered=%v err=%v", lowered, err)
 		}
@@ -156,7 +156,7 @@ func TestDepartBelowMaxDuringHibernationWakeEnforcesSessionMajor(t *testing.T) {
 
 	t.Run("stops with 409 untested_major_version instead of falling back to kept setup", func(t *testing.T) {
 		svc, sess, claimed, prep := setupEnv("2", false)
-		lowered, err := svc.departBelowMax(context.Background(), sess, claimed, handoffParameters{}, true, prep)
+		lowered, err := svc.departBelowMax(context.Background(), sess, claimed, handoffParameters{}, true, prep, nil)
 		var ref *domain.Refusal
 		if lowered || !errors.As(err, &ref) || ref.Code != apiv3.CodeUntestedMajorVersion {
 			t.Fatalf("departBelowMax: lowered=%v err=%v, want 409 untested_major_version", lowered, err)

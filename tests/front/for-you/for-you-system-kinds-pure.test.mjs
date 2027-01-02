@@ -47,6 +47,10 @@ const CASES = [
   { list: 'factor_changes', key: 'sys-factor-9', urgent: false, asks: false,
     item: { id: 9, kind: 'passkey', action: 'added', origin: 'public', at }, choices: [], link: '/logins',
     seen: '/api/v3/ui/auth-factors/alerts/9/seen', title: { fr: /./, en: /./ } },
+  { list: 'launch_refusals', key: 'sys-launch_refusal-10', urgent: false, asks: false,
+    item: { id: 10, kind: 'auto_launch', machine: 'desk', machine_id: 4, session: null, reason: 'Refused', occurred_at: at }, choices: [],
+    seen: '/api/v3/ui/launch-refusals/10/seen',
+    title: { fr: 'Lancement automatique refusé', en: 'Automatic launch refused' } },
   { list: 'launch_consents', key: 'sys-consent-4:claude', urgent: false, asks: false,
     item: { machine_id: 4, machine: 'desk', tool: 'claude', kind: 'unknown' }, choices: [], title: { fr: /./, en: /./ } },
 ];

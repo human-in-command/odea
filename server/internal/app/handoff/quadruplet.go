@@ -150,6 +150,9 @@ func applyHandoffOptionalParams(p *apiv3.SpawnParameters, prep preparedHandoff, 
 		choice := domain.ChoiceOdea
 		p.Choice = &choice
 	}
+	if len(prep.TriedTools) > 0 {
+		p.TriedTools = append([]string(nil), prep.TriedTools...)
+	}
 }
 
 // Never falls back to an unrelated tool's default account.

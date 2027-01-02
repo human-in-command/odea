@@ -199,8 +199,24 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 		var prepErr error
 		in.ActorKind = actor.Kind
 		in.OwnerChose = actor.Kind == domain.ActorOperator && (requesterNamedSetup(in) || handoffNamesExplicitChoice(in))
-		prep, prepErr = s.prepareHandoffLaunch(ctx, sess, in)
-		prep.LaunchChoice = domain.HandoffLaunchChoice(handoffNamesExplicitChoice(in))
+		launchChoice := domain.HandoffLaunchChoice(handoffNamesExplicitChoice(in))
+		allowFallback := domain.HandoffAllowsToolFallback(in.TriggerKind, launchChoice, handoffNamesExplicitChoice(in), in.ToolAccountID)
+		prep, _, prepErr = prepareWithToolFallback(in.TriedTools, domain.InferSessionTool(sess.Adapter, sess.AgentType), allowFallback, func(tried []string) (preparedHandoff, error) {
+			attempt := in
+			attempt.TriedTools = tried
+			if len(tried) > 0 {
+				attempt.Tool, attempt.Model, attempt.ToolAccountID = "", "", 0
+			}
+			cand, err := s.prepareHandoffLaunch(ctx, sess, attempt)
+			if err != nil {
+				return cand, err
+			}
+			if err := s.checkHandoffRepositoryApproved(ctx, actor, sess, cand.Tool); err != nil {
+				return cand, err
+			}
+			return cand, nil
+		})
+		prep.LaunchChoice = launchChoice
 		if errors.Is(prepErr, domain.ErrOutsideLevels) {
 			prep.WaitsForLevels, prep.WaitCause, prepErr = true, domain.HandoffWaitCauseOf(prepErr), nil
 		}
@@ -216,11 +232,6 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 	approvedBy, err := s.checkHandoffMaxLevel(ctx, actor, sess, prep.judgedForMax(in), in)
 	if err != nil {
 		return preparedHandoff{}, 0, err
-	}
-	if !in.KeepContinuation {
-		if err := s.checkHandoffRepositoryApproved(ctx, actor, sess, prep.Tool); err != nil {
-			return preparedHandoff{}, 0, err
-		}
 	}
 	return prep, approvedBy, nil
 }
@@ -245,6 +256,7 @@ func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.Ses
 		Tool:              prep.Tool,
 		ToolChanged:       prep.ToolChanged,
 		ToolNamed:         handoffNamesExplicitChoice(in),
+		TriedTools:        prep.TriedTools,
 		AskedReasoning:    strings.TrimSpace(in.Reasoning),
 	}
 	if prep.LaunchChoice == domain.ChoiceOdea {

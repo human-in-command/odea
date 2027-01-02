@@ -48,6 +48,7 @@ type RequestHandoffInput struct {
 	WakeCreditWait  bool
 	HibernationWake bool
 	HasHandoffNote  bool
+	TriedTools      []string
 }
 
 type preparedHandoff struct {
@@ -86,6 +87,7 @@ type preparedHandoff struct {
 	ArbitratedUnavailable     string
 	ArbitratedCreditBlocked   bool
 	SeatBounded               bool
+	TriedTools                []string
 }
 
 // The outgoing session is left running (#121). A read failure refuses too:
@@ -145,6 +147,7 @@ func (s *Service) arbitrateHandoffLaunch(
 	hibernationWake bool,
 	levelChoices []domain.LevelModelChoice,
 	levelLegacy []domain.UserLevelOverride,
+	triedTools []string,
 ) (handoffArbitrationResult, error) {
 	rankToArbitrate := domain.SuccessorRank(targetRank, inheritedLevel, currentTool, inheritedModel, inheritedReasoning, levelChoices, levelLegacy)
 	if rankToArbitrate == 0 {
@@ -162,7 +165,11 @@ func (s *Service) arbitrateHandoffLaunch(
 	if choicesErr != nil {
 		return handoffArbitrationResult{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
 	}
+	allOnMachine := allInstallations
 	allInstallations = domain.FilterInstallationsForTried(allInstallations, project.closed)
+	if reqTool == "" && len(triedTools) > 0 {
+		allInstallations = domain.FilterInstallationsForTriedTools(allInstallations, triedTools)
+	}
 	_, availableInstallations, _ := toolaccountsapp.FilterAvailableInstallations(allInstallations, choices)
 	installations := availableInstallations
 	if reqTool != "" {
@@ -182,18 +189,7 @@ func (s *Service) arbitrateHandoffLaunch(
 	if len(installations) == 0 {
 		return handoffArbitrationResult{}, nil
 	}
-	var arbChoice *domain.ArbitrationChoice
-	var arbErr error
-	if project.marks.ClientZDR {
-		arbChoice, arbErr = s.accounts.PickForClient(ctx, toolaccountsapp.ClientPick{
-			OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
-			Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
-		})
-	} else if reqTool != "" {
-		arbChoice, arbErr = s.accounts.ArbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
-	} else {
-		arbChoice, arbErr = s.accounts.ArbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
-	}
+	arbChoice, arbErr := s.chooseHandoffArbitration(ctx, sess, project, reqTool, rankToArbitrate, installations, allOnMachine, choices)
 	if arbErr != nil {
 		return handoffArbitrationResult{}, arbErr
 	}
@@ -223,6 +219,51 @@ func (s *Service) arbitrateHandoffLaunch(
 		res.effort = ""
 	}
 	return res, nil
+}
+
+func (s *Service) chooseHandoffArbitration(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	project handoffProject,
+	reqTool string,
+	rankToArbitrate int,
+	installations []domain.Installation,
+	allOnMachine []domain.Installation,
+	choices []domain.InventoryChoice,
+) (*domain.ArbitrationChoice, error) {
+	if reqTool == "" {
+		approved := domain.FilterInstallationsForProjectApproval(installations, allOnMachine, sess.Repo, sess.CWD, choices)
+		if len(approved) > 0 {
+			choice, err := s.pickHandoffArbitrationChoice(ctx, sess, project, reqTool, rankToArbitrate, approved)
+			if err != nil || choice != nil {
+				return choice, err
+			}
+		}
+		if len(approved) == len(installations) {
+			return nil, nil
+		}
+	}
+	return s.pickHandoffArbitrationChoice(ctx, sess, project, reqTool, rankToArbitrate, installations)
+}
+
+func (s *Service) pickHandoffArbitrationChoice(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	project handoffProject,
+	reqTool string,
+	rankToArbitrate int,
+	installations []domain.Installation,
+) (*domain.ArbitrationChoice, error) {
+	if project.marks.ClientZDR {
+		return s.accounts.PickForClient(ctx, toolaccountsapp.ClientPick{
+			OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
+			Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
+		})
+	}
+	if reqTool != "" {
+		return s.accounts.ArbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
+	}
+	return s.accounts.ArbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
 }
 
 type handoffAdmission struct {
@@ -321,7 +362,7 @@ func (s *Service) prepareHandoffLaunch(
 	if sess.OwnerUserID > 0 && reqModel == "" && kept == nil {
 		arb, err = s.arbitrateHandoffLaunch(
 			ctx, sess, project, reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel,
-			targetRank, in.UnknownRank, in.HibernationWake, levelChoices, levelLegacy,
+			targetRank, in.UnknownRank, in.HibernationWake, levelChoices, levelLegacy, in.TriedTools,
 		)
 		if err != nil {
 			return waiting.insteadOf(err)

@@ -277,6 +277,7 @@ type Service struct {
 	launches             launchSide
 	deliveryStates       deliveryStateSide
 	handoffRescuer       handoffapp.ExpiredHandoffRescuer
+	handoffLaunchRetrier HandoffLaunchRetrier
 	handoffNoteReminder  handoffapp.HandoffNoteReminderSweeper
 	subscriptionRequests subscriptionRequestExpirer
 	autoHandoffDrainer   AutoHandoffQueueDrainer
@@ -320,6 +321,13 @@ func (s *Service) SetExpiredHandoffRescuer(r handoffapp.ExpiredHandoffRescuer) {
 		return
 	}
 	s.handoffRescuer = r
+}
+
+func (s *Service) SetHandoffLaunchRetrier(r HandoffLaunchRetrier) {
+	if s == nil {
+		return
+	}
+	s.handoffLaunchRetrier = r
 }
 
 func (s *Service) SetHandoffNoteReminderSweeper(r handoffapp.HandoffNoteReminderSweeper) {

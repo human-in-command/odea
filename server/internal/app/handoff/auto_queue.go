@@ -184,6 +184,7 @@ func (s *Service) launchAutoHandoff(
 	if errors.Is(hErr, domain.ErrUnavailable) {
 		return false, false
 	}
+	s.recordAutoHandoffLaunchRefusal(ctx, sess, hErr, now)
 	s.recordAutoHandoffRefusalForError(ctx, sessionID, &ctxUsed, &thresh, hErr, now)
 	return false, true
 }

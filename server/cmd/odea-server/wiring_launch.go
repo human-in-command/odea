@@ -43,6 +43,7 @@ func newLaunchService(
 		ThreadZDR:           repos.orchestration,
 		Relief:              repos.orchestration,
 		Seats:               repos.orchestration,
+		LaunchRefusals:      repos.orchestration,
 	}, toolAccountsSvc, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
 	launchSvc.SetContentService(contentSvc)
 	launchSvc.SetLogger(logger)

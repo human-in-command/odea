@@ -143,6 +143,7 @@ type launchPrepared struct {
 	rawTool        string
 	normalizedTool string
 	sel            launchSelection
+	triedTools     []string
 }
 
 // launchPlan is a launch's final selection, before any write: the machine, the
@@ -180,6 +181,11 @@ func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		snap.declared = domain.FilterInstallationsForTried(snap.declared, exclude)
 		snap.available = domain.FilterInstallationsForTried(snap.available, exclude)
 		snap.unsuspended = domain.FilterInstallationsForTried(snap.unsuspended, exclude)
+	}
+	if len(prepared.triedTools) > 0 {
+		snap.declared = domain.FilterInstallationsForTriedTools(snap.declared, prepared.triedTools)
+		snap.available = domain.FilterInstallationsForTriedTools(snap.available, prepared.triedTools)
+		snap.unsuspended = domain.FilterInstallationsForTriedTools(snap.unsuspended, prepared.triedTools)
 	}
 	if sel.AccountID != nil && *sel.AccountID > 0 {
 		var err error

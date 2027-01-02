@@ -89,6 +89,9 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 	}
 	usableInstallations := domain.InstallationsForProject(snap.unsuspended, snap.ownerAccounts, project)
 	if sel.InstallationID == nil && prepared.rawTool == "" {
+		if approvedPool := domain.FilterInstallationsForProjectApproval(usableInstallations, snap.installations, resolvedRepo, resolvedCWD, snap.choices); len(approvedPool) > 0 {
+			usableInstallations = approvedPool
+		}
 		pool, refused := domain.MajorConfirmedPool(usableInstallations, in.ConfirmUntestedVersion)
 		if refused != nil {
 			ref := domain.UntestedMajorRefusal(*refused, mach.Name)
