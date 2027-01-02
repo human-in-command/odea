@@ -14,7 +14,11 @@ func (s *Service) Figures(ctx context.Context, actor domain.Actor, structureID i
 	if refusal := domain.CheckFigureDays(days); refusal != nil {
 		return domain.StructureFigures{}, refusal
 	}
-	view, err := s.view(ctx, editor, structureID, 0)
+	record, err := s.structures.GetStructure(ctx, editor.OwnerUserID, structureID)
+	if err != nil {
+		return domain.StructureFigures{}, err
+	}
+	version, err := s.versions.GetStructureVersion(ctx, editor.OwnerUserID, structureID, record.LastVersion)
 	if err != nil {
 		return domain.StructureFigures{}, err
 	}
@@ -23,5 +27,5 @@ func (s *Service) Figures(ctx context.Context, actor domain.Actor, structureID i
 	if err != nil {
 		return domain.StructureFigures{}, err
 	}
-	return domain.CountStructureFigures(view.Version.Plan, events, days, now), nil
+	return domain.CountStructureFigures(version.Plan, events, days, now), nil
 }

@@ -31,6 +31,7 @@ func CheckFigureDays(days int) *Refusal {
 func FigurePeriod(days int) time.Duration { return time.Duration(days) * 24 * time.Hour }
 
 func CountStructureFigures(plan StructurePlan, events []FigureEvent, days int, now time.Time) StructureFigures {
+	events = slices.SortedStableFunc(slices.Values(events), func(former, later FigureEvent) int { return former.At.Compare(later.At) })
 	figures := StructureFigures{Days: days, Total: countSeatFigures(events, days, now)}
 	bySeat := map[SeatKey][]FigureEvent{}
 	for _, event := range events {
@@ -108,8 +109,10 @@ func medianSeconds(waits []time.Duration) *int64 {
 
 func UnblockedGestures() []string {
 	var kinds []string
-	for _, kind := range []StructureGestureKind{StructureGestureLaunchSession, StructureGestureChangeLevel, StructureGestureQuestionOwner, StructureGestureReply, StructureGestureAlertAbove} {
-		kinds = append(kinds, string(kind))
+	for _, kind := range AllStructureGestureKinds() {
+		if !kind.canStop() {
+			kinds = append(kinds, string(kind))
+		}
 	}
 	return kinds
 }

@@ -15,33 +15,33 @@ var _ structuresports.FigureRepository = (*CrewRepo)(nil)
 
 var figureEventsSQL = `
 	WITH crew AS (
-		SELECT c.id FROM crews c JOIN structures st ON st.id = c.structure_id
+		SELECT c.id, c.removed_at FROM crews c JOIN structures st ON st.id = c.structure_id
 		WHERE st.id = $2 AND st.owner_user_id = $1
 	), received AS (
-		SELECT DISTINCT ON (h.seat_key, rs.id) rs.id, h.seat_key, rs.done_at, rs.left_at, h.ended_at,
+		SELECT rs.id, m.id AS message_id, h.seat_key, rs.done_at, rs.left_at, h.started_at, h.ended_at,
 		       COALESCE(wait.asked_at, GREATEST(m.created_at, h.started_at)) AS arrived_at
 		FROM crew
 		JOIN seat_holds h ON h.crew_id = crew.id AND h.seat_key IS NOT NULL AND (h.ended_at IS NULL OR h.ended_at >= $3)
 		JOIN sessions s ON s.lineage_id = h.lineage_id
 		JOIN request_statuses rs ON rs.agent_id = s.agent_id AND rs.session_id = s.id
 		JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
-		LEFT JOIN seat_waits wait ON wait.request_status_id = rs.id AND wait.crew_id = h.crew_id
+		LEFT JOIN seat_waits wait ON wait.request_status_id = rs.id AND wait.crew_id = h.crew_id AND wait.seat_key = h.seat_key
 		WHERE m.created_at < COALESCE(h.ended_at, 'infinity')
 		  AND COALESCE(rs.done_at, rs.closed_at, rs.left_at, 'infinity') >= h.started_at
-		ORDER BY h.seat_key, rs.id, h.started_at
 	), held AS (
 		SELECT h.id, h.seat_key, s.id AS session_id, s.agent_id
 		FROM crew
 		JOIN seat_holds h ON h.crew_id = crew.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
 		JOIN session_lineages l ON l.id = h.lineage_id
 		JOIN sessions s ON s.id = l.current_session_id
+		WHERE crew.removed_at IS NULL
 	)
-	SELECT 'request', seat_key, id::text, arrived_at, 0::float8
+	SELECT 'request', seat_key, message_id::text, arrived_at, 0::float8
 	FROM received WHERE arrived_at >= $3 AND arrived_at <= $4
 	UNION ALL
 	SELECT 'answer', seat_key, id::text, done_at, EXTRACT(EPOCH FROM done_at - arrived_at)::float8
 	FROM received
-	WHERE done_at >= $3 AND done_at <= $4 AND left_at IS NULL AND (ended_at IS NULL OR done_at <= ended_at)
+	WHERE done_at >= $3 AND done_at <= $4 AND left_at IS NULL AND done_at >= started_at AND (ended_at IS NULL OR done_at <= ended_at)
 	UNION ALL
 	SELECT 'launch', COALESCE(h.seat_key, h.counts_for_key), h.id::text, h.started_at, 0::float8
 	FROM crew JOIN seat_holds h ON h.crew_id = crew.id
@@ -52,7 +52,7 @@ var figureEventsSQL = `
 	FROM crew JOIN structure_observations seen ON seen.crew_id = crew.id AND seen.structure_id = $2
 	WHERE seen.verdict = 'no' AND seen.gesture <> ALL($5::text[]) AND seen.created_at >= $3 AND seen.created_at <= $4
 	  AND 'block' = (SELECT touched.mode FROM structure_change_crews touched
-	                 WHERE touched.crew_id = crew.id AND touched.settled_at <= seen.created_at
+	                 WHERE touched.crew_id = crew.id AND touched.state = 'applied' AND touched.settled_at <= seen.created_at
 	                 ORDER BY touched.settled_at DESC, touched.change_id DESC LIMIT 1)
 	UNION ALL
 	SELECT 'refusal', COALESCE(asked.asker_seat_key, ''), 'agreement ' || asked.id, asked.answered_at, 0::float8
@@ -61,7 +61,7 @@ var figureEventsSQL = `
 	UNION ALL
 	SELECT 'agent', seat_key, id::text, $4, 0::float8 FROM held
 	UNION ALL
-	SELECT 'waiting', held.seat_key, rs.id::text, $4, 0::float8
+	SELECT 'waiting', held.seat_key, m.id::text, $4, 0::float8
 	FROM held
 	JOIN request_statuses rs ON rs.agent_id = held.agent_id AND rs.session_id = held.session_id AND rs.left_at IS NULL
 	JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL

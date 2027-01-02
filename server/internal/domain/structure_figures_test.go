@@ -20,6 +20,10 @@ func TestTheFiguresCompareAPeriodWithTheOneBefore(t *testing.T) {
 		{Kind: FigureAgent, Seat: "desk", Record: "6"},
 		{Kind: FigureWaiting, Seat: "desk", Record: "1"},
 	}
+	events = append(events,
+		FigureEvent{Kind: FigureRequest, Seat: "night", Record: "7", At: recent},
+		FigureEvent{Kind: FigureRequest, Seat: "desk", Record: "7", At: former},
+	)
 	for index, minutes := range []int{50, 10, 30, 20, 40, 60} {
 		events = append(events, FigureEvent{Kind: FigureAnswer, Seat: "desk", Record: strconv.Itoa(index), At: recent, Waited: time.Duration(minutes) * time.Minute})
 	}
@@ -29,7 +33,7 @@ func TestTheFiguresCompareAPeriodWithTheOneBefore(t *testing.T) {
 
 	figures := CountStructureFigures(plan, events, FigureDaysWeek, now)
 	desk, night := figures.Seats[0], figures.Seats[1]
-	if desk.Name != "Front desk" || desk.Agents != 1 || desk.Waiting != 1 || desk.Current.Requests != 1 || desk.Previous.Requests != 1 {
+	if desk.Name != "Front desk" || desk.Agents != 1 || desk.Waiting != 1 || desk.Current.Requests != 1 || desk.Previous.Requests != 2 {
 		t.Errorf("the desk: %+v", desk)
 	}
 	if desk.Current.MedianAnswerSeconds == nil || *desk.Current.MedianAnswerSeconds != 35*60 {

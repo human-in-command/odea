@@ -28,7 +28,9 @@ func TestTheOwnerReadsTheFiguresOfAStructure(t *testing.T) {
 	if body := strings.TrimSpace(got.Body.String()); got.Code != http.StatusOK || body != want {
 		t.Errorf("figures = %d %s\nwant %s", got.Code, body, want)
 	}
-	if refused := call(store, owner, http.MethodGet, "/structures/5/figures?days=14", ""); refused.Code != http.StatusUnprocessableEntity {
-		t.Errorf("14 days = %d %s", refused.Code, refused.Body)
+	for _, days := range []string{"0", "14"} {
+		if refused := call(store, owner, http.MethodGet, "/structures/5/figures?days="+days, ""); refused.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s days = %d %s", days, refused.Code, refused.Body)
+		}
 	}
 }

@@ -34,3 +34,7 @@ func (value StructureGestureKind) asJudged() StructureGestureKind {
 	}
 	return value
 }
+
+func (value StructureGestureKind) canStop() bool {
+	return value != StructureGestureReply && value != StructureGestureAlertAbove
+}
