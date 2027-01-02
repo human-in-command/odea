@@ -3,6 +3,7 @@ package zcode
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -51,11 +52,13 @@ func TestConfiguredBinaryWindows(t *testing.T) {
 	if had := trialZCode(t, &simulatedMachine{}, bare).Binary(); had != "" {
 		t.Errorf("Binaire(%s) sous linux sans bit x : %q, attendu \"\"", bare, had)
 	}
-	if err := os.Chmod(bare, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if had := trialZCode(t, &simulatedMachine{}, bare).Binary(); had != bare {
-		t.Errorf("Binaire(%s) sous linux avec bit x : %q, attendu %q", bare, had, bare)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(bare, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if had := trialZCode(t, &simulatedMachine{}, bare).Binary(); had != bare {
+			t.Errorf("Binaire(%s) sous linux avec bit x : %q, attendu %q", bare, had, bare)
+		}
 	}
 }
 
@@ -112,8 +115,12 @@ func TestCLIScript(t *testing.T) {
 	if err := os.WriteFile(script, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if had := scriptCLI(app); had != script {
-		t.Errorf("scriptCLI avec resources : %q, attendu %q", had, script)
+	want, err := filepath.EvalSymlinks(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if had := scriptCLI(app); had != want {
+		t.Errorf("scriptCLI avec resources : %q, attendu %q", had, want)
 	}
 }
 

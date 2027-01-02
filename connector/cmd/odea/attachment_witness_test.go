@@ -58,7 +58,17 @@ func TestAttachmentCommandsOutputWitness(t *testing.T) {
 		}
 		inner := strings.Trim(string(quoted), `"`)
 		output := odea.run(tc.command, strings.ReplaceAll(tc.args, "@DIR", inner), tc.body, tc.json)
-		output = strings.ReplaceAll(output, folder, "@DIR")
+		if tc.json {
+			output = strings.ReplaceAll(output, inner, "@DIR")
+			if os.PathSeparator == '\\' {
+				output = strings.ReplaceAll(output, `\\`, "/")
+			}
+		} else {
+			output = strings.ReplaceAll(output, folder, "@DIR")
+			if os.PathSeparator == '\\' {
+				output = strings.ReplaceAll(output, `\`, "/")
+			}
+		}
 		if output != tc.want {
 			t.Errorf("%s: output\n got %q\nwant %q", tc.name, output, tc.want)
 		}

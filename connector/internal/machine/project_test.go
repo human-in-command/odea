@@ -1,82 +1,103 @@
 package machine
 
 import (
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
+func testPath(unixPath string) string {
+	if runtime.GOOS != "windows" {
+		return unixPath
+	}
+	if unixPath == "/" {
+		return `C:\`
+	}
+	return "C:" + filepath.FromSlash(unixPath)
+}
+
 func rulesFor(git map[string]string, ticked ...string) ProjectRules {
+	normGit := make(map[string]string, len(git))
+	for k, v := range git {
+		normGit[filepath.ToSlash(testPath(k))] = testPath(v)
+	}
+	normTicked := make([]string, len(ticked))
+	for i, t := range ticked {
+		normTicked[i] = testPath(t)
+	}
 	return ProjectRules{
-		Home: "/home/u",
-		Goos: "linux",
+		Home: testPath("/home/u"),
+		Goos: runtime.GOOS,
 		GitRoot: func(f string) string {
-			for prefix, root := range git {
-				if f == prefix || strings.HasPrefix(f, prefix+"/") {
+			fs := filepath.ToSlash(f)
+			for prefix, root := range normGit {
+				if fs == prefix || strings.HasPrefix(fs, prefix+"/") {
 					return root
 				}
 			}
 			return ""
 		},
 		WorkRoot: func(f string) string {
-			for prefix, root := range git {
-				if f == prefix || strings.HasPrefix(f, prefix+"/") {
-					return prefix
+			fs := filepath.ToSlash(f)
+			for prefix := range normGit {
+				if fs == prefix || strings.HasPrefix(fs, prefix+"/") {
+					return filepath.FromSlash(prefix)
 				}
-				_ = root
 			}
 			return ""
 		},
 		Approved: func(p string) bool {
-			for _, t := range ticked {
+			for _, t := range normTicked {
 				if t == p {
 					return true
 				}
 			}
 			return false
 		},
-		Roots: func() []string { return []string{"/work"} },
+		Roots: func() []string { return []string{testPath("/work")} },
 	}
 }
 
 func TestResolveProjectGitKeepsItsRoot(t *testing.T) {
 	r := rulesFor(map[string]string{"/work/app": "/work/app"})
-	p, err := ResolveProject("/work/app/sub/dir", r)
-	if err != nil || p.Kind != ProjectGit || p.Root != "/work/app" {
+	p, err := ResolveProject(testPath("/work/app/sub/dir"), r)
+	if err != nil || p.Kind != ProjectGit || p.Root != testPath("/work/app") {
 		t.Fatalf("got %+v, %v", p, err)
 	}
 }
 
 func TestResolveProjectSubmoduleBelongsToEnclosingProject(t *testing.T) {
 	r := rulesFor(map[string]string{"/work/app/mod": "/work/app/.git/modules/mod"})
-	p, err := ResolveProject("/work/app/mod", r)
-	if err != nil || p.Root != "/work/app" {
+	p, err := ResolveProject(testPath("/work/app/mod"), r)
+	if err != nil || p.Root != testPath("/work/app") {
 		t.Fatalf("got %+v, %v", p, err)
 	}
 }
 
 func TestResolveProjectFolderIsItselfWhenNothingApprovedAbove(t *testing.T) {
-	p, err := ResolveProject("/work/notes", rulesFor(nil))
-	if err != nil || p.Kind != ProjectFolder || p.Root != "/work/notes" || p.Work != "/work/notes" {
+	p, err := ResolveProject(testPath("/work/notes"), rulesFor(nil))
+	if err != nil || p.Kind != ProjectFolder || p.Root != testPath("/work/notes") || p.Work != testPath("/work/notes") {
 		t.Fatalf("got %+v, %v", p, err)
 	}
 }
 
 func TestResolveProjectSubfolderGoesUpToClosestApprovedFolder(t *testing.T) {
 	r := rulesFor(nil, "/work/notes", "/work/notes/deep")
-	p, err := ResolveProject("/work/notes/deep/x/y", r)
-	if err != nil || p.Root != "/work/notes/deep" {
+	p, err := ResolveProject(testPath("/work/notes/deep/x/y"), r)
+	if err != nil || p.Root != testPath("/work/notes/deep") {
 		t.Fatalf("closest approved: got %+v, %v", p, err)
 	}
-	p, _ = ResolveProject("/work/notes/other", r)
-	if p.Root != "/work/notes" {
+	p, _ = ResolveProject(testPath("/work/notes/other"), r)
+	if p.Root != testPath("/work/notes") {
 		t.Fatalf("got %+v", p)
 	}
 }
 
 func TestResolveProjectGitInsideApprovedFolderStaysApart(t *testing.T) {
 	r := rulesFor(map[string]string{"/work/notes/repo": "/work/notes/repo"}, "/work/notes")
-	p, err := ResolveProject("/work/notes/repo/src", r)
-	if err != nil || p.Kind != ProjectGit || p.Root != "/work/notes/repo" {
+	p, err := ResolveProject(testPath("/work/notes/repo/src"), r)
+	if err != nil || p.Kind != ProjectGit || p.Root != testPath("/work/notes/repo") {
 		t.Fatalf("got %+v, %v", p, err)
 	}
 	if CheckProject(p, func(string) bool { return false }) == nil {
@@ -86,42 +107,42 @@ func TestResolveProjectGitInsideApprovedFolderStaysApart(t *testing.T) {
 
 func TestResolveProjectRefusesConfirmedRootAndItsParents(t *testing.T) {
 	r := rulesFor(nil)
-	r.Roots = func() []string { return []string{"/work/sub"} }
-	for _, f := range []string{"/work/sub", "/work"} {
+	r.Roots = func() []string { return []string{testPath("/work/sub")} }
+	for _, f := range []string{testPath("/work/sub"), testPath("/work")} {
 		if _, err := ResolveProject(f, r); err == nil || !strings.Contains(err.Error(), "scans for projects") {
 			t.Errorf("%s: want root refusal, got %v", f, err)
 		}
 	}
-	if _, err := ResolveProject("/work/sub/inside", rulesFor(nil)); err != nil {
+	if _, err := ResolveProject(testPath("/work/sub/inside"), rulesFor(nil)); err != nil {
 		t.Errorf("a folder below the root is fine: %v", err)
 	}
 }
 
 func TestResolveProjectRootSymlinksAreResolvedBeforeComparing(t *testing.T) {
 	r := rulesFor(nil)
-	r.Roots = func() []string { return []string{"/link"} }
+	r.Roots = func() []string { return []string{testPath("/link")} }
 	r.Real = func(p string) string {
-		if p == "/link" {
-			return "/work/real"
+		if p == testPath("/link") {
+			return testPath("/work/real")
 		}
 		return p
 	}
-	if _, err := ResolveProject("/work/real", r); err == nil {
+	if _, err := ResolveProject(testPath("/work/real"), r); err == nil {
 		t.Fatal("a folder equal to a root through a link must be refused")
 	}
 }
 
 func TestResolveProjectRefusesHomeAndDiskRoot(t *testing.T) {
-	for _, f := range []string{"/home/u", "/"} {
+	for _, f := range []string{testPath("/home/u"), testPath("/")} {
 		if _, err := ResolveProject(f, rulesFor(nil)); err == nil || !strings.Contains(err.Error(), "home directory or a disk root") {
 			t.Errorf("%s: got %v", f, err)
 		}
 	}
 	r := rulesFor(map[string]string{"/home/u": "/home/u"})
-	if _, err := ResolveProject("/home/u/dotfiles", r); err == nil {
+	if _, err := ResolveProject(testPath("/home/u/dotfiles"), r); err == nil {
 		t.Error("home under git must stay refused")
 	}
-	if _, err := ResolveProject("/home/u/x", rulesFor(nil, "/home/u")); err == nil {
+	if _, err := ResolveProject(testPath("/home/u/x"), rulesFor(nil, "/home/u")); err == nil {
 		t.Error("an approved home must stay refused")
 	}
 }
@@ -135,9 +156,9 @@ func TestResolveProjectRefusesRelativeOrEmptyFolder(t *testing.T) {
 }
 
 func TestResolveProjectGitInitKeepsTheProjectRoot(t *testing.T) {
-	before, _ := ResolveProject("/work/notes/a", rulesFor(nil, "/work/notes"))
-	after, _ := ResolveProject("/work/notes/a", rulesFor(map[string]string{"/work/notes": "/work/notes"}, "/work/notes"))
-	if before.Root != "/work/notes" || after.Root != before.Root {
+	before, _ := ResolveProject(testPath("/work/notes/a"), rulesFor(nil, "/work/notes"))
+	after, _ := ResolveProject(testPath("/work/notes/a"), rulesFor(map[string]string{"/work/notes": "/work/notes"}, "/work/notes"))
+	if before.Root != testPath("/work/notes") || after.Root != before.Root {
 		t.Fatalf("before %+v after %+v", before, after)
 	}
 	if before.Kind != ProjectFolder || after.Kind != ProjectGit {

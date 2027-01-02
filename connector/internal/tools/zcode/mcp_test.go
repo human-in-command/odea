@@ -27,7 +27,7 @@ func TestLaunchSaysWhichProjectMCPServersAreMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("launch: %v", err)
 	}
-	text, _ := ResumeText(agoraMessages(z.mailboxes + "/" + launched.SessionKey + "/unread"))
+	text, _ := ResumeText(agoraMessages(filepath.Join(z.mailboxes, launched.SessionKey, "unread")))
 	if !strings.Contains(text, `You do not have the MCP servers of this project ("tracker"): ZCode does not load them.`) || !strings.Contains(text, "Hello") {
 		t.Fatalf("first turn: %q", text)
 	}
