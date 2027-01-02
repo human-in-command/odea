@@ -1,6 +1,7 @@
 package connectorpub
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -136,6 +137,15 @@ func Verify(destDir, version, keyPath, publicKeyB64 string) error {
 	}
 	if manifest.KeyID != KeyID(pub) {
 		return fmt.Errorf("manifest key id %s does not match key %s", manifest.KeyID, KeyID(pub))
+	}
+	if manifest.PublicKey != "" {
+		manifestPub, err := ParsePublicKeyBase64(manifest.PublicKey)
+		if err != nil {
+			return fmt.Errorf("manifest public key: %w", err)
+		}
+		if !bytes.Equal(manifestPub, pub) {
+			return fmt.Errorf("manifest public key does not match verification key %s", KeyID(pub))
+		}
 	}
 	for target, entry := range manifest.Targets {
 		binPath := filepath.Join(destDir, version, entry.File)

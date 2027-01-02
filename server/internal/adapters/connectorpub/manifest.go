@@ -31,8 +31,12 @@ func ValidateManifest(manifest Manifest) error {
 		return errors.New("manifest published timestamp and key id are required")
 	}
 	if manifest.PublicKey != "" {
-		if _, err := ParsePublicKeyBase64(manifest.PublicKey); err != nil {
+		parsedPub, err := ParsePublicKeyBase64(manifest.PublicKey)
+		if err != nil {
 			return fmt.Errorf("manifest public key: %w", err)
+		}
+		if KeyID(parsedPub) != manifest.KeyID {
+			return fmt.Errorf("manifest public key id %s does not match key id %s", KeyID(parsedPub), manifest.KeyID)
 		}
 	}
 	if manifest.Machines != nil && len(manifest.Machines) == 0 {
@@ -47,19 +51,26 @@ func ValidateManifest(manifest Manifest) error {
 		return errors.New("manifest requires at least one target")
 	}
 	for target, entry := range manifest.Targets {
-		if !IsValidTarget(target) {
-			return fmt.Errorf("unknown target %q", target)
+		if err := validateManifestTarget(target, entry); err != nil {
+			return err
 		}
-		if entry.File != TargetFilename(target) && entry.File != LegacyTargetFilename(target) {
-			return fmt.Errorf("target %s has invalid filename %q", target, entry.File)
-		}
-		if !IsValidSHA256(entry.SHA256) || entry.Size <= 0 || strings.TrimSpace(entry.Signature) == "" {
-			return fmt.Errorf("target %s requires valid sha256, size, and signature", target)
-		}
-		sigBytes, err := base64.StdEncoding.DecodeString(entry.Signature)
-		if err != nil || len(sigBytes) != ed25519.SignatureSize {
-			return fmt.Errorf("target %s has unreadable signature", target)
-		}
+	}
+	return nil
+}
+
+func validateManifestTarget(target string, entry TargetEntry) error {
+	if !IsValidTarget(target) {
+		return fmt.Errorf("unknown target %q", target)
+	}
+	if entry.File != TargetFilename(target) && entry.File != LegacyTargetFilename(target) {
+		return fmt.Errorf("target %s has invalid filename %q", target, entry.File)
+	}
+	if !IsValidSHA256(entry.SHA256) || entry.Size <= 0 || strings.TrimSpace(entry.Signature) == "" {
+		return fmt.Errorf("target %s requires valid sha256, size, and signature", target)
+	}
+	sigBytes, err := base64.StdEncoding.DecodeString(entry.Signature)
+	if err != nil || len(sigBytes) != ed25519.SignatureSize {
+		return fmt.Errorf("target %s has unreadable signature", target)
 	}
 	return nil
 }

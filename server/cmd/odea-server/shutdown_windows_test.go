@@ -23,9 +23,9 @@ import (
 )
 
 const (
-	eventModifyState       = 0x0002
-	seKernelObject         = 6
-	daclSecurityInfo       = 0x00000004
+	eventModifyState = 0x0002
+	seKernelObject   = 6
+	daclSecurityInfo = 0x00000004
 )
 
 var (
@@ -145,9 +145,9 @@ func TestWindowsNamedEventTriggersGracefulShutdown(t *testing.T) {
 func TestWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
 	defer goleak.VerifyNone(t)
 
-	expectedSDDL, err := buildOwnerOnlySDDL()
+	sidText, err := currentProcessUserSID()
 	if err != nil {
-		t.Fatalf("buildOwnerOnlySDDL: %v", err)
+		t.Fatalf("currentProcessUserSID: %v", err)
 	}
 	eventName := fmt.Sprintf("%s%d-acl", windowsStopEventPrefix, os.Getpid())
 	handle, err := createOwnerOnlyEvent(eventName)
@@ -163,11 +163,13 @@ func TestWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
 	if !strings.HasPrefix(actualSDDL, "D:P") {
 		t.Fatalf("expected protected DACL (D:P...), got %q", actualSDDL)
 	}
-	if !strings.Contains(actualSDDL, expectedSDDL[3:]) {
-		t.Fatalf("event DACL %q does not match expected owner-only ACE %q", actualSDDL, expectedSDDL)
-	}
 	if strings.Count(actualSDDL, "(") != 1 {
 		t.Fatalf("expected exactly one ACE for current user, got %q", actualSDDL)
+	}
+	eventAllACE := "(A;;0x1f0003;;;" + sidText + ")"
+	genericAllACE := "(A;;GA;;;" + sidText + ")"
+	if !strings.Contains(actualSDDL, eventAllACE) && !strings.Contains(actualSDDL, genericAllACE) {
+		t.Fatalf("event DACL %q does not match expected owner-only ACE %q or %q", actualSDDL, eventAllACE, genericAllACE)
 	}
 }
 

@@ -56,13 +56,8 @@ func isWindowsReservedSegment(segment string) bool {
 }
 
 func objectRelativePaths(segments []string) (string, string) {
-	dataParts := make([]string, 0, len(segments)+1)
-	dataParts = append(dataParts, objectsDirName)
-	dataParts = append(dataParts, segments...)
-
-	metaParts := make([]string, 0, len(segments)+1)
-	metaParts = append(metaParts, metaDirName)
-	metaParts = append(metaParts, segments...)
+	dataParts := append([]string{objectsDirName}, segments...)
+	metaParts := append([]string{metaDirName}, segments...)
 
 	return filepath.Join(dataParts...), filepath.Join(metaParts...) + metaFileSuffix
 }

@@ -91,7 +91,7 @@ func waitForStopEvent(stopEvent, doneEvent syscall.Handle, cancel context.Cancel
 	}
 }
 
-func buildOwnerOnlySDDL() (string, error) {
+func currentProcessUserSID() (string, error) {
 	token, err := syscall.OpenCurrentProcessToken()
 	if err != nil {
 		return "", fmt.Errorf("open current process token: %w", err)
@@ -106,7 +106,15 @@ func buildOwnerOnlySDDL() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("format user sid: %w", err)
 	}
-	return "D:P(A;;GA;;;" + sidText + ")", nil
+	return sidText, nil
+}
+
+func buildOwnerOnlySDDL() (string, error) {
+	sidText, err := currentProcessUserSID()
+	if err != nil {
+		return "", err
+	}
+	return "D:P(A;;0x001f0003;;;" + sidText + ")", nil
 }
 
 func createOwnerOnlyEvent(eventName string) (syscall.Handle, error) {

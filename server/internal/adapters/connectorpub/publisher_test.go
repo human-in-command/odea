@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"os"
 	"path/filepath"
@@ -283,5 +284,63 @@ func TestValidateManifestRefusesEmptyMachinesAndShortSignature(t *testing.T) {
 	}
 	if err := connectorpub.ValidateManifest(shortSig); err == nil {
 		t.Fatal("ValidateManifest must refuse signature shorter than 64 bytes")
+	}
+}
+
+func TestValidateManifestAndVerifyRefuseMismatchedPublicKey(t *testing.T) {
+	t.Parallel()
+	workDir := t.TempDir()
+	keyPath := filepath.Join(workDir, "signing.pem")
+	otherKeyPath := filepath.Join(workDir, "other.pem")
+	keyInfo, err := connectorpub.CreateKey(keyPath)
+	if err != nil {
+		t.Fatalf("CreateKey: %v", err)
+	}
+	otherInfo, err := connectorpub.CreateKey(otherKeyPath)
+	if err != nil {
+		t.Fatalf("CreateKey other: %v", err)
+	}
+
+	distDir := filepath.Join(workDir, "dist")
+	if err := os.MkdirAll(distDir, 0o755); err != nil {
+		t.Fatalf("MkdirAll dist: %v", err)
+	}
+	writeFakeBinaries(t, distDir, map[string][]byte{
+		"odea-linux-amd64": []byte("linux-binary-payload"),
+	})
+
+	destDir := filepath.Join(workDir, "published")
+	manifest, err := connectorpub.Publish(connectorpub.PublishOptions{
+		Version: "1.6.0",
+		KeyPath: keyPath,
+		DestDir: destDir,
+		FromDir: distDir,
+	})
+	if err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	if manifest.KeyID != keyInfo.KeyID || manifest.PublicKey != keyInfo.PublicKeyBase64 {
+		t.Fatalf("unexpected manifest key fields: %+v", manifest)
+	}
+
+	tampered := manifest
+	tampered.PublicKey = otherInfo.PublicKeyBase64
+	if err := connectorpub.ValidateManifest(tampered); err == nil {
+		t.Fatal("ValidateManifest must refuse manifest whose cle_publique does not match cle")
+	}
+
+	rawTampered, err := json.MarshalIndent(tampered, "", " ")
+	if err != nil {
+		t.Fatalf("MarshalIndent tampered: %v", err)
+	}
+	manifestPath := filepath.Join(destDir, "1.6.0", connectorpub.ManifestFilename)
+	if err := os.WriteFile(manifestPath, append(rawTampered, '\n'), 0o644); err != nil {
+		t.Fatalf("WriteFile tampered manifest: %v", err)
+	}
+	if err := connectorpub.Verify(destDir, "1.6.0", keyPath, ""); err == nil {
+		t.Fatal("Verify must refuse manifest with tampered cle_publique")
+	}
+	if err := connectorpub.Verify(destDir, "1.6.0", "", keyInfo.PublicKeyBase64); err == nil {
+		t.Fatal("Verify with explicit public key must refuse manifest with tampered cle_publique")
 	}
 }
