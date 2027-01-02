@@ -21,7 +21,7 @@ func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, n
 		return RequestFollow{Step: SeatWaitNothing}
 	}
 	_, isPlanned := work.Situation.Plan.seat(request.Wait.Seat)
-	if request.IsHolderGone && !(request.Wait.IsAtRequester && isPlanned) {
+	if request.IsHolderGone && (!request.Wait.IsAtRequester || !isPlanned) {
 		return work.followLeft(request, open)
 	}
 	if work.hasLostTheSeat(request) {
