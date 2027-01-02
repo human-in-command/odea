@@ -16,6 +16,9 @@ func TestCrewAutoPauseLiftAndManualPausePG(t *testing.T) {
 	crewID := bench.install(plan, nil)
 	lead := bench.declare("aaaaa")
 	bench.hold(crewID, "lead", lead)
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET mode = $2 WHERE id = $1`, crewID, string(domain.CrewBlocks))
+	standing := bench.standing(crewID)
+	pgExec(t, ctx, bench.pool, `UPDATE crew_threads SET left_plan_at = $2 WHERE thread_id = $1`, standing, bench.now)
 
 	obs := postgres.NewStructureObservationRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
 	work, ok, err := obs.ReadCrewWork(ctx, crewID, domain.AskedGesture{})
@@ -42,11 +45,7 @@ func TestCrewAutoPauseLiftAndManualPausePG(t *testing.T) {
 	}
 
 	// With an open standing thread with the owner, alert writes a typed crew_paused event with the seat display name and stamps alerted_at.
-	standing := bench.personal()
-	humanAgent := bench.id(`INSERT INTO agents (user_id, name, agent_type) VALUES ($1, 'alice', 'human') RETURNING id`, bench.user)
-	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, role, joined_at) VALUES ($1, $2, 'creator', $3)`, standing, humanAgent, bench.now)
-	pgExec(t, ctx, bench.pool, `INSERT INTO crew_threads (thread_id, crew_id, structure_id, version_number, plan_object, plan_key)
-		SELECT $1, id, structure_id, version_number, 'thread', 'daily' FROM crews WHERE id = $2`, standing, crewID)
+	pgExec(t, ctx, bench.pool, `UPDATE crew_threads SET left_plan_at = NULL WHERE thread_id = $1`, standing)
 	alertTID, err := bench.crews.PostCrewPauseAlert(ctx, bench.user, crewID, needAlert, bench.now)
 	if err != nil || alertTID != standing {
 		t.Fatalf("PostCrewPauseAlert with standing thread = (%d, %v), want %d", alertTID, err, standing)
