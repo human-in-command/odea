@@ -131,6 +131,11 @@ func TestGetSessionSeatPG(t *testing.T) {
 	check("crew colleague", seated, bench.agent(colleague), true)
 	check("outside session", seated, bench.agent(outsider), false)
 
+	otherCrew := bench.install(supportPlan(""), nil)
+	otherSeated := bench.declare("eeeee")
+	bench.hold(otherCrew, "desk", otherSeated)
+	check("other crew seated session", seated, bench.agent(otherSeated), false)
+
 	successor := bench.declare("ddddd")
 	oldLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, successor)
 	seatedLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, seated)
