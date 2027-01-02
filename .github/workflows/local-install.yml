@@ -1,0 +1,95 @@
+name: Local Install Server Checks
+
+on:
+  pull_request:
+    branches: [main, 'release/**']
+    paths:
+      - 'server/internal/adapters/localstore/**'
+      - 'server/internal/adapters/connectorpub/**'
+      - 'server/internal/testattach/objectstore_contract.go'
+      - 'server/cmd/odea-server/**'
+      - 'connector/internal/update/**'
+      - 'tools/odea-publish'
+      - '.github/workflows/local-install.yml'
+  push:
+    branches: [main, 'release/**']
+    paths:
+      - 'server/internal/adapters/localstore/**'
+      - 'server/internal/adapters/connectorpub/**'
+      - 'server/internal/testattach/objectstore_contract.go'
+      - 'server/cmd/odea-server/**'
+      - 'connector/internal/update/**'
+      - 'tools/odea-publish'
+      - '.github/workflows/local-install.yml'
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: local-install-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  autonomous-server:
+    name: Autonomous Server (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      RACE_FLAG: ${{ runner.os != 'Windows' && '-race' || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: server/go.sum
+
+      - name: Vet localstore, connectorpub, and odea-server
+        shell: bash
+        working-directory: server
+        run: go vet ./internal/adapters/localstore/... ./internal/adapters/connectorpub/... ./cmd/odea-server/...
+
+      - name: Run localstore and connectorpub tests
+        shell: bash
+        working-directory: server
+        run: go test $RACE_FLAG -count=1 ./internal/adapters/localstore/... ./internal/adapters/connectorpub/...
+
+      - name: Run memory ObjectStore contract tests
+        shell: bash
+        working-directory: server
+        run: go test -short -count=1 ./internal/adapters/s3/...
+
+      - name: Run odea-server config, publisher, and shutdown tests
+        shell: bash
+        working-directory: server
+        run: go test -count=1 ./cmd/odea-server/...
+
+      - name: Cross-verify odea-server publish-connector with connector/internal/update
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+          EXT=""
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then
+            EXT=".exe"
+          fi
+          SERVER_BIN="$WORK_DIR/odea-server$EXT"
+          (cd server && go build -o "$SERVER_BIN" ./cmd/odea-server)
+          mkdir -p "$WORK_DIR/dist" "$WORK_DIR/published"
+          printf 'linux-connector-payload' > "$WORK_DIR/dist/odea-linux-amd64"
+          printf 'darwin-connector-payload' > "$WORK_DIR/dist/odea-darwin-arm64"
+          printf 'windows-connector-payload' > "$WORK_DIR/dist/odea-windows-amd64.exe"
+          "$SERVER_BIN" publish-connector create-key --key "$WORK_DIR/ed25519.pem"
+          "$SERVER_BIN" publish-connector public-key --key "$WORK_DIR/ed25519.pem"
+          "$SERVER_BIN" publish-connector publish 1.6.0 --key "$WORK_DIR/ed25519.pem" --dest "$WORK_DIR/published" --from-dir "$WORK_DIR/dist"
+          "$SERVER_BIN" publish-connector verify 1.6.0 --key "$WORK_DIR/ed25519.pem" --dest "$WORK_DIR/published"
+          (cd connector && ODEA_TEST_PUBLISHED_MANIFEST="$WORK_DIR/published" go test -count=1 ./internal/update/...)
