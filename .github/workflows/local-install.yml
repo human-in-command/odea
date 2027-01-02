@@ -1009,7 +1009,7 @@ jobs:
           PY
 
           if [ "$IS_WIN" = true ]; then
-            icacls "C:\\odea-e2e-3780" /grant "*S-1-5-32-545:(OI)(CI)RX" /T >/dev/null
+            MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" icacls "C:\\odea-e2e-3780" /grant "*S-1-5-32-545:(OI)(CI)RX" /T >/dev/null
           else
             chmod -R a+rX "$STAGE"
           fi
