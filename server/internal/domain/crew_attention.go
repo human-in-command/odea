@@ -38,35 +38,36 @@ func (facts AttentionFacts) Attention(now time.Time) []Attention {
 func (facts AttentionFacts) seatAttention() []Attention {
 	var found []Attention
 	for _, seat := range facts.Plan.Seats {
-		holders, lostAt := facts.holdersOf(seat.Key)
+		holders, lostAt, lastEnd := facts.holdersOf(seat.Key)
 		if holders > 0 {
 			if overloaded, isOverloaded := facts.overloadOf(seat, holders); isOverloaded {
 				found = append(found, overloaded)
 			}
 			continue
 		}
-		if since, isMissed := facts.missedSince(seat, lostAt); isMissed {
+		if since, isMissed := facts.missedSince(seat, lostAt, lastEnd); isMissed {
 			found = append(found, Attention{Kind: AttentionSeatEmpty, NextStep: AttentionPlaceSession, Since: since, Seat: seat.Key})
 		}
 	}
 	return found
 }
 
-func (facts AttentionFacts) holdersOf(key SeatKey) (int, time.Time) {
-	holders, lostAt := 0, time.Time{}
+func (facts AttentionFacts) holdersOf(key SeatKey) (int, time.Time, SeatHoldEnd) {
+	holders, lostAt, lastEnd := 0, time.Time{}, SeatHoldEnd("")
 	for _, hold := range facts.Holds {
 		switch {
 		case hold.Seat != key:
 		case hold.EndedAt == nil:
 			holders++
-		case hold.EndedAt.After(lostAt):
+		case hold.EndedAt.After(lostAt) || (!lostAt.IsZero() && hold.EndedAt.Equal(lostAt)):
 			lostAt = *hold.EndedAt
+			lastEnd = hold.End
 		}
 	}
-	return holders, lostAt
+	return holders, lostAt, lastEnd
 }
 
-func (facts AttentionFacts) missedSince(seat Seat, lostAt time.Time) (time.Time, bool) {
+func (facts AttentionFacts) missedSince(seat Seat, lostAt time.Time, lastEnd SeatHoldEnd) (time.Time, bool) {
 	var left []time.Time
 	for _, request := range facts.LeftRequests {
 		if request.Seat == seat.Key {
@@ -76,23 +77,22 @@ func (facts AttentionFacts) missedSince(seat Seat, lostAt time.Time) (time.Time,
 	if len(left) > 0 {
 		return slices.MinFunc(left, time.Time.Compare), true
 	}
-	if seat.SessionsEnd == SeatSessionEndsWhenDelivered {
-		return time.Time{}, false
-	}
-	isAtWork := slices.ContainsFunc(facts.Holds, func(hold SeatHold) bool { return hold.EndedAt == nil })
-	if !lostAt.IsZero() && isAtWork {
-		return lostAt, true
-	}
 	var awaited []time.Time
 	for _, agreement := range facts.Agreements {
 		if agreement.State == CrewAgreementPending && agreement.Approver.Seat == seat.Key {
 			awaited = append(awaited, agreement.CreatedAt)
 		}
 	}
-	if len(awaited) == 0 {
-		return time.Time{}, false
+	if len(awaited) > 0 {
+		return slices.MinFunc(awaited, time.Time.Compare), true
 	}
-	return slices.MinFunc(awaited, time.Time.Compare), true
+	if lostAt.IsZero() {
+		return facts.Crew.CreatedAt, true
+	}
+	if lastEnd == SeatHoldLaunchFailed || seat.SessionsEnd != SeatSessionEndsWhenDelivered {
+		return lostAt, true
+	}
+	return time.Time{}, false
 }
 
 func (facts AttentionFacts) overloadOf(seat Seat, holders int) (Attention, bool) {

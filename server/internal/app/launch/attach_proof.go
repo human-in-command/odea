@@ -52,13 +52,20 @@ func (s *Service) failUnprovenLaunch(ctx context.Context, act domain.Action, now
 		return fmt.Errorf("encode the result of launch %d: %w", act.ID, err)
 	}
 	var posted []postedActionFailure
+	var releasedOwnerID int64
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		posted = nil
+		releasedOwnerID = 0
+		seatOwnerID, txErr := s.unclaimedSeatOwnerInTx(txCtx, act.Type, domain.ActionStateFailed, act.ID)
+		if txErr != nil {
+			return txErr
+		}
 		failed, txErr := s.stores.SpawnActions.FailSpawnAction(txCtx, act.ID, result, now)
 		if txErr != nil || !failed {
 			return txErr
 		}
 		act.State = domain.ActionStateFailed
+		releasedOwnerID = seatOwnerID
 		posted, txErr = s.postLaunchFailedLinesInTx(txCtx, act, unprovenLaunchWhy+" "+unprovenLaunchWhatToDo, string(apiv3.CodeSessionProofRequired), now)
 		return txErr
 	})
@@ -66,5 +73,6 @@ func (s *Service) failUnprovenLaunch(ctx context.Context, act domain.Action, now
 		return err
 	}
 	s.publishPostedActionFailures(ctx, act, posted, now)
+	s.publishStructuresChanged(ctx, releasedOwnerID)
 	return nil
 }

@@ -147,17 +147,20 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 
 	now := s.clock.Now().UTC()
 	var (
-		event        string
-		posted       = map[int64]int64{}
-		retryAct     *domain.Action
-		retryTermAct *domain.Action
+		event           string
+		posted          = map[int64]int64{}
+		retryAct        *domain.Action
+		retryTermAct    *domain.Action
+		releasedOwnerID int64
 	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		clear(posted)
-		ev, retry, retryTerm, txErr := s.applyTurnFailureInTx(txCtx, actor, target, in, posted, now)
-		event = ev
+		releasedOwnerID = 0
+		eventName, retry, retryTerm, ownerID, txErr := s.applyTurnFailureInTx(txCtx, actor, target, in, posted, now)
+		event = eventName
 		retryAct = retry
 		retryTermAct = retryTerm
+		releasedOwnerID = ownerID
 		return txErr
 	})
 	if err != nil {
@@ -169,6 +172,7 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 		}, now)
 	}
 	s.publishTurnFailureActions(ctx, actor.MachineID, retryAct, retryTermAct)
+	s.publishStructuresChanged(ctx, releasedOwnerID)
 
 	// A failed turn sets the account aside as a failed launch does: the
 	// account is the one the session was spawned on.
@@ -199,33 +203,34 @@ func (s *Service) applyTurnFailureInTx(
 	in TurnFailureInput,
 	posted map[int64]int64,
 	now time.Time,
-) (string, *domain.Action, *domain.Action, error) {
+) (string, *domain.Action, *domain.Action, int64, error) {
 	// Record the persistent turn failure first so even sessions without a thread
 	// keep the state; omit the blockage line for non-first quota cuts handled by the relay.
 	if target.known && in.Kind != "" {
 		if err := s.stores.DeliveryState.SetTurnFailureBlockage(txCtx, target.sess.ID, blockageCause(target.cause, target.kind), string(target.kind), now); err != nil {
-			return "", nil, nil, err
+			return "", nil, nil, 0, err
 		}
 		if !target.firstTurn && target.kind == apiv3.TurnFailureQuota {
-			return "", nil, nil, nil
+			return "", nil, nil, 0, nil
 		}
 	}
 
 	var (
-		content      string
-		lineEvent    domain.ThreadEvent
-		threadIDs    []int64
-		retryAct     *domain.Action
-		retryTermAct *domain.Action
+		content         string
+		lineEvent       domain.ThreadEvent
+		threadIDs       []int64
+		retryAct        *domain.Action
+		retryTermAct    *domain.Action
+		releasedOwnerID int64
 	)
 	if target.spawned {
 		act := target.act
 		var err error
-		content, lineEvent, threadIDs, retryAct, retryTermAct, err = s.applySpawnFailureInTx(
+		content, lineEvent, threadIDs, retryAct, retryTermAct, releasedOwnerID, err = s.applySpawnFailureInTx(
 			txCtx, actor, target.sess, target.known, &act, target.cause, target.kind, in.SignIn, now,
 		)
 		if err != nil || content == "" {
-			return "", retryAct, retryTermAct, err
+			return "", retryAct, retryTermAct, releasedOwnerID, err
 		}
 		if retryAct != nil {
 			threadIDs = nil
@@ -238,12 +243,12 @@ func (s *Service) applyTurnFailureInTx(
 			txCtx, actor, target.sess, target.key, target.cause, target.kind, in.SignIn, in.GaveUp,
 		)
 		if err != nil {
-			return "", nil, nil, err
+			return "", nil, nil, 0, err
 		}
 	}
 
 	event, err := s.postTurnFailureThreadsInTx(txCtx, threadIDs, content, lineEvent, posted, now)
-	return event, retryAct, retryTermAct, err
+	return event, retryAct, retryTermAct, releasedOwnerID, err
 }
 
 type firstTurnFailureResult struct {
@@ -261,11 +266,15 @@ func (s *Service) applySpawnFailureInTx(
 	kind apiv3.TurnFailureKind,
 	signIn bool,
 	now time.Time,
-) (string, domain.ThreadEvent, []int64, *domain.Action, *domain.Action, error) {
+) (string, domain.ThreadEvent, []int64, *domain.Action, *domain.Action, int64, error) {
 	result, _ := json.Marshal(firstTurnFailureResult{Detail: cause, FirstTurnFailed: true})
+	seatOwnerID, err := s.unclaimedSeatOwnerInTx(txCtx, act.Type, domain.ActionStateFailed, act.ID)
+	if err != nil {
+		return "", nil, nil, nil, nil, 0, err
+	}
 	failed, err := s.stores.SpawnActions.FailSpawnAction(txCtx, act.ID, result, now)
 	if err != nil || !failed {
-		return "", nil, nil, nil, nil, err
+		return "", nil, nil, nil, nil, 0, err
 	}
 	act.State = domain.ActionStateFailed
 	_, launchEv := formatSpawnFailureMessage(*act, cause, "")
@@ -274,23 +283,25 @@ func (s *Service) applySpawnFailureInTx(
 	targetThread, originThread := extractSpawnActionThreads(*act)
 	threadIDs := uniquePositiveThreadIDs(targetThread, originThread)
 
+	var retryAct, retryTermAct *domain.Action
 	relief, choice := isReliefLaunch(act.Parameters), domain.ChoiceOfParams(act.Parameters)
 	if relief {
 		choice = domain.ChoiceOdea
 	}
-	if !domain.RetryableFirstTurnFailure(kind, choice) {
-		return content, launchEv, threadIDs, nil, nil, nil
+	if domain.RetryableFirstTurnFailure(kind, choice) {
+		if relief && known {
+			retryAct, err = s.spawnReliefRetry(txCtx, actor, sess, *act, kind, cause, now)
+		} else {
+			retryAct, err = s.spawnChainRetry(txCtx, actor, *act, kind, cause, now, nil)
+			if err == nil && retryAct != nil && known {
+				retryTermAct, err = s.terminateRetriedSessionInTx(txCtx, sess, *act, now)
+			}
+		}
+		if err != nil {
+			return content, launchEv, threadIDs, retryAct, retryTermAct, 0, err
+		}
 	}
-	if relief && known {
-		retryAct, err := s.spawnReliefRetry(txCtx, actor, sess, *act, kind, cause, now)
-		return content, launchEv, threadIDs, retryAct, nil, err
-	}
-	retryAct, err := s.spawnChainRetry(txCtx, actor, *act, kind, cause, now, nil)
-	if err != nil || retryAct == nil || !known {
-		return content, launchEv, threadIDs, retryAct, nil, err
-	}
-	retryTermAct, err := s.terminateRetriedSessionInTx(txCtx, sess, *act, now)
-	return content, launchEv, threadIDs, retryAct, retryTermAct, err
+	return content, launchEv, threadIDs, retryAct, retryTermAct, seatOwnerID, nil
 }
 
 func (s *Service) terminateRetriedSessionInTx(

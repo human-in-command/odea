@@ -123,6 +123,7 @@ func TestALeftRequestShowsTheSeatAsEmptySinceItWasAsked(t *testing.T) {
 	facts := attentionFacts()
 	gone := ago(time.Hour)
 	facts.Holds = []SeatHold{{Seat: "lead", EndedAt: &gone}, {Seat: "billing", EndedAt: &gone}}
+	facts.Plan.Seats[0].SessionsEnd = SeatSessionEndsWhenDelivered
 	facts.Plan.Seats[1].SessionsEnd = SeatSessionEndsWhenDelivered
 	facts.LeftRequests = []AttentionRequest{{MessageID: 2, Seat: "billing", At: ago(2 * time.Hour)}, {MessageID: 1, Seat: "billing", At: ago(3 * time.Hour)}}
 	found := facts.Attention(attentionNow)

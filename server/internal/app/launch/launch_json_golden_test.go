@@ -69,7 +69,7 @@ func TestGoldenFirstTurnFailureResult(t *testing.T) {
 		store := &goldenSpawnFailure{}
 		s := &Service{stores: Stores{SpawnActions: store}}
 		act := domain.Action{ID: 7}
-		if _, _, _, _, _, err := s.applySpawnFailureInTx(context.Background(), domain.Actor{}, domain.SessionDetail{}, false,
+		if _, _, _, _, _, _, err := s.applySpawnFailureInTx(context.Background(), domain.Actor{}, domain.SessionDetail{}, false,
 			&act, cause, apiv3.TurnFailureKind(""), false, time.Time{}); err != nil {
 			t.Fatal(err)
 		}

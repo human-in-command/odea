@@ -18,6 +18,7 @@ import (
 
 var (
 	_ structuresports.SeatReinforcementRepository = (*CrewRepo)(nil)
+	_ structuresports.CrewFillSourceRepository    = (*CrewRepo)(nil)
 	_ structuresports.ReinforcementIdleRepository = (*CrewRepo)(nil)
 	_ sessionports.SessionOriginRepository        = (*CrewRepo)(nil)
 	_ uiports.SessionOriginRepository             = (*CrewRepo)(nil)

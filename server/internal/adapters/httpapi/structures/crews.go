@@ -166,3 +166,18 @@ func (handler *Handler) handleResumeCrew(resp http.ResponseWriter, req *http.Req
 	view, err := handler.svc.ResumeCrew(req.Context(), actor, crewID, body.LiftAbsence)
 	handler.answer(resp, req, http.StatusOK, view, err)
 }
+
+func (handler *Handler) handleFillCrew(resp http.ResponseWriter, req *http.Request) {
+	actor, err := httpx.RequireUIOperator(req)
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	crewID, err := httpx.ParsePositiveID(req.PathValue("crew_id"), "crew_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	view, err := handler.svc.FillCrew(req.Context(), actor, crewID)
+	handler.answer(resp, req, http.StatusOK, view, err)
+}

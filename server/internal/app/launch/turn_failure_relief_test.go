@@ -122,7 +122,7 @@ func rejectReliefLaunch(t *testing.T, svc *Service, repo *turnFailureRepo, rejec
 	rejected.FinishedAt = nil
 	repo.spawn = rejected
 	repo.actions[rejected.ID] = rejected
-	_, _, retried, err := svc.completeActionResultTx(context.Background(),
+	_, _, retried, _, err := svc.completeActionResultTx(context.Background(),
 		domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "workstation"},
 		rejected, domain.ActionStateRejected, []byte(`{}`), ActionResultInput{Detail: "the key does not open"}, nil, svc.clock.Now())
 	if err != nil {
