@@ -99,6 +99,7 @@ type HandoffDetail struct {
 	Threshold            *int                 `json:"threshold,omitempty"`
 	Tool                 string               `json:"tool,omitempty"`
 	Trigger              string               `json:"trigger,omitempty"`
+	WaitCause            WakeWaitCause        `json:"wait_cause,omitempty"`
 }
 
 type ChainRefusal struct {

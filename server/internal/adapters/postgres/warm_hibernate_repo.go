@@ -323,7 +323,10 @@ func (r *OrchestrationRepo) ClaimHibernatedHandoffForLaunch(
 	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
 		UPDATE handoffs
 		SET state = 'launch',
-		    due_at = $2
+		    due_at = $2,
+		    wake_wait_cause = NULL,
+		    wake_waiting_since = NULL,
+		    wake_thread_id = NULL
 		WHERE id = $1 AND state = 'hibernated'
 		RETURNING `+handoffSelectColumns("")+`
 	`, handoffID, dueAt))
@@ -566,7 +569,10 @@ func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessio
 				    reason = $4,
 				    parameters = $5,
 				    content_key_id = $6,
-				    abandon_cause = $7
+				    abandon_cause = $7,
+				    wake_wait_cause = NULL,
+				    wake_waiting_since = NULL,
+				    wake_thread_id = NULL
 				WHERE id = $1
 			`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)); err != nil {
 				return err

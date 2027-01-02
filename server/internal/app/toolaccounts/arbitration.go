@@ -159,6 +159,15 @@ func (s *Service) ArbitrateForRank(ctx context.Context, ownerUserID int64, rank 
 	return selected, nil
 }
 
+func (s *Service) HasCreditBlockedModel(ctx context.Context, ownerUserID int64, installations []domain.Installation, project domain.ProjectMarks) (bool, error) {
+	board, err := s.loadArbitrationBoard(ctx, ownerUserID, installations, false)
+	if err != nil {
+		return false, err
+	}
+	board = board.forProject(installations, project)
+	return board.arb.HasCreditBlockedModel(board.models, board.accounts), nil
+}
+
 // ArbitrateForTool picks the model of a tool that was named without one: among the models of
 // that tool the machine offers, at the level asked, by the usual rule (fallback stated). A max model is never taken unless max was asked.
 func (s *Service) ArbitrateForTool(ctx context.Context, ownerUserID int64, rank int, toolInsts []domain.Installation, project domain.ProjectMarks, kind string) (*domain.ArbitrationChoice, error) {

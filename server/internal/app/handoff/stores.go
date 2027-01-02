@@ -14,6 +14,7 @@ type Stores struct {
 	AutoHandoffNotices handoffports.AutoHandoffNoticeRepository
 	HandoffWaitCauses  handoffports.HandoffWaitCauseRepository
 	WarmHibernate      handoffports.WarmHibernateHandoffRepository
+	WakeWaits          handoffports.HibernatedWakeWaitRepository
 	Sleeping           handoffports.SleepingParticipationRepository
 	Launches           handoffports.LaunchRepository
 	Actions            handoffports.ActionRepository
