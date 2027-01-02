@@ -65,6 +65,7 @@ type preparedHandoff struct {
 	CurrentEffort  string
 	LevelFallback  *domain.LevelFallback
 	WaitsForLevels bool
+	WaitCause      domain.HandoffWaitCause
 	// Project carries the data marks of the session's project (#211).
 	Project         handoffProject
 	TargetInstID    *int64

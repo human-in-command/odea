@@ -1,6 +1,7 @@
 package messaging
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -260,6 +261,60 @@ func (h *Handler) handleDeleteWakeup(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) wakeupJSONForViewer(ctx context.Context, viewerUserID int64, wakeup domain.Wakeup) wakeupJSON {
+	now := h.deps.Clock.Now().UTC()
+	var agentsMap map[int64]httpx.AgentIdentityRow
+	if reads := h.reads(); reads != nil {
+		agentsMap, _ = reads.LookupAgentIdentities(ctx, viewerUserID, httpx.DedupePositiveIDsHTTP([]int64{wakeup.SetByAgent, wakeup.WithdrawnByAgent}), nil)
+	}
+	return wakeupListItem(wakeup, viewerUserID, now, agentsMap, h.deps.Location)
+}
+
+func (h *Handler) handlePauseWakeup(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	threadID, err := httpx.ParsePositiveID(req.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	number, err := httpx.ParsePositiveInt(req.PathValue("number"), "number")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	wakeup, err := h.deps.Messaging.PauseWakeup(req.Context(), actor, threadID, number)
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(resp, http.StatusOK, pauseWakeupPayload{
+		Wakeup: h.wakeupJSONForViewer(req.Context(), actor.UserID, wakeup),
+	})
+}
+
+func (h *Handler) handleResumeWakeup(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	threadID, err := httpx.ParsePositiveID(req.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	number, err := httpx.ParsePositiveInt(req.PathValue("number"), "number")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	res, err := h.deps.Messaging.ResumeWakeup(req.Context(), actor, threadID, number)
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(resp, http.StatusOK, pauseWakeupPayload{
+		Wakeup:                h.wakeupJSONForViewer(req.Context(), actor.UserID, res.Wakeup),
+		MissedReportMessageID: res.MissedReportMessageID,
+	})
+}
+
 type wakeupPresentation = domain.WakeupPresentation
 
 type optionalInt64 struct {
@@ -293,3 +348,5 @@ type createWakeupPayload = apiv3.CreateWakeupResponse
 type listWakeupsPayload = apiv3.ListWakeupsResponse
 
 type deleteWakeupPayload = apiv3.DeleteWakeupResponse
+
+type pauseWakeupPayload = apiv3.PauseWakeupResponse

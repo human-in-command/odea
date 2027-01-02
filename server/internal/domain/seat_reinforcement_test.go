@@ -155,6 +155,10 @@ func TestSeatReinforcementsBlockedStatesAndLimits(t *testing.T) {
 	if got := paused.SeatReinforcements(requests, nil); len(got) != 1 || got[0].Step != ReinforcementStepLaunch {
 		t.Errorf("lifted pause: got %+v, want launch", got)
 	}
+	paused.Situation.PausedManually = true
+	if got := paused.SeatReinforcements(requests, nil); len(got) != 0 {
+		t.Errorf("manually paused crew: got %+v, want empty", got)
+	}
 
 	emptySeat := reinforcementWork(1, PlanCount{AtMost: 2}, nil, []CrewSession{{Lineage: 10, Seat: "lead"}, {Seat: "desk"}})
 	if got := emptySeat.SeatReinforcements(requests, nil); len(got) != 1 || got[0].Step != ReinforcementStepNothing {

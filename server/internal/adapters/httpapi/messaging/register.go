@@ -108,6 +108,8 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/wakeups", h.handleCreateWakeup)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/wakeups", h.handleListWakeups)
 		mux.HandleFunc("DELETE "+prefix+"/{thread_id}/wakeups/{number}", h.handleDeleteWakeup)
+		mux.HandleFunc("POST "+prefix+"/{thread_id}/wakeups/{number}/pause", h.handlePauseWakeup)
+		mux.HandleFunc("POST "+prefix+"/{thread_id}/wakeups/{number}/resume", h.handleResumeWakeup)
 	}
 	mux.HandleFunc("POST /api/v3/threads", h.handleCreateThread)
 	mux.HandleFunc("POST /api/v3/ui/threads", h.handleUICreateThread)

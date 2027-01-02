@@ -1,5 +1,6 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { flawOf } from './structure-acts.ts';
 import { type Attention, type AttentionLine, attentionLines, type AttentionSource } from './structure-attention-pure.ts';
 import { structureLines } from './structure-catalog-pure.ts';
 import { choice } from './structure-fields.ts';
@@ -36,8 +37,42 @@ function sources(view: Loaded, repaint: () => void): AttentionSource[] {
   })];
 }
 
+function attentionCard(line: AttentionLine, settle: (line: AttentionLine) => void, reload: () => Promise<void>): HTMLElement {
+  const isLift = Boolean(line.act && 'lift_pause' in line.act.target);
+  const status = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
+  const primary = line.act ? h('button', {
+    type: 'button',
+    class: line.secondary || isLift ? 'btn small primary' : 'btn small',
+    dataset: { act: 'settle' },
+    text: line.act.label,
+    onclick: () => {
+      if (!line.act) return;
+      if (!('lift_pause' in line.act.target)) { settle(line); return; }
+      if (primary) primary.disabled = true;
+      status.textContent = '';
+      void source.resumeCrew(line.act.target.crew, true).then(() => reload()).catch((error: unknown) => {
+        status.textContent = flawOf(error).why;
+        if (primary) primary.disabled = false;
+      });
+    },
+  }) as HTMLButtonElement : null;
+  const secondary = line.secondary ? h('button', {
+    type: 'button',
+    class: 'btn small',
+    dataset: { act: 'settle-secondary' },
+    text: line.secondary.label,
+    onclick: () => { if (line.secondary) settle({ ...line, act: line.secondary }); },
+  }) as HTMLButtonElement : null;
+  const actions = secondary ? h('div', { class: 'st-card-acts' }, primary, secondary) : primary;
+  return h('li', { class: 'st-card' },
+    h('strong', { text: line.title }),
+    h('p', { class: 'st-meta', text: line.where }),
+    actions,
+    isLift ? status : null) as HTMLElement;
+}
+
 export function paintAttention(panel: HTMLElement, view: Loaded, editable: boolean, onClose: () => void, repaint: () => void,
-  settle: (line: AttentionLine) => void): void {
+  settle: (line: AttentionLine) => void, reload: () => Promise<void> = async () => {}): void {
   const lines = attentionLines(sources(view, repaint), new Date(), editable, all);
   clear(panel);
   appendAll(panel, [
@@ -46,9 +81,6 @@ export function paintAttention(panel: HTMLElement, view: Loaded, editable: boole
       all = value;
       repaint();
     }),
-    h('ul', { class: 'st-list' }, lines.map((line) => h('li', { class: 'st-card' },
-      h('strong', { text: line.title }),
-      h('p', { class: 'st-meta', text: line.where }),
-      line.act ? h('button', { type: 'button', class: 'btn small', dataset: { act: 'settle' }, text: line.act.label, onclick: () => settle(line) }) : null))),
+    h('ul', { class: 'st-list' }, lines.map((line) => attentionCard(line, settle, reload))),
   ]);
 }

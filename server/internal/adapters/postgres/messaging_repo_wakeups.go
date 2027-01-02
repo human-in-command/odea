@@ -64,13 +64,13 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 		INSERT INTO wakeups (
 			thread_id, number, body, content_key_id, first_fire_at, interval_seconds, days,
 			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state, end_reason, finished_at,
-			target_crew_id, target_seats, target_lineage_id
+			target_crew_id, target_seats, target_lineage_id, paused_at, paused_by_seat
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, $13, $14, $15, $16, $17, $18)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20::text, ''))
 		RETURNING id
 	`, w.ThreadID, nextNumber, sealed.body, sealed.keyID, w.FirstFireAt, w.IntervalSeconds, daysParam,
 		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt, state, sealed.endReason, w.FinishedAt,
-		targetCrewID, seatsParam, w.TargetLineageID,
+		targetCrewID, seatsParam, w.TargetLineageID, w.PausedAt, string(w.PausedBySeat),
 	).Scan(&id)
 	if err != nil {
 		return domain.Wakeup{}, fmt.Errorf("insert wakeup in thread %d: %w", w.ThreadID, err)
@@ -228,6 +228,8 @@ func (r *MessagingRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limi
 	rows, err := q.Query(ctx, wakeupSelect+`
 		WHERE wk.state = 'active'
 		  AND wk.next_fire_at <= $1
+		  AND wk.paused_at IS NULL
+		  AND NOT `+wakeupBlockedByPausedCrewSQL("wk")+`
 		ORDER BY wk.next_fire_at ASC, wk.id ASC
 		LIMIT $2
 		FOR UPDATE OF wk SKIP LOCKED
@@ -291,7 +293,8 @@ const wakeupSelect = `
 	       wk.fire_count, wk.last_fired_at, wk.last_message_id, wk.last_delivered_count,
 	       COALESCE(wk.set_by_agent, 0), wk.set_by_session, COALESCE(a.name, ''), COALESCE(m.name, ''),
 	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, wk.end_reason, wk.finished_at,
-	       wk.target_crew_id, wk.target_seats, wk.target_lineage_id
+	       wk.target_crew_id, wk.target_seats, wk.target_lineage_id,
+	       wk.paused_at, COALESCE(wk.paused_by_seat, ''), wk.missed_due_at
 	FROM wakeups wk
 	LEFT JOIN agents a ON a.id = wk.set_by_agent
 	LEFT JOIN machines m ON m.id = a.machine_id
@@ -369,10 +372,11 @@ func (r *MessagingRepo) FindThreadCrewPlan(ctx context.Context, threadID int64) 
 
 func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 	var (
-		wakeup      domain.Wakeup
-		keyID       *string
-		endReason   *string
-		targetSeats []string
+		wakeup       domain.Wakeup
+		keyID        *string
+		endReason    *string
+		targetSeats  []string
+		pausedBySeat string
 	)
 	err := row.Scan(
 		&wakeup.ID, &wakeup.ThreadID, &wakeup.Number, &wakeup.Body, &keyID, &wakeup.FirstFireAt,
@@ -381,6 +385,7 @@ func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 		&wakeup.SetByAgent, &wakeup.SetBySession, &wakeup.SetByName, &wakeup.SetByMachine,
 		&wakeup.SetByType, &wakeup.SetAt, &wakeup.State, &endReason, &wakeup.FinishedAt,
 		&wakeup.TargetCrewID, &targetSeats, &wakeup.TargetLineageID,
+		&wakeup.PausedAt, &pausedBySeat, &wakeup.MissedDueAt,
 	)
 	wakeup.TargetSeats = seatKeysFromText(targetSeats)
 	if err != nil {
@@ -389,6 +394,7 @@ func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 		}
 		return domain.Wakeup{}, fmt.Errorf("scan wakeup: %w", err)
 	}
+	wakeup.PausedBySeat = domain.SeatKey(pausedBySeat)
 	if wakeup.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", wakeup.ThreadID), keyID, wakeup.Body); err != nil {
 		return domain.Wakeup{}, fmt.Errorf("open wakeup %d body: %w", wakeup.ID, err)
 	}

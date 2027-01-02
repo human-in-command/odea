@@ -84,15 +84,18 @@ func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Tim
 }
 
 func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (reason string, cause domain.HandoffAbandonCause, silent, skip, rescued bool) {
-	if h.State == domain.HandoffStateNote && h.SessionEnded {
-		// The session is already closed: silently cancel the pending
-		// handoff_note handoff without notifying the operator that it
-		// "remains in place".
-		return "Session ended before depositing its handoff note.", domain.HandoffAbandonSessionEnded, true, false, false
-	}
 	if h.State == domain.HandoffStateNote && h.NoteDeposited {
-		// Pre-compaction deposit queued for owner pace already has its note (#2412).
+		if h.SessionEnded && !domain.HandoffSurvivesSessionEnd(h.SessionEndReason) {
+			return "Session ended before launching its successor.", domain.HandoffAbandonSessionEnded, true, false, false
+		}
+		// A deposited note waiting for owner pace or seat levels stays alive,
+		// including after an involuntary stop of the outgoing session (#1860, #2412).
 		return "", "", false, false, false
+	}
+	if h.State == domain.HandoffStateNote && h.SessionEnded {
+		// The session is already closed without a note: silently cancel without
+		// notifying the operator that it "remains in place".
+		return "Session ended before depositing its handoff note.", domain.HandoffAbandonSessionEnded, true, false, false
 	}
 	if h.DueAt != nil && !h.DueAt.After(now) {
 		if h.State == domain.HandoffStateNote {

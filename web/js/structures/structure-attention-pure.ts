@@ -14,18 +14,19 @@ export interface Attention {
   count?: number;
   gesture?: string;
   constraint?: string;
+  wait_cause?: string;
 }
 
 export interface AttentionSource {
   structure: number;
   name: string;
   attention: readonly Attention[];
-  seats: readonly { key: string; name: string }[];
+  seats: readonly { key: string; name: string; above?: string }[];
 }
 
 export interface AttentionAct {
   label: string;
-  target: { seat: string; crew: number } | { thread: number };
+  target: { seat: string; crew: number } | { thread: number } | { crew: number; lift_pause: true };
 }
 
 export interface AttentionLine {
@@ -33,6 +34,7 @@ export interface AttentionLine {
   title: string;
   where: string;
   act: AttentionAct | null;
+  secondary?: AttentionAct | null;
 }
 
 const TITLES: Record<string, string> = {
@@ -42,6 +44,8 @@ const TITLES: Record<string, string> = {
   agreement_late: 'structures.attention_agreement_late',
   gesture_repeated: 'structures.attention_gesture_repeated',
   thread_crowded: 'structures.attention_thread_crowded',
+  handoff_waiting: 'structures.attention_handoff_waiting',
+  crew_paused: 'structures.attention_crew_paused',
 };
 
 const GESTURES = ['open_thread', 'enter_thread', 'leave_thread', 'launch_session', 'question_owner', 'close_thread',
@@ -71,6 +75,9 @@ export function sinceText(since: string, now: Date): string {
 }
 
 function actOf(found: Attention, editable: boolean): AttentionAct | null {
+  if (found.next_step === 'lift_pause') {
+    return { label: tp('structures.attention_lift_pause'), target: { crew: found.crew_id, lift_pause: true } };
+  }
   if (THREAD_STEPS.includes(found.next_step)) {
     return found.thread_id ? { label: tp('structures.attention_open_thread'), target: { thread: found.thread_id } } : null;
   }
@@ -79,18 +86,36 @@ function actOf(found: Attention, editable: boolean): AttentionAct | null {
   return { label: tp(label), target: { seat: found.seat, crew: found.crew_id } };
 }
 
+function secondaryActOf(found: Attention, editable: boolean): AttentionAct | null {
+  if (found.next_step === 'lift_pause' && found.seat && editable) {
+    return { label: tp('structures.attention_lower_minimum'), target: { seat: found.seat, crew: found.crew_id } };
+  }
+  return null;
+}
+
 function lineOf(found: Attention, source: AttentionSource, now: Date, editable: boolean, all: boolean): AttentionLine {
-  const seat = found.seat ? source.seats.find((held) => held.key === found.seat)?.name || found.seat : '';
+  const seatObj = found.seat ? source.seats.find((held) => held.key === found.seat) : undefined;
+  const seat = seatObj?.name || found.seat || '';
+  const aboveKey = seatObj?.above || '';
+  const above = aboveKey ? source.seats.find((held) => held.key === aboveKey)?.name || aboveKey : '';
   const rule = named(RULES, 'rule', found.constraint);
-  const kind = found.kind === 'gesture_repeated' && rule ? 'structures.attention_gesture_ruled' : TITLES[found.kind];
+  const kind = found.kind === 'gesture_repeated' && rule
+    ? 'structures.attention_gesture_ruled'
+    : found.kind === 'handoff_waiting' && found.wait_cause === 'levels_unread'
+      ? 'structures.attention_handoff_levels_unread'
+      : found.kind === 'crew_paused' && above
+        ? 'structures.attention_crew_paused_above'
+        : TITLES[found.kind];
   const thread = found.kind === 'thread_crowded' ? found.thread_subject || '' : '';
-  const title = tp((thread ? 'structures.attention_thread_named' : kind) || 'structures.attention_other', { seat, rule, thread, gesture: named(GESTURES, 'gesture', found.gesture), count: found.count || 0 });
+  const title = tp((thread ? 'structures.attention_thread_named' : kind) || 'structures.attention_other', { seat, above, rule, thread, gesture: named(GESTURES, 'gesture', found.gesture), count: found.count || 0 });
   const unnamed = title.includes(seat) ? '' : seat;
+  const secondary = secondaryActOf(found, editable);
   return {
     structure: source.structure,
     title,
     where: [all ? source.name : '', unnamed, found.crew_name, sinceText(found.since, now)].filter(Boolean).join(' · '),
     act: actOf(found, editable),
+    ...(secondary ? { secondary } : {}),
   };
 }
 

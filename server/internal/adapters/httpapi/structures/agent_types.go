@@ -3,6 +3,7 @@ package structures
 import (
 	"cmp"
 	"encoding/json"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
@@ -69,15 +70,20 @@ type agentStructureJSON struct {
 }
 
 type agentCrewJSON struct {
-	ID           int64                        `json:"id"`
-	Name         string                       `json:"name"`
-	RepositoryID *int64                       `json:"repository_id,omitempty"`
-	Version      int                          `json:"version"`
-	Mode         domain.CrewMode              `json:"mode"`
-	Holders      map[domain.SeatKey][]string  `json:"holders"`
-	OwnSeat      domain.SeatKey               `json:"own_seat,omitempty"`
-	Under        []agentSeatLoadJSON          `json:"seats_under,omitempty"`
-	Waiting      *httpx.CrewWaitingChangeJSON `json:"waiting_change,omitempty"`
+	ID             int64                        `json:"id"`
+	Name           string                       `json:"name"`
+	RepositoryID   *int64                       `json:"repository_id,omitempty"`
+	Version        int                          `json:"version"`
+	Mode           domain.CrewMode              `json:"mode"`
+	Holders        map[domain.SeatKey][]string  `json:"holders"`
+	OwnSeat        domain.SeatKey               `json:"own_seat,omitempty"`
+	Under          []agentSeatLoadJSON          `json:"seats_under,omitempty"`
+	Waiting        *httpx.CrewWaitingChangeJSON `json:"waiting_change,omitempty"`
+	Paused         bool                         `json:"paused,omitempty"`
+	PausedManually bool                         `json:"paused_manually,omitempty"`
+	PausedAt       *time.Time                   `json:"paused_at,omitempty"`
+	PausedBySeat   domain.SeatKey               `json:"paused_by_seat,omitempty"`
+	PausingSeats   []domain.SeatKey             `json:"pausing_seats,omitempty"`
 }
 
 type agentSeatLoadJSON struct {
@@ -118,6 +124,8 @@ func agentCrewToJSON(crew domain.StructureSheetCrew) agentCrewJSON {
 	shown := agentCrewJSON{
 		ID: crew.Crew.ID, Name: crew.Crew.Name, RepositoryID: crew.Crew.RepositoryID, Version: crew.Crew.Version,
 		Mode: crew.Crew.Mode, Holders: crew.Holders, OwnSeat: crew.OwnSeat, Waiting: httpx.CrewWaitingChangeOf(crew.Crew.Waiting),
+		Paused: crew.Crew.IsPaused(), PausedManually: crew.Crew.PausedAt != nil, PausedAt: utcOrNil(crew.Crew.PausedAt),
+		PausedBySeat: crew.Crew.PausedBySeat, PausingSeats: crew.Crew.PausingSeats(),
 	}
 	for _, seat := range crew.Under {
 		load := agentSeatLoadJSON{Seat: seat.Seat, Holders: make([]agentHolderLoadJSON, 0, len(seat.Holders))}

@@ -39,7 +39,24 @@ func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]domain.FollowedCrew
 		SELECT c.id, st.owner_user_id, c.removed_at IS NOT NULL
 		FROM crews c JOIN structures st ON st.id = c.structure_id
 		WHERE (c.removed_at IS NULL
-		  AND (EXISTS (SELECT 1 FROM seat_holds held WHERE held.crew_id = c.id AND held.ended_at IS NULL)
+		  AND (EXISTS (
+		           SELECT 1 FROM seat_holds held
+		           LEFT JOIN session_lineages lin ON lin.id = held.lineage_id
+		           LEFT JOIN sessions s ON s.id = lin.current_session_id
+		           WHERE held.crew_id = c.id AND held.ended_at IS NULL
+		             AND (held.lineage_id IS NULL
+		                  OR s.ended_at IS NULL
+		                  OR EXISTS (
+		                      SELECT 1 FROM handoffs h
+		                      WHERE h.session_id = s.id
+		                        AND (h.state IN ('hibernated', 'launch')
+		                             OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL))
+		                  ))
+		       )
+		       OR (c.mode = 'block' AND (
+		           c.paused_at IS NOT NULL
+		           OR EXISTS (SELECT 1 FROM crew_seat_absences abs WHERE abs.crew_id = c.id AND NOT abs.pause_lifted)
+		       ))
 		       OR `+openSeatWaitSQL("", "")+`
 		       OR EXISTS (SELECT 1 FROM crew_agreements asked WHERE asked.crew_id = c.id AND asked.state = 'pending' AND asked.approver_seat_key IS NOT NULL)))
 		   OR (c.removed_at IS NOT NULL AND `+openSeatWaitSQL("\n\t\t       JOIN sessions hs ON hs.id = rs.session_id", " AND "+goneSessionSQL("hs"))+`)

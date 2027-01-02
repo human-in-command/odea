@@ -44,6 +44,7 @@ export interface StructureSource {
   running(): Promise<Running[]>;
   place(crew: number, seat: string, session: number): Promise<void>;
   unseat(crew: number, seat: string, session: number): Promise<void>;
+  resumeCrew(crew: number, liftAbsence?: boolean): Promise<void>;
   openThreads(): Promise<OpenThread[]>;
   linkCard(crew: number, key: string, thread: number): Promise<LinkCard>;
   linkThread(crew: number, key: string, card: LinkCard): Promise<void>;
@@ -135,6 +136,9 @@ export const source: StructureSource = {
   },
   unseat: async (crew, seat, session) => {
     await api('DELETE', `/api/v3/ui/crews/${crew}/seats/${encodeURIComponent(seat)}/sessions/${session}`);
+  },
+  resumeCrew: async (crew, liftAbsence) => {
+    await api('POST', `/api/v3/ui/crews/${crew}/resume`, { lift_absence: Boolean(liftAbsence) });
   },
   openThreads: async () => {
     const answer: Routes['GET /api/v3/ui/threads'] = await api('GET', unfilteredPath('/api/v3/ui/threads?state=open'));

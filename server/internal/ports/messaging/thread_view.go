@@ -45,6 +45,8 @@ type RawThreadWakeup struct {
 	NextAt             *time.Time
 	LastAt             *time.Time
 	FinishedAt         *time.Time
+	PausedAt           *time.Time
+	MissedDueAt        *time.Time
 	FireCount          int
 	EndReason          *string
 	TargetSeats        []domain.SeatKey

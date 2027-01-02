@@ -6,7 +6,10 @@ import (
 	"slices"
 )
 
-var ErrOutsideLevels = errors.New("no model within the levels of the seat")
+var (
+	ErrOutsideLevels = errors.New("no model within the levels of the seat")
+	ErrLevelsUnread  = errors.New("seat levels could not be read")
+)
 
 func AskSeatLevels(session RecordedActor) AskedGesture {
 	return AskedGesture{Kind: StructureGestureChangeLevel, Targets: []RecordedActor{session}}
