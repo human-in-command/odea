@@ -197,12 +197,12 @@ Enregistrez un plan à deux postes dans `support.json` :
 }
 ```
 
-Créez la structure et mettez-la au travail depuis une **session d'agent** (demandez à un agent de lancer ces commandes `odea` ; remplacez `1` par les numéros de structure et d'équipe rendus par la commande précédente) :
+Créez la structure et mettez-la au travail depuis une **session d'agent** (demandez à un agent de lancer ces commandes `odea` ; remplacez `1` par les numéros de structure et d'équipe rendus par la commande précédente — ajoutez `--project <nom>` à `odea crew install` si l'équipe travaille sur un projet) :
 
 ```bash
 odea structure new --file support.json
 odea structure
-odea crew install 1 --version 1 --name "Shop" --project my-project
+odea crew install 1 --version 1 --name "Shop"
 odea structure 1
 odea crew mode 1 block --reason "Two weeks without a wrong refusal"
 ```
