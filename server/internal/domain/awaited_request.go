@@ -8,6 +8,7 @@ type AwaitedRequest struct {
 	HolderPause    OwnerPause
 	Requester      GestureActor
 	RequesterPause OwnerPause
+	Past           PastRequestAccess
 	IsStopping     bool
 	IsHolderGone   bool
 }

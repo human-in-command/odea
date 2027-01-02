@@ -11,10 +11,14 @@ type RequestMove struct {
 
 func (move RequestMove) Receiver() RequestReceiver {
 	wait, requester := move.Request.waitIn(move.Work.CrewID), move.Request.Requester.memberOf(move.Work.CrewID)
+	situation := move.Work.Situation.readableFor(move.Request.Past)
 	if move.Cause == RequestMoveUnanswered {
-		return move.Work.Situation.ReceiverAbove(wait, requester, move.Open)
+		return situation.ReceiverAbove(wait, requester, move.Open)
 	}
-	return move.Work.Situation.ReceiverWhenSessionLeaves(wait, move.Request.Holder.Lineage, move.Cause, requester, move.Open)
+	if held := move.Work.Situation.session(move.Request.Holder.Lineage).Seat; held != "" {
+		wait.Seat = held
+	}
+	return situation.ReceiverWhenSessionLeaves(wait, move.Request.Holder.Lineage, move.Cause, requester, move.Open)
 }
 
 func (move RequestMove) Without(lineage int64) RequestMove {
@@ -59,14 +63,56 @@ func (move RequestMove) hasLeftPlan() bool {
 	return move.Cause == RequestMoveCrewRemoved || move.Cause == RequestMoveSessionEnded && (move.Request.IsStopping || !isPlanned)
 }
 
+func (move RequestMove) baseSeat() SeatKey {
+	if held := move.Work.Situation.session(move.Request.Holder.Lineage).Seat; held != "" && move.Cause != RequestMoveUnanswered {
+		return held
+	}
+	seat := move.Request.Wait.Seat
+	if last := len(move.Request.Wait.LeftSeats) - 1; last >= 0 && move.Request.isAtRequester(move.Work.CrewID) {
+		seat = move.Request.Wait.LeftSeats[last]
+	}
+	return seat
+}
+
+func (move RequestMove) waitingSeat() SeatKey {
+	if move.hasLeftPlan() {
+		return ""
+	}
+	seat := move.baseSeat()
+	if !move.Request.Past.IsBeforeLink {
+		return seat
+	}
+	for _, candidate := range append([]SeatKey{seat}, move.Work.Situation.Plan.seatsAbove(seat)...) {
+		if move.Request.Past.MaySeatRead(candidate) {
+			return candidate
+		}
+	}
+	return ""
+}
+
+func (move RequestMove) closesBecausePastClosed() bool {
+	return move.Cause == RequestMoveSessionEnded && move.Request.Past.IsBeforeLink && move.waitingSeat() == ""
+}
+
 func (move RequestMove) ClosesUnlessHanded(receiver RequestReceiver) bool {
-	return move.hasLeftPlan() && receiver.Party == PlanPartyOwner
+	return receiver.Party == PlanPartyOwner && (move.hasLeftPlan() || move.closesBecausePastClosed())
+}
+
+func (move RequestMove) movesWaitingSeat(receiver RequestReceiver) bool {
+	if receiver.Party != PlanPartyOwner || !receiver.IsRequester {
+		return false
+	}
+	seat := move.waitingSeat()
+	return seat != "" && seat != move.Request.Wait.Seat
 }
 
 func (move RequestMove) Unanswered() RequestUnansweredEvent {
 	closed := RequestUnansweredEvent{RequestID: move.Request.Request.MessageID, Cause: RequestUnansweredSeatLeft}
-	if move.Cause == RequestMoveCrewRemoved {
+	switch {
+	case move.Cause == RequestMoveCrewRemoved:
 		closed.Cause = RequestUnansweredCrewRemoved
+	case !move.hasLeftPlan() && move.closesBecausePastClosed():
+		closed.Cause = RequestUnansweredPastClosed
 	}
 	return closed
 }
@@ -74,8 +120,11 @@ func (move RequestMove) Unanswered() RequestUnansweredEvent {
 func (move RequestMove) WaitWithoutReceiver() SeatWait {
 	wait := move.Request.Wait
 	wait.LeftSeats = slices.Clone(wait.LeftSeats)
-	if last := len(wait.LeftSeats) - 1; last >= 0 && move.Request.isAtRequester(move.Work.CrewID) {
-		wait.Seat = wait.LeftSeats[last]
+	wait.Seat = move.baseSeat()
+	if move.Cause == RequestMoveSessionEnded {
+		if approved := move.waitingSeat(); approved != "" {
+			wait.Seat = approved
+		}
 	}
 	if !slices.Contains(wait.LeftSeats, wait.Seat) {
 		wait.LeftSeats = append(wait.LeftSeats, wait.Seat)

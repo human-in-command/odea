@@ -73,6 +73,24 @@ var awaitedRequestsSQL = `
 	       COALESCE(wait.asked_at, GREATEST(m.created_at, held.started_at), m.created_at),
 	       wait.reminded_at, COALESCE(wait.has_announced, FALSE) OR rs.eta_minutes IS NOT NULL, COALESCE(wait.left_seats, '{}'),
 	       held.stops_since IS NOT NULL, held.id IS NULL AND ` + goneSessionSQL("hs") + `,
+	       ` + askedBeforeLinkSQL("m") + `,
+	       COALESCE((
+	           SELECT array_agg(approved.seat_key ORDER BY approved.seat_key)
+	           FROM crew_threads linked
+	           JOIN crew_thread_readers approved ON approved.thread_id = linked.thread_id AND approved.party = 'seat'
+	           WHERE linked.thread_id = m.thread_id AND linked.crew_id = $1
+	             AND linked.left_plan_at IS NULL AND m.created_at < linked.linked_at
+	       ), '{}'::text[]),
+	       COALESCE((
+	           SELECT array_agg(DISTINCT reader_hold.lineage_id ORDER BY reader_hold.lineage_id)
+	           FROM crew_threads linked
+	           JOIN seat_holds reader_hold ON reader_hold.crew_id = $1 AND reader_hold.ended_at IS NULL AND reader_hold.seat_key IS NOT NULL
+	           JOIN session_lineages reader_line ON reader_line.id = reader_hold.lineage_id
+	           JOIN sessions reader_session ON reader_session.id = reader_line.current_session_id
+	           JOIN thread_participants present ON present.thread_id = m.thread_id AND present.agent_id = reader_session.agent_id
+	                AND (present.session_id IS NULL OR present.session_id = reader_session.id) AND present.reads_from <= m.id
+	           WHERE linked.thread_id = m.thread_id AND m.created_at < linked.linked_at
+	       ), '{}'::bigint[]),
 	       ` + gestureActorColumnsSQL("ha", "hs", "hm", "hu", "held") + `,
 	       ` + ownerPauseSQL("hs", "NULL::timestamptz") + `,
 	       ` + gestureActorColumnsSQL("qa", "qs", "qm", "qu", "asking") + `,
@@ -115,12 +133,13 @@ func scanAwaitedRequest(rows pgx.Rows) (domain.AwaitedRequest, error) {
 	var request domain.AwaitedRequest
 	var holder, requester gestureActorRow
 	var seat string
-	var left []string
+	var left, approved []string
 	var startedAt, remindedAt, holderResumed, requesterResumed *time.Time
 	var announced *int
 	columns := []any{
 		&request.StatusID, &request.Request.MessageID, &request.Request.ThreadID, &request.Request.PostedAt, &startedAt, &announced,
 		&seat, &request.Wait.AskedAt, &remindedAt, &request.Wait.HasAnnounced, &left, &request.IsStopping, &request.IsHolderGone,
+		&request.Past.IsBeforeLink, &approved, &request.Past.ReaderLineages,
 	}
 	columns = append(append(columns, holder.columns()...), &request.HolderPause.IsWaiting, &holderResumed)
 	columns = append(append(columns, requester.columns()...), &request.RequesterPause.IsWaiting, &requesterResumed)
@@ -130,7 +149,7 @@ func scanAwaitedRequest(rows pgx.Rows) (domain.AwaitedRequest, error) {
 	request.Holder, request.Requester = holder.read(), requester.read()
 	request.Wait.Seat, request.Wait.RemindedAt = domain.SeatKey(seat), derefTime(remindedAt)
 	request.HolderPause.ResumedAt, request.RequesterPause.ResumedAt = derefTime(holderResumed), derefTime(requesterResumed)
-	request.Wait.LeftSeats = seatKeys(left)
+	request.Wait.LeftSeats, request.Past.ApprovedSeats = seatKeys(left), seatKeys(approved)
 	if startedAt != nil && announced != nil {
 		request.Wait.AnnouncedUntil = startedAt.Add(time.Duration(*announced) * time.Minute)
 	}

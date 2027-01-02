@@ -46528,6 +46528,7 @@ components:
           type: string
           enum:
             - crew_removed
+            - past_closed
             - seat_left
         request_id:
           type: integer

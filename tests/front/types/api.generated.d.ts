@@ -7994,7 +7994,7 @@ export interface DomainReopenedEvent {
 export type DomainRepositoryAlertKind = 'conflicting_edits' | 'dispute_unanswered' | 'human_version_modified';
 
 /** Go: odea/server/internal/domain.RequestUnansweredCause */
-export type DomainRequestUnansweredCause = 'crew_removed' | 'seat_left';
+export type DomainRequestUnansweredCause = 'crew_removed' | 'past_closed' | 'seat_left';
 
 /** Go: odea/server/internal/domain.RequestUnansweredEvent */
 export interface DomainRequestUnansweredEvent {
