@@ -94,7 +94,7 @@ function found(place: LinkPlace, held: Draft): HTMLElement {
         h('p', { class: 'st-meta', text: `#${thread.id} · ${tn('structures.link_messages', thread.messages_count)} · ${writtenAt(thread.last_activity_at, new Date())}` })))));
   };
   const search = h('input', {
-    type: 'search', class: 'st-entry', value: held.typed, placeholder: tp('structures.link_search'), 'aria-label': tp('structures.link_search'),
+    type: 'search', class: 'st-entry st-grow', value: held.typed, placeholder: tp('structures.link_search'), 'aria-label': tp('structures.link_search'),
     oninput: () => {
       held.typed = search.value;
       fill();

@@ -47,6 +47,7 @@ test('a standing thread takes an existing thread once its readers are approved',
   pointer('pointerup');
   act('link-thread').click();
   await tick();
+  assert.ok(panel.querySelector('input[type="search"]').classList.contains('st-grow'));
   assert.match(panel.textContent, /Refunds/);
   assert.doesNotMatch(panel.textContent, /Shared|Closed/);
   panel.querySelectorAll('button').find((button) => button.dataset.thread === 4).click();
