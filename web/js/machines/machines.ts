@@ -215,7 +215,7 @@ function pageHeader(columns: BoardColumn[], m: ScreenModel) {
   const total = columns.length;
   const live = columns.filter((c) => c.health === 'live').length;
   const enrollments = pendingDrawn.filter((item) => item.kind === 'enrollment').length;
-  const pendingN = cardsOf(columns, m, pendingDrawn).reduce((sum, card) => sum + card.decisions, enrollments);
+  const pendingN = cardsOf(columns, pendingDrawn).reduce((sum, card) => sum + card.decisions, enrollments);
   const noneActive = columns.some((c) => c.health === 'unread') ? null : tp('machines.summary_none_active');
   const noPending = columns.some((c) => pendingUnread(c.unread)) ? null : tp('machines.summary_nothing_pending');
   const summaryParts = [
@@ -256,7 +256,7 @@ function unreadNotice(columns: { unread: string[] }[]) {
 }
 
 function machinesList(columns: BoardColumn[], m: ScreenModel) {
-  const all = cardsOf(columns, m, pendingDrawn);
+  const all = cardsOf(columns, pendingDrawn);
   const pendingCounts = new Map(all.map((card) => [card.column.id, card.decisions]));
   const bucket = statusFilterCounts(columns, pendingCounts);
   const listBox = h('div', { class: 'mcard-list' });
@@ -363,7 +363,7 @@ function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: bo
     tools: toolRows(columns, machineTools, toolName), projects: projectRows(columns),
   };
   const shownCard = target && target.machine
-    ? cardsOf(columns, m, pendingDrawn).find((card) => String(card.column.id) === target?.machine) : null;
+    ? cardsOf(columns, pendingDrawn).find((card) => String(card.column.id) === target?.machine) : null;
   if (shownCard) {
     el.replaceChildren(h('div', { class: 'machines-page ml-page' },
       announcement ? h('div', { class: 'ok-line mannouncement', role: 'status', text: announcement }) : null,

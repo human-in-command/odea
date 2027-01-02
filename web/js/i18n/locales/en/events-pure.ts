@@ -284,7 +284,6 @@ export const TEXTS: Record<string, string> = {
   'ev.tool_to_confirm': 'Tool {outil} on {machine} is detected and waits for its owner’s decision: only the owner can accept it, Machines page (Use button).',
   'ev.tool_excluded': 'Tool {outil} on {machine} is excluded by its owner: only the owner can include it again, Machines page (Use button).',
   'ev.no_usable_model': 'No usable model for tool {outil} on {machine}. On that machine, update the tool so it offers its free models, or add an OpenRouter key to it, then launch again.',
-  'ev.project_commands_not_approved': 'The commands of the project MCP file are not approved for {outil} on {machine}. The machine owner reads and approves them in the Machines view.',
   'ev.repository_needs_approval': 'Project {repository} is not yet approved on {machine}: approve it in the Machines view, then launch again.',
   'ev.repository_approve_here': 'Project {repository} is not yet approved on {machine}.',
   'ev.account_exhausted': 'The {label} subscription has no credit left for {outil}: let Odea choose with a level, wait for the reset, or confirm the launch anyway.',

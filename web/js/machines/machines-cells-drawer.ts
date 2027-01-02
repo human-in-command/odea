@@ -14,7 +14,6 @@ import { formatDateTime } from '../core/formats-pure.ts';
 import { mergeCandidates } from './machines-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { mcpAllowlist, mcpLine } from './machines-mcp.ts';
-import { projectCommandsBlock } from './machines-commands.ts';
 import { action, machineTools } from './machines-inventory.ts';
 import type { ToolRow } from './machines-inventory.ts';
 import { CHOICES, changeable, message, pairProvider, safeSubRow, toolConnectionNodes, toolTitle } from './machines-cells-parts.ts';
@@ -65,8 +64,7 @@ export function createTabCells(ctx: CellsContext) {
     function detailTools(c: BoardColumn, m: ScreenModel): HTMLElement {
     const list = c.host ? machineTools(c.host).filter((o) => o.etat !== 'removed') : [];
     const allowlist = mcpAllowlist(c, ctx.reload);
-    const commands = projectCommandsBlock(c, ctx.reload, true);
-    const ordered = (body: HTMLElement) => h('div', null, body, allowlist, commands);
+    const ordered = (body: HTMLElement) => h('div', null, body, allowlist);
     if (!list.length) return ordered(h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) }));
     const byTool = new Map(m.tools.map((r) => [r.tool, r]));
     return ordered(h('div', { class: 'ml-sub-list' }, list.map((o) => {
