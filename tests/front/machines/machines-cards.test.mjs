@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { afterEach, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
@@ -59,64 +59,6 @@ const all = (node, keep) => [...(keep(node) ? [node] : []), ...node.children.fla
 const byClass = (node, name) => all(node, (one) => one.className.split(' ').includes(name));
 
 const GLOBALS = ['document', 'window', 'Node', 'localStorage', 'navigator', 'fetch', 'addEventListener', 'dispatchEvent', 'getComputedStyle', 'setInterval', 'clearInterval'];
-const saved = new Map(GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-let clipboardWrites = [];
-let clipboardError = false;
-function installDom() {
-  clipboardWrites = [];
-  clipboardError = false;
-  const body = new FakeNode('body');
-  globalThis.document = {
-    body,
-    createElement: (tag) => new FakeNode(tag),
-    createElementNS: (_ns, tag) => new FakeNode(tag),
-    createTextNode: textNode,
-    querySelector: () => null,
-    execCommand: () => false,
-  };
-  globalThis.window = {
-    isSecureContext: true,
-    addEventListener: () => {},
-    dispatchEvent: () => {},
-    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
-  };
-  Object.defineProperty(globalThis, 'navigator', {
-    configurable: true,
-    value: {
-      clipboard: {
-        writeText: async (text) => {
-          if (clipboardError) throw new Error('denied');
-          clipboardWrites.push(text);
-        },
-      },
-    },
-  });
-  globalThis.fetch = async () => ({
-    ok: true,
-    status: 200,
-    headers: { get: () => 'application/json' },
-    json: async () => ({}),
-    text: async () => '{}',
-  });
-  globalThis.addEventListener = () => {};
-  globalThis.dispatchEvent = () => {};
-  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
-  globalThis.setInterval = () => 0;
-  globalThis.clearInterval = () => {};
-  globalThis.Node = FakeNode;
-  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-}
-installDom();
-after(() => {
-  for (const [name, descriptor] of saved) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-    else delete globalThis[name];
-  }
-});
-
-const { createCardCells } = await import(STATIC + 'js/machines/machines-cards.ts');
-const { createOpenedPage } = await import(STATIC + 'js/machines/machines-opened.ts');
-const { tp, setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 function sampleCard({ health = 'live', linger, withUpdate = false } = {}) {
   const host = {
@@ -172,59 +114,129 @@ test('lingerInactive: true only when linger is explicitly inactive', () => {
   assert.equal(CP.lingerInactive(undefined), false);
 });
 
-test('machine card footer warns before update when linger is inactive, even when away', () => {
-  installDom();
-  setAppLanguage('fr');
-  const { machineCard } = createCardCells(sampleContext());
-  const model = sampleModel();
+describe('machines cards and opened page DOM', () => {
+  let saved = null;
+  let clipboardWrites = [];
+  let clipboardError = false;
+  let setAppLanguageRef = null;
 
-  for (const health of ['live', 'away']) {
-    const el = machineCard(sampleCard({ health, linger: 'inactive', withUpdate: true }), model);
-    const foot = byClass(el, 'mcard-foot')[0];
-    const classes = foot.children.map((child) => child.className);
-    const lingerIdx = classes.indexOf('mcard-linger');
-    const updateIdx = classes.indexOf('mcard-update');
-    assert.notEqual(lingerIdx, -1, `linger warning expected when health=${health}`);
-    assert.notEqual(updateIdx, -1);
-    assert.ok(lingerIdx < updateIdx, 'linger warning must appear before update');
-    assert.equal(foot.children[lingerIdx].textContent, tp('machines.card_linger_off'));
-  }
+  beforeEach(() => {
+    saved = new Map(GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    const origNavLanguage = globalThis.navigator?.language || 'fr-FR';
+    clipboardWrites = [];
+    clipboardError = false;
+    const body = new FakeNode('body');
+    globalThis.document = {
+      body,
+      createElement: (tag) => new FakeNode(tag),
+      createElementNS: (_ns, tag) => new FakeNode(tag),
+      createTextNode: textNode,
+      querySelector: () => null,
+      execCommand: () => false,
+    };
+    globalThis.window = {
+      isSecureContext: true,
+      addEventListener: () => {},
+      dispatchEvent: () => {},
+      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+    };
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        language: origNavLanguage,
+        clipboard: {
+          writeText: async (text) => {
+            if (clipboardError) throw new Error('denied');
+            clipboardWrites.push(text);
+          },
+        },
+      },
+    });
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({}),
+      text: async () => '{}',
+    });
+    globalThis.addEventListener = () => {};
+    globalThis.dispatchEvent = () => {};
+    globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+    globalThis.setInterval = () => 0;
+    globalThis.clearInterval = () => {};
+    globalThis.Node = FakeNode;
+    globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  });
 
-  for (const linger of ['active', 'not_applicable', undefined]) {
-    const el = machineCard(sampleCard({ health: 'live', linger, withUpdate: true }), model);
-    assert.equal(byClass(el, 'mcard-linger').length, 0, `no warning for linger=${String(linger)}`);
-  }
-});
+  afterEach(() => {
+    if (setAppLanguageRef) setAppLanguageRef('fr');
+    if (saved) {
+      for (const [name, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete globalThis[name];
+      }
+      saved = null;
+    }
+  });
 
-test('opened machine page shows linger explanation and copyable command only when inactive', async () => {
-  installDom();
-  setAppLanguage('fr');
-  const { openedPage } = createOpenedPage(sampleContext());
-  const model = sampleModel();
+  test('machine card footer warns before update when linger is inactive, even when away', async () => {
+    const { createCardCells } = await import(STATIC + 'js/machines/machines-cards.ts');
+    const { tp, setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
+    setAppLanguageRef = setAppLanguage;
+    setAppLanguage('fr');
+    const { machineCard } = createCardCells(sampleContext());
+    const model = sampleModel();
 
-  const inactive = openedPage(sampleCard({ linger: 'inactive' }), model);
-  const boxes = byClass(inactive, 'mcard-linger-box');
-  assert.equal(boxes.length, 1);
-  assert.equal(boxes[0].getAttribute('role'), 'note');
-  assert.equal(byClass(boxes[0], 'mcard-linger-why')[0].textContent, tp('machines.linger_explain'));
-  assert.equal(byClass(boxes[0], 'mcard-linger-code')[0].textContent, CP.LINGER_ENABLE_COMMAND);
+    for (const health of ['live', 'away']) {
+      const el = machineCard(sampleCard({ health, linger: 'inactive', withUpdate: true }), model);
+      const foot = byClass(el, 'mcard-foot')[0];
+      const classes = foot.children.map((child) => child.className);
+      const lingerIdx = classes.indexOf('mcard-linger');
+      const updateIdx = classes.indexOf('mcard-update');
+      assert.notEqual(lingerIdx, -1, `linger warning expected when health=${health}`);
+      assert.notEqual(updateIdx, -1);
+      assert.ok(lingerIdx < updateIdx, 'linger warning must appear before update');
+      assert.equal(foot.children[lingerIdx].textContent, tp('machines.card_linger_off'));
+    }
 
-  const btn = all(boxes[0], (node) => node.tagName === 'BUTTON')[0];
-  assert.equal(btn.textContent, tp('common.copy'));
-  assert.equal(btn.getAttribute('aria-label'), tp('machines.linger_copy_aria'));
-  const status = byClass(boxes[0], 'mcard-linger-status')[0];
-  assert.equal(status.textContent, '');
+    for (const linger of ['active', 'not_applicable', undefined]) {
+      const el = machineCard(sampleCard({ health: 'live', linger, withUpdate: true }), model);
+      assert.equal(byClass(el, 'mcard-linger').length, 0, `no warning for linger=${String(linger)}`);
+    }
+  });
 
-  await btn.click();
-  assert.deepEqual(clipboardWrites, [CP.LINGER_ENABLE_COMMAND]);
-  assert.equal(status.textContent, tp('common.copied'));
+  test('opened machine page shows linger explanation and copyable command only when inactive', async () => {
+    const { createOpenedPage } = await import(STATIC + 'js/machines/machines-opened.ts');
+    const { tp, setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
+    setAppLanguageRef = setAppLanguage;
+    setAppLanguage('fr');
+    const { openedPage } = createOpenedPage(sampleContext());
+    const model = sampleModel();
 
-  clipboardError = true;
-  await btn.click();
-  assert.equal(status.textContent, tp('common.copy_denied'));
+    const inactive = openedPage(sampleCard({ linger: 'inactive' }), model);
+    const boxes = byClass(inactive, 'mcard-linger-box');
+    assert.equal(boxes.length, 1);
+    assert.equal(boxes[0].getAttribute('role'), 'note');
+    assert.equal(byClass(boxes[0], 'mcard-linger-why')[0].textContent, tp('machines.linger_explain'));
+    assert.equal(byClass(boxes[0], 'mcard-linger-code')[0].textContent, CP.LINGER_ENABLE_COMMAND);
 
-  for (const linger of ['active', 'not_applicable', undefined]) {
-    const el = openedPage(sampleCard({ linger }), model);
-    assert.equal(byClass(el, 'mcard-linger-box').length, 0, `no notice for linger=${String(linger)}`);
-  }
+    const btn = all(boxes[0], (node) => node.tagName === 'BUTTON')[0];
+    assert.equal(btn.textContent, tp('common.copy'));
+    assert.equal(btn.getAttribute('aria-label'), tp('machines.linger_copy_aria'));
+    const status = byClass(boxes[0], 'mcard-linger-status')[0];
+    assert.equal(status.textContent, '');
+
+    await btn.click();
+    assert.deepEqual(clipboardWrites, [CP.LINGER_ENABLE_COMMAND]);
+    assert.equal(status.textContent, tp('common.copied'));
+
+    clipboardError = true;
+    await btn.click();
+    assert.equal(status.textContent, tp('common.copy_denied'));
+
+    for (const linger of ['active', 'not_applicable', undefined]) {
+      const el = openedPage(sampleCard({ linger }), model);
+      assert.equal(byClass(el, 'mcard-linger-box').length, 0, `no notice for linger=${String(linger)}`);
+    }
+  });
 });
