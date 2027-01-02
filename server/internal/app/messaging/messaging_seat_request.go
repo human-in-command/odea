@@ -7,25 +7,57 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (s *Service) resolveSeatRecipient(ctx context.Context, actor domain.Actor, author resolvedActorIdentity, input PostMessageInput, address string, loader *lazyPostParts) (resolvedTarget, bool, error) {
+type addressedCrew struct {
+	party  domain.PlanParty
+	opener domain.SeatedOpener
+	found  bool
+}
+
+func (s *Service) lockAddressedCrews(ctx context.Context, actor domain.Actor, author resolvedActorIdentity, recipients []string) (map[int64]addressedCrew, error) {
+	if s.stores.SeatAddresses == nil {
+		return nil, nil
+	}
+	var crewIDs []int64
+	for _, raw := range recipients {
+		seat, isSeat := domain.ParseSeatAddress(raw)
+		if isSeat {
+			crewIDs = append(crewIDs, seat.CrewID)
+		}
+	}
+	if len(crewIDs) == 0 {
+		return nil, nil
+	}
+	slices.Sort(crewIDs)
+	crewIDs = slices.Compact(crewIDs)
+	locked := make(map[int64]addressedCrew, len(crewIDs))
+	for _, crewID := range crewIDs {
+		party, ownerUserID, err := s.partyOfSeatRequest(ctx, actor, crewID)
+		if err != nil {
+			return nil, err
+		}
+		if party == "" {
+			locked[crewID] = addressedCrew{}
+			continue
+		}
+		opener, found, err := s.stores.SeatAddresses.FindAddressedCrew(ctx, crewID, ownerUserID, author.writerSession())
+		if err != nil {
+			return nil, err
+		}
+		locked[crewID] = addressedCrew{party: party, opener: opener, found: found}
+	}
+	return locked, nil
+}
+
+func (s *Service) resolveSeatRecipient(ctx context.Context, input PostMessageInput, address string, locked map[int64]addressedCrew, loader *lazyPostParts) (resolvedTarget, bool, error) {
 	seat, isSeat := domain.ParseSeatAddress(address)
 	if !isSeat || s.stores.SeatAddresses == nil {
 		return resolvedTarget{}, false, nil
 	}
-	party, ownerUserID, err := s.partyOfSeatRequest(ctx, actor, seat.CrewID)
-	if err != nil {
-		return resolvedTarget{}, true, err
-	}
-	opener, found, err := domain.SeatedOpener{}, false, error(nil)
-	if party != "" {
-		opener, found, err = s.stores.SeatAddresses.FindAddressedCrew(ctx, seat.CrewID, ownerUserID, author.writerSession())
-	}
-	if err != nil {
-		return resolvedTarget{}, true, err
-	}
-	if !found {
+	crew := locked[seat.CrewID]
+	if !crew.found {
 		return resolvedTarget{}, true, domain.RefuseSeatAddressHere(address)
 	}
+	opener := crew.opener
 	opener.Seat = seat.Key
 	parts, err := loader.load(ctx)
 	if err != nil {
@@ -35,7 +67,7 @@ func (s *Service) resolveSeatRecipient(ctx context.Context, actor domain.Actor, 
 	if err != nil {
 		return resolvedTarget{}, true, err
 	}
-	receiver, err := opener.ReceiverHere(domain.SeatRequest{Address: address, Party: party, Present: participatingSessions(parts), AnsweredSession: answered})
+	receiver, err := opener.ReceiverHere(domain.SeatRequest{Address: address, Party: crew.party, Present: participatingSessions(parts), AnsweredSession: answered})
 	if err != nil {
 		return resolvedTarget{}, true, err
 	}

@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -210,5 +211,84 @@ func TestTheOutsideInvitesOnlyASharedSessionOfTheCrew(t *testing.T) {
 		if (err != nil) != tried.isRefused || (err != nil && err.Error() != domain.RefuseUnknownAgent("bob@m").Error()) {
 			t.Errorf("%s: %v, want refused %v", name, err, tried.isRefused)
 		}
+	}
+}
+
+type orderedCrewLocks struct {
+	messagingports.ParticipantWriteRepository
+	owner   int64
+	openers map[int64]domain.SeatedOpener
+	events  []string
+}
+
+func (store *orderedCrewLocks) FindCrewOwner(_ context.Context, crewID int64) (int64, bool, error) {
+	_, found := store.openers[crewID]
+	return store.owner, found, nil
+}
+
+func (store *orderedCrewLocks) ListSharingTeams(context.Context, int64, int64) ([]int64, error) {
+	return nil, nil
+}
+
+func (store *orderedCrewLocks) FindAddressedCrew(_ context.Context, crewID, ownerUserID, writerSessionID int64) (domain.SeatedOpener, bool, error) {
+	store.events = append(store.events, fmt.Sprintf("lock:%d", crewID))
+	opener, found := store.openers[crewID]
+	opener.SessionID, opener.OwnerUserID = writerSessionID, ownerUserID
+	return opener, found, nil
+}
+
+func (store *orderedCrewLocks) FindStandingCrew(context.Context, int64) (domain.StandingCrew, bool, error) {
+	return domain.StandingCrew{}, false, nil
+}
+
+func (store *orderedCrewLocks) FindAuthorSession(context.Context, int64) (int64, error) {
+	return 0, nil
+}
+
+func (store *orderedCrewLocks) AddParticipant(_ context.Context, part domain.ThreadParticipant) (domain.ThreadParticipant, bool, error) {
+	store.events = append(store.events, fmt.Sprintf("add:%d", part.AgentID))
+	return part, true, nil
+}
+
+func TestNamedPostRecipientsLockCrewsInOrderBeforeAddingParticipants(t *testing.T) {
+	t.Parallel()
+	owner, authorSess, sessFour, sessNineReader, sessNineDev := int64(7), int64(101), int64(221), int64(222), int64(223)
+	crewFour := deskOpenTo(owner).opener
+	crewFour.Crew.ID = 4
+	crewFour.Seated["reader"] = []domain.SeatedSession{{SessionID: sessFour, AgentID: 21, Address: "bob@m"}}
+	crewNine := deskOpenTo(owner).opener
+	crewNine.Crew.ID = 9
+	crewNine.Seated["reader"] = []domain.SeatedSession{{SessionID: sessNineReader, AgentID: 22, Address: "carol@m"}}
+	crewNine.Seated["dev"] = []domain.SeatedSession{{SessionID: sessNineDev, AgentID: 23, Address: "dave@m"}}
+	locks := &orderedCrewLocks{owner: owner, openers: map[int64]domain.SeatedOpener{4: crewFour, 9: crewNine}}
+	repo := &stubSelfRequestRepo{
+		agents: map[string]domain.Agent{
+			"alice@odea": {ID: 30, Name: "alice", AgentType: "human", UserID: &owner},
+		},
+		parts: []domain.ThreadParticipant{
+			{ThreadID: 77, AgentID: 10, SessionID: &authorSess, AgentName: "sender", AgentType: "gemini"},
+			{ThreadID: 77, AgentID: 21, SessionID: &sessFour, AgentName: "bob", AgentType: "claude"},
+			{ThreadID: 77, AgentID: 22, SessionID: &sessNineReader, AgentName: "carol", AgentType: "claude"},
+			{ThreadID: 77, AgentID: 23, SessionID: &sessNineDev, AgentName: "dave", AgentType: "claude"},
+		},
+	}
+	svc := NewService(nil, Stores{AgentResolution: repo, ParticipantReads: repo, ParticipantWrites: locks, SeatAddresses: locks}, nil, nil, nil)
+	loader := &lazyPostParts{service: svc, threadID: 77}
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: owner, AgentID: 10, SessionID: authorSess}
+	author := resolvedActorIdentity{agentID: 10, sessionID: &authorSess}
+	thread := domain.Thread{ID: 77, OwnerUserID: &owner}
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+
+	got, _, err := svc.resolveNamedPostRecipients(context.Background(), actor, thread, author, PostMessageInput{
+		RequestRecipients: []string{"alice@odea", "crew:9/reader", "crew:4/reader", "crew:9/dev"},
+	}, now, loader)
+	if err != nil {
+		t.Fatalf("resolve recipients: %v", err)
+	}
+	if len(got) != 4 || got[0].agentID != 30 || *got[1].sessionID != sessNineReader || *got[2].sessionID != sessFour || *got[3].sessionID != sessNineDev {
+		t.Errorf("recipients = %+v", got)
+	}
+	if want := []string{"lock:4", "lock:9", "add:30"}; !slices.Equal(locks.events, want) {
+		t.Errorf("lock/add order = %v, want %v", locks.events, want)
 	}
 }

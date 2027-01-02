@@ -1,10 +1,13 @@
 package postgres_test
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -83,6 +86,20 @@ func (bench *sharedSeatBench) receive(session, upto int64) {
 	}
 }
 
+func (bench *sharedSeatBench) attachAt(handoff, pred, succ int64, when time.Time) {
+	bench.t.Helper()
+	handoffs := bench.launches()
+	if err := postgres.NewTxManager(bench.pool).WithinTx(bench.ctx, func(txCtx context.Context) error {
+		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, handoff, pred, bench.claude, succ, "relay", nil, when)
+		if err == nil && !done {
+			err = errors.New("the handoff did not complete")
+		}
+		return err
+	}); err != nil {
+		bench.t.Fatalf("hand %d over to %d: %v", pred, succ, err)
+	}
+}
+
 func TestAMessageWakesOneSessionOfTheSeatPG(t *testing.T) {
 	for name, tried := range map[string]struct {
 		isWokenByAll           bool
@@ -148,6 +165,11 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		message := bench.write(bench.gemini, nil, nil)
 		bench.wakes("the seat leaving the plan", bench.elder, message, false)
 		bench.wakes("its colleague", bench.younger, message, true)
+		bench.receive(bench.younger, message)
+		if _, err := bench.messaging().LeaveThread(bench.ctx, bench.agent(bench.younger), bench.thread, "done", true); err != nil {
+			t.Fatalf("leave: %v", err)
+		}
+		bench.wakes("the stopping seat after colleague left", bench.elder, message, false)
 	})
 	t.Run("the elder is hibernated", func(t *testing.T) {
 		bench := newSharedSeatBench(t, true)
@@ -161,6 +183,40 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		if got, err := bench.launches().ReadSleepingParticipation(bench.ctx, bench.thread, handoff); err != nil || got != domain.SleepingParticipationQuiet {
 			t.Errorf("hibernated elder participation = %q, %v, want %q", got, err, domain.SleepingParticipationQuiet)
 		}
+	})
+	t.Run("the hibernated elder returns after the younger took it", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateHibernated))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, bench.elder, bench.now.Add(2*time.Minute))
+		taken := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(3*time.Minute))
+		bench.wakes("younger while elder hibernates", bench.younger, taken, true)
+		bench.receive(bench.younger, taken)
+		heir := bench.declare("ccccc")
+		returnedAt := bench.now.Add(4 * time.Minute)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, heir, returnedAt)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE handoffs SET state = 'launch', due_at = $2 WHERE id = $1`, handoff, bench.now.Add(time.Hour))
+		bench.attachAt(handoff, bench.elder, heir, returnedAt)
+		bench.wakes("returning heir skips what younger took", heir, taken, false)
+		fresh := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(5*time.Minute))
+		bench.wakes("returning heir takes the next message", heir, fresh, true)
+		bench.wakes("younger leaves the next message to heir", bench.younger, fresh, false)
+	})
+	t.Run("the relayed elder returns after the younger took it", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateLaunch))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE handoffs SET deposited_at = $2 WHERE id = $1`, handoff, bench.now.Add(2*time.Minute))
+		taken := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(3*time.Minute))
+		bench.wakes("elder in launch stays quiet", bench.elder, taken, false)
+		bench.wakes("younger while elder relays", bench.younger, taken, true)
+		bench.receive(bench.younger, taken)
+		heir := bench.declare("ccccc")
+		returnedAt := bench.now.Add(4 * time.Minute)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, heir, returnedAt)
+		bench.attachAt(handoff, bench.elder, heir, returnedAt)
+		bench.wakes("relay heir skips what younger took", heir, taken, false)
+		fresh := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(5*time.Minute))
+		bench.wakes("relay heir takes the next message", heir, fresh, true)
+		bench.wakes("younger leaves the next message to relay heir", bench.younger, fresh, false)
 	})
 	t.Run("the elder ended", func(t *testing.T) {
 		bench := newSharedSeatBench(t, true)
