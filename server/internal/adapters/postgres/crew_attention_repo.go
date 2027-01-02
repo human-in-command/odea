@@ -36,15 +36,15 @@ func (r *CrewRepo) ReadAttentionFacts(ctx context.Context, ownerUserID, crewID i
 func readAttentionHolds(ctx context.Context, querier Querier, crewID int64, facts *domain.AttentionFacts) error {
 	return eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var hold domain.SeatHold
-		var seat, countsFor string
-		if err := rows.Scan(&seat, &countsFor, &hold.EndedAt); err != nil {
+		var seat, countsFor, endReason string
+		if err := rows.Scan(&seat, &countsFor, &hold.EndedAt, &endReason); err != nil {
 			return err
 		}
-		hold.Seat, hold.CountsFor = domain.SeatKey(seat), domain.SeatKey(countsFor)
+		hold.Seat, hold.CountsFor, hold.End = domain.SeatKey(seat), domain.SeatKey(countsFor), domain.SeatHoldEnd(endReason)
 		facts.Holds = append(facts.Holds, hold)
 		return nil
 	}, `
-		SELECT COALESCE(seat_key, ''), COALESCE(counts_for_key, ''), ended_at FROM seat_holds
+		SELECT COALESCE(seat_key, ''), COALESCE(counts_for_key, ''), ended_at, COALESCE(end_reason, '') FROM seat_holds
 		WHERE crew_id = $1 AND (ended_at IS NOT NULL OR stops_since IS NULL)
 		ORDER BY id
 	`, crewID)

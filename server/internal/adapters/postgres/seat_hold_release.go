@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -11,7 +12,30 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	launchports "odea/server/internal/ports/launch"
 )
+
+var _ launchports.SeatReleaseRepository = (*OrchestrationRepo)(nil)
+
+func (r *OrchestrationRepo) ReleaseFailedLaunchSeat(ctx context.Context, actionID int64, now time.Time) (int64, error) {
+	var ownerUserID int64
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		UPDATE seat_holds h
+		SET ended_at = $2, end_reason = $3
+		FROM crews c
+		JOIN structures st ON st.id = c.structure_id
+		WHERE h.action_id = $1 AND h.lineage_id IS NULL AND h.ended_at IS NULL
+		  AND c.id = h.crew_id
+		RETURNING st.owner_user_id
+	`, actionID, now, string(domain.SeatHoldLaunchFailed)).Scan(&ownerUserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("release unclaimed seat hold for failed launch %d: %w", actionID, err)
+	}
+	return ownerUserID, nil
+}
 
 func freeEndedSeats(ctx context.Context, crews *CrewRepo, now time.Time, sessionIDs ...int64) error {
 	return freeSeatsOfEnded(ctx, crews, now, sessionIDs, false)

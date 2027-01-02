@@ -284,8 +284,9 @@ func TestCrewAttentionIncludesUnliftedPausedSeatsOnlyInBlockMode(t *testing.T) {
 	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
 	absentAt := now.Add(-15 * time.Minute)
 	facts := AttentionFacts{
-		Crew: Crew{ID: 4, Name: "Core", Mode: CrewBlocks},
-		Plan: StructurePlan{Seats: []Seat{{Key: "expert"}, {Key: "reviewer"}}},
+		Crew:  Crew{ID: 4, Name: "Core", Mode: CrewBlocks},
+		Plan:  StructurePlan{Seats: []Seat{{Key: "expert"}, {Key: "reviewer"}}},
+		Holds: []SeatHold{{Seat: "expert"}, {Seat: "reviewer"}},
 		Work: CrewWork{
 			Situation: CrewSituation{
 				Absences: []CrewAbsence{

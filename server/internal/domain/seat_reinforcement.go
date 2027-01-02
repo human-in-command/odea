@@ -201,16 +201,11 @@ func (reinforcement SeatReinforcement) Observation(work CrewWork, now time.Time)
 }
 
 func (reinforcement SeatReinforcement) PreferredLevel() CognitiveLevel {
-	capped, ok := reinforcement.Seat.Levels.WithoutMax()
-	if !ok {
-		return ""
-	}
-	base := cmp.Or(capped.Lowest, CognitiveLevelStandard)
-	return capped.Within(base)
+	return reinforcement.Seat.Levels.PreferredAutoLevel()
 }
 
 func (reinforcement SeatReinforcement) LaunchRole() string {
-	return OneLine(cmp.Or(strings.TrimSpace(reinforcement.Seat.Name), string(reinforcement.Seat.Key)), 60)
+	return CrewFillRole(reinforcement.Seat)
 }
 
 func (reinforcement SeatReinforcement) BriefLine() string {

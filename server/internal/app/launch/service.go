@@ -37,6 +37,7 @@ type Stores struct {
 	ThreadZDR           ports.ThreadZDRRepository
 	Relief              launchports.ReliefRepository
 	Seats               launchports.SeatRepository
+	SeatReleases        launchports.SeatReleaseRepository
 	KeyCredit           *shared.KeyCredit
 }
 

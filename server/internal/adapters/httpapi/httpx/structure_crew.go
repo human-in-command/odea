@@ -13,6 +13,7 @@ type StructureCrewJSON struct {
 	Version        int                                              `json:"version"`
 	Mode           domain.CrewMode                                  `json:"mode"`
 	Holders        map[domain.SeatKey]int                           `json:"holders"`
+	EmptySeats     int                                              `json:"empty_seats,omitempty"`
 	Documents      map[domain.PlanDocumentKey]StructureDocumentJSON `json:"documents,omitempty"`
 	Waiting        *CrewWaitingChangeJSON                           `json:"waiting_change,omitempty"`
 	Paused         bool                                             `json:"paused,omitempty"`
@@ -32,7 +33,7 @@ func StructureCrewsOf(crews []domain.CrewAtWork, titles map[int64]string) []Stru
 		}
 		shown = append(shown, StructureCrewJSON{
 			ID: crew.ID, Name: crew.Name, RepositoryID: crew.RepositoryID, Version: crew.Version, Mode: crew.Mode, Holders: crew.Held,
-			Documents: StructureDocumentsOf(crew.Documents, titles), Waiting: CrewWaitingChangeOf(crew.Waiting),
+			EmptySeats: crew.EmptySeats, Documents: StructureDocumentsOf(crew.Documents, titles), Waiting: CrewWaitingChangeOf(crew.Waiting),
 			Paused: crew.IsPaused(), PausedManually: crew.PausedAt != nil, PausedAt: pausedAt,
 			PausedBySeat: crew.PausedBySeat, PausingSeats: crew.PausingSeats(),
 		})

@@ -10315,6 +10315,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/fill:
+    post:
+      operationId: post_ui_crews_crew_id_fill
+      summary: Fill empty seats of a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/crews/{crew_id}/mode:
     post:
       operationId: post_ui_crews_crew_id_mode
@@ -52384,6 +52411,8 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/StructureDocumentJSON'
+        empty_seats:
+          type: integer
         holders:
           type:
             - object
@@ -52760,6 +52789,46 @@ components:
           enum:
             - levels_unread
             - no_model
+    StructuresCrewFillJSON:
+      type: object
+      required:
+        - crew_id
+        - seats
+      properties:
+        crew_id:
+          type: integer
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresCrewFillSeatJSON'
+    StructuresCrewFillSeatJSON:
+      type: object
+      required:
+        - name
+        - seat
+        - status
+      properties:
+        action_id:
+          type: integer
+        name:
+          type: string
+        reason:
+          type: string
+          enum:
+            - launch_failed
+            - level_max
+            - no_agent
+            - no_machine
+            - no_place
+        seat:
+          type: string
+        status:
+          type: string
+          enum:
+            - failed
+            - launched
     StructuresFigureLineJSON:
       type: object
       required:
@@ -52843,6 +52912,8 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/StructureDocumentJSON'
+        empty_seats:
+          type: integer
         holders:
           type:
             - object
@@ -53104,6 +53175,8 @@ components:
             - 'null'
           additionalProperties:
             $ref: '#/components/schemas/StructureDocumentJSON'
+        fill:
+          $ref: '#/components/schemas/StructuresCrewFillJSON'
         followed_version:
           type: integer
         id:

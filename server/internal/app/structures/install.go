@@ -2,6 +2,7 @@ package structures
 
 import (
 	"context"
+	"log/slog"
 
 	"odea/server/internal/domain"
 )
@@ -19,6 +20,8 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 	}
 	var request *domain.StructureChangeRecord
 	var installed *domain.Crew
+	var installedCaller domain.StructureCaller
+	var installedVersion domain.StructureVersion
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, setup.StructureID); err != nil {
 			return err
@@ -48,6 +51,7 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 		if err := s.checkCrewDocuments(txCtx, editor, version, setup.Documents); err != nil {
 			return err
 		}
+		installedCaller, installedVersion = caller, version
 		change := crewChange{record: s.newChange(editor, domain.CrewChangeInstall, version, version.Number, setup.Reason), target: version, documents: setup.Documents}
 		change.record.Setup = &domain.StructureChangeSetup{Name: setup.Name, RepositoryID: setup.RepositoryID, Mode: setup.Mode}
 		change.onInstall = func(crew domain.Crew) { installed = &crew }
@@ -56,8 +60,16 @@ func (s *Service) Install(ctx context.Context, actor domain.Actor, setup CrewSet
 	}); err != nil {
 		return StructureView{}, err
 	}
+	var fill *domain.CrewFillResult
+	if installed != nil && domain.ShouldAutoFillOnInstall(installedCaller, installedVersion) && s.fillSources != nil && s.launcher != nil {
+		var fillErr error
+		if fill, fillErr = s.fillCrewSeats(ctx, editor.OwnerUserID, installed.ID); fillErr != nil {
+			slog.WarnContext(ctx, "auto-fill after crew install failed", slog.Int64("crew_id", installed.ID), slog.Any("error", fillErr))
+		}
+	}
 	shown, err := s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: setup.StructureID}, request)
 	shown.Installed = installed
+	shown.Fill = fill
 	return shown, err
 }
 

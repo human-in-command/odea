@@ -3,7 +3,10 @@ package launch
 import (
 	"context"
 	"strings"
+	"time"
 
+	"odea/server/internal/app/shared"
+	"odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 )
 
@@ -46,4 +49,22 @@ func (s *Service) seatLaunchOf(actor domain.Actor, asked string) (domain.SeatLau
 		return domain.SeatLaunch{}, false
 	}
 	return domain.SeatLaunch{LauncherSessionID: actor.SessionID, Seat: domain.SeatKey(strings.TrimSpace(asked))}, true
+}
+
+func (s *Service) releaseFailedLaunchSeatInTx(txCtx context.Context, act domain.Action, now time.Time) (int64, error) {
+	if s.stores.SeatReleases == nil || !toolaccounts.IsSpawnActionType(act.Type) {
+		return 0, nil
+	}
+	switch act.State {
+	case domain.ActionStateFailed, domain.ActionStateRejected, domain.ActionStateCancelled:
+		return s.stores.SeatReleases.ReleaseFailedLaunchSeat(txCtx, act.ID, now)
+	default:
+		return 0, nil
+	}
+}
+
+func (s *Service) publishStructuresChanged(ctx context.Context, ownerUserID int64) {
+	if ownerUserID > 0 {
+		shared.PublishUserEvent(ctx, s.bus, s.clock, ownerUserID, domain.LiveStructuresChanged{})
+	}
 }

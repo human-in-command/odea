@@ -290,7 +290,55 @@ func RenderStructureInstalled(sheet StructureSheet) string {
 	if sheet.Installed.Mode == CrewBlocks {
 		verb = "blocks"
 	}
-	return fmt.Sprintf("The crew %q (#%d) is installed, and %s.\n\n%s", sheet.Installed.Name, sheet.Installed.ID, verb, shown)
+	header := fmt.Sprintf("The crew %q (#%d) is installed, and %s.", sheet.Installed.Name, sheet.Installed.ID, verb)
+	if fillNote := renderCrewFillSummary(sheet.Fill, sheet.Version.State() == StructureVersionDraft); fillNote != "" {
+		header += "\n" + fillNote
+	}
+	return fmt.Sprintf("%s\n\n%s", header, shown)
+}
+
+func renderCrewFillSummary(fill *CrewFillResult, isDraft bool) string {
+	if fill == nil {
+		if isDraft {
+			return "No agent was started: this draft crew stays empty until the owner fills it."
+		}
+		return ""
+	}
+	var launched, empty []string
+	for _, seat := range fill.Seats {
+		label := string(seat.Seat)
+		if seat.Name != "" {
+			label = fmt.Sprintf("%s (%q)", seat.Seat, seat.Name)
+		}
+		if seat.Status == CrewFillLaunched {
+			launched = append(launched, label)
+			continue
+		}
+		empty = append(empty, fmt.Sprintf("%s: %s", label, crewFillReasonLabel(seat.Reason)))
+	}
+	var lines []string
+	if len(launched) > 0 {
+		lines = append(lines, "Seats started: "+strings.Join(launched, ", ")+".")
+	}
+	if len(empty) > 0 {
+		lines = append(lines, "Seats left empty: "+strings.Join(empty, "; ")+".")
+	}
+	return strings.Join(lines, "\n")
+}
+
+func crewFillReasonLabel(reason CrewFillReason) string {
+	switch reason {
+	case CrewFillNoMachine:
+		return "no online machine available for this crew"
+	case CrewFillNoAgent:
+		return "no agent available within the seat levels"
+	case CrewFillLevelMax:
+		return "seat only accepts max level"
+	case CrewFillNoPlace:
+		return "no free place within structure limits"
+	default:
+		return "launch failed"
+	}
 }
 
 func RenderCrewReady(sheet StructureSheet) string {
