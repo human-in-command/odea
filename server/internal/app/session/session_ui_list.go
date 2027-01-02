@@ -39,6 +39,7 @@ type UISessionsSnapshot struct {
 	Shades                map[string]int
 	SpawnedByAgora        map[int64]bool
 	RequestedLevels       map[int64]string
+	StructureOrigins      map[int64]*apiv3.StructureOrigin
 	Unread                []apiv3.UnreadPart
 }
 
@@ -57,6 +58,7 @@ func (s *Service) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) 
 		TakeoverOfBySess:      make(map[int64]UISessionsTakeoverRef),
 		SpawnedByAgora:        make(map[int64]bool),
 		RequestedLevels:       make(map[int64]string),
+		StructureOrigins:      make(map[int64]*apiv3.StructureOrigin),
 	}
 	if len(rows) == 0 {
 		return snap, nil
@@ -91,6 +93,16 @@ func (s *Service) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) 
 	}
 	if installs, err := s.stores.UIList.ListUIInstallations(ctx, machineIDs); unread.Read(ctx, apiv3.UnreadPartInstallations, err) {
 		applyUIInstallations(&snap, installs)
+	}
+	if s.launchOrigins != nil && len(sessionIDs) > 0 {
+		if origins, err := s.launchOrigins.ListSessionLaunchOrigins(ctx, sessionIDs, 0); unread.Read(ctx, apiv3.UnreadPartStructureCrews, err) {
+			owner := domain.Actor{Kind: domain.ActorOperator, UserID: ownerUserID}
+			for sessionID, reading := range origins {
+				if shown := reading.ShownTo(owner).Shown(); shown != nil {
+					snap.StructureOrigins[sessionID] = shown
+				}
+			}
+		}
 	}
 	snap.Unread = unread.List()
 	return snap, nil

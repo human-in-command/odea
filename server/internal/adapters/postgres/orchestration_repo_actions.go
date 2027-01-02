@@ -69,6 +69,9 @@ func (r *OrchestrationRepo) GetActionByID(ctx context.Context, id int64) (domain
 		}
 		return domain.Action{}, fmt.Errorf("get action %d: %w", id, err)
 	}
+	if err := r.attachActionStructureOrigins(ctx, &out); err != nil {
+		return domain.Action{}, err
+	}
 	return out, nil
 }
 
@@ -146,6 +149,13 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate claimed actions: %w", err)
 	}
+	ptrs := make([]*domain.Action, len(out))
+	for index := range out {
+		ptrs[index] = &out[index]
+	}
+	if err := r.attachActionStructureOrigins(ctx, ptrs...); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -186,7 +196,10 @@ func (r *OrchestrationRepo) CompleteAction(ctx context.Context, actionID int64, 
 			WHERE id = $1
 			RETURNING `+actionSelectColumns("")+`
 		`, actionID, state, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID, finishedAt, resultSessionID))
-		return err
+		if err != nil {
+			return err
+		}
+		return r.attachActionStructureOrigins(txCtx, &out)
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrConflict) {
@@ -220,6 +233,9 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 			return domain.Action{}, domain.ErrNotFound
 		}
 		return domain.Action{}, fmt.Errorf("find unattached spawn action for key %q on machine %d: %w", sessionKey, machineID, err)
+	}
+	if err := r.attachActionStructureOrigins(ctx, &out); err != nil {
+		return domain.Action{}, err
 	}
 	return out, nil
 }
@@ -265,6 +281,9 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 			return domain.Action{}, domain.ErrNotFound
 		}
 		return domain.Action{}, fmt.Errorf("find spawn action for session %d: %w", sessionID, err)
+	}
+	if err := r.attachActionStructureOrigins(ctx, &out); err != nil {
+		return domain.Action{}, err
 	}
 	return out, nil
 }
