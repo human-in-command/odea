@@ -326,6 +326,29 @@ def crew_standing_threads(crew_id):
     return out
 
 
+def thread_wakeup_by_id(tid, wid):
+    items = call("GET", f"/api/v3/threads/{tid}/wakeups?all=true").get("items") or []
+    for item in items:
+        if item.get("id") == wid:
+            return item
+    raise AssertionError(f"wakeup {wid} not found in thread {tid}: {items}")
+
+
+def crew_plan_wakeups(crew_id):
+    rows_sql = sql(f"SELECT w.id, w.thread_id FROM wakeups w JOIN crew_wakeups cw ON cw.wakeup_id = w.id WHERE cw.crew_id = {crew_id} ORDER BY w.id")
+    by_tid = {}
+    out = []
+    for line in rows_sql.splitlines():
+        if "|" in line:
+            wid_s, tid_s = line.split("|", 1)
+            wid, tid = int(wid_s), int(tid_s)
+            if tid not in by_tid:
+                by_tid[tid] = {it["id"]: it for it in (call("GET", f"/api/v3/threads/{tid}/wakeups?all=true").get("items") or [])}
+            assert wid in by_tid[tid], f"plan wakeup {wid} missing from GET /threads/{tid}/wakeups?all=true"
+            out.append(by_tid[tid][wid])
+    return out
+
+
 def link_thread_to_crew(crew_id, thread_key, thread_id):
     card = owner("GET", f"/api/v3/ui/crews/{crew_id}/threads/{thread_key}/link?thread_id={thread_id}")
     readers = [{"party": r["party"], **({"seat": r["seat"]} if r.get("seat") else {})} for r in (card.get("readers") or [])]
@@ -628,7 +651,7 @@ def main():
 
         manual_terms = int(sql(f"SELECT count(*) FROM actions WHERE target_session_id = {manual_watch['sid']} AND type = 'odea/session.terminate'"))
         assert manual_terms == 0, f"manual session received {manual_terms} terminate actions!"
-        manual_hold = sql(f"SELECT end_reason || '|' || COALESCE(stops_since::text, 'NULL') FROM seat_holds h JOIN sessions s ON s.lineage_id = h.lineage_id WHERE h.crew_id = {crew1} AND s.id = {manual_watch['sid']} AND h.ended_at IS NOT NULL")
+        manual_hold = sql(f"SELECT h.end_reason || '|' || COALESCE(h.stops_since::text, 'NULL') FROM seat_holds h JOIN sessions s ON s.lineage_id = h.lineage_id WHERE h.crew_id = {crew1} AND s.id = {manual_watch['sid']} AND h.ended_at IS NOT NULL")
         assert manual_hold == "freed_by_owner|NULL", f"unexpected manual seat_hold: {manual_hold}"
         whoami_manual = odea_cli(manual_watch, "whoami")
         assert manual_watch["code"] in whoami_manual, whoami_manual
@@ -649,9 +672,10 @@ def main():
         ext_left = int(sql(f"SELECT count(*) FROM crew_threads WHERE thread_id = {ext_tid} AND left_plan_at IS NOT NULL"))
         assert ext_left == 1, f"linked thread {ext_tid} missing left_plan_at"
 
-        wk_bad = int(sql(f"SELECT count(*) FROM wakeups w JOIN crew_wakeups cw ON cw.wakeup_id = w.id WHERE cw.crew_id = {crew1} AND NOT (w.state = 'stopped' AND w.end_reason = 'crew_removed')"))
-        wk_tot = int(sql(f"SELECT count(*) FROM crew_wakeups WHERE crew_id = {crew1}"))
-        assert wk_tot >= 2 and wk_bad == 0, f"plan wakeups total={wk_tot} non-stopped={wk_bad}"
+        plan_wks = crew_plan_wakeups(crew1)
+        wk_bad = [w for w in plan_wks if not (w.get("state") == "stopped" and w.get("end_reason") == "crew_removed")]
+        wk_tot = len(plan_wks)
+        assert wk_tot >= 2 and not wk_bad, f"plan wakeups total={wk_tot} bad={wk_bad}"
 
         st_prev, _ = call("GET", f"/api/v3/ui/crews/{crew1}/removal-preview", ok=False)
         assert st_prev in (404, 409), f"expected 404/409 preview on dissolved crew, got {st_prev}"
@@ -694,12 +718,13 @@ def main():
 
         wait_sessions_terminated([l2, w2, d2], "Paused Harbor sessions")
 
-        plan_bad = int(sql(f"SELECT count(*) FROM wakeups w JOIN crew_wakeups cw ON cw.wakeup_id = w.id WHERE cw.crew_id = {crew2} AND NOT (w.state = 'stopped' AND w.end_reason = 'crew_removed')"))
-        assert plan_bad == 0, f"paused crew plan wakeups not stopped/crew_removed: {plan_bad}"
-        adhoc_state = sql(f"SELECT state || '|' || COALESCE(end_reason, '') FROM wakeups WHERE id = {adhoc_wk_id}")
-        assert adhoc_state == "stopped|thread_closed", f"ad-hoc wakeup on closed standing thread = {adhoc_state}, want stopped|thread_closed"
-        surv_state = sql(f"SELECT state || '|' || COALESCE(end_reason, '') FROM wakeups WHERE id = {surv_wk_id}")
-        assert surv_state == "active|", f"surviving linked thread wakeup = {surv_state}, want active|"
+        plan_wks = crew_plan_wakeups(crew2)
+        plan_bad = [w for w in plan_wks if not (w.get("state") == "stopped" and w.get("end_reason") == "crew_removed")]
+        assert len(plan_wks) >= 2 and not plan_bad, f"paused crew plan wakeups total={len(plan_wks)} bad={plan_bad}"
+        adhoc_wk = thread_wakeup_by_id(st2["ops"], adhoc_wk_id)
+        assert adhoc_wk.get("state") == "stopped" and adhoc_wk.get("end_reason") == "thread_closed", f"ad-hoc wakeup on closed standing thread = {adhoc_wk}"
+        surv_wk = thread_wakeup_by_id(surv_tid, surv_wk_id)
+        assert surv_wk.get("state") == "active" and surv_wk.get("end_reason") is None, f"surviving linked thread wakeup = {surv_wk}"
         assert sql(f"SELECT state FROM threads WHERE id = {surv_tid}") == "open"
         assert int(sql(f"SELECT count(*) FROM crew_threads WHERE thread_id = {surv_tid} AND left_plan_at IS NOT NULL")) == 1
         assert sql(f"SELECT state FROM threads WHERE id = {st2['ops']}") == "closed"
