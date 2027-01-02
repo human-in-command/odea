@@ -34348,8 +34348,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3RequestStatus'
-        structure_origin:
-          $ref: '#/components/schemas/Apiv3StructureOrigin'
         urgency:
           type: string
           enum:

@@ -192,7 +192,10 @@ func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID 
 	return out, nil
 }
 
-func (r *SessionRepo) GetSessionSeat(ctx context.Context, targetSessionID, viewerSessionID int64) (*sessionports.SessionSeatRow, error) {
+func (r *SessionRepo) GetSessionSeat(ctx context.Context, targetSessionID int64, actor domain.Actor) (*sessionports.SessionSeatRow, error) {
+	if actor.Kind != domain.ActorOperator && actor.Kind != domain.ActorSession {
+		return nil, nil
+	}
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		row          sessionports.SessionSeatRow
@@ -220,7 +223,7 @@ func (r *SessionRepo) GetSessionSeat(ctx context.Context, targetSessionID, viewe
 		  AND c.removed_at IS NULL
 		ORDER BY h.id DESC
 		LIMIT 1
-	`, targetSessionID, viewerSessionID).Scan(
+	`, targetSessionID, actor.SessionID).Scan(
 		&row.CrewID, &crewName, &crewKeyID,
 		&row.StructureID, &structName, &planRaw, &versionKeyID,
 		&ownerUserID, &row.Audience.HoldsSeat,
@@ -233,6 +236,9 @@ func (r *SessionRepo) GetSessionSeat(ctx context.Context, targetSessionID, viewe
 		return nil, fmt.Errorf("query seat of session %d: %w", targetSessionID, err)
 	}
 	row.Audience.OwnerUserID = ownerUserID
+	if !row.Audience.Includes(actor) {
+		return nil, nil
+	}
 	if row.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), crewKeyID, crewName); err != nil {
 		return nil, fmt.Errorf("open crews.name %d: %w", row.CrewID, err)
 	}

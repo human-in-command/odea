@@ -77,10 +77,12 @@ func (s *Service) GetSessionCapabilitiesSnapshot(
 	}
 
 	var visibleSeat *sessionports.SessionSeatRow
-	if seatRow, seatErr := s.stores.Capabilities.GetSessionSeat(ctx, row.SessionID, actor.SessionID); seatErr != nil {
-		return SessionCapabilitiesSnapshot{}, seatErr
-	} else if seatRow != nil && seatRow.Audience.Includes(actor) {
-		visibleSeat = seatRow
+	if actor.Kind == domain.ActorOperator || actor.Kind == domain.ActorSession {
+		if seatRow, seatErr := s.stores.Capabilities.GetSessionSeat(ctx, row.SessionID, actor); seatErr != nil {
+			return SessionCapabilitiesSnapshot{}, seatErr
+		} else if seatRow != nil && seatRow.Audience.Includes(actor) {
+			visibleSeat = seatRow
+		}
 	}
 
 	return SessionCapabilitiesSnapshot{

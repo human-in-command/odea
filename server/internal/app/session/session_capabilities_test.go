@@ -62,7 +62,7 @@ func (r *sessionCapsStubRepo) ListSessionLaunchedActions(_ context.Context, _ in
 	return r.launched, nil
 }
 
-func (r *sessionCapsStubRepo) GetSessionSeat(_ context.Context, _, _ int64) (*sessionports.SessionSeatRow, error) {
+func (r *sessionCapsStubRepo) GetSessionSeat(_ context.Context, _ int64, _ domain.Actor) (*sessionports.SessionSeatRow, error) {
 	if r.seatErr != nil {
 		return nil, r.seatErr
 	}

@@ -2632,7 +2632,6 @@ export interface Apiv3MessagePageRequest {
   recipients: Apiv3RequestStatus[] | null;
   recommended?: number;
   statuses: Apiv3RequestStatus[] | null;
-  structure_origin?: Apiv3StructureOrigin;
 }
 
 /** Go: odea/shared/apiv3.MessageRequest */

@@ -166,9 +166,6 @@ func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex 
 	if ann, ok := d.announcementsByMsg[m.ID]; ok {
 		req.Announcement = &ann
 	}
-	if origin, ok := d.requestOrigins[m.ID]; ok {
-		req.StructureOrigin = origin.Shown()
-	}
 	return req
 }
 

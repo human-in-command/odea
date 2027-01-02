@@ -55,25 +55,8 @@ type messagesPageData struct {
 	secretsMap         map[string]messageSecretResponse
 	announcementsByMsg map[int64]httpx.AnnouncementResponse
 	delivery           map[string]messageDeliveryResponse
-	requestOrigins     map[int64]domain.StructureOrigin
 	threadTeamName     string
 	showWakeSeats      bool
-}
-
-func (h *Handler) loadEscalatedRequestOrigins(ctx context.Context, actor domain.Actor, items []domain.Message) (map[int64]domain.StructureOrigin, error) {
-	if h.deps.Messaging == nil {
-		return nil, nil
-	}
-	var requestMsgIDs []int64
-	for _, m := range items {
-		if m.Kind == domain.MessageKindRequest {
-			requestMsgIDs = append(requestMsgIDs, m.ID)
-		}
-	}
-	if len(requestMsgIDs) == 0 {
-		return nil, nil
-	}
-	return h.deps.Messaging.ListEscalatedRequestOrigins(ctx, actor, requestMsgIDs)
 }
 
 // messagePageIDs are the ids a page of messages needs resolved.
@@ -211,10 +194,6 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		if err != nil {
 			return messagesPageResponse{}, err
 		}
-	}
-	d.requestOrigins, err = h.loadEscalatedRequestOrigins(ctx, actor, page.Items)
-	if err != nil {
-		return messagesPageResponse{}, err
 	}
 	items := make([]messageItemResponse, 0, len(page.Items))
 	reactionsMap := make(map[string][]httpx.ReactionGroupJSON)

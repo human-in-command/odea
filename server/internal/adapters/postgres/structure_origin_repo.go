@@ -96,38 +96,3 @@ func (r *MessagingRepo) ListOriginAgreements(ctx context.Context, threadID, sess
 	}
 	return agreements, nil
 }
-
-func (r *MessagingRepo) ListEscalatedRequestOrigins(ctx context.Context, messageIDs []int64, sessionID int64) (map[int64]domain.StructureOriginReading, error) {
-	if len(messageIDs) == 0 {
-		return nil, nil
-	}
-	origins := make(map[int64]domain.StructureOriginReading)
-	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
-		var messageID int64
-		var reading domain.StructureOriginReading
-		origin := &reading.Origin
-		if err := rows.Scan(&messageID, &origin.CrewID, &origin.StructureID, &origin.Version, &origin.Key,
-			&reading.Audience.OwnerUserID, &reading.Audience.HoldsSeat); err != nil {
-			return err
-		}
-		origin.Kind = domain.StructureObjectSeat
-		origin.Constraint = "answer_within"
-		origins[messageID] = reading
-		return nil
-	}, `
-		SELECT DISTINCT ON (rs.message_id)
-		       rs.message_id, sw.crew_id, c.structure_id, c.version_number,
-		       sw.left_seats[cardinality(sw.left_seats)],
-		       st.owner_user_id, `+holdsCrewSeatSQL("sw.crew_id")+`
-		FROM seat_waits sw
-		JOIN request_statuses rs ON rs.id = sw.request_status_id
-		JOIN crews c ON c.id = sw.crew_id
-		JOIN structures st ON st.id = c.structure_id
-		WHERE rs.message_id = ANY($1::bigint[])
-		  AND cardinality(sw.left_seats) > 0
-		ORDER BY rs.message_id, sw.id DESC
-	`, messageIDs, sessionID); err != nil {
-		return nil, fmt.Errorf("read escalated request origins: %w", err)
-	}
-	return origins, nil
-}

@@ -68,46 +68,6 @@ func TestTheSeatsOfAThreadAreShownToTheOwnerAndTheCrewPG(t *testing.T) {
 	shows("once the crew is removed, its former agent", bench.agent(seated), thread, 0, "")
 }
 
-func TestEscalatedRequestStructureOriginPG(t *testing.T) {
-	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
-	crew := bench.install(supportPlan(""), nil)
-	structure := bench.id(`SELECT structure_id FROM crews WHERE id = $1`, crew)
-	thread := bench.standing(crew)
-	seated, outsider := bench.declare("aaaaa"), bench.declare("bbbbb")
-	bench.hold(crew, "desk", seated)
-
-	escalatedMsg := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content) VALUES ($1, $2, 'request', $3, $4, 'Need help') RETURNING id`, thread, bench.user, bench.claude, seated)
-	escalatedRS := bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, escalatedMsg, bench.claude, seated)
-	pgExec(t, ctx, bench.pool, `INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, left_seats) VALUES ($1, $2, NULL, $3, ARRAY['desk'])`, crew, escalatedRS, bench.now)
-
-	waitingMsg := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content) VALUES ($1, $2, 'request', $3, $4, 'Still at seat') RETURNING id`, thread, bench.user, bench.claude, seated)
-	waitingRS := bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, waitingMsg, bench.claude, seated)
-	pgExec(t, ctx, bench.pool, `INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, left_seats) VALUES ($1, $2, 'desk', $3, '{}')`, crew, waitingRS, bench.now)
-
-	check := func(name string, actor domain.Actor, wantEscalated bool) {
-		t.Helper()
-		got, err := bench.messaging().ListEscalatedRequestOrigins(ctx, actor, []int64{escalatedMsg, waitingMsg})
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if _, ok := got[waitingMsg]; ok {
-			t.Errorf("%s: non-escalated request must never have structure_origin, got %+v", name, got[waitingMsg])
-		}
-		origin, ok := got[escalatedMsg]
-		if ok != wantEscalated {
-			t.Errorf("%s: escalated present=%v, want %v", name, ok, wantEscalated)
-			return
-		}
-		if ok && origin != (domain.StructureOrigin{CrewID: crew, StructureID: structure, Version: 1, Kind: domain.StructureObjectSeat, Key: "desk", Constraint: "answer_within"}) {
-			t.Errorf("%s: unexpected origin %+v", name, origin)
-		}
-	}
-	check("owner", bench.owner(), true)
-	check("crew member", bench.agent(seated), true)
-	check("outside session", bench.agent(outsider), false)
-	check("guest", domain.Actor{Kind: domain.ActorGateway, GatewayThreadID: thread}, false)
-}
-
 func TestGetSessionSeatPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	crew := bench.install(supportPlan(""), nil)
@@ -117,7 +77,7 @@ func TestGetSessionSeatPG(t *testing.T) {
 
 	check := func(name string, target int64, actor domain.Actor, want bool) {
 		t.Helper()
-		seat, err := bench.sessionRepo().GetSessionSeat(ctx, target, actor.SessionID)
+		seat, err := bench.sessionRepo().GetSessionSeat(ctx, target, actor)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -135,6 +95,17 @@ func TestGetSessionSeatPG(t *testing.T) {
 	otherSeated := bench.declare("eeeee")
 	bench.hold(otherCrew, "desk", otherSeated)
 	check("other crew seated session", seated, bench.agent(otherSeated), false)
+
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'lost' WHERE id = $1`, crew)
+	check("unreadable crew, outside session", seated, bench.agent(outsider), false)
+	check("unreadable crew, other crew session", seated, bench.agent(otherSeated), false)
+	if _, err := bench.sessionRepo().GetSessionSeat(ctx, seated, bench.owner()); err == nil {
+		t.Error("unreadable crew, owner: expected decryption error, got nil")
+	}
+	if _, err := bench.sessionRepo().GetSessionSeat(ctx, seated, bench.agent(seated)); err == nil {
+		t.Error("unreadable crew, crew member: expected decryption error, got nil")
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'v1' WHERE id = $1`, crew)
 
 	successor := bench.declare("ddddd")
 	oldLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, successor)

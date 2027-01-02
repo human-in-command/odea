@@ -173,7 +173,7 @@ func TestWakeRemove(t *testing.T) {
 }
 
 func TestWakePauseAndResume(t *testing.T) {
-	ops, seenSet := fakeOperations(json.RawMessage(`{"wakeup":{"id":4,"thread_id":88,"number":3,"state":"paused"}}`), nil)
+	ops, seenSet := fakeOperations(json.RawMessage(`{"wakeup":{"id":4,"thread_id":88,"number":3,"state":"active","paused":true}}`), nil)
 	output, err := ops.pauseWake(A{"thread": grammar.Int64(88), "n": grammar.Int64(3)}, nil)
 	if err != nil {
 		t.Fatal(err)
