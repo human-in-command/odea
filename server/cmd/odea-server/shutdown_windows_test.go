@@ -52,6 +52,44 @@ func signalNamedStopEvent(eventName string) error {
 	return nil
 }
 
+func formatSecurityDescriptorDACLSDDL(secDesc uintptr) (string, error) {
+	var strPtr *uint16
+	var strLen uint32
+	res, _, callErr := procConvertSecurityDescriptorToString.Call(
+		secDesc,
+		sddlRevision1,
+		daclSecurityInfo,
+		uintptr(unsafe.Pointer(&strPtr)),
+		uintptr(unsafe.Pointer(&strLen)),
+	)
+	if res == 0 {
+		return "", fmt.Errorf("ConvertSecurityDescriptorToStringSecurityDescriptorW: %w", callErr)
+	}
+	defer func() { _, _ = syscall.LocalFree(syscall.Handle(uintptr(unsafe.Pointer(strPtr)))) }()
+
+	return syscall.UTF16ToString(unsafe.Slice(strPtr, strLen)), nil
+}
+
+func canonicalizeSDDL(sddl string) (string, error) {
+	sddlPtr, err := syscall.UTF16PtrFromString(sddl)
+	if err != nil {
+		return "", fmt.Errorf("encode sddl: %w", err)
+	}
+	var secDesc uintptr
+	res, _, callErr := procConvertStringSecurityDescriptor.Call(
+		uintptr(unsafe.Pointer(sddlPtr)),
+		sddlRevision1,
+		uintptr(unsafe.Pointer(&secDesc)),
+		0,
+	)
+	if res == 0 {
+		return "", fmt.Errorf("ConvertStringSecurityDescriptorToSecurityDescriptorW: %w", callErr)
+	}
+	defer func() { _, _ = syscall.LocalFree(syscall.Handle(secDesc)) }()
+
+	return formatSecurityDescriptorDACLSDDL(secDesc)
+}
+
 func readEventDACLSDDL(handle syscall.Handle) (string, error) {
 	var secDesc uintptr
 	status, _, _ := procGetSecurityInfo.Call(
@@ -69,21 +107,7 @@ func readEventDACLSDDL(handle syscall.Handle) (string, error) {
 	}
 	defer func() { _, _ = syscall.LocalFree(syscall.Handle(secDesc)) }()
 
-	var strPtr *uint16
-	var strLen uint32
-	res, _, callErr := procConvertSecurityDescriptorToString.Call(
-		secDesc,
-		sddlRevision1,
-		daclSecurityInfo,
-		uintptr(unsafe.Pointer(&strPtr)),
-		uintptr(unsafe.Pointer(&strLen)),
-	)
-	if res == 0 {
-		return "", fmt.Errorf("ConvertSecurityDescriptorToStringSecurityDescriptorW: %w", callErr)
-	}
-	defer func() { _, _ = syscall.LocalFree(syscall.Handle(uintptr(unsafe.Pointer(strPtr)))) }()
-
-	return syscall.UTF16ToString(unsafe.Slice(strPtr, strLen)), nil
+	return formatSecurityDescriptorDACLSDDL(secDesc)
 }
 
 func runPlatformGracefulShutdownTests(t *testing.T) {
@@ -155,6 +179,19 @@ func testWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("currentProcessUserSID: %v", err)
 	}
+	rawExpected, err := buildOwnerOnlySDDL()
+	if err != nil {
+		t.Fatalf("buildOwnerOnlySDDL: %v", err)
+	}
+	wantRaw := "D:P(A;;0x001f0003;;;" + sidText + ")"
+	if rawExpected != wantRaw {
+		t.Fatalf("buildOwnerOnlySDDL() = %q, want %q", rawExpected, wantRaw)
+	}
+	canonicalExpected, err := canonicalizeSDDL(rawExpected)
+	if err != nil {
+		t.Fatalf("canonicalizeSDDL: %v", err)
+	}
+
 	eventName := fmt.Sprintf("%s%d-acl", windowsStopEventPrefix, os.Getpid())
 	handle, err := createOwnerOnlyEvent(eventName)
 	if err != nil {
@@ -172,10 +209,8 @@ func testWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
 	if strings.Count(actualSDDL, "(") != 1 {
 		t.Fatalf("expected exactly one ACE for current user, got %q", actualSDDL)
 	}
-	eventAllACE := "(A;;0x1f0003;;;" + sidText + ")"
-	genericAllACE := "(A;;GA;;;" + sidText + ")"
-	if !strings.Contains(actualSDDL, eventAllACE) && !strings.Contains(actualSDDL, genericAllACE) {
-		t.Fatalf("event DACL %q does not match expected owner-only ACE %q or %q", actualSDDL, eventAllACE, genericAllACE)
+	if actualSDDL != canonicalExpected {
+		t.Fatalf("event DACL %q != canonical owner-only DACL %q (raw %q)", actualSDDL, canonicalExpected, rawExpected)
 	}
 }
 
