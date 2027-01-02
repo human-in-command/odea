@@ -129,6 +129,7 @@ func (s *Service) retryRejectedHandoffLaunchTx(
 		}
 		return false, nil, 0, lockErr
 	}
+	rctx = refreshRejectedHandoffContext(rctx, claimed)
 	if rctx.allowFallback {
 		prep, tried, prepErr := s.prepareRejectedHandoffFallback(txCtx, rctx, claimed)
 		if prepErr == nil && strings.TrimSpace(prep.Tool) != "" && !toolAlreadyTried(rctx.tried, prep.Tool) {
@@ -152,6 +153,26 @@ func (s *Service) retryRejectedHandoffLaunchTx(
 		return false, nil, 0, err
 	}
 	return true, nil, 0, nil
+}
+
+func refreshRejectedHandoffContext(rctx rejectedHandoffContext, claimed domain.Handoff) rejectedHandoffContext {
+	rctx.handoff = claimed
+	rctx.handoffParams = readHandoffParameters(claimed.Parameters)
+	rejectedTool := rctx.actionParams.Tool
+	if rejectedTool == "" {
+		rejectedTool = rctx.handoffParams.Tool
+	}
+	if rctx.threadID <= 0 {
+		rctx.threadID = rctx.handoffParams.ThreadID
+	}
+	rctx.tried = mergeTriedTools(rctx.handoffParams.TriedTools, rctx.actionParams.TriedTools, []string{rejectedTool})
+	rctx.allowFallback = domain.HandoffAllowsToolFallback(
+		claimed.TriggerKind,
+		rctx.handoffParams.Choice,
+		rctx.handoffParams.ToolNamed,
+		rctx.handoffParams.ToolAccountID,
+	)
+	return rctx
 }
 
 func (s *Service) prepareRejectedHandoffFallback(ctx context.Context, rctx rejectedHandoffContext, claimed domain.Handoff) (preparedHandoff, []string, error) {

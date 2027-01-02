@@ -232,7 +232,7 @@ func (s *Service) wakeSetup(
 		if prep, err = s.boundedKeptSetup(ctx, sess, claimed, handoffParams, prep); err != nil {
 			return prep, err
 		}
-		if _, err = s.departBelowMax(ctx, sess, claimed, handoffParams, true, &prep); err != nil {
+		if _, err = s.departBelowMax(ctx, sess, claimed, handoffParams, true, &prep, handoffParams.TriedTools); err != nil {
 			return prep, err
 		}
 		if err = s.verifyWakeMajor(ctx, sess, hasHandoffNote, &prep); err != nil {
@@ -249,17 +249,15 @@ func (s *Service) wakeSetup(
 		return preparedHandoff{}, err
 	}
 	allowFallback := domain.HandoffAllowsToolFallback(claimed.TriggerKind, handoffParams.Choice, handoffParams.ToolNamed, handoffParams.ToolAccountID)
+	var isLowered bool
 	prep, _, err := prepareWithToolFallback(handoffParams.TriedTools, domain.InferSessionTool(sess.Adapter, sess.AgentType), allowFallback, func(tried []string) (preparedHandoff, error) {
-		return s.tryWakeSetupCandidate(ctx, sess, claimed, handoffParams, wakeLevel, hasHandoffNote, tried)
+		cand, lowered, candErr := s.tryWakeSetupCandidate(ctx, sess, claimed, handoffParams, wakeLevel, hasHandoffNote, tried)
+		if candErr == nil {
+			isLowered = lowered
+		}
+		return cand, candErr
 	})
 	if err != nil {
-		return preparedHandoff{}, err
-	}
-	isLowered, err := s.departBelowMax(ctx, sess, claimed, handoffParams, true, &prep)
-	if err != nil {
-		return preparedHandoff{}, err
-	}
-	if err := s.verifyWakeMajor(ctx, sess, hasHandoffNote, &prep); err != nil {
 		return preparedHandoff{}, err
 	}
 	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
@@ -290,7 +288,7 @@ func (s *Service) tryWakeSetupCandidate(
 	wakeLevel string,
 	hasHandoffNote bool,
 	tried []string,
-) (preparedHandoff, error) {
+) (preparedHandoff, bool, error) {
 	cand, pErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
 		Level:           wakeLevel,
 		PromptCacheTTL:  reprepareCacheRequest(handoffParams.PromptCacheTTL),
@@ -305,19 +303,26 @@ func (s *Service) tryWakeSetupCandidate(
 		TriedTools:      tried,
 	})
 	if pErr != nil {
-		return cand, pErr
+		return cand, false, pErr
 	}
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
 	if err := s.checkWakeCandidateAvailability(ctx, opActor, sess, wakeLevel, cand); err != nil {
-		return cand, err
+		return cand, false, err
+	}
+	isLowered, err := s.departBelowMax(ctx, sess, claimed, handoffParams, true, &cand, tried)
+	if err != nil {
+		return cand, false, err
+	}
+	if err := s.verifyWakeMajor(ctx, sess, hasHandoffNote, &cand); err != nil {
+		return cand, isLowered, err
 	}
 	if err := s.checkHandoffToolNotSuspended(ctx, sess, cand.Tool); err != nil {
-		return cand, err
+		return cand, isLowered, err
 	}
 	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, cand.Tool); err != nil {
-		return cand, err
+		return cand, isLowered, err
 	}
-	return cand, nil
+	return cand, isLowered, nil
 }
 
 func (s *Service) checkWakeCandidateAvailability(

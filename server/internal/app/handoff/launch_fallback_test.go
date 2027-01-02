@@ -19,6 +19,7 @@ type fallbackTestRepo struct {
 	abandonedCause map[int64]domain.HandoffAbandonCause
 	resolvedH      []int64
 	resolvedS      []int64
+	lockedOverride *domain.Handoff
 }
 
 func newFallbackTestRepo(base *levelChainRepo) *fallbackTestRepo {
@@ -32,6 +33,9 @@ func newFallbackTestRepo(base *levelChainRepo) *fallbackTestRepo {
 }
 
 func (r *fallbackTestRepo) GetHandoffForLaunchRetry(_ context.Context, handoffID, expectedActionID int64) (domain.Handoff, error) {
+	if r.lockedOverride != nil && r.lockedOverride.ID == handoffID && r.lockedOverride.ActionID != nil && *r.lockedOverride.ActionID == expectedActionID {
+		return *r.lockedOverride, nil
+	}
 	for _, h := range r.handoffs {
 		if h.ID == handoffID && h.State == domain.HandoffStateLaunch && h.ActionID != nil && *h.ActionID == expectedActionID {
 			return h, nil
@@ -339,5 +343,197 @@ func TestRetryRejectedHibernateWakePreservesHibernatedAndRecordsRefusal(t *testi
 	}
 	if !slices.Contains(ref.TriedTools, "claude-code") {
 		t.Fatalf("refusal tried_tools = %v, want claude-code included", ref.TriedTools)
+	}
+}
+
+func newDepartBelowMaxWakeEnv(t *testing.T, now time.Time, geminiNeedsApproval bool) (*Service, *fallbackTestRepo, domain.SessionDetail) {
+	t.Helper()
+	anthID, openaiID, googleID := int64(101), int64(102), int64(103)
+	util := 10.0
+	resets := now.Add(2 * time.Hour)
+	claudeCaps := []byte(`{"state":"confirmed","declared":true,"repositories":[{"name":"app","path":"/srv/app","to_approve":true}],"models":[{"id":"claude-sonnet-5-5","default":true,"account":"anthropic"}]}`)
+	codexCaps := []byte(`{"state":"confirmed","declared":true,"repositories":[{"name":"app","path":"/srv/app"}],"models":[{"id":"gpt-6.3-astra-max","default":true,"account":"openai"}]}`)
+	geminiRepoJSON := `{"name":"app","path":"/srv/app"}`
+	if geminiNeedsApproval {
+		geminiRepoJSON = `{"name":"app","path":"/srv/app","to_approve":true}`
+	}
+	geminiCaps := []byte(`{"state":"confirmed","declared":true,"repositories":[` + geminiRepoJSON + `],"models":[{"id":"gemini-4-hydrogen-high","default":true,"account":"google"}]}`)
+	orch := &lot1aOrchRepo{
+		installations: []domain.Installation{
+			{ID: 1, MachineID: 10, MachineName: "workstation", Tool: "claude-code", ToolAccountID: &anthID, Capabilities: claudeCaps},
+			{ID: 2, MachineID: 10, MachineName: "workstation", Tool: "codex", ToolAccountID: &openaiID, Capabilities: codexCaps},
+			{ID: 3, MachineID: 10, MachineName: "workstation", Tool: "gemini", ToolAccountID: &googleID, Capabilities: geminiCaps},
+		},
+		choices: []domain.InventoryChoice{
+			{Kind: string(domain.ChoiceKindRoot), Key: "/srv", State: domain.ChoiceStateConfirmed},
+			{Kind: string(domain.ChoiceKindTrustedRoot), Key: "/srv", State: domain.ChoiceStateConfirmed},
+			{Kind: string(domain.ChoiceKindTool), Key: "claude-code", State: domain.ChoiceStateConfirmed},
+			{Kind: string(domain.ChoiceKindTool), Key: "codex", State: domain.ChoiceStateConfirmed},
+			{Kind: string(domain.ChoiceKindTool), Key: "gemini", State: domain.ChoiceStateConfirmed},
+		},
+		toolAccounts: []domain.ToolAccount{
+			{ID: anthID, OwnerUserID: 7, Provider: "anthropic", Label: "Claude", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+			{ID: openaiID, OwnerUserID: 7, Provider: "openai", Label: "Codex", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+			{ID: googleID, OwnerUserID: 7, Provider: "google", Label: "Gemini", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+		},
+		quotas: []domain.QuotaWindow{
+			{ToolAccountID: anthID, WindowName: "5h", Scope: "", Utilization: &util, MeasuredAt: now, ResetsAt: &resets},
+			{ToolAccountID: openaiID, WindowName: "5h", Scope: "", Utilization: &util, MeasuredAt: now, ResetsAt: &resets},
+			{ToolAccountID: googleID, WindowName: "5h", Scope: "", Utilization: &util, MeasuredAt: now, ResetsAt: &resets},
+		},
+		handoffs: make(map[int64]domain.Handoff),
+	}
+	base := &levelChainRepo{
+		lot1aOrchRepo: orch,
+		model:         "claude-sonnet-5-5",
+		reasoning:     "medium",
+	}
+	repo := newFallbackTestRepo(base)
+	sess := domain.SessionDetail{
+		Session:     domain.Session{ID: 50, AgentID: 5, Code: "ab12c", Adapter: "claude-code", CWD: "/srv/app", LastSeenAt: now},
+		AgentName:   "claude",
+		AgentType:   "claude-code",
+		Repo:        "app",
+		MachineID:   10,
+		MachineName: "workstation",
+		OwnerUserID: 7,
+	}
+	machines := &lot1aMachineRepo{machines: map[string]domain.Machine{"workstation": {ID: 10, OwnerUserID: 7, Name: "workstation"}}}
+	sessions := &lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{sess.ID: sess}}
+	stores := lot1aStores(orch)
+	stores.HandoffInventory = repo.levelChainRepo
+	stores.Actions = repo
+	stores.Handoffs = repo
+	stores.WarmHibernate = repo
+	stores.Sleeping = repo
+	stores.LaunchFallback = repo
+	stores.LaunchRefusals = repo
+	stores.accounts.LevelOverrides = repo
+	stores.accounts.Levels = repo
+	stores.accounts.Actions = repo
+	stores.launches.Actions = repo
+	svc := newTestService(stubTxManager{}, stores, machines, sessions, &recordingEventBus{}, &stubClock{now: now})
+	return svc, repo, sess
+}
+
+func TestWakeSetupDepartBelowMaxFallsBackToApprovedNonMaxTool(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	svc, _, sess := newDepartBelowMaxWakeEnv(t, now, false)
+
+	claimed := domain.Handoff{
+		ID:            91,
+		SessionID:     sess.ID,
+		AgentID:       sess.AgentID,
+		State:         domain.HandoffStateLaunch,
+		TriggerKind:   domain.HandoffTriggerHibernate,
+		RequesterKind: domain.RequesterKindAgent,
+		Reason:        "hibernate wake",
+	}
+	hp := handoffParameters{
+		Tool:          "claude-code",
+		Model:         "claude-sonnet-5-5",
+		Reasoning:     "medium",
+		Level:         "max",
+		Choice:        domain.ChoiceOdea,
+		LevelFallback: &domain.LevelFallback{Requested: "max", Obtained: "standard"},
+	}
+	prep, err := svc.wakeSetup(context.Background(), sess, claimed, hp)
+	if err != nil {
+		t.Fatalf("wakeSetup failed: %v", err)
+	}
+	if prep.Tool != "gemini" {
+		t.Fatalf("prep.Tool = %q, want gemini (approved non-max fallback)", prep.Tool)
+	}
+	if !slices.Equal(prep.TriedTools, []string{"claude-code"}) {
+		t.Fatalf("prep.TriedTools = %v, want [claude-code]", prep.TriedTools)
+	}
+	if prep.LevelFallback != nil {
+		t.Fatalf("prep.LevelFallback = %+v, want nil when lowered by departBelowMax", prep.LevelFallback)
+	}
+}
+
+func TestWakeSetupDepartBelowMaxRefusesWhenNoApprovedNonMaxToolRemains(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	svc, _, sess := newDepartBelowMaxWakeEnv(t, now, true)
+
+	claimed := domain.Handoff{
+		ID:            92,
+		SessionID:     sess.ID,
+		AgentID:       sess.AgentID,
+		State:         domain.HandoffStateLaunch,
+		TriggerKind:   domain.HandoffTriggerHibernate,
+		RequesterKind: domain.RequesterKindAgent,
+		Reason:        "hibernate wake",
+	}
+	hp := handoffParameters{
+		Tool:      "claude-code",
+		Model:     "claude-sonnet-5-5",
+		Reasoning: "medium",
+		Level:     "max",
+		Choice:    domain.ChoiceOdea,
+	}
+	_, err := svc.wakeSetup(context.Background(), sess, claimed, hp)
+	if err == nil {
+		t.Fatal("expected wakeSetup refusal when no approved non-max tool remains")
+	}
+	var ref *domain.Refusal
+	if !errors.As(err, &ref) || ref.Code != apiv3.CodeRepositoryNeedsApproval {
+		t.Fatalf("err = %v, want refusal %s", err, apiv3.CodeRepositoryNeedsApproval)
+	}
+}
+
+func TestRetryRejectedHandoffLaunchUsesLockedClaimedParameters(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	svc, repo, sess := newFallbackTestEnv(t, now)
+	repo.choices = append(repo.choices, domain.InventoryChoice{
+		Kind: string(domain.ChoiceKindRepository), Key: "/srv/app", State: domain.ChoiceStateConfirmed,
+	})
+	actionID := int64(700)
+	spawnParams, _ := json.Marshal(apiv3.SpawnParameters{Tool: "claude-code"})
+	repo.createdActions = append(repo.createdActions, domain.Action{
+		ID:         actionID,
+		Type:       domain.ActionTypeSessionSpawn,
+		State:      domain.ActionStateRejected,
+		Parameters: spawnParams,
+	})
+	staleHP, _ := json.Marshal(handoffParameters{
+		Tool:   "claude-code",
+		Level:  "standard",
+		Choice: domain.ChoiceOdea,
+	})
+	lockedHP, _ := json.Marshal(handoffParameters{
+		Tool:       "claude-code",
+		Level:      "standard",
+		Choice:     domain.ChoiceOdea,
+		TriedTools: []string{"codex"},
+	})
+	repo.handoffs[sess.ID] = domain.Handoff{
+		ID:          93,
+		SessionID:   sess.ID,
+		AgentID:     sess.AgentID,
+		State:       domain.HandoffStateLaunch,
+		TriggerKind: domain.HandoffTriggerAuto,
+		ActionID:    &actionID,
+		HandoffNote: "Continue work.",
+		Parameters:  staleHP,
+	}
+	locked := repo.handoffs[sess.ID]
+	locked.Parameters = lockedHP
+	repo.lockedOverride = &locked
+
+	handled, err := svc.RetryRejectedHandoffLaunch(context.Background(), 93, actionID, "launch_refused", "host refused")
+	if err != nil || !handled {
+		t.Fatalf("RetryRejectedHandoffLaunch = (%v, %v), want (true, nil)", handled, err)
+	}
+	h := repo.handoffs[sess.ID]
+	if h.State != domain.HandoffStateAbandoned {
+		t.Fatalf("state = %q, want abandoned (locked tried_tools already included codex)", h.State)
+	}
+	hp := readHandoffParameters(h.Parameters)
+	if !slices.Equal(hp.TriedTools, []string{"codex", "claude-code"}) {
+		t.Fatalf("tried_tools = %v, want [codex claude-code]", hp.TriedTools)
 	}
 }

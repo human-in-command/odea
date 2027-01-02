@@ -417,7 +417,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, false, &prep)
+	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, false, &prep, handoffParams.TriedTools)
 	if err != nil {
 		return preparedHandoff{}, err
 	}

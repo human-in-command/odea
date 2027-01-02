@@ -82,6 +82,10 @@ func prepareWithToolFallback(
 			candidate.LaunchChoice = domain.ChoiceOdea
 			return candidate, tried, nil
 		}
+		var retryRef *domain.Refusal
+		if errors.Is(retryErr, domain.ErrConflict) && !errors.As(retryErr, &retryRef) {
+			break
+		}
 		if !domain.HandoffRefusalAllowsToolFallback(retryErr) {
 			return candidate, tried, retryErr
 		}
