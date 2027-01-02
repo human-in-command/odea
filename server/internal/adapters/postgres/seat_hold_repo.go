@@ -192,16 +192,34 @@ func (r *CrewRepo) ListSeatHolds(ctx context.Context, ownerUserID, crewID int64)
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		hold := domain.SeatHold{CrewID: crewID}
 		var seat, countsFor, end string
-		if err := rows.Scan(&hold.ID, &seat, &countsFor, &hold.LineageID, &hold.SessionID, &hold.ActionID, &hold.StartedAt, &hold.EndedAt, &end); err != nil {
+		var originCrewID, originStructureID *int64
+		var originVersion *int
+		var originObject, originKey, originConstraint string
+		if err := rows.Scan(
+			&hold.ID, &seat, &countsFor, &hold.LineageID, &hold.SessionID, &hold.ActionID, &hold.StartedAt, &hold.EndedAt, &end,
+			&originCrewID, &originStructureID, &originVersion, &originObject, &originKey, &originConstraint,
+		); err != nil {
 			return err
 		}
 		hold.Seat, hold.CountsFor, hold.End = domain.SeatKey(seat), domain.SeatKey(countsFor), domain.SeatHoldEnd(end)
+		if originCrewID != nil && originStructureID != nil && originVersion != nil {
+			hold.StructureOrigin = &domain.StructureOrigin{
+				CrewID:      *originCrewID,
+				StructureID: *originStructureID,
+				Version:     *originVersion,
+				Kind:        domain.StructureObject(originObject),
+				Key:         originKey,
+				Constraint:  originConstraint,
+			}
+		}
 		holds = append(holds, hold)
 		return nil
 	}, `
-		SELECT h.id, COALESCE(h.seat_key, ''), COALESCE(h.counts_for_key, ''), h.lineage_id, l.current_session_id, h.action_id, h.started_at, h.ended_at, COALESCE(h.end_reason, '')
+		SELECT h.id, COALESCE(h.seat_key, ''), COALESCE(h.counts_for_key, ''), h.lineage_id, l.current_session_id, h.action_id, h.started_at, h.ended_at, COALESCE(h.end_reason, ''),
+		       cl.crew_id, cl.structure_id, cl.version_number, COALESCE(cl.plan_object, ''), COALESCE(cl.plan_key, ''), COALESCE(cl.plan_constraint, '')
 		FROM seat_holds h
 		LEFT JOIN session_lineages l ON l.id = h.lineage_id
+		LEFT JOIN crew_launches cl ON cl.action_id = h.action_id
 		WHERE h.crew_id = $1
 		ORDER BY h.started_at, h.id
 	`, crewID); err != nil {

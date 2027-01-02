@@ -16,6 +16,19 @@ func (s *Service) checkLaunchedSeat(ctx context.Context, actor domain.Actor, ask
 }
 
 func (s *Service) reserveLaunchedSeatInTx(txCtx context.Context, input launchCreationInput, actionID int64) (*domain.LaunchedSeat, error) {
+	if input.reinforcement != nil {
+		if s.stores.Seats == nil {
+			return nil, nil
+		}
+		launch := domain.SeatLaunch{
+			ActionID:      actionID,
+			OwnerUserID:   input.ownerUserID,
+			CrewID:        input.in.CrewID,
+			Seat:          domain.SeatKey(strings.TrimSpace(input.in.Seat)),
+			Reinforcement: input.reinforcement,
+		}
+		return s.stores.Seats.ReserveLaunchedSeat(txCtx, launch, input.now)
+	}
 	launch, seated := s.seatLaunchOf(input.actor, input.in.Seat)
 	if input.in.CrewID > 0 {
 		launch, seated = ownerSeatLaunch(input.actor, input.in), s.stores.Seats != nil

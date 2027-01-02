@@ -1,0 +1,183 @@
+package domain
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+var (
+	ErrReinforcementNotNeeded = errors.New("seat reinforcement is no longer needed")
+	ErrReinforcementNoPlace   = errors.New("seat has no free place for reinforcement")
+)
+
+type SeatReinforcement struct {
+	Seat           Seat
+	Step           ReinforcementStep
+	Reason         ReinforcementReason
+	CallingRequest AwaitedRequest
+	OpenCount      int
+	Holders        int
+	AboveSeats     []SeatKey
+}
+
+func (work CrewWork) SeatReinforcements(awaited []AwaitedRequest, claimed map[int64]bool) []SeatReinforcement {
+	if work.IsRemoved || work.Mode != CrewBlocks || !work.IsValidated || work.Situation.IsPaused() {
+		return nil
+	}
+	var decisions []SeatReinforcement
+	for _, seat := range work.Situation.Plan.Seats {
+		if seat.ReinforceAt == nil || *seat.ReinforceAt < 1 || !seat.HeldBy.AllowsSeveral() {
+			continue
+		}
+		arrived := work.Situation.arrivedIn(seat.Key)
+		total := work.Situation.heldBy(seat.Key)
+		requests := seatOpenRequests(work.CrewID, seat.Key, awaited)
+		decision := SeatReinforcement{
+			Seat:       seat,
+			Step:       ReinforcementStepNothing,
+			OpenCount:  len(requests),
+			Holders:    total,
+			AboveSeats: work.Situation.Plan.seatsAbove(seat.Key),
+		}
+		if arrived == 0 {
+			decisions = append(decisions, decision)
+			continue
+		}
+		bearable := *seat.ReinforceAt * total
+		if len(requests) <= bearable {
+			decisions = append(decisions, decision)
+			continue
+		}
+		if !work.Situation.HasFreePlace(seat.Key, "") {
+			decision.Step = ReinforcementStepTellAbove
+			decision.Reason = ReinforcementNoPlace
+			decisions = append(decisions, decision)
+			continue
+		}
+		calling, found := pickCallingRequest(requests, bearable, claimed)
+		if !found {
+			decisions = append(decisions, decision)
+			continue
+		}
+		decision.Step = ReinforcementStepLaunch
+		decision.CallingRequest = calling
+		decisions = append(decisions, decision)
+	}
+	return decisions
+}
+
+func (work CrewWork) AboveLineages(seat SeatKey) []int64 {
+	for _, above := range work.Situation.Plan.seatsAbove(seat) {
+		var awake []int64
+		var present []int64
+		for _, session := range work.Situation.Sessions {
+			if session.Seat != above || session.Lineage == 0 {
+				continue
+			}
+			present = append(present, session.Lineage)
+			if session.CanAnswer {
+				awake = append(awake, session.Lineage)
+			}
+		}
+		if len(awake) > 0 {
+			return awake
+		}
+		if len(present) > 0 {
+			return present
+		}
+	}
+	return nil
+}
+
+func seatOpenRequests(crewID int64, seat SeatKey, awaited []AwaitedRequest) []AwaitedRequest {
+	var matched []AwaitedRequest
+	for _, request := range awaited {
+		if request.IsStopping || request.IsHolderGone {
+			continue
+		}
+		if request.Holder.memberOf(crewID).Seat != seat {
+			continue
+		}
+		matched = append(matched, request)
+	}
+	slices.SortFunc(matched, func(left, right AwaitedRequest) int {
+		return cmp.Or(
+			left.Request.PostedAt.Compare(right.Request.PostedAt),
+			cmp.Compare(left.Request.MessageID, right.Request.MessageID),
+			cmp.Compare(left.StatusID, right.StatusID),
+		)
+	})
+	seen := make(map[int64]bool, len(matched))
+	unique := make([]AwaitedRequest, 0, len(matched))
+	for _, request := range matched {
+		if seen[request.Request.MessageID] {
+			continue
+		}
+		seen[request.Request.MessageID] = true
+		unique = append(unique, request)
+	}
+	return unique
+}
+
+func pickCallingRequest(requests []AwaitedRequest, bearable int, claimed map[int64]bool) (AwaitedRequest, bool) {
+	for index := bearable; index < len(requests); index++ {
+		if !claimed[requests[index].Request.MessageID] {
+			return requests[index], true
+		}
+	}
+	for index := 0; index < bearable && index < len(requests); index++ {
+		if !claimed[requests[index].Request.MessageID] {
+			return requests[index], true
+		}
+	}
+	return AwaitedRequest{}, false
+}
+
+func (reinforcement SeatReinforcement) Origin(work CrewWork) StructureOrigin {
+	return StructureOrigin{
+		CrewID:      work.CrewID,
+		StructureID: work.StructureID,
+		Version:     work.Version,
+		Kind:        StructureObjectSeat,
+		Key:         string(reinforcement.Seat.Key),
+		Constraint:  string(SeatConstraintReinforcement),
+	}
+}
+
+func (reinforcement SeatReinforcement) PreferredLevel() CognitiveLevel {
+	base := cmp.Or(reinforcement.Seat.Levels.Lowest, CognitiveLevelStandard)
+	return reinforcement.Seat.Levels.Within(base)
+}
+
+func (reinforcement SeatReinforcement) LaunchRole() string {
+	return OneLine(cmp.Or(strings.TrimSpace(reinforcement.Seat.Name), string(reinforcement.Seat.Key)), 60)
+}
+
+func (reinforcement SeatReinforcement) BriefLine() string {
+	label := cmp.Or(strings.TrimSpace(reinforcement.Seat.Name), string(reinforcement.Seat.Key))
+	return fmt.Sprintf("Reinforcement for seat %q: handle request #%d in thread %d.",
+		label, reinforcement.CallingRequest.Request.MessageID, reinforcement.CallingRequest.Request.ThreadID)
+}
+
+func (reinforcement SeatReinforcement) AlertLine(reason ReinforcementReason) string {
+	label := cmp.Or(strings.TrimSpace(reinforcement.Seat.Name), string(reinforcement.Seat.Key))
+	switch reason {
+	case ReinforcementNoAgent:
+		return OneLine(fmt.Sprintf("Seat %q has %d open requests for %d holder(s) and cannot be reinforced: no agent of its level is available.",
+			label, reinforcement.OpenCount, reinforcement.Holders), 200)
+	default:
+		return OneLine(fmt.Sprintf("Seat %q has %d open requests for %d holder(s) and cannot be reinforced: no free place in the structure.",
+			label, reinforcement.OpenCount, reinforcement.Holders), 200)
+	}
+}
+
+func ReinforcementHandedLine(session string, messageID, threadID int64) string {
+	return OneLine(fmt.Sprintf("Request #%d in thread %d was handed to reinforcement session %s.", messageID, threadID, session), 200)
+}
+
+func ReinforcementReceivedLine(seatName string, messageID, threadID int64) string {
+	return OneLine(fmt.Sprintf("Reinforcement for seat %q: request #%d in thread %d was handed to you.", seatName, messageID, threadID), 200)
+}
