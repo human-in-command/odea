@@ -3,6 +3,8 @@ package localstore_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -170,6 +172,17 @@ func TestLocalStoreCleansTempFilesOnWriteError(t *testing.T) {
 	}
 }
 
+func testObjectDiskPaths(root string, key string) (string, string, string, string) {
+	sum := sha256.Sum256([]byte(key))
+	digest := hex.EncodeToString(sum[:])
+	shard := digest[:2]
+	dataDir := filepath.Join(root, "objects", shard)
+	dataFile := filepath.Join(dataDir, digest)
+	metaDir := filepath.Join(root, "meta", shard)
+	metaFile := filepath.Join(metaDir, digest+".json")
+	return dataDir, dataFile, metaDir, metaFile
+}
+
 func TestLocalStoreRefusesMetadataKeyMismatch(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -182,7 +195,7 @@ func TestLocalStoreRefusesMetadataKeyMismatch(t *testing.T) {
 	if _, err := store.Put(ctx, key, "text/plain", 4, bytes.NewReader([]byte("body"))); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	metaPath := filepath.Join(root, "meta", "threads", "3", "doc.txt.json")
+	_, _, _, metaPath := testObjectDiskPaths(root, key)
 	tampered := []byte(`{"key":"threads/9/other.txt","content_type":"text/plain","size_bytes":4,"sha256":"","encrypted":false}`)
 	if err := os.WriteFile(metaPath, tampered, 0o600); err != nil {
 		t.Fatalf("WriteFile tampered meta: %v", err)
@@ -198,5 +211,35 @@ func TestLocalStoreRefusesMetadataKeyMismatch(t *testing.T) {
 	}
 	if _, err := store.PresignGet(ctx, key, time.Minute); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("PresignGet with mismatched metadata key = %v, want ErrInvalidInput", err)
+	}
+}
+
+func TestLocalStoreSeparatesKeysDifferingOnlyByCase(t *testing.T) {
+	t.Parallel()
+	store, err := localstore.New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx := context.Background()
+	if _, err := store.Put(ctx, "threads/1/Doc.txt", "text/plain", 5, bytes.NewReader([]byte("UPPER"))); err != nil {
+		t.Fatalf("Put upper: %v", err)
+	}
+	if _, err := store.Put(ctx, "threads/1/doc.txt", "text/plain", 5, bytes.NewReader([]byte("lower"))); err != nil {
+		t.Fatalf("Put lower: %v", err)
+	}
+	upperReader, _, err := store.Get(ctx, "threads/1/Doc.txt")
+	if err != nil {
+		t.Fatalf("Get upper: %v", err)
+	}
+	upperBytes, _ := io.ReadAll(upperReader)
+	_ = upperReader.Close()
+	lowerReader, _, err := store.Get(ctx, "threads/1/doc.txt")
+	if err != nil {
+		t.Fatalf("Get lower: %v", err)
+	}
+	lowerBytes, _ := io.ReadAll(lowerReader)
+	_ = lowerReader.Close()
+	if string(upperBytes) != "UPPER" || string(lowerBytes) != "lower" {
+		t.Fatalf("case-sensitive keys collided: upper=%q lower=%q", string(upperBytes), string(lowerBytes))
 	}
 }

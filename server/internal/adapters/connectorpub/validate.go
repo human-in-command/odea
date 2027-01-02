@@ -72,7 +72,7 @@ func IsValidSHA256(digest string) bool {
 	}
 	for idx := 0; idx < len(digest); idx++ {
 		ch := digest[idx]
-		if !((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')) {
+		if (ch < '0' || ch > '9') && (ch < 'a' || ch > 'f') {
 			return false
 		}
 	}

@@ -143,8 +143,14 @@ func (s *Store) commitFiles(dataRel, metaRel, dataTmp, metaTmp string) error {
 	if err := mkdirAllPrivate(s.root, filepath.Dir(metaRel)); err != nil {
 		return err
 	}
-	dataPath := filepath.Join(s.root, dataRel)
-	metaPath := filepath.Join(s.root, metaRel)
+	dataPath, err := confinedJoin(s.root, dataRel)
+	if err != nil {
+		return err
+	}
+	metaPath, err := confinedJoin(s.root, metaRel)
+	if err != nil {
+		return err
+	}
 	_, statErr := os.Lstat(metaPath)
 	isNew := errors.Is(statErr, os.ErrNotExist)
 	if err := os.Rename(dataTmp, dataPath); err != nil {
@@ -168,6 +174,14 @@ func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, ports.Objec
 		return nil, ports.ObjectMeta{}, err
 	}
 	dataRel, metaRel := objectRelativePaths(segments)
+	metaPath, err := confinedJoin(s.root, metaRel)
+	if err != nil {
+		return nil, ports.ObjectMeta{}, err
+	}
+	dataPath, err := confinedJoin(s.root, dataRel)
+	if err != nil {
+		return nil, ports.ObjectMeta{}, err
+	}
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -178,14 +192,14 @@ func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, ports.Objec
 	if err := rejectSymlinks(s.root, dataRel); err != nil {
 		return nil, ports.ObjectMeta{}, err
 	}
-	meta, err := readMetaFile(filepath.Join(s.root, metaRel), key)
+	meta, err := readMetaFile(metaPath, key)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, ports.ObjectMeta{}, fmt.Errorf("localstore get %q: %w", key, domain.ErrNotFound)
 		}
 		return nil, ports.ObjectMeta{}, err
 	}
-	file, err := openRegularFile(filepath.Join(s.root, dataRel))
+	file, err := openRegularFile(dataPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, ports.ObjectMeta{}, fmt.Errorf("localstore get %q: %w", key, domain.ErrNotFound)
@@ -204,6 +218,14 @@ func (s *Store) Head(ctx context.Context, key string) (ports.ObjectMeta, error) 
 		return ports.ObjectMeta{}, err
 	}
 	dataRel, metaRel := objectRelativePaths(segments)
+	metaPath, err := confinedJoin(s.root, metaRel)
+	if err != nil {
+		return ports.ObjectMeta{}, err
+	}
+	dataPath, err := confinedJoin(s.root, dataRel)
+	if err != nil {
+		return ports.ObjectMeta{}, err
+	}
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -214,14 +236,14 @@ func (s *Store) Head(ctx context.Context, key string) (ports.ObjectMeta, error) 
 	if err := rejectSymlinks(s.root, dataRel); err != nil {
 		return ports.ObjectMeta{}, err
 	}
-	meta, err := readMetaFile(filepath.Join(s.root, metaRel), key)
+	meta, err := readMetaFile(metaPath, key)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ports.ObjectMeta{}, fmt.Errorf("localstore head %q: %w", key, domain.ErrNotFound)
 		}
 		return ports.ObjectMeta{}, err
 	}
-	dataInfo, err := os.Lstat(filepath.Join(s.root, dataRel))
+	dataInfo, err := os.Lstat(dataPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ports.ObjectMeta{}, fmt.Errorf("localstore head %q: %w", key, domain.ErrNotFound)
@@ -243,6 +265,14 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 		return err
 	}
 	dataRel, metaRel := objectRelativePaths(segments)
+	metaPath, err := confinedJoin(s.root, metaRel)
+	if err != nil {
+		return err
+	}
+	dataPath, err := confinedJoin(s.root, dataRel)
+	if err != nil {
+		return err
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -253,8 +283,6 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 	if err := rejectSymlinks(s.root, dataRel); err != nil {
 		return err
 	}
-	metaPath := filepath.Join(s.root, metaRel)
-	dataPath := filepath.Join(s.root, dataRel)
 	if err := os.Remove(metaPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("localstore delete metadata %q: %w", key, err)
 	}
@@ -275,6 +303,10 @@ func (s *Store) PresignGet(ctx context.Context, key string, _ time.Duration) (st
 		return "", err
 	}
 	dataRel, metaRel := objectRelativePaths(segments)
+	metaPath, err := confinedJoin(s.root, metaRel)
+	if err != nil {
+		return "", err
+	}
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -285,7 +317,7 @@ func (s *Store) PresignGet(ctx context.Context, key string, _ time.Duration) (st
 	if err := rejectSymlinks(s.root, dataRel); err != nil {
 		return "", err
 	}
-	meta, err := readMetaFile(filepath.Join(s.root, metaRel), key)
+	meta, err := readMetaFile(metaPath, key)
 	if err == nil && meta.Encrypted {
 		return "", fmt.Errorf("localstore presign_get %q: %w", key, ports.ErrPresignEncrypted)
 	}

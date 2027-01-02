@@ -21,3 +21,7 @@ func TestNotifyShutdownContextCancelsCleanly(t *testing.T) {
 	stop()
 	stop()
 }
+
+func TestPlatformGracefulShutdown(t *testing.T) {
+	runPlatformGracefulShutdownTests(t)
+}

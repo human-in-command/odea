@@ -1,6 +1,8 @@
 package localstore
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -56,8 +58,10 @@ func isWindowsReservedSegment(segment string) bool {
 }
 
 func objectRelativePaths(segments []string) (string, string) {
-	dataParts := append([]string{objectsDirName}, segments...)
-	metaParts := append([]string{metaDirName}, segments...)
-
-	return filepath.Join(dataParts...), filepath.Join(metaParts...) + metaFileSuffix
+	sum := sha256.Sum256([]byte(strings.Join(segments, "/")))
+	digest := hex.EncodeToString(sum[:])
+	shard := digest[:2]
+	dataRel := filepath.Join(objectsDirName, shard, digest)
+	metaRel := filepath.Join(metaDirName, shard, digest+metaFileSuffix)
+	return dataRel, metaRel
 }

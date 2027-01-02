@@ -48,13 +48,25 @@ func ensureOwnerPerm(targetPath string, mode os.FileMode) error {
 	return os.Chmod(targetPath, mode)
 }
 
+func confinedJoin(root string, relPath string) (string, error) {
+	cleanRoot := filepath.Clean(root)
+	fullPath := filepath.Clean(filepath.Join(cleanRoot, relPath))
+	prefix := cleanRoot + string(filepath.Separator)
+	if !strings.HasPrefix(fullPath, prefix) {
+		return "", fmt.Errorf("localstore: path escape refused: %w", domain.ErrInvalidInput)
+	}
+	return fullPath, nil
+}
+
 func rejectSymlinks(root string, relPath string) error {
+	cleanRoot := filepath.Clean(root)
+	prefix := cleanRoot + string(filepath.Separator)
 	cleanRel := filepath.Clean(relPath)
 	if cleanRel == "." || cleanRel == "" {
 		return nil
 	}
 	parts := strings.Split(cleanRel, string(filepath.Separator))
-	current := root
+	current := cleanRoot
 	for _, part := range parts {
 		if part == "" || part == "." {
 			continue
@@ -62,7 +74,10 @@ func rejectSymlinks(root string, relPath string) error {
 		if part == ".." {
 			return fmt.Errorf("localstore: path escape refused: %w", domain.ErrInvalidInput)
 		}
-		current = filepath.Join(current, part)
+		current = filepath.Clean(filepath.Join(current, part))
+		if !strings.HasPrefix(current, prefix) {
+			return fmt.Errorf("localstore: path escape refused: %w", domain.ErrInvalidInput)
+		}
 		info, err := os.Lstat(current)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -78,17 +93,25 @@ func rejectSymlinks(root string, relPath string) error {
 }
 
 func mkdirAllPrivate(root string, relDir string) error {
+	cleanRoot := filepath.Clean(root)
+	prefix := cleanRoot + string(filepath.Separator)
 	cleanRel := filepath.Clean(relDir)
 	if cleanRel == "." || cleanRel == "" {
 		return nil
 	}
 	parts := strings.Split(cleanRel, string(filepath.Separator))
-	current := root
+	current := cleanRoot
 	for _, part := range parts {
 		if part == "" || part == "." {
 			continue
 		}
-		current = filepath.Join(current, part)
+		if part == ".." {
+			return fmt.Errorf("localstore: path escape refused: %w", domain.ErrInvalidInput)
+		}
+		current = filepath.Clean(filepath.Join(current, part))
+		if !strings.HasPrefix(current, prefix) {
+			return fmt.Errorf("localstore: path escape refused: %w", domain.ErrInvalidInput)
+		}
 		info, err := os.Lstat(current)
 		if err == nil {
 			if info.Mode()&os.ModeSymlink != 0 {
@@ -211,16 +234,13 @@ func openRegularFile(filePath string) (*os.File, error) {
 }
 
 func pruneEmptyParents(stopDir string, filePath string) {
-	current := filepath.Dir(filePath)
 	cleanStop := filepath.Clean(stopDir)
-	for {
-		cleanCur := filepath.Clean(current)
-		if cleanCur == cleanStop || len(cleanCur) <= len(cleanStop) {
+	prefix := cleanStop + string(filepath.Separator)
+	current := filepath.Clean(filepath.Dir(filePath))
+	for strings.HasPrefix(current, prefix) {
+		if err := os.Remove(current); err != nil {
 			return
 		}
-		if err := os.Remove(cleanCur); err != nil {
-			return
-		}
-		current = filepath.Dir(cleanCur)
+		current = filepath.Clean(filepath.Dir(current))
 	}
 }

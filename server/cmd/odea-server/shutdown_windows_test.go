@@ -86,7 +86,13 @@ func readEventDACLSDDL(handle syscall.Handle) (string, error) {
 	return syscall.UTF16ToString(unsafe.Slice(strPtr, strLen)), nil
 }
 
-func TestWindowsNamedEventTriggersGracefulShutdown(t *testing.T) {
+func runPlatformGracefulShutdownTests(t *testing.T) {
+	t.Run("named event triggers graceful shutdown", testWindowsNamedEventTriggersGracefulShutdown)
+	t.Run("stop event has owner-only protected DACL", testWindowsStopEventHasOwnerOnlyProtectedDACL)
+	t.Run("create owner-only event refuses preexisting event", testWindowsCreateOwnerOnlyEventRefusesPreexistingEvent)
+}
+
+func testWindowsNamedEventTriggersGracefulShutdown(t *testing.T) {
 	defer goleak.VerifyNone(t)
 
 	eventName := fmt.Sprintf("%s%d-graceful", windowsStopEventPrefix, os.Getpid())
@@ -142,7 +148,7 @@ func TestWindowsNamedEventTriggersGracefulShutdown(t *testing.T) {
 	stop()
 }
 
-func TestWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
+func testWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
 	defer goleak.VerifyNone(t)
 
 	sidText, err := currentProcessUserSID()
@@ -173,7 +179,7 @@ func TestWindowsStopEventHasOwnerOnlyProtectedDACL(t *testing.T) {
 	}
 }
 
-func TestWindowsCreateOwnerOnlyEventRefusesPreexistingEvent(t *testing.T) {
+func testWindowsCreateOwnerOnlyEventRefusesPreexistingEvent(t *testing.T) {
 	defer goleak.VerifyNone(t)
 
 	eventName := fmt.Sprintf("%s%d-preexisting", windowsStopEventPrefix, os.Getpid())

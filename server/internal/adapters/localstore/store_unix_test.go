@@ -23,18 +23,18 @@ func TestLocalStoreOwnerOnlyPermissions(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	ctx := context.Background()
-	if _, err := store.Put(ctx, "threads/42/doc.txt", "text/plain", 4, bytes.NewReader([]byte("data"))); err != nil {
+	key := "threads/42/doc.txt"
+	if _, err := store.Put(ctx, key, "text/plain", 4, bytes.NewReader([]byte("data"))); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
+	dataDir, dataFile, metaDir, metaFile := testObjectDiskPaths(root, key)
 
 	dirPaths := []string{
 		root,
 		filepath.Join(root, "objects"),
-		filepath.Join(root, "objects", "threads"),
-		filepath.Join(root, "objects", "threads", "42"),
+		dataDir,
 		filepath.Join(root, "meta"),
-		filepath.Join(root, "meta", "threads"),
-		filepath.Join(root, "meta", "threads", "42"),
+		metaDir,
 		filepath.Join(root, ".tmp"),
 	}
 	for _, dirPath := range dirPaths {
@@ -48,8 +48,8 @@ func TestLocalStoreOwnerOnlyPermissions(t *testing.T) {
 	}
 
 	filePaths := []string{
-		filepath.Join(root, "objects", "threads", "42", "doc.txt"),
-		filepath.Join(root, "meta", "threads", "42", "doc.txt.json"),
+		dataFile,
+		metaFile,
 	}
 	for _, filePath := range filePaths {
 		info, err := os.Stat(filePath)
@@ -85,57 +85,58 @@ func TestLocalStoreRefusesSymlinksInsideRoot(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	escapeDir := filepath.Join(root, "objects", "escape")
+	escapeKey := "escape/secret.txt"
+	escapeDir, _, _, _ := testObjectDiskPaths(root, escapeKey)
 	if err := os.Symlink(outside, escapeDir); err != nil {
 		t.Fatalf("Symlink dir: %v", err)
 	}
-	if _, err := store.Put(ctx, "escape/payload.txt", "text/plain", 4, bytes.NewReader([]byte("nope"))); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := store.Put(ctx, escapeKey, "text/plain", 4, bytes.NewReader([]byte("nope"))); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("Put through symlink dir = %v, want ErrInvalidInput", err)
 	}
-	if reader, _, err := store.Get(ctx, "escape/secret.txt"); !errors.Is(err, domain.ErrInvalidInput) {
+	if reader, _, err := store.Get(ctx, escapeKey); !errors.Is(err, domain.ErrInvalidInput) {
 		if reader != nil {
 			_ = reader.Close()
 		}
 		t.Fatalf("Get through symlink dir = %v, want ErrInvalidInput", err)
 	}
-	if _, err := store.Head(ctx, "escape/secret.txt"); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := store.Head(ctx, escapeKey); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("Head through symlink dir = %v, want ErrInvalidInput", err)
 	}
-	if err := store.Delete(ctx, "escape/secret.txt"); !errors.Is(err, domain.ErrInvalidInput) {
+	if err := store.Delete(ctx, escapeKey); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("Delete through symlink dir = %v, want ErrInvalidInput", err)
 	}
-	if _, err := store.PresignGet(ctx, "escape/secret.txt", time.Minute); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := store.PresignGet(ctx, escapeKey, time.Minute); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("PresignGet through symlink dir = %v, want ErrInvalidInput", err)
 	}
 
-	if _, err := store.Put(ctx, "threads/1/file.txt", "text/plain", 2, bytes.NewReader([]byte("ok"))); err != nil {
+	validKey := "threads/1/file.txt"
+	if _, err := store.Put(ctx, validKey, "text/plain", 2, bytes.NewReader([]byte("ok"))); err != nil {
 		t.Fatalf("Put valid: %v", err)
 	}
-	dataFile := filepath.Join(root, "objects", "threads", "1", "file.txt")
+	_, dataFile, _, metaFile := testObjectDiskPaths(root, validKey)
 	if err := os.Remove(dataFile); err != nil {
 		t.Fatalf("Remove dataFile: %v", err)
 	}
 	if err := os.Symlink(secretFile, dataFile); err != nil {
 		t.Fatalf("Symlink dataFile: %v", err)
 	}
-	if reader, _, err := store.Get(ctx, "threads/1/file.txt"); !errors.Is(err, domain.ErrInvalidInput) {
+	if reader, _, err := store.Get(ctx, validKey); !errors.Is(err, domain.ErrInvalidInput) {
 		if reader != nil {
 			_ = reader.Close()
 		}
 		t.Fatalf("Get symlinked object = %v, want ErrInvalidInput", err)
 	}
-	if _, err := store.Head(ctx, "threads/1/file.txt"); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := store.Head(ctx, validKey); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("Head symlinked object = %v, want ErrInvalidInput", err)
 	}
 
-	metaFile := filepath.Join(root, "meta", "threads", "1", "file.txt.json")
 	if err := os.Remove(metaFile); err != nil {
 		t.Fatalf("Remove metaFile: %v", err)
 	}
 	if err := os.Symlink(secretFile, metaFile); err != nil {
 		t.Fatalf("Symlink metaFile: %v", err)
 	}
-	if _, err := store.Head(ctx, "threads/1/file.txt"); !errors.Is(err, domain.ErrInvalidInput) {
+	if _, err := store.Head(ctx, validKey); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("Head symlinked meta = %v, want ErrInvalidInput", err)
 	}
 }
