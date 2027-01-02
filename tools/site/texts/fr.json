@@ -197,11 +197,11 @@
       "diagram": "Comment tout se relie"
     },
     "alts": {
-      "live": "L'écran Machines montrant les postes Linux et Windows connectés (macOS essayé sur des machines de test seulement), les outils détectés, les projets approuvés, l'audit MCP global et les sessions actives",
+      "live": "L'écran Machines montrant les postes Linux et Windows connectés, les outils détectés, les projets approuvés, l'audit MCP global et les sessions actives",
       "diagram": "Un seul Odea au centre avec trois personnes et leurs appareils reliés à lui"
     },
     "captions": {
-      "live": "Postes Linux et Windows connectés (macOS essayé sur des machines de test seulement) avec outils détectés, projets approuvés, audit MCP global et sessions actives.",
+      "live": "Postes Linux et Windows connectés avec outils détectés, projets approuvés, audit MCP global et sessions actives.",
       "diagram": "Installez Odea à un endroit. Chaque collègue branche ses propres appareils et ses outils CLI officiels, et tout le monde se retrouve dans les mêmes fils."
     }
   },
