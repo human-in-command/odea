@@ -143,6 +143,7 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		bench.receive(bench.elder, read)
 		bench.close(bench.elder, apiv3.SessionEndStopRequested)
 		pgExec(t, bench.ctx, bench.pool, `UPDATE messages SET silent = TRUE WHERE kind = 'system'`)
+		pgExec(t, bench.ctx, bench.pool, `DELETE FROM breadcrumbs WHERE to_session = $1`, bench.younger)
 		bench.wakes("what the elder already had", bench.younger, read, false)
 		bench.wakes("a new message", bench.younger, bench.write(bench.gemini, nil, nil), true)
 	})
