@@ -208,3 +208,58 @@ func TestAnOriginSaysWhoAskedAndWhoAcceptedPG(t *testing.T) {
 		t.Errorf("the owner accepted: %+v", second)
 	}
 }
+
+func TestReadSessionRolesByAddressPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	lead, desk, relief, bare := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc"), bench.declare("ddddd")
+	setRole := func(sessionID int64, role string) {
+		t.Helper()
+		if _, err := bench.pool.Exec(ctx, `UPDATE sessions SET role = $2 WHERE id = $1`, sessionID, role); err != nil {
+			t.Fatalf("set role on session %d: %v", sessionID, err)
+		}
+	}
+	setRole(lead, "Lead")
+	setRole(desk, "Desk")
+	setRole(relief, "Relief Desk")
+	bench.handOver(desk, relief)
+
+	addressOf := func(sessionID int64) string {
+		t.Helper()
+		var addr string
+		if err := bench.pool.QueryRow(ctx, `
+			SELECT a.name || '@' || m.name || '#' || s.code
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			WHERE s.id = $1
+		`, sessionID).Scan(&addr); err != nil {
+			t.Fatalf("address of session %d: %v", sessionID, err)
+		}
+		return addr
+	}
+	leadAddr, deskAddr, bareAddr := addressOf(lead), addressOf(desk), addressOf(bare)
+
+	actor, isPresent, err := bench.crews.ReadRelayActor(ctx, desk)
+	if err != nil || !isPresent || actor.SessionRole != "Relief Desk" {
+		t.Fatalf("ReadRelayActor(desk) = (%+v, %v, %v), want SessionRole Relief Desk", actor, isPresent, err)
+	}
+
+	roles, err := bench.crews.ReadSessionRolesByAddress(ctx, bench.user, []string{leadAddr, deskAddr, bareAddr, `seat "lead"`})
+	if err != nil {
+		t.Fatalf("ReadSessionRolesByAddress: %v", err)
+	}
+	if roles[leadAddr] != "Lead" || roles[deskAddr] != "Relief Desk" || len(roles) != 2 {
+		t.Fatalf("roles = %+v, want Lead and Relief Desk only", roles)
+	}
+	if _, hasBare := roles[bareAddr]; hasBare {
+		t.Fatalf("bare session %q should not have a role: %+v", bareAddr, roles)
+	}
+
+	strangerRoles, err := bench.crews.ReadSessionRolesByAddress(ctx, bench.stranger, []string{leadAddr, deskAddr})
+	if err != nil {
+		t.Fatalf("ReadSessionRolesByAddress(stranger): %v", err)
+	}
+	if len(strangerRoles) != 0 {
+		t.Fatalf("stranger roles = %+v, want empty", strangerRoles)
+	}
+}

@@ -94,6 +94,7 @@ type Actor struct {
 
 	SessionID   int64
 	SessionCode string
+	SessionRole string
 	AgentID     int64
 	AgentName   string
 	AgentType   string
