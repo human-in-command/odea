@@ -65,6 +65,7 @@ func (h *Handler) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 		ArchivedAt:        httpx.NullableTimeStr(d.ArchivedAt),
 		RefersTo:          d.RefersTo,
 		Participants:      parts,
+		Reminders:         conductRemindersToJSON(d.Reminders),
 		SessionRedirects:  domainRedirectsToV3(d.SessionRedirects),
 	}
 }

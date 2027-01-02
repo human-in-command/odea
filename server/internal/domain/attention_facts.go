@@ -6,6 +6,7 @@ type AttentionFacts struct {
 	Work         CrewWork
 	Holds        []SeatHold
 	Requests     []AttentionRequest
+	LeftRequests []AttentionRequest
 	Agreements   []CrewAgreement
 	Observations []StructureObservation
 	Threads      []AttentionThread

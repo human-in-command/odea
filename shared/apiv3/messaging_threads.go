@@ -65,6 +65,7 @@ type Thread struct {
 	RefersTo          *int64              `json:"refers_to"`
 	Participants      []Participant       `json:"participants"`
 	Hint              *string             `json:"hint,omitempty"`
+	Reminders         []ConductReminder   `json:"reminders,omitempty"`
 	SessionRedirects  []SessionRedirect   `json:"session_redirects,omitempty"`
 }
 

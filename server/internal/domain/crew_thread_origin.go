@@ -21,6 +21,14 @@ func (origin CrewThreadOrigin) PlannedIn(plan StructurePlan) CrewThreadOrigin {
 	return origin
 }
 
+func (origin *CrewThreadOrigin) PlaceOpener(plan StructurePlan) bool {
+	if _, isPlanned := plan.seat(origin.OpenedBy); !isPlanned {
+		return false
+	}
+	origin.AboveOpener = plan.seatsAbove(origin.OpenedBy)
+	return true
+}
+
 func (origin CrewThreadOrigin) Origin() StructureOrigin {
 	return StructureOrigin{
 		CrewID: origin.CrewID, StructureID: origin.StructureID, Version: origin.Version, Kind: origin.Kind, Key: string(origin.Key),

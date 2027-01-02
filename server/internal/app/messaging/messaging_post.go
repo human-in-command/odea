@@ -238,8 +238,12 @@ func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor,
 	if err != nil {
 		return msg, nil, nil, nil, err
 	}
+	elsewhere, err := s.seatRequestsReminder(txCtx, actor, th.ID)
+	if err != nil {
+		return msg, nil, nil, nil, err
+	}
 	msg.RecipientsStatus = s.postRecipientsStatus(txCtx, author, recipients, parts, now)
-	msg.Reminders = domain.WithOpenRequestsReminder(conductReminders, openReqIDs)
+	msg.Reminders = append(domain.WithOpenRequestsReminder(conductReminders, openReqIDs), elsewhere...)
 	msg.PendingDelivery = pendingDelivery
 	msg.PendingDeliveryTotal = pendingDeliveryTotal
 	conductCapture.PendingDeliveryTotal = pendingDeliveryTotal

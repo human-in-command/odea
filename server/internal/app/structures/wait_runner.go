@@ -43,8 +43,11 @@ func (s *Service) advance(ctx context.Context, change domain.WaitingCrewChange) 
 		return false, err
 	}
 	seen, err := s.waitIn(ctx, change.OwnerUserID, crew)
-	if err != nil || seen == nil || (!seen.wait.IsOver() && len(seen.wait.PlacesToAsk()) == 0) {
+	if err != nil || seen == nil {
 		return false, err
+	}
+	if !seen.wait.IsOver() && len(seen.wait.PlacesToAsk()) == 0 {
+		return s.followReady(ctx, change, *seen)
 	}
 	return true, s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		held, err := s.lockWait(txCtx, change.OwnerUserID, change.CrewID)

@@ -134,16 +134,16 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	if err := sayWaitingHandoffsCancelled(ctx, r.pool, r.crypto, sessionID, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
-	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
-		return domain.SessionDetail{}, err
-	}
 	// Silently cancel pending handoff_note handoffs without notifying the
 	// operator (seen_at is set so "For You" never claims a closed session
 	// "remains in place"). Never touch hibernated or launch-state handoffs.
 	if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
 		return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
 	}
-	if err := freeEndedSeats(ctx, q, now, sessionID); err != nil {
+	if err := freeEndedSeats(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, sessionID); err != nil {
+		return domain.SessionDetail{}, err
+	}
+	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
 	return r.GetSessionByID(ctx, sessionID)

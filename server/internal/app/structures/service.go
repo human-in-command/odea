@@ -28,6 +28,7 @@ type Service struct {
 	agreements    structuresports.AgreementRepository
 	readable      threadAudience
 	waiting       structuresports.WaitingChangeRepository
+	readyWaits    structuresports.ReadyWaitRepository
 	places        structuresports.SeatPlaceRepository
 	work          structuresports.SeatWorkRepository
 	threadChanges structuresports.StandingThreadChangeRepository
@@ -42,7 +43,7 @@ func NewService(txMgr ports.TxManager, stores Stores, bus ports.EventBus, clock 
 		crews: stores.Crews, locks: stores.Locks, seats: stores.Seats, loads: stores.Loads, changes: stores.Changes, callers: stores.Callers,
 		owners: stores.Owners, threadAccess: stores.ThreadAccess, threads: stores.Threads, threadEntries: stores.ThreadEntries,
 		threadLinks:   stores.ThreadLinks,
-		crewDocuments: stores.CrewDocuments, waiting: stores.Waiting, places: stores.Places, work: stores.Work, threadChanges: stores.ThreadChanges,
+		crewDocuments: stores.CrewDocuments, waiting: stores.Waiting, readyWaits: stores.ReadyWaits, places: stores.Places, work: stores.Work, threadChanges: stores.ThreadChanges,
 		bus: bus, clock: clock,
 		awaited: stores.Attention, works: stores.Works, agreements: stores.Agreements, readable: stores.Readable,
 		settler: agreementSettler{agreements: stores.Agreements, relays: stores.Relays, clock: clock},

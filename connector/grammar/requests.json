@@ -376,8 +376,7 @@
           ],
           "type": "int",
           "value": "min",
-          "hidden": true,
-          "help": "estimate, with in_progress"
+          "help": "minutes I still need, with in_progress; in a structure, announced once per request"
         },
         {
           "name": "result",
@@ -395,7 +394,7 @@
       ],
       "text_name": "text",
       "writes": true,
-      "example": "odea write 35 --reply-to 2741 <<'EOF'  # closes the request in one step\nlot delivered, tests green\nEOF\nodea status 2741 done --result \"lot delivered, tests green\"  # when closing without a reply",
+      "example": "odea write 35 --reply-to 2741 <<'EOF'  # closes the request in one step\nlot delivered, tests green\nEOF\nodea status 2741 in_progress --eta 90  # I need 90 minutes\nodea status 2741 done --result \"lot delivered, tests green\"  # when closing without a reply",
       "former_aliases": [
         {
           "from": "fait",
