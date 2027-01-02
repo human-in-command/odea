@@ -347,9 +347,10 @@ def create_ready_handbook_doc():
     })
     did = deck["id"]
     owner("POST", f"/api/v3/threads/{tid}/decks/{did}/blocks", {
-        "kind": "text", "title": "Procedures", "body": "Keep harbor docks clear and log all shifts.",
+        "type": "text", "content": "Keep harbor docks clear and log all shifts.",
     })
-    owner("POST", f"/api/v3/threads/{tid}/decks/{did}/ready", {})
+    if deck.get("state") != "ready":
+        owner("POST", f"/api/v3/threads/{tid}/decks/{did}/ready", {})
     return did
 
 
