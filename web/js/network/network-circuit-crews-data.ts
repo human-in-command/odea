@@ -160,7 +160,6 @@ export async function refreshCircuitCrews(opts?: ReadOptions): Promise<void> {
       graph.boucle?.reveiller();
     }
   } catch {
-    // Keep last valid snapshot if structures endpoint fails or is unreachable.
   } finally {
     cacheState.inFlight = false;
     if (cacheState.dirty && seq === fetchSeq) {

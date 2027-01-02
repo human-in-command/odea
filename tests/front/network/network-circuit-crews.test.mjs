@@ -18,6 +18,7 @@ import {
   CREW_WIREFRAME_BASE_Y,
   bracketCurvePoints,
   dashedLineTriangles,
+  findEmptySeatSpot,
   leaderRingGeometrySpec,
   placeCrewDomLabels,
   ribbonTriangles,
@@ -91,17 +92,11 @@ test('matchCrewRepo links via seated sessions first, then repository_id canonica
     { id: 7, canonicalKey: 'org/app-alpha', displayName: 'App Alpha', keyAliases: ['alpha-alias', 'app-alpha'] },
   ];
 
-  // Seated session match wins directly.
   assert.equal(matchCrewRepo(crews[0], new Map([[101, 'app-alpha']]), [], islands), 'app-alpha');
-
-  // Fallback to repository_id via key_aliases when no seated sessions are on screen.
   assert.equal(matchCrewRepo(crews[0], new Map(), projects, islands), 'app-alpha');
 
-  // Case-insensitive fallback via display_name.
   const byDisplay = [{ id: 7, canonicalKey: 'other', displayName: 'DEMO-WEB', keyAliases: [] }];
   assert.equal(matchCrewRepo(crews[0], new Map(), byDisplay, islands), 'demo-web');
-
-  // Unmatched project returns null.
   assert.equal(matchCrewRepo(crews[0], new Map(), [{ id: 99, canonicalKey: 'none', displayName: 'None', keyAliases: [] }], islands), null);
 });
 
@@ -130,13 +125,11 @@ test('resolveCircuitCrews returns empty when no crews exist and leaves uncrewed 
   assert.equal(resolved.occupiedCount, 4);
   assert.equal(resolved.totalCount, 6);
 
-  // One leader (lead) with 5 direct subordinates (3 occupied + 2 empty).
   assert.equal(resolved.leaders.length, 1);
   assert.equal(resolved.leaders[0].seatKey, 'lead');
   assert.equal(resolved.leaders[0].nodeId, 's:101');
   assert.equal(resolved.authorityLines.length, 5);
 
-  // Two empty seats placed inside app-alpha without overlapping any active tower or each other.
   assert.equal(resolved.emptySeats.length, 2);
   assert.deepEqual(resolved.emptySeats.map((e) => e.seatName), ['Captures', 'Security']);
 
@@ -162,7 +155,6 @@ test('resolveCircuitCrews keeps brackets tight around crew seats when free agent
     { nodeId: 's:1', sessionId: 1, repo: 'shared-repo', x: -65, z: -20, r: 8.8, h: 7, visible: true },
     { nodeId: 's:2', sessionId: 2, repo: 'shared-repo', x: -40, z: -20, r: 8.8, h: 7, visible: true },
     { nodeId: 's:3', sessionId: 3, repo: 'shared-repo', x: 65, z: 20, r: 8.8, h: 7, visible: true },
-    // Free agent far at top-right: must stay outside crew 1 brackets.
     { nodeId: 's:9', sessionId: 9, repo: 'shared-repo', x: 75, z: -70, r: 8.8, h: 7, visible: true },
   ];
   const crewA = {
@@ -197,9 +189,7 @@ test('resolveCircuitCrews keeps brackets tight around crew seats when free agent
   const plan = resolveCircuitCrews([crewA, crewB], islands, sessions, []);
   assert.equal(plan.crews.length, 2);
   const [a, b] = plan.crews;
-  // Free agent at (75, -70) must be outside crew A's bracket bounds.
   assert.ok(a.bounds.cx + a.bounds.rx < 20, 'crew A brackets embrace only crew A seats');
-  // Crew B has 1 empty seat (QA B) and 1 authority line from Lead B to QA B.
   assert.equal(b.emptySeats.length, 1);
   assert.equal(b.authorityLines.length, 1);
 });
@@ -232,10 +222,8 @@ test('resolveCircuitCrews supports multi-level leaders (sub-lead with its own su
 });
 
 test('isStructureRefreshScope and crewCacheDecision avoid redundant fetches while refreshing on structures.changed', () => {
-  // BROAD_SCOPE (emitted for structures.changed) triggers invalidation.
   assert.equal(isStructureRefreshScope({ threads: true, pourtoi: true, sessions: true, network: true, thread: '*' }), true);
   assert.equal(isStructureRefreshScope({ catchUp: true }), true);
-  // Heartbeats and single-thread messages do NOT invalidate crew cache.
   assert.equal(isStructureRefreshScope({ threads: false, pourtoi: false, sessions: true, network: true, thread: null }), false);
   assert.equal(isStructureRefreshScope({ threads: true, pourtoi: true, sessions: false, network: true, thread: 42, families: ['message'], newMessage: true }), false);
   assert.equal(isStructureRefreshScope({ threads: true, pourtoi: true, sessions: true, network: true, thread: '*', only: [12] }), false);
@@ -262,6 +250,58 @@ test('placeCrewDomLabels flips empty seat label below when above is occupied and
   assert.equal(placed[1].visible, true);
   assert.ok(placed[1].x + 48 <= 800 - 6, 'crew badge stays clamped inside right viewport margin');
   assert.equal(placed[2].visible, false);
+});
+
+test('placeCrewDomLabels clears project plate for badge and minimizes overlap when crowded', () => {
+  const plate = { x: 240, y: 246, w: 130, h: 28 };
+  const [badge] = placeCrewDomLabels(
+    [{ id: 'badge', kind: 'badge', anchorX: 374, anchorY: 252, topY: 252, bottomY: 252, w: 112, h: 24, ahead: true }],
+    { width: 900, height: 600, zoneTop: 40, zoneBottom: 40 },
+    [plate],
+  );
+  const badgeLeft = badge.x - 56;
+  const badgeTop = badge.y - 24;
+  assert.ok(badgeLeft >= plate.x + plate.w + 6 || badgeTop >= plate.y + plate.h + 6, 'badge clears project plate without biting its corner');
+
+  const cardinalBlockers = [
+    { x: 360, y: 150, w: 80, h: 28 },
+    { x: 360, y: 218, w: 80, h: 28 },
+    { x: 412, y: 185, w: 80, h: 28 },
+    { x: 308, y: 185, w: 80, h: 28 },
+  ];
+  const [escaped] = placeCrewDomLabels(
+    [{ id: 'seat-escape', kind: 'seat', anchorX: 400, anchorY: 200, topY: 186, bottomY: 214, w: 72, h: 24, ahead: true }],
+    { width: 900, height: 600, zoneTop: 40, zoneBottom: 40 },
+    cardinalBlockers,
+  );
+  const escapedBox = { x: escaped.x - 36, y: escaped.y - 24, w: 72, h: 24 };
+  for (const b of cardinalBlockers) {
+    const ox = Math.min(escapedBox.x + escapedBox.w, b.x + b.w) - Math.max(escapedBox.x, b.x);
+    const oy = Math.min(escapedBox.y + escapedBox.h, b.y + b.h) - Math.max(escapedBox.y, b.y);
+    assert.ok(ox <= 0 || oy <= 0, 'seat label uses extended clearance candidate instead of overlapping cardinal blocker');
+  }
+
+  const wall = { x: 200, y: 80, w: 230, h: 260 };
+  const [minOverlap] = placeCrewDomLabels(
+    [{ id: 'seat-wall', kind: 'seat', anchorX: 400, anchorY: 200, topY: 186, bottomY: 214, w: 80, h: 24, ahead: true }],
+    { width: 900, height: 600, zoneTop: 40, zoneBottom: 40 },
+    [wall],
+  );
+  assert.ok(minOverlap.x > 420, 'crowded fallback shifts right out of the obstacle wall instead of falling back to candidates[0]');
+});
+
+test('findEmptySeatSpot prefers open flank with higher clearance over cramped spot behind leader', () => {
+  const island = { x: 0, z: 0, R: 72 };
+  const obstacles = [
+    { x: 26, z: 16, r: 8.8 },
+    { x: 26, z: -18, r: 8.8 },
+    { x: -16, z: -18, r: 8.8 },
+    { x: -16, z: 16, r: 8.8 },
+  ];
+  const spot = findEmptySeatSpot(island, obstacles, { x: 26, z: 16 }, 8.8);
+  const minClearance = Math.min(...obstacles.map((o) => Math.hypot(spot.x - o.x, spot.z - o.z) - (o.r + 8.8)));
+  assert.ok(minClearance >= 14, `expected airy clearance >= 14, got ${minClearance.toFixed(1)}`);
+  assert.ok(spot.x < 0, `expected spot on open left flank (x < 0), got (${spot.x.toFixed(1)}, ${spot.z.toFixed(1)})`);
 });
 
 test('pure 3D geometry builders emit finite non-empty triangle buffers', () => {

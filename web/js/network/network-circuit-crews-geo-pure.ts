@@ -81,7 +81,7 @@ export function findEmptySeatSpot(
     candidates.push({ x: island.x + Math.cos(angle) * outerDist, z: island.z + Math.sin(angle) * outerDist });
   }
 
-  for (const gap of [10, 6, 3, 1]) {
+  for (const gap of [14, 10, 6, 3, 1]) {
     let best: Point2D | null = null;
     let bestScore = Infinity;
     for (const cand of candidates) {
@@ -97,8 +97,8 @@ export function findEmptySeatSpot(
       const outsidePenalty = Math.max(0, distCenter + seatRadius - island.R + 1) * 40;
       const platePenalty = overlapsPlateZone(cand.x, cand.z, seatRadius, island) ? 180 : 0;
       const anchorDist = Math.hypot(cand.x - anchor.x, cand.z - anchor.z);
-      const spreadBonus = Math.min(24, Number.isFinite(minClearance) ? minClearance : 24) * 0.45;
-      const score = outsidePenalty + platePenalty + anchorDist * 0.9 - spreadBonus;
+      const clearance = Math.min(36, Number.isFinite(minClearance) ? minClearance : 36);
+      const score = outsidePenalty + platePenalty + anchorDist * 0.2 - clearance * 2.2;
       if (score < bestScore) {
         bestScore = score;
         best = cand;
@@ -405,6 +405,68 @@ function clampBox(box: Box, vp: CrewViewport): Box {
   };
 }
 
+function overlapArea(a: Box, b: Box, gap = 0): number {
+  const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + gap;
+  if (ox <= 0) return 0;
+  const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + gap;
+  return oy > 0 ? ox * oy : 0;
+}
+
+function totalOverlapArea(box: Box, obstacles: readonly Box[], gap = 0): number {
+  let area = 0;
+  for (const obs of obstacles) area += overlapArea(box, obs, gap);
+  return area;
+}
+
+function badgeLabelCandidates(item: CrewDomLabelInput): Box[] {
+  const { anchorX: ax, anchorY: ay, w, h } = item;
+  return [
+    { x: ax + 6, y: ay + 8, w, h },
+    { x: ax + 14, y: ay + 18, w, h },
+    { x: ax + 24, y: ay + 12, w, h },
+    { x: ax + 10, y: ay - h * 0.5, w, h },
+    { x: ax + 24, y: ay - h * 0.5, w, h },
+    { x: ax - w * 0.2, y: ay + 20, w, h },
+    { x: ax + 24, y: ay + 26, w, h },
+    { x: ax + 14, y: ay - h - 12, w, h },
+    { x: ax + 26, y: ay - h - 20, w, h },
+    { x: ax - w - 12, y: ay + 10, w, h },
+    { x: ax - w - 22, y: ay + 20, w, h },
+    { x: ax - w - 22, y: ay - h * 0.5, w, h },
+    { x: ax - w - 22, y: ay - h - 16, w, h },
+  ];
+}
+
+function seatLabelCandidates(item: CrewDomLabelInput): Box[] {
+  const { anchorX: ax, anchorY: ay, topY, bottomY, w, h } = item;
+  return [
+    { x: ax - w / 2, y: topY - h - 8, w, h },
+    { x: ax - w / 2, y: bottomY + 8, w, h },
+    { x: ax + 16, y: ay - h / 2, w, h },
+    { x: ax - w - 16, y: ay - h / 2, w, h },
+    { x: ax + 18, y: topY - h - 6, w, h },
+    { x: ax + 18, y: bottomY + 6, w, h },
+    { x: ax - w - 18, y: topY - h - 6, w, h },
+    { x: ax - w - 18, y: bottomY + 6, w, h },
+    { x: ax + 28, y: ay - h / 2, w, h },
+    { x: ax - w - 28, y: ay - h / 2, w, h },
+    { x: ax - w / 2, y: topY - h - 22, w, h },
+    { x: ax - w / 2, y: bottomY + 22, w, h },
+    { x: ax + 26, y: topY - h - 18, w, h },
+    { x: ax + 26, y: bottomY + 18, w, h },
+    { x: ax - w - 26, y: topY - h - 18, w, h },
+    { x: ax - w - 26, y: bottomY + 18, w, h },
+    { x: ax + 44, y: ay - h / 2, w, h },
+    { x: ax - w - 44, y: ay - h / 2, w, h },
+    { x: ax - w / 2, y: topY - h - 38, w, h },
+    { x: ax - w / 2, y: bottomY + 38, w, h },
+    { x: ax + 42, y: topY - h - 24, w, h },
+    { x: ax + 42, y: bottomY + 24, w, h },
+    { x: ax - w - 42, y: topY - h - 24, w, h },
+    { x: ax - w - 42, y: bottomY + 24, w, h },
+  ];
+}
+
 export function placeCrewDomLabels(
   items: readonly CrewDomLabelInput[],
   vp: CrewViewport,
@@ -420,30 +482,33 @@ export function placeCrewDomLabels(
       continue;
     }
 
-    const candidates: Box[] = item.kind === 'badge'
-      ? [
-        { x: item.anchorX - item.w * 0.35, y: item.anchorY + 6, w: item.w, h: item.h },
-        { x: item.anchorX + 6, y: item.anchorY - item.h * 0.5, w: item.w, h: item.h },
-        { x: item.anchorX - item.w * 0.5, y: item.anchorY + 14, w: item.w, h: item.h },
-        { x: item.anchorX - item.w - 6, y: item.anchorY + 6, w: item.w, h: item.h },
-      ]
-      : [
-        { x: item.anchorX - item.w / 2, y: item.topY - item.h - 8, w: item.w, h: item.h },
-        { x: item.anchorX - item.w / 2, y: item.bottomY + 8, w: item.w, h: item.h },
-        { x: item.anchorX + 16, y: item.anchorY - item.h / 2, w: item.w, h: item.h },
-        { x: item.anchorX - item.w - 16, y: item.anchorY - item.h / 2, w: item.w, h: item.h },
-      ];
+    const candidates = item.kind === 'badge' ? badgeLabelCandidates(item) : seatLabelCandidates(item);
+    let chosen: Box | null = null;
+    let bestFallback: Box | null = null;
+    let bestRawOverlap = Infinity;
+    let bestPaddedOverlap = Infinity;
 
-    let chosen = clampBox(candidates[0], vp);
     for (const raw of candidates) {
       const clamped = clampBox(raw, vp);
       if (!taken.some((b) => boxesOverlap(b, clamped, LABEL_GAP_PX))) {
         chosen = clamped;
         break;
       }
+      const rawOverlap = totalOverlapArea(clamped, taken, 0);
+      const paddedOverlap = totalOverlapArea(clamped, taken, LABEL_GAP_PX);
+      if (
+        rawOverlap < bestRawOverlap
+        || (rawOverlap === bestRawOverlap && paddedOverlap < bestPaddedOverlap)
+      ) {
+        bestRawOverlap = rawOverlap;
+        bestPaddedOverlap = paddedOverlap;
+        bestFallback = clamped;
+      }
     }
-    taken.push(chosen);
-    out.push({ id: item.id, visible: true, x: chosen.x + chosen.w / 2, y: chosen.y + chosen.h });
+
+    const placed = chosen ?? bestFallback ?? clampBox(candidates[0], vp);
+    taken.push(placed);
+    out.push({ id: item.id, visible: true, x: placed.x + placed.w / 2, y: placed.y + placed.h });
   }
   return out;
 }
