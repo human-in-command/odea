@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { currentAppLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
-import { FILL_REASONS, fillReasonText, fillSeatLines, fillSummaryLine, hasEmptySeat } from '../../../web/js/structures/structure-fill-pure.ts';
+import {
+  buildInstallInput, CREW_NAME_MAX, FILL_REASONS, fillReasonText, fillSeatLines, fillSummaryLine, hasEmptySeat, installedCrewId, installVersion, sortedRepositories,
+} from '../../../web/js/structures/structure-fill-pure.ts';
 
 function withLang(lang, fn) {
   const previous = currentAppLanguage();
@@ -92,4 +94,21 @@ test('fillSummaryLine summarizes empty, launched, failed and mixed reports in FR
     assert.equal(fillSummaryLine({ crew_id: 1, seats: [...launched(1), ...failed(2)] }), '1 agent launched, 2 seats left empty.');
     assert.equal(fillSummaryLine({ crew_id: 1, seats: [...launched(2), ...failed(1)] }), '2 agents launched, 1 seat left empty.');
   });
+});
+
+test('install helpers pick validated_version first, sort projects, build payload and find the new crew', () => {
+  assert.equal(installVersion({ version: 4, validated_version: 2 }), 2);
+  assert.equal(installVersion({ version: 3 }), 3);
+  assert.deepEqual(sortedRepositories({ 9: 'Zeta', 2: 'Alpha', 5: 'Middle' }), [
+    { id: 2, name: 'Alpha' },
+    { id: 5, name: 'Middle' },
+    { id: 9, name: 'Zeta' },
+  ]);
+  assert.equal(buildInstallInput('   ', 'observe', ''), null);
+  assert.deepEqual(buildInstallInput('  Shop  ', 'observe', ''), { name: 'Shop', mode: 'observe' });
+  assert.deepEqual(buildInstallInput('Shop', 'block', '7'), { name: 'Shop', mode: 'block', repository_id: 7 });
+  assert.equal(buildInstallInput('x'.repeat(130), 'observe', '').name.length, CREW_NAME_MAX);
+  assert.equal(installedCrewId([{ id: 1 }], { crews: [{ id: 1 }, { id: 4 }], fill: { crew_id: 9 } }), 9);
+  assert.equal(installedCrewId([{ id: 1 }], { crews: [{ id: 1 }, { id: 4 }] }), 4);
+  assert.equal(installedCrewId([{ id: 1 }], { crews: [{ id: 1 }] }), undefined);
 });

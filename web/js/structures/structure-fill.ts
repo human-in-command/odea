@@ -1,8 +1,8 @@
 import { h } from '../core/core-dom.ts';
 import { flawOf } from './structure-acts.ts';
-import { fillSeatLines, fillSummaryLine } from './structure-fill-pure.ts';
-import type { FillReport } from './structure-fill-pure.ts';
-import { source } from './structure-source.ts';
+import { fillSeatLines, fillSummaryLine, installedCrewId, installVersion } from './structure-fill-pure.ts';
+import type { FillReport, InstallCrewInput } from './structure-fill-pure.ts';
+import { type Loaded, source } from './structure-source.ts';
 
 export interface FillOutcome {
   report?: FillReport;
@@ -10,6 +10,7 @@ export interface FillOutcome {
 }
 
 export type FillResults = Map<number, FillOutcome>;
+export type InstallCrew = (input: InstallCrewInput) => Promise<string>;
 
 export interface FillStore {
   crews: FillResults;
@@ -28,6 +29,31 @@ export async function runFillCrew(crew: number, results: FillResults, reload: ()
     return;
   }
   await reload();
+}
+
+export function crewInstaller(
+  view: Loaded,
+  results: FillResults,
+  onChoose: (id: number) => void,
+  reload: () => Promise<void>,
+  repaint: () => void,
+): InstallCrew {
+  return async (input) => {
+    let answer: Loaded & { fill?: FillReport };
+    try {
+      answer = await source.installCrew(view.id, { ...input, version: installVersion(view) });
+    } catch (error) {
+      return flawOf(error).why;
+    }
+    const crewId = installedCrewId(view.crews, answer);
+    if (crewId !== undefined) {
+      if (answer.fill) results.set(crewId, { report: answer.fill });
+      onChoose(crewId);
+    }
+    await reload();
+    repaint();
+    return '';
+  };
 }
 
 export function fillOutcomeNode(outcome: FillOutcome | undefined): HTMLElement | null {
