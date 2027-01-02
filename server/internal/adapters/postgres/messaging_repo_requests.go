@@ -274,6 +274,11 @@ func (r *MessagingRepo) CreateRequestStatus(ctx context.Context, rs domain.Reque
 	if out.Result, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", threadID), keyID, result); err != nil {
 		return domain.RequestStatus{}, fmt.Errorf("open request status %d result: %w", out.ID, err)
 	}
+	if out.SessionID != nil {
+		if err := r.recordSeatWaitOnArrival(ctx, querier, out.ID, out.MessageID, *out.SessionID); err != nil {
+			return domain.RequestStatus{}, err
+		}
+	}
 	return out, nil
 }
 

@@ -19,6 +19,15 @@ const keptBySeatWaitSQL = `EXISTS (
 			WHERE kept.request_status_id = rs.id
 		)`
 
+func openSeatWaitSQL(extraJoin, extraCond string) string {
+	return `EXISTS (
+		       SELECT 1 FROM seat_waits wait
+		       JOIN request_statuses rs ON rs.id = wait.request_status_id AND rs.left_at IS NULL` + extraJoin + `
+		       JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
+		       JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
+		       WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL AND ` + openRequestRowSQL("m", "rs") + extraCond + `)`
+}
+
 func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]domain.FollowedCrew, error) {
 	var crews []domain.FollowedCrew
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
@@ -48,15 +57,9 @@ func (r *CrewRepo) ListFollowedCrews(ctx context.Context) ([]domain.FollowedCrew
 		           c.paused_at IS NOT NULL
 		           OR EXISTS (SELECT 1 FROM crew_seat_absences abs WHERE abs.crew_id = c.id AND NOT abs.pause_lifted)
 		       ))
-		       OR EXISTS (SELECT 1 FROM seat_waits wait WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL)
+		       OR `+openSeatWaitSQL("", "")+`
 		       OR EXISTS (SELECT 1 FROM crew_agreements asked WHERE asked.crew_id = c.id AND asked.state = 'pending' AND asked.approver_seat_key IS NOT NULL)))
-		   OR (c.removed_at IS NOT NULL AND EXISTS (
-		       SELECT 1 FROM seat_waits wait
-		       JOIN request_statuses rs ON rs.id = wait.request_status_id AND rs.left_at IS NULL
-		       JOIN sessions hs ON hs.id = rs.session_id
-		       JOIN messages m ON m.id = rs.message_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
-		       JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
-		       WHERE wait.crew_id = c.id AND wait.seat_key IS NOT NULL AND `+openRequestRowSQL("m", "rs")+` AND `+goneSessionSQL("hs")+`))
+		   OR (c.removed_at IS NOT NULL AND `+openSeatWaitSQL("\n\t\t       JOIN sessions hs ON hs.id = rs.session_id", " AND "+goneSessionSQL("hs"))+`)
 		ORDER BY c.id
 	`); err != nil {
 		return nil, fmt.Errorf("list the crews whose requests are followed: %w", err)
