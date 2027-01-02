@@ -1,6 +1,7 @@
 package opencode
 
 import (
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -38,10 +39,10 @@ func agentCandidates(goos, home string) []string {
 		}
 	}
 	return []string{
-		filepath.Join(home, ".local", "bin", "opencode"),
-		filepath.Join(home, ".opencode", "bin", "opencode"),
-		filepath.Join(home, ".local", "bin", "opencode2"),
-		filepath.Join(home, ".opencode", "bin", "opencode2"),
+		path.Join(home, ".local", "bin", "opencode"),
+		path.Join(home, ".opencode", "bin", "opencode"),
+		path.Join(home, ".local", "bin", "opencode2"),
+		path.Join(home, ".opencode", "bin", "opencode2"),
 	}
 }
 
