@@ -405,6 +405,8 @@ const MODULES = [
   'network/network-column.ts',
   'network/network-curve-pure.ts',
   'network/network-curves.ts',
+  'network/network-dial-paint.ts',
+  'network/network-dial-pure.ts',
   'network/network-electrons-pure.ts',
   'network/network-electrons.ts',
   'network/network-ended-pure.ts',
