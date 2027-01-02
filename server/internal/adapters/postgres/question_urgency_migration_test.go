@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestQuestionUrgencyMigration000155(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000155_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000155_")); err != nil {
-		t.Fatalf("migrate pre-000155: %v", err)
-	}
 	var userID, machineID, agentID, threadID, msgID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('alice-urgency', 'Alice', 'alice-urgency@example.test') RETURNING id`).Scan(&userID); err != nil {
 		t.Fatalf("seed user: %v", err)
@@ -35,7 +33,7 @@ func TestQuestionUrgencyMigration000155(t *testing.T) {
 		t.Fatalf("seed question: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000155_")); err != nil {
 		t.Fatalf("migrate 000155: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000155_question_urgency.sql")

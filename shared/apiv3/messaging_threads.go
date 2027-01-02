@@ -21,8 +21,7 @@ type Participant struct {
 	External         *bool           `json:"external,omitempty"`
 }
 
-// ThreadGoalResultResponse is a thread goal after a set or confirm call. Fields
-// follow the sorted JSON names, the order the former map encoder used.
+// ThreadGoalResultResponse is a thread goal after a set or confirm call (sorted JSON names, as the former map encoder used).
 type ThreadGoalResultResponse struct {
 	Confirmed       bool        `json:"confirmed"`
 	Goal            string      `json:"goal"`
@@ -65,11 +64,11 @@ type Thread struct {
 	RefersTo          *int64              `json:"refers_to"`
 	Participants      []Participant       `json:"participants"`
 	Hint              *string             `json:"hint,omitempty"`
+	Reminders         []ConductReminder   `json:"reminders,omitempty"`
 	SessionRedirects  []SessionRedirect   `json:"session_redirects,omitempty"`
 }
 
-// ThreadTeam is the team of a team-scoped thread. When the team could not be
-// loaded only its id and an empty tag list are known.
+// ThreadTeam is the team of a team-scoped thread (only id and an empty tag list are known when the team could not be loaded).
 type ThreadTeam struct {
 	ContextTags  []string `json:"context_tags"`
 	ID           int64    `json:"id"`
@@ -239,24 +238,26 @@ type InvitePendingResponse struct {
 
 // InviteOfflineResponse is returned when an offline invite is created.
 type InviteOfflineResponse struct {
-	Added             bool         `json:"added"`
-	PendingInvitation bool         `json:"pending_invitation"`
-	Status            InviteStatus `json:"status"`
-	InvitationID      int64        `json:"invitation_id"`
-	ThreadID          int64        `json:"thread_id"`
-	ExpiresAt         string       `json:"expires_at"`
-	Warning           string       `json:"warning"`
-	Thread            Thread       `json:"thread"`
+	Added             bool                `json:"added"`
+	PendingInvitation bool                `json:"pending_invitation"`
+	Status            InviteStatus        `json:"status"`
+	InvitationID      int64               `json:"invitation_id"`
+	ThreadID          int64               `json:"thread_id"`
+	ExpiresAt         string              `json:"expires_at"`
+	Warning           string              `json:"warning"`
+	WarningCodes      []InviteWarningCode `json:"warning_codes,omitempty"`
+	Thread            Thread              `json:"thread"`
 }
 
 // InviteAddedResponse is returned when a participant is added or already in the thread.
 type InviteAddedResponse struct {
-	Added            bool              `json:"added"`
-	ThreadID         int64             `json:"thread_id"`
-	Participant      Participant       `json:"participant"`
-	Thread           Thread            `json:"thread"`
-	Warning          string            `json:"warning,omitempty"`
-	SessionRedirects []SessionRedirect `json:"session_redirects,omitempty"`
+	Added            bool                `json:"added"`
+	ThreadID         int64               `json:"thread_id"`
+	Participant      Participant         `json:"participant"`
+	Thread           Thread              `json:"thread"`
+	Warning          string              `json:"warning,omitempty"`
+	WarningCodes     []InviteWarningCode `json:"warning_codes,omitempty"`
+	SessionRedirects []SessionRedirect   `json:"session_redirects,omitempty"`
 }
 
 // DecisionSaidBy names who said a decision; machine and handle are absent when
@@ -355,34 +356,40 @@ type ThreadJoinRejectedResponse struct {
 
 // Wakeup is one wakeup returned by wakeup endpoints.
 type Wakeup struct {
-	ID              int64       `json:"id"`
-	ThreadID        int64       `json:"thread_id"`
-	Number          int         `json:"number"`
-	Body            string      `json:"body"`
-	FirstFireAt     string      `json:"first_fire_at"`
-	FirstAtTime     string      `json:"first_at_time"`
-	IntervalSeconds *int        `json:"interval_seconds"`
-	Days            *string     `json:"days"`
-	EndsAt          string      `json:"ends_at"`
-	NextFireAt      *string     `json:"next_fire_at"`
-	NextAt          *string     `json:"next_at"`
-	NextLabel       *string     `json:"next_label"`
-	FireCount       int         `json:"fire_count"`
-	Times           int         `json:"times"`
-	MaxTimes        int         `json:"max_times"`
-	MaxFires        int         `json:"max_fires"`
-	Cadence         string      `json:"cadence"`
-	EndLabel        string      `json:"end_label"`
-	FinishedLabel   *string     `json:"finished_label"`
-	LastFiredAt     *string     `json:"last_fired_at"`
-	LastAtTime      *string     `json:"last_at_time"`
-	SetBy           *string     `json:"set_by"`
-	WithdrawnBy     *string     `json:"withdrawn_by"`
-	SetAt           string      `json:"set_at"`
-	SetOn           string      `json:"set_on"`
-	State           WakeupState `json:"state"`
-	EndReason       *string     `json:"end_reason"`
-	FinishedAt      *string     `json:"finished_at"`
+	ID              int64   `json:"id"`
+	ThreadID        int64   `json:"thread_id"`
+	Number          int     `json:"number"`
+	Body            string  `json:"body"`
+	FirstFireAt     string  `json:"first_fire_at"`
+	FirstAtTime     string  `json:"first_at_time"`
+	IntervalSeconds *int    `json:"interval_seconds"`
+	Days            *string `json:"days"`
+	// Empty when the wake-up is endless (while the thread is open).
+	EndsAt        string      `json:"ends_at"`
+	NextFireAt    *string     `json:"next_fire_at"`
+	NextAt        *string     `json:"next_at"`
+	NextLabel     *string     `json:"next_label"`
+	FireCount     int         `json:"fire_count"`
+	Times         int         `json:"times"`
+	MaxTimes      int         `json:"max_times"`
+	MaxFires      int         `json:"max_fires"`
+	Cadence       string      `json:"cadence"`
+	EndLabel      string      `json:"end_label"`
+	FinishedLabel *string     `json:"finished_label"`
+	LastFiredAt   *string     `json:"last_fired_at"`
+	LastAtTime    *string     `json:"last_at_time"`
+	SetBy         *string     `json:"set_by"`
+	WithdrawnBy   *string     `json:"withdrawn_by"`
+	SetAt         string      `json:"set_at"`
+	SetOn         string      `json:"set_on"`
+	State         WakeupState `json:"state"`
+	EndReason     *string     `json:"end_reason"`
+	FinishedAt    *string     `json:"finished_at"`
+	Seats         []string    `json:"seats,omitempty"`
+	Self          bool        `json:"self,omitempty"`
+	Paused        bool        `json:"paused,omitempty"`
+	PausedAt      *string     `json:"paused_at,omitempty"`
+	MissedDueAt   *string     `json:"missed_due_at,omitempty"`
 }
 
 // CreateWakeupResponse is returned by POST /api/v3/threads/{thread_id}/wakeups.

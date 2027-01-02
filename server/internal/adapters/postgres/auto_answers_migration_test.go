@@ -9,16 +9,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestAutoAnswersMigration000076(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000076_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000076_")); err != nil {
-		t.Fatalf("migrate pre-000076: %v", err)
-	}
 
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	var userID, machineID, agentID, repoID, threadID, messageID int64
@@ -48,7 +45,7 @@ func TestAutoAnswersMigration000076(t *testing.T) {
 		VALUES ($1, $2, 'request', $3, 'pick one', '["a","b"]', 0, $4) RETURNING id
 	`, threadID, userID, agentID, now)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000076_")); err != nil {
 		t.Fatalf("migrate 000076: %v", err)
 	}
 

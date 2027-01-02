@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
@@ -57,7 +58,7 @@ func (s *Service) DepositDeckFile(ctx context.Context, in DepositDeckFileInput) 
 		return txErr
 	})
 	if err != nil {
-		return DepositDeckFileResult{}, err
+		return DepositDeckFileResult{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return placed, nil
 }

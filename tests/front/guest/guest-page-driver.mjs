@@ -119,9 +119,10 @@ async function runPage(c) {
   const wantCompose = [MESSAGE, DEPOSIT, ASK].some((r) => allowedRoutes.includes(r));
   const ready = () => calls.includes(ME)
     && (!allowedRoutes.includes(THREAD) || calls.includes(THREAD))
-    && elements.get('guest-compose').hidden === !wantCompose;
-  for (let i = 0; i < 400 && !ready(); i += 1) await settle10();
-  await settle();
+    && elements.get('guest-compose').hidden === !wantCompose
+    && (!c.waitDenied || (meCount >= 2 && elements.get('guest-status').textContent !== ''));
+  for (let i = 0; i < 400 && !ready(); i += 1) await settle5();
+  await settleBrief();
   if (c.switchTo) mode = c.switchTo;
 
   const shown = (id) => !elements.get(id).hidden;
@@ -145,7 +146,10 @@ async function runPage(c) {
     await elements.get('guest-question').fire('submit');
     formBar.question.backAfterSend = !elements.get('guest-compose').hidden;
   }
-  await settle();
+  if (c.switchTo) {
+    for (let i = 0; i < 200 && !(meCount >= 2 && calls.includes(THREAD)); i += 1) await settle5();
+  }
+  await settleBrief();
   stopped = true;
   return { formBar, calls, sent, refusals, meCount, noticeSeen, threadShown: !elements.get('guest-thread').hidden,
     statusLine: elements.get('guest-status').textContent, text: elements.get('guest-text').value,
@@ -172,8 +176,8 @@ function registerIds(node) {
   for (const child of node.children || []) registerIds(child);
 }
 
-const settle = () => new Promise((r) => realSetTimeout(r, 60));
-const settle10 = () => new Promise((r) => realSetTimeout(r, 5));
+const settleBrief = () => new Promise((r) => realSetTimeout(r, 20));
+const settle5 = () => new Promise((r) => realSetTimeout(r, 5));
 
 function fakeElement(id) {
   const listeners = {};

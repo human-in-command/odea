@@ -241,7 +241,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	}
 	userCode := enrBody["user_code"].(string)
 	deviceCode := enrBody["device_code"].(string)
-	appResp, appBody := doJSON(http.MethodPost, "/api/v3/ui/enroll/"+userCode+"/approve", uiHeaders, map[string]any{})
+	appResp, appBody := doJSON(http.MethodPost, "/api/v3/admin/enrollments/"+userCode+"/approve", uiHeaders, map[string]any{})
 	if appResp.StatusCode != http.StatusOK {
 		t.Fatalf("approve enrollment status=%d body=%v", appResp.StatusCode, appBody)
 	}

@@ -8,14 +8,12 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestHandoffLastKnownNoteAcrossCreditSwitchesPG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	ring := mustRing(t, "v1", 0x44, nil)
 	repo := postgres.NewOrchestrationRepo(pool).WithContentEncryption(domain.ContentEncryptionOn, ring)
 	now := time.Now().UTC().Truncate(time.Second)

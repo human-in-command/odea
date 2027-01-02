@@ -16,6 +16,7 @@ import (
 	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/testpg"
 )
 
 const (
@@ -74,12 +75,9 @@ func rowCount(t *testing.T, ctx context.Context, pool *pgxpool.Pool, query strin
 }
 
 func TestToolAccountCredentialsMigration000144(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000144_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000144_")); err != nil {
-		t.Fatalf("migrate pre-000144: %v", err)
-	}
 	seed := seedAccessOwner(t, ctx, pool)
 	accountID := seedAccount(t, ctx, pool, seed.ownerID, "anthropic", domain.AccountTypeAPI, "anthropic:api:0011")
 	if _, err := pool.Exec(ctx, `UPDATE tool_accounts SET access_mode = 'api_key', credential_custody = 'external_tool', credential_state = 'valid' WHERE id = $1`, accountID); err != nil {

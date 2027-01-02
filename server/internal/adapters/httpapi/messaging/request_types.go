@@ -51,6 +51,7 @@ type createThreadBody struct {
 	DocReadOnly  bool              `json:"doc_readonly" api:"default=false"`
 	ReadOnly     bool              `json:"readonly" api:"hidden"`
 	WithoutMe    bool              `json:"without_me" api:"default=false"`
+	Template     string            `json:"template" api:"null,max=40"`
 	_            string            `api:"unread,name=type,default=closed,max=40"`
 	_            *mandateIn        `api:"unread,name=mandate,title=-"`
 }
@@ -142,6 +143,8 @@ type wakeupBody struct {
 	EveryInterval string   `json:"every_interval" api:"null,max=40"`
 	Until         string   `json:"until" api:"null,max=40"`
 	Times         *int     `json:"times" api:"max=10000.0,min=1.0"`
+	Seats         []string `json:"seats" api:"null,itemmax=40,itemmin=1"`
+	Self          bool     `json:"self"`
 	Body          string   `json:"body" api:"required,max=200000"`
 }
 

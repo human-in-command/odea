@@ -10,16 +10,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	toolaccountsports "odea/server/internal/ports/toolaccounts"
+	"odea/server/internal/testpg"
 )
 
 func TestSubscriptionAllowancesMigration000104(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000104_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000104_")); err != nil {
-		t.Fatalf("migrate pre-000104: %v", err)
-	}
 
 	var userID, accID, ghostID int64
 	if err := pool.QueryRow(ctx, `

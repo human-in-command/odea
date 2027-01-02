@@ -22,7 +22,7 @@ type SendBreadcrumbResult struct {
 	ToHandle   string
 }
 
-func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in SendBreadcrumbInput) (SendBreadcrumbResult, error) {
+func (s *Service) makeSignal(ctx context.Context, actor domain.Actor, in SendBreadcrumbInput) (SendBreadcrumbResult, error) {
 	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
 		return SendBreadcrumbResult{}, domain.Forbidden(
 			apiv3.CodeAccessDenied,
@@ -81,11 +81,6 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 			"Address a request or question card to a human instead.",
 		)
 	}
-	targetAgentID := target.agentID
-	targetSessionID := target.sessionID
-	targetMachineID := target.machineID
-	targetHandle := target.handle
-
 	now := s.clock.Now().UTC()
 	var fromAgent *int64
 	if actor.AgentID > 0 {
@@ -96,10 +91,12 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 	var created domain.Breadcrumb
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
-		s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureAlertAbove, tid, actor), target)
+		if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureAlertAbove, tid, actor), target); err != nil {
+			return err
+		}
 		created, txErr = s.stores.Conduct.CreateBreadcrumb(txCtx, domain.Breadcrumb{
-			ToAgent:   targetAgentID,
-			ToSession: targetSessionID,
+			ToAgent:   target.agentID,
+			ToSession: target.sessionID,
 			ThreadID:  &tid,
 			Kind:      "signal",
 			Line:      line,
@@ -112,14 +109,14 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 		return SendBreadcrumbResult{}, err
 	}
 
-	if targetMachineID > 0 {
-		s.publishThreadEvent(ctx, th, []int64{targetMachineID}, nil, domain.LiveBreadcrumbCreated{
-			BreadcrumbID: created.ID, ThreadID: th.ID, ToAgentID: targetAgentID,
+	if target.machineID > 0 {
+		s.publishThreadEvent(ctx, th, []int64{target.machineID}, nil, domain.LiveBreadcrumbCreated{
+			BreadcrumbID: created.ID, ThreadID: th.ID, ToAgentID: target.agentID,
 		}, now)
 	}
 	return SendBreadcrumbResult{
 		Breadcrumb: created,
-		ToHandle:   targetHandle,
+		ToHandle:   target.handle,
 	}, nil
 }
 
@@ -133,8 +130,8 @@ type LeaveThreadResult struct {
 	ClosedRequests  []int64
 }
 
-// LeaveThread also transfers creator ownership and lifts any mandate held by the leaver.
-func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID int64, reason string, confirm bool) (LeaveThreadResult, error) {
+func (s *Service) makeDeparture(ctx context.Context, actor domain.Actor, input threadEntryInput) (LeaveThreadResult, error) {
+	threadID, reason := input.ThreadID, input.Reason
 	if (actor.Kind != domain.ActorSession || actor.SessionID <= 0) && actor.Kind != domain.ActorOperator {
 		return LeaveThreadResult{}, domain.Forbidden(
 			apiv3.CodeSessionRequired,
@@ -152,7 +149,7 @@ func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID 
 		)
 	}
 	now := s.clock.Now().UTC()
-	result, err := s.leaveThreadTx(ctx, actor, threadID, reason, confirm, now)
+	result, err := s.leaveThreadTx(ctx, actor, threadID, reason, input.Confirm, now)
 	if err != nil {
 		return LeaveThreadResult{}, err
 	}
@@ -243,7 +240,9 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	result.closedRequests = closedReqs
 	coversCreator := leaveCoversCreator(th, ident, leavingMode, leavingRows, agentStillPresent)
 	coversMandate := leaveCoversMandate(th, ident, leavingMode, agentStillPresent)
-	s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor))
+	if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureLeaveThread, threadID, actor)); err != nil {
+		return result, err
+	}
 	if _, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, ident.agentID, ident.sessionID); err != nil {
 		return result, err
 	}
@@ -348,6 +347,9 @@ func leaveRemainingRows(allParts, leavingRows []domain.ThreadParticipant, agentI
 }
 
 func leaveCoversCreator(th domain.Thread, ident resolvedActorIdentity, leavingMode string, leavingRows []domain.ThreadParticipant, agentStillPresent bool) bool {
+	if th.CreatedBy <= 0 {
+		return false
+	}
 	for _, p := range leavingRows {
 		if p.Role == string(domain.ParticipantRoleCreator) {
 			return true

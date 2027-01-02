@@ -13,16 +13,25 @@ import (
 	"odea/server/internal/domain"
 )
 
+const crewHeadsToSQL = `COALESCE((
+	SELECT ch.structure_id = $1 AND ch.gesture <> 'remove'
+	FROM structure_change_crews touched JOIN structure_changes ch ON ch.id = touched.change_id
+	WHERE touched.crew_id = c.id AND touched.state = 'waiting'), c.structure_id = $1)`
+
+func (r *CrewRepo) ListCrewsHeadingTo(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
+	return r.listCrews(ctx, ownerUserID, crewHeadsToSQL, structureID)
+}
+
 func (r *CrewRepo) LockStructureCrews(ctx context.Context, ownerUserID, structureID int64) ([]domain.CrewAtWork, error) {
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		SELECT c.id FROM crews c JOIN structures st ON st.id = c.structure_id
-		WHERE c.structure_id = $1 AND st.owner_user_id = $2 AND c.removed_at IS NULL
+		WHERE `+crewHeadsToSQL+` AND st.owner_user_id = $2 AND c.removed_at IS NULL
 		ORDER BY c.id
 		FOR NO KEY UPDATE OF c
 	`, structureID, ownerUserID); err != nil {
 		return nil, fmt.Errorf("lock the crews of structure %d: %w", structureID, err)
 	}
-	return r.ListStructureCrews(ctx, ownerUserID, structureID)
+	return r.ListCrewsHeadingTo(ctx, ownerUserID, structureID)
 }
 
 func (r *CrewRepo) LockCrew(ctx context.Context, ownerUserID, crewID int64) (domain.CrewAtWork, error) {
@@ -81,7 +90,7 @@ func (r *CrewRepo) ListSeatSessions(ctx context.Context, crewID int64) (map[doma
 		SELECT h.seat_key, l.current_session_id
 		FROM seat_holds h
 		JOIN session_lineages l ON l.id = h.lineage_id
-		WHERE h.crew_id = $1 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
+		WHERE h.crew_id = $1 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL AND h.stops_since IS NULL
 		ORDER BY h.id
 	`, crewID); err != nil {
 		return nil, fmt.Errorf("list the sessions in the seats of crew %d: %w", crewID, err)
@@ -113,6 +122,7 @@ func (r *CrewRepo) EndOtherSeatHolds(ctx context.Context, crewID int64, kept []d
 	}, `
 		UPDATE seat_holds SET ended_at = $3, end_reason = $4
 		WHERE crew_id = $1 AND ended_at IS NULL AND COALESCE(seat_key, counts_for_key) <> ALL($2::text[])
+		  AND (stops_since IS NULL OR cardinality($2::text[]) = 0)
 		RETURNING seat_key, lineage_id
 	`, crewID, keys, now, string(domain.SeatHoldFreedByOwner)); err != nil {
 		return nil, fmt.Errorf("free the removed seats of crew %d: %w", crewID, err)
@@ -140,12 +150,14 @@ func (r *CrewRepo) TellSession(ctx context.Context, sessionID int64, line string
 func (r *CrewRepo) GetStructureCaller(ctx context.Context, ownerUserID, sessionID int64) (domain.StructureCaller, error) {
 	var caller domain.StructureCaller
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT s.repository_id,
+		SELECT s.repository_id, COALESCE(s.lineage_id, -s.id),
 		       ARRAY(SELECT relay.id FROM sessions relay WHERE relay.id = s.id OR relay.lineage_id = s.lineage_id ORDER BY relay.id),
-		       COALESCE((SELECT h.crew_id FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), 0)
+		       COALESCE((SELECT h.crew_id FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), 0),
+		       COALESCE((SELECT h.seat_key FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), ''),
+		       EXISTS (SELECT 1 FROM availabilities av WHERE av.liaison_session_id = s.id AND av.revoked_at IS NULL)
 		FROM sessions s
 		WHERE s.id = $1 AND s.ended_at IS NULL AND `+sessionOwnerUserIDSQL("$1")+` = $2
-	`, sessionID, ownerUserID).Scan(&caller.RepositoryID, &caller.Sessions, &caller.CrewID)
+	`, sessionID, ownerUserID).Scan(&caller.RepositoryID, &caller.Lineage, &caller.Sessions, &caller.CrewID, &caller.Seat, &caller.IsLiaison)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = domain.ErrNotFound
 	}

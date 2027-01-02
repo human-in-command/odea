@@ -218,21 +218,6 @@ func (h *Handler) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *ht
 	h.setDeckAttachmentAccessMode(w, r, path, accessMode)
 }
 
-func (h *Handler) handleUISetDeckAttachmentAccessMode(writer http.ResponseWriter, request *http.Request) {
-	path, ok := h.parseDeckAttachmentPath(writer, request)
-	if !ok {
-		return
-	}
-	var body struct {
-		AccessMode string `json:"access_mode"`
-	}
-	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
-	h.setDeckAttachmentAccessMode(writer, request, path, strings.TrimSpace(body.AccessMode))
-}
-
 func (h *Handler) setDeckAttachmentAccessMode(writer http.ResponseWriter, request *http.Request, path deckAttachmentPath, accessMode string) {
 	actor, _ := httpx.ActorFromContext(request.Context())
 	threadID, docID, targetThreadID := path.threadID, path.docID, path.targetThreadID

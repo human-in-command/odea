@@ -303,4 +303,8 @@ export const TEXTS: Record<string, string> = {
   'partition.loading': 'Lecture de l’historique…',
   'partition.failed': 'Une partie de l’historique n’a pas pu être lue. Nouvel essai automatique.',
   'partition.empty': 'Aucune activité sur cette période.',
+  'net.layer_structures': 'Structures',
+  'net.layer_structures_off': 'Masquée',
+  'net.layer_structures_on': 'Affichée',
+  'net.tip_structure': 'Structure {name}',
 };

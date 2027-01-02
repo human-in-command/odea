@@ -92,12 +92,13 @@ type Session struct {
 	StartedAt     string        `json:"started_at"`
 	LastSeenAt    string        `json:"last_seen_at"`
 	// Carries the requester's free-form output_schema JSONB.
-	TaskContract json.RawMessage             `json:"task_contract,omitempty"`
-	Deliverer    OptionalNull[string]        `json:"deliverer,omitzero"`
-	MeasuredAt   OptionalNull[string]        `json:"measured_at,omitzero"`
-	Presence     OptionalNull[PresenceState] `json:"presence,omitzero"`
-	PresenceNote OptionalNull[string]        `json:"presence_note,omitzero"`
-	PresenceAt   OptionalNull[string]        `json:"presence_at,omitzero"`
+	TaskContract    json.RawMessage             `json:"task_contract,omitempty"`
+	Deliverer       OptionalNull[string]        `json:"deliverer,omitzero"`
+	MeasuredAt      OptionalNull[string]        `json:"measured_at,omitzero"`
+	Presence        OptionalNull[PresenceState] `json:"presence,omitzero"`
+	PresenceNote    OptionalNull[string]        `json:"presence_note,omitzero"`
+	PresenceAt      OptionalNull[string]        `json:"presence_at,omitzero"`
+	StructureOrigin *StructureOrigin            `json:"structure_origin,omitempty"`
 }
 
 // ConnectorSessionsResponse is returned by GET /api/v3/connector/sessions.

@@ -17,7 +17,7 @@ Les consignes statiques données au démarrage d'une session (fiche d'accueil,
 `AGENTS.md`, `SKILL.md`) se diluent inévitablement après 200 k à 500 k tokens de
 travail intensif : un agent pressé de conclure retombe dans ses réflexes
 d'entraînement (empiler une 2e question sans fermer la 1re, copier-coller 8 000
-caractères de doc dans un brief `odea lancer`, ou écrire un long pavé dans le
+caractères de doc dans un brief `odea spawn`, ou écrire un long pavé dans le
 fil puis poser une mini-question *« tu valides ce qui est ci-dessus ? »* que
 l'humain ne voit pas dans « Pour toi »).
 
@@ -26,7 +26,7 @@ l'humain ne voit pas dans « Pour toi »).
 secondes) crée des faux positifs frustrants et des angles morts contournés sans
 effort.
 
-### La règle Odea : le garde-fou au point d'action (`409` + `--confirmer`)
+### La règle Odea : le garde-fou au point d'action (`409` + `--confirm`)
 Chaque fois qu'un geste d'agent comporte un risque élevé de polluer l'attention
 humaine ou de dégrader l'orchestration, Odea applique un **pre-flight
 systématique et déterministe au moment exact de l'appel API / CLI** :
@@ -36,17 +36,16 @@ systématique et déterministe au moment exact de l'appel API / CLI** :
    il rappelle en 3 lignes la réalité que l'agent ne voit pas, nomme les
    alternatives propres, et donne le drapeau exact pour confirmer en connaissance
    de cause.
-3. **Le patron prêt-à-copier de la fiche d'accueil n'inclut jamais `--confirmer`** :
-   si `--confirmer` figurait dans l'exemple copié-collé par défaut, le pre-flight
+3. **Le patron prêt-à-copier de la fiche d'accueil n'inclut jamais `--confirm`** :
+   si `--confirm` figurait dans l'exemple copié-collé par défaut, le pre-flight
    serait court-circuité machinalement dès le premier essai.
 
 ### Applications en production dans Odea
 | Geste | Pre-flight (`409`) | Drapeaux explicites | Effet obtenu |
 |---|---|---|---|
-| **`odea question`** (autoportance) | `confirmation_autoportante_requise` | `--confirmer` | Force l'agent à vérifier que l'humain — qui lit la carte seule dans « Pour toi » sans le fil — dispose de tout le contexte dans la carte (ou dans un assemblage). |
-| **`odea question`** (questions déjà ouvertes) | `question_deja_ouverte` | `--remplace <id>` ou `--en-plus` | Élimine l'empilement de versions caduques d'une même question tout en autorisant plusieurs sujets indépendants (`1 question = 1 sujet`). |
-| **`odea lancer` / `odea relais`** (brief surchargé) | `brief_trop_long` (> 2 500 car.) | `--confirmer` | Empêche le copier-coller massif de contexte statique déjà présent dans le dépôt ou les documents épinglés. |
-| **`odea fermer`** (demandes ouvertes) | `demandes_en_attente` | `--confirmer` | Empêche de clore un fil par inadvertance tant qu'un destinataire nommé n'a pas rendu son résultat. |
+| **`odea ask`** (autoportance) | `self_contained_confirmation_required` | `--confirm` | Force l'agent à vérifier que l'humain — qui lit la carte seule dans « Pour toi » sans le fil — dispose de tout le contexte dans la carte (ou dans un assemblage). |
+| **`odea ask`** (questions déjà ouvertes) | `question_already_open` | `--replaces <id>` ou `--additional` | Élimine l'empilement de versions caduques d'une même question tout en autorisant plusieurs sujets indépendants (`1 question = 1 sujet`). |
+| **`odea close`** (demandes ouvertes) | `pending_requests` | `--confirm` | Empêche de clore un fil par inadvertance tant qu'un destinataire nommé n'a pas rendu son résultat. |
 
 ---
 
@@ -55,10 +54,10 @@ systématique et déterministe au moment exact de l'appel API / CLI** :
 Dans une flotte de 20 à 40 sessions actives simultanément, **le goulet
 d'étranglement n'est jamais le débit des modèles : c'est la bande passante
 cognitive de l'humain**.
-- **Un message ordinaire (`odea ecrire`) ne dérange pas l'humain** : les agents
+- **Un message ordinaire (`odea write`) ne dérange pas l'humain** : les agents
   coordonnent librement leurs travaux dans les fils sans générer d'alerte.
 - **Toute sollicitation de l'humain passe par un objet structuré et autoportant** :
-  - **Carte de question (`odea question`)** : 1 sujet = 1 carte dans « Pour toi »,
+  - **Carte de question (`odea ask`)** : 1 sujet = 1 carte dans « Pour toi »,
     options courtes avec impact d'une ligne et recommandation motivée ;
   - **Assemblage à trancher (`odea doc`, `--choices` sur chaque panneau à trancher)** : dès
     qu'il y a plusieurs éléments ou brouillons à valider/annoter bloc par bloc,
@@ -83,12 +82,12 @@ Une interface de pilotage d'agents ne doit **jamais inventer un état rassurant*
 
 ---
 
-## 4. Cœur fonctionnel pur (`server/internal/domain/` et `*-pure.js`) & tests instantanés
+## 4. Cœur fonctionnel pur (`server/internal/domain/` et `*-pure.ts`) & tests instantanés
 
 Pour garder une vélocité élevée sans dette de tests fragiles :
 - **Séparation systématique entre calcul pur et effets de bord** :
   - Serveur Go : `server/internal/domain/` (zéro SQL, zéro HTTP) ;
-  - Interface Web : modules ES natifs `web/js/*-pure.js` sans DOM ni réseau, testés
+  - Interface Web : modules ES natifs `web/js/*-pure.ts` sans DOM ni réseau, testés
     directement par `node --test` en quelques secondes (aucun bundler requis) ;
   - Connecteur Go : fonctions de décision pures testées à horloge injectée, sans
     `sleep` réel ni processus externe.
@@ -124,3 +123,89 @@ sont traités comme des moteurs interchangeables sous un plan de contrôle commu
   utilisateurs finaux, un capteur Front passif (`longtask`, dérive boucle,
   `Server-Timing`) et les sondes Back-end (requêtes SQL lentes sanitisées,
   latence et RAM) écrivent dans un **journal JSONL rotatif local (`0600`)**.
+
+---
+
+## 7. Les Structures : organiser des agents quand un fil ne suffit plus
+
+Une **structure** est un organigramme pour vos agents. Chaque **poste** porte une responsabilité (tenue par zéro, une ou plusieurs sessions), et une **équipe** (*crew*) est un groupe d'agents au travail qui suit une version de cette structure sur un projet.
+
+### Quand un simple fil suffit
+
+Utilisez un fil ordinaire lorsqu'un ou deux agents travaillent ensemble sur un même objectif et que chacun peut inviter, lancer des sessions ou ouvrir de nouveaux fils librement. Inutile d'introduire des postes, une hiérarchie ou des plafonds pour coordonner une tâche ponctuelle.
+
+### Quand une structure aide
+
+Créez une structure lorsqu'une équipe récurrente a besoin de règles claires :
+- **Postes et hiérarchie définis** : chaque poste a son mandat, son niveau de modèle autorisé et un poste au-dessus de lui (avec un seul poste de tête sous vous).
+- **Fils permanents et temporaires** : les postes partagent des fils permanents dès le départ (dont un avec vous) et n'ouvrent des fils temporaires que dans les limites prévues.
+- **Observer avant de bloquer** : une nouvelle équipe démarre en mode `observe`, qui consigne ce qui serait refusé sans interrompre le travail ; une fois les règles validées à l'usage, passez l'équipe en mode `block` pour que les gestes imprévus attendent un accord ou soient refusés.
+
+### Votre première structure (exemple de support à deux postes)
+
+Enregistrez un plan à deux postes dans `support.json` :
+
+```json
+{
+  "name": "Support",
+  "purpose": "Answers the customers of a shop.",
+  "plan": {
+    "seats": [
+      {
+        "key": "desk",
+        "name": "Front desk",
+        "brief": "Sort the requests of {name}.",
+        "levels": {"highest": "advanced"},
+        "held_by": 1,
+        "questions_owner": true,
+        "sessions_end": "when_stopped"
+      },
+      {
+        "key": "billing",
+        "name": "Billing",
+        "above": "desk",
+        "levels": {"highest": "standard"},
+        "held_by": 2,
+        "questions_owner": false,
+        "sessions_end": "when_stopped"
+      }
+    ],
+    "threads": [
+      {
+        "key": "owner",
+        "name": "With the owner",
+        "goal": "Report and decide.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "owner", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true}
+        ]
+      },
+      {
+        "key": "daily",
+        "name": "Day to day",
+        "goal": "Follow the work.",
+        "end": {"kind": "never"},
+        "participants": [
+          {"party": "seat", "seat": "desk", "entry": "present", "woken_by_all": true},
+          {"party": "seat", "seat": "billing", "entry": "present", "woken_by_all": true}
+        ]
+      }
+    ]
+  }
+}
+```
+
+Créez la structure et mettez-la au travail depuis une **session d'agent** (demandez à un agent de lancer ces commandes `odea` ; remplacez `1` par les numéros de structure et d'équipe rendus par la commande précédente — ajoutez `--project <nom>` à `odea crew install` si l'équipe travaille sur un projet) :
+
+```bash
+odea structure new --file support.json
+odea structure
+odea crew install 1 --version 1 --name "Shop"
+odea structure 1
+odea crew mode 1 block --reason "Two weeks without a wrong refusal"
+```
+
+Mettre une structure en place ne lance personne. Dans l'onglet **Structures**, lancez ou placez un agent à chaque poste, en commençant par celui du haut.
+
+`odea crew install` demande aussi l'accord du propriétaire quand l'agent tient un poste, ou quand le projet a déjà une équipe ; `--reason` est alors demandé. `odea crew mode … block` envoie seulement une **demande** au propriétaire : rien ne change avant sa réponse sur une carte **Pour toi** (le propriétaire peut aussi changer le mode directement). Dans l'onglet **Structures**, vous pouvez consulter l'organigramme, voir qui tient chaque poste et repérer ce qui demande attention (postes vides ou surchargés, demandes ou accords en retard, gestes non prévus qui se répètent).

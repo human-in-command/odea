@@ -17,6 +17,7 @@ func hasProtectedHandoffForRequestClosure(ctx context.Context, q Querier, sessio
 			WHERE session_id = $1
 			  AND (
 			      state IN ('hibernated', 'launch')
+			      OR (state = 'handoff_note' AND deposited_at IS NOT NULL)
 			      OR (state = 'done' AND successor_session_id IS NOT NULL)
 			  )
 		)
@@ -53,6 +54,7 @@ func closeEndedSessionRequests(
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
 		  AND `+openRequestRowSQL("m", "rs")+`
+		  AND NOT `+keptBySeatWaitSQL+`
 		  AND (
 		      rs.session_id = $1
 		      OR (
@@ -78,7 +80,7 @@ func closeEndedSessionRequests(
 		                            OR EXISTS (
 		                                SELECT 1 FROM handoffs h_other
 		                                WHERE h_other.session_id = tp_other.session_id
-		                                  AND h_other.state = 'hibernated'
+		                                  AND (h_other.state = 'hibernated' OR (h_other.state = 'handoff_note' AND h_other.deposited_at IS NOT NULL))
 		                            )
 		                        )
 		                    )

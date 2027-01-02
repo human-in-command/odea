@@ -8,15 +8,17 @@ import (
 )
 
 type OfflineInvitationInput struct {
-	ThreadID       int64
-	AgentID        int64
-	InvitedBy      *int64
-	InvitedByKind  string
-	InvitedByLabel string
-	IncludeHistory bool
-	ReadsFrom      int64
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
+	ThreadID        int64
+	AgentID         int64
+	InvitedBy       *int64
+	InvitedByKind   string
+	InvitedByLabel  string
+	IncludeHistory  bool
+	ReadsFrom       int64
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	ReplacesWaiting bool
+	AgreementID     int64
 }
 
 type PendingAgentInviteRepository interface {
@@ -28,6 +30,6 @@ type PendingAgentInviteRepository interface {
 
 type OfflineInvitationRepository interface {
 	AgentHasLiveSession(ctx context.Context, agentID int64) (bool, error)
-	CreateOfflineInvitation(ctx context.Context, in OfflineInvitationInput) (id int64, created bool, err error)
+	CreateOfflineInvitation(ctx context.Context, in OfflineInvitationInput) (OfflineInvitation, error)
 	SetOfflineInvitationMessage(ctx context.Context, id, messageID int64) error
 }

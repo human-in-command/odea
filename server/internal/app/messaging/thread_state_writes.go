@@ -41,7 +41,9 @@ func (s *Service) writeThreadRename(ctx context.Context, actor domain.Actor, cha
 	now := s.clock.Now().UTC()
 	var messageID int64
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, change.threadID, actor))
+		if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureRenameThread, change.threadID, actor)); err != nil {
+			return err
+		}
 		if err := s.stores.ThreadMetadataActions.RenameThreadSubject(txCtx, change.threadID, change.subject); err != nil {
 			return err
 		}
@@ -90,6 +92,13 @@ func (s *Service) writeThreadAccess(ctx context.Context, actor domain.Actor, cha
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.stores.ThreadMetadataActions.SetThreadAccessMode(txCtx, change.threadID, change.access); err != nil {
 			return err
+		}
+		entry, err := s.planThreadEntry(txCtx, change.threadID, 0)
+		if err != nil {
+			return err
+		}
+		if refusal := entry.Approval.CheckAccess(domain.ThreadAccess(change.access)); refusal != nil {
+			return refusal
 		}
 		msg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:    change.threadID,

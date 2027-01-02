@@ -11,16 +11,13 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestDocumentsEncryptionMigration000120(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000120_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000120_")); err != nil {
-		t.Fatalf("migrate pre-000120: %v", err)
-	}
 
 	var userID, machineID, agentID, threadID, deckID, docID, blockID, proposalID, remarkID int64
 	seed := func(dest *int64, query string, args ...any) {
@@ -68,7 +65,7 @@ func TestDocumentsEncryptionMigration000120(t *testing.T) {
 		t.Fatalf("advance deck round to seed deck_rounds: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000120_")); err != nil {
 		t.Fatalf("migrate 000120: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000120_documents_encryption.sql")

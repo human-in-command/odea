@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -36,7 +37,7 @@ func (s *Service) TerminateLaunchAction(ctx context.Context, actor domain.Actor,
 			Type:           created.Type,
 		})
 	}
-	return created, nil, nil
+	return created.WithOriginFor(actor), nil, nil
 }
 
 func (s *Service) loadTerminableLaunchAction(ctx context.Context, actor domain.Actor, actionID int64) (domain.Action, int64, error) {
@@ -289,7 +290,9 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		sid := sess.ID
 		var txErr error
-		s.observeEffort(txCtx, actor, sess, level)
+		if err := s.observeEffort(txCtx, actor, sess, level); err != nil {
+			return err
+		}
 		created, txErr = s.stores.Launches.CreateAction(txCtx, domain.Action{
 			Type:               domain.ActionTypeSessionEffortSet,
 			TargetSessionID:    &sid,
@@ -308,7 +311,7 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 		return s.ConsumeMaxLevelApproval(txCtx, actor, spent, "effort", &created.ID, nil)
 	})
 	if err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
 		ActionID:  created.ID,

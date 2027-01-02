@@ -81,20 +81,31 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 		handed = " AND " + handedDeckSQL
 	}
 	q := QuerierFromContext(ctx, r.pool)
+	pins, err := listCrewPins(ctx, q, threadID, actor.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	pinnedByCrew := []int64{}
+	for _, pin := range domain.OpenCrewPins(pins, actor) {
+		pinnedByCrew = append(pinnedByCrew, pin.DocumentID)
+	}
 	rows, err := q.Query(ctx, `
 		SELECT d.id, d.thread_id, COALESCE(doc.id, d.id), d.title, d.content_key_id, GREATEST(d.round, 1),
 		       doc.thread_id, doc.content, doc.content_key_id
-		FROM deck_threads dt
-		JOIN decks d ON d.id = dt.deck_id
+		FROM (
+			SELECT deck_id FROM deck_threads WHERE thread_id = $1 AND pinned_at IS NOT NULL
+			  AND attached_at >= COALESCE(`+itemsSinceSQL("$1::bigint", "$3::bigint", "$4::bigint")+`, '-infinity')
+			UNION
+			SELECT unnest($2::bigint[])
+		) pinned
+		JOIN decks d ON d.id = pinned.deck_id
 		LEFT JOIN LATERAL (
 			SELECT id, thread_id, content, content_key_id FROM documents
 			WHERE deck_id = d.id AND archived_at IS NULL
 			ORDER BY id DESC LIMIT 1
 		) doc ON true
-		WHERE dt.thread_id = $1
-		  AND dt.pinned_at IS NOT NULL
-		  AND d.archived_at IS NULL
-	`+handed, threadID)
+		WHERE d.archived_at IS NULL
+	`+handed, threadID, pinnedByCrew, actor.AgentID, actor.SessionID)
 	if err != nil {
 		return nil, fmt.Errorf("list pinned documents: %w", err)
 	}

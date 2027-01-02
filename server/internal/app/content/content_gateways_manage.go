@@ -41,7 +41,8 @@ func (s *Service) CreateGateway(ctx context.Context, actor domain.Actor, threadI
 			"Authenticate as an operator to issue a guest gateway.",
 		)
 	}
-	return s.issueGateway(ctx, actor, threadID, in)
+	issued, err := s.issueGateway(ctx, actor, threadID, in)
+	return issued, shared.TraceStoppedGesture(ctx, s.gestures, err)
 }
 
 func gatewayDuration(hours int) time.Duration {
@@ -78,6 +79,9 @@ func (s *Service) proposeGateway(ctx context.Context, actor domain.Actor, thread
 		}
 		if thread.State != "open" {
 			return domain.Conflict(apiv3.CodeThreadClosed, "Cannot propose a gateway on a closed thread.", "Reopen the thread first.")
+		}
+		if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
+			return refusal
 		}
 		agentID, sessionID := actor.AgentID, actor.SessionID
 		out, err = s.stores.GatewayProposals.CreateGatewayProposal(txCtx, domain.GatewayProposal{
@@ -148,7 +152,7 @@ func (s *Service) ApproveGatewayProposal(ctx context.Context, actor domain.Actor
 		res = applied
 		return nil
 	})
-	return res, err
+	return res, shared.TraceStoppedGesture(ctx, s.gestures, err)
 }
 
 func (s *Service) applyGatewayProposal(ctx context.Context, actor domain.Actor, prop domain.GatewayProposal) (CreateGatewayResult, error) {
@@ -355,6 +359,9 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if thread.State != "open" {
 		return domain.GatewayRecord{}, domain.Conflict(apiv3.CodeThreadClosed, "Cannot create a gateway on a closed thread.", "Reopen the thread first.")
 	}
+	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
+		return domain.GatewayRecord{}, refusal
+	}
 	ownerID := actor.UserID
 	if ownerID <= 0 && thread.OwnerUserID != nil {
 		ownerID = *thread.OwnerUserID
@@ -363,8 +370,7 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if err != nil {
 		return domain.GatewayRecord{}, err
 	}
-	s.observeGuestEntry(ctx, actor, threadID, guestAgentID)
-	if err := s.stores.ThreadAgents.AddThreadParticipant(ctx, threadID, guestAgentID, nil, "member", p.now); err != nil {
+	if err := s.enterGuest(ctx, actor, threadID, guestAgentID, p.now); err != nil {
 		return domain.GatewayRecord{}, err
 	}
 	var sinceMsgID *int64
@@ -396,6 +402,13 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 		SinceMessageID:  sinceMsgID,
 		Permissions:     p.perms,
 	}, p.now)
+}
+
+func (s *Service) enterGuest(ctx context.Context, actor domain.Actor, threadID, guestAgentID int64, now time.Time) error {
+	if err := s.observeGuestEntry(ctx, actor, threadID, guestAgentID); err != nil {
+		return err
+	}
+	return s.stores.ThreadAgents.AddThreadParticipant(ctx, threadID, guestAgentID, nil, "member", now)
 }
 
 // Secret codes and links are filtered out at the HTTP layer for non-operators.

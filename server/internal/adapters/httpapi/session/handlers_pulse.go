@@ -92,6 +92,7 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 		scopeProject            *string
 		hiddenListeningSessions *int
 		scheduledWakeups        []apiv3.PulseScheduledWakeup
+		openSeats               []domain.OpenSeatEntry
 	)
 
 	var unreadParts []apiv3.UnreadPart
@@ -113,6 +114,9 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 			hiddenListeningSessions = &hl
 		}
 		scheduledWakeups = h.assemblePulseScheduledWakeups(r.Context(), actor, contextMode, scope, projectFilter, threadID, now, built, treeRes, unread)
+		if threadID == 0 && actor.Kind == domain.ActorSession {
+			openSeats = h.deps.Sessions.ListOpenSeats(r.Context(), actor, unread)
+		}
 		unreadParts = append(snap.Unread, unread.List()...)
 	}
 
@@ -137,6 +141,7 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 		ScopeProject:            scopeProject,
 		HiddenListeningSessions: hiddenListeningSessions,
 		ScheduledWakeups:        scheduledWakeups,
+		OpenSeats:               openSeats,
 		WindowS:                 45,
 		ExpireAfterH:            720,
 		SessionsByType:          pulseSessionsByTypeJSON{ZCode: pulseZCodeSessionLimitsJSON{InactiveAfterMin: 60.0, ExpireAfterH: 720.0}},

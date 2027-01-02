@@ -14,13 +14,9 @@ import (
 )
 
 func TestRequestStatusClosedWithoutAnswerMigration000123(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000123_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000123_")); err != nil {
-		t.Fatalf("migrate pre-000123: %v", err)
-	}
 
 	var userID, machineID, authorAgentID, recipientAgentID, sessionID, threadID, msgID int64
 	if err := pool.QueryRow(ctx, `

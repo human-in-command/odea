@@ -10,8 +10,8 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/testpg"
 )
 
 func seedReconnectOwnerAndMachine(ctx context.Context, t *testing.T, pool *pgxpool.Pool, login, machineName string) (int64, int64) {
@@ -91,13 +91,10 @@ func TestReconnectStreamsSchemaMigration000111(t *testing.T) {
 	createdAt := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
 
 	t.Run("from_clean_migrations", func(t *testing.T) {
-		pool, _ := startTestPostgres(t)
+		pool := testpg.NewDatabaseBeforeMigration(t, "000111_")
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 
-		if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000111_")); err != nil {
-			t.Fatalf("migrate pre-000111: %v", err)
-		}
 		userID, machineID := seedReconnectOwnerAndMachine(ctx, t, pool, "reconnect-clean", "box-clean")
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO reconnect_streams (id, machine_id, owner_user_id, tool, step, created_at, updated_at)
@@ -153,15 +150,11 @@ func TestReconnectStreamsSchemaMigration000111(t *testing.T) {
 		}
 
 		orchRepo := postgres.NewOrchestrationRepo(pool)
-		if _, err := orchRepo.UpsertReconnectStream(ctx, domain.ReconnectStream{
-			ID:          "rc-orch",
-			MachineID:   machineID,
-			OwnerUserID: userID,
-			Tool:        "codex",
-			Step:        "request",
-			UpdatedAt:   now,
-		}); err != nil {
-			t.Fatalf("UpsertReconnectStream: %v", err)
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO reconnect_streams (id, machine_id, owner_user_id, tool, step)
+			VALUES ('rc-orch', $1, $2, 'codex', 'request')
+		`, machineID, userID); err != nil {
+			t.Fatalf("insert rc-orch: %v", err)
 		}
 		if orchView, err := uiRepo.GetReconnectStream(ctx, "rc-orch", userID); err != nil || orchView.ExpiresAt.IsZero() {
 			t.Fatalf("GetReconnectStream(rc-orch) = %+v, err=%v", orchView, err)
@@ -180,13 +173,10 @@ func TestReconnectStreamsSchemaMigration000111(t *testing.T) {
 	})
 
 	t.Run("from_legacy_runtime_ddl", func(t *testing.T) {
-		pool, _ := startTestPostgres(t)
+		pool := testpg.NewDatabaseBeforeMigration(t, "000111_")
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 
-		if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000111_")); err != nil {
-			t.Fatalf("migrate pre-000111: %v", err)
-		}
 		userID, machineID := seedReconnectOwnerAndMachine(ctx, t, pool, "reconnect-legacy", "box-legacy")
 
 		if _, err := pool.Exec(ctx, `

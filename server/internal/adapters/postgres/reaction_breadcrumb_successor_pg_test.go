@@ -10,15 +10,13 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testpg"
 )
 
 func TestReactionBreadcrumbReachesLiveHandoffSuccessorPG(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
 
 	insert := func(what, query string, args ...any) int64 {

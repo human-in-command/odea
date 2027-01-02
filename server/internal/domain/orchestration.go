@@ -156,11 +156,24 @@ type Action struct {
 	Result               []byte
 	ResultSessionID      *int64
 	ReplacesSessionID    *int64
+	AgreementID          *int64
+	StructureOrigin      *StructureOrigin
+	OriginAudience       CrewAudience
 	RequestedAt          time.Time
 	FinishedAt           *time.Time
 }
 
+func (action Action) WithOriginFor(actor Actor) Action {
+	if action.StructureOrigin != nil && !action.OriginAudience.Includes(actor) {
+		action.StructureOrigin = nil
+	}
+	return action
+}
+
 type Handoff struct {
+	WaitsForLevels     bool
+	WaitCause          HandoffWaitCause
+	WaitingSince       *time.Time
 	ID                 int64
 	SessionID          int64
 	AgentID            int64

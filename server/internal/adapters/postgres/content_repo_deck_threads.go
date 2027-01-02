@@ -78,7 +78,7 @@ func (r *ContentRepo) GetThreadDeckPolicy(ctx context.Context, threadID int64, n
 	err := q.QueryRow(ctx, `
 		SELECT
 			t.id, t.state, t.scope, COALESCE(t.access, 'free'), COALESCE(t.team_visibility, 'team'),
-			t.owner_user_id, t.team_id, t.created_by,
+			t.owner_user_id, t.team_id, COALESCE(t.created_by, 0),
 			EXISTS (
 				SELECT 1 FROM gateways g
 				WHERE g.thread_id = t.id
@@ -116,7 +116,7 @@ func (r *ContentRepo) GetDeckPolicyInfo(ctx context.Context, deckID int64, now t
 		SELECT
 			dk.id, dk.title, dk.content_key_id, COALESCE(NULLIF(dk.audience, ''), 'human'), dk.archived_at, dk.owner_agent,
 			t.id, t.state, t.scope, COALESCE(t.access, 'free'), COALESCE(t.team_visibility, 'team'),
-			t.owner_user_id, t.team_id, t.created_by,
+			t.owner_user_id, t.team_id, COALESCE(t.created_by, 0),
 			EXISTS (
 				SELECT 1 FROM gateways g
 				WHERE g.thread_id = t.id
@@ -396,6 +396,7 @@ func visibleDeckThreadsSQL(userParam, idsParam string) string {
 						  AND tp.session_id IS NOT NULL
 						  AND COALESCE(mb.role, 'member') <> 'guest'
 					)
+					OR ` + crewOwnerSeesTeamThreadParamSQL(userParam) + `
 				)
 			)
 		  )

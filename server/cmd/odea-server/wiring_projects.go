@@ -6,7 +6,7 @@ import (
 	"odea/server/internal/ports"
 )
 
-func newProjectsService(txMgr ports.TxManager, repo *postgres.ProjectsRepo, clk ports.Clock) *projectsapp.Service {
+func newProjectsService(txMgr ports.TxManager, repo *postgres.ProjectsRepo, observations *postgres.StructureObservationRepo, clk ports.Clock) *projectsapp.Service {
 	return projectsapp.NewService(txMgr, projectsapp.Stores{
 		Projects:          repo,
 		ProjectMarks:      repo,
@@ -29,5 +29,6 @@ func newProjectsService(txMgr ports.TxManager, repo *postgres.ProjectsRepo, clk 
 		ViewLookups:       repo,
 		AutoAnswers:       repo,
 		Colors:            repo,
+		OpenSeats:         observations,
 	}, clk)
 }

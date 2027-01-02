@@ -8,7 +8,7 @@ import (
 )
 
 func (s *Service) checkLaunchedSeat(ctx context.Context, actor domain.Actor, asked string) error {
-	launch, seated := s.seatLaunchOf(actor, asked, "")
+	launch, seated := s.seatLaunchOf(actor, asked)
 	if !seated || launch.Seat == "" {
 		return nil
 	}
@@ -16,10 +16,22 @@ func (s *Service) checkLaunchedSeat(ctx context.Context, actor domain.Actor, ask
 }
 
 func (s *Service) reserveLaunchedSeatInTx(txCtx context.Context, input launchCreationInput, actionID int64) (*domain.LaunchedSeat, error) {
-	launch, seated := s.seatLaunchOf(input.actor, input.in.Seat, input.level)
+	if input.reinforcement != nil {
+		if s.stores.Seats == nil {
+			return nil, nil
+		}
+		launch := domain.SeatLaunch{
+			ActionID:      actionID,
+			OwnerUserID:   input.ownerUserID,
+			CrewID:        input.in.CrewID,
+			Seat:          domain.SeatKey(strings.TrimSpace(input.in.Seat)),
+			Reinforcement: input.reinforcement,
+		}
+		return s.stores.Seats.ReserveLaunchedSeat(txCtx, launch, input.now)
+	}
+	launch, seated := s.seatLaunchOf(input.actor, input.in.Seat)
 	if input.in.CrewID > 0 {
 		launch, seated = ownerSeatLaunch(input.actor, input.in), s.stores.Seats != nil
-		launch.Level = input.level
 	}
 	if !seated {
 		return nil, nil
@@ -29,9 +41,9 @@ func (s *Service) reserveLaunchedSeatInTx(txCtx context.Context, input launchCre
 	return launched, seatRefusalOf(launch, err)
 }
 
-func (s *Service) seatLaunchOf(actor domain.Actor, asked string, level domain.CognitiveLevel) (domain.SeatLaunch, bool) {
+func (s *Service) seatLaunchOf(actor domain.Actor, asked string) (domain.SeatLaunch, bool) {
 	if s.stores.Seats == nil || actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
 		return domain.SeatLaunch{}, false
 	}
-	return domain.SeatLaunch{LauncherSessionID: actor.SessionID, Seat: domain.SeatKey(strings.TrimSpace(asked)), Level: level}, true
+	return domain.SeatLaunch{LauncherSessionID: actor.SessionID, Seat: domain.SeatKey(strings.TrimSpace(asked))}, true
 }

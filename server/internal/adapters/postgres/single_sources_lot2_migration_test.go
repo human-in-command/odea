@@ -8,17 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestSingleSourcesMigration000116(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000116_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000116_")); err != nil {
-		t.Fatalf("migrate pre-000116: %v", err)
-	}
 
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 	one := func(query string, args ...any) int64 {

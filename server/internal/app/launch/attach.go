@@ -200,7 +200,7 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	if txErr != nil {
 		return result, txErr
 	}
-	return result, nil
+	return result, s.enterSeatThreadsInTx(txCtx, sess, now)
 }
 
 func (s *Service) joinSpawnedSessionThreadInTx(
@@ -473,22 +473,11 @@ func resolveLaunchRepository(
 	targetInstID *int64,
 	choices []domain.InventoryChoice,
 ) (string, string) {
-	trimmed := strings.TrimSpace(rawRepo)
-	if trimmed == "" {
-		return "", ""
+	repo, repoPath, matched := resolveDeclaredLaunchRepository(rawRepo, installations, targetInstID, choices)
+	if matched {
+		return repo, repoPath
 	}
-	ordered := orderedDeclaredRepos(installations, targetInstID)
-	if name, ok := matchDeclaredRepoByName(ordered, trimmed); ok {
-		return name, ""
-	}
-	if name, repoPath, ok := matchDeclaredRepoByPath(ordered, trimmed); ok {
-		return name, repoPath
-	}
-	confirmedPaths := confirmedRepositoryPaths(choices)
-	if repoPath, ok := matchConfirmedRepoPath(confirmedPaths, trimmed); ok {
-		return "", repoPath
-	}
-	return trimmed, ""
+	return strings.TrimSpace(rawRepo), ""
 }
 
 // orderedDeclaredRepos collects declared repositories, prioritizing the

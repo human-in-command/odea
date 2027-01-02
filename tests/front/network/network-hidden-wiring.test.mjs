@@ -4,10 +4,12 @@ import { test } from 'node:test';
 import { installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = new URL('../../../web/', import.meta.url).href;
-const tick = (ms = 40) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const flush = async () => { for (let i = 0; i < 10; i++) await new Promise((resolve) => { setImmediate(resolve); }); };
 
-test('hidden tab reloads fetch nothing, and return fires one catch-up (#2528)', async () => {
+test('hidden tab reloads fetch nothing, and return fires one catch-up (#2528)', async (t) => {
   const calls = { overview: 0, history: 0 };
+  const tick = async () => { t.mock.timers.tick(0); await flush(); };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const env = installFakeDom({
     fetchHandler: async (url) => {
       const u = String(url);
@@ -76,6 +78,7 @@ test('hidden tab reloads fetch nothing, and return fires one catch-up (#2528)', 
     await tick();
     assert.equal(calls.overview, 3);
   } finally {
+    t.mock.timers.reset();
     env.doc.hidden = false;
     env.restore();
   }

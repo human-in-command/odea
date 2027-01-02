@@ -25,9 +25,9 @@ type quietCall struct {
 	messageID int64
 }
 
-const quietMessageFactsSQL = `
-	SELECT s.id, s.agent_id, m.thread_id, m.id, m.kind, COALESCE(m.event, ''), m.event_data, m.content_key_id,
-	       fact.from_owner, fact.request_to_it, fact.answer_to_it
+var quietMessageFactsSQL = `
+	SELECT s.id, COALESCE(s.lineage_id, 0), s.agent_id, m.thread_id, m.id, m.kind, COALESCE(m.event, ''), m.event_data, m.content_key_id,
+	       fact.from_owner, fact.request_to_it, fact.answer_to_it, tp.woken_for_seat, ` + seatColleagueTakesSQL + `
 	FROM sessions s
 	JOIN agents sa ON sa.id = s.agent_id
 	JOIN machines sm ON sm.id = sa.machine_id
@@ -37,7 +37,7 @@ const quietMessageFactsSQL = `
 	LEFT JOIN thread_receipts tr ON tr.session_id = s.id AND tr.thread_id = tp.thread_id
 	JOIN threads th ON th.id = tp.thread_id
 	JOIN messages m ON m.thread_id = tp.thread_id
-	     AND m.id > GREATEST(tp.reads_from, COALESCE(tr.received_upto, 0))
+	     AND m.id > GREATEST(tp.reads_from - 1, COALESCE(tr.received_upto, 0))
 	CROSS JOIN LATERAL (
 	    SELECT EXISTS (
 	               SELECT 1 FROM agents author
@@ -67,7 +67,7 @@ const quietMessageFactsSQL = `
 	  AND NOT m.silent
 	  AND COALESCE(m.author_session, 0) <> s.id
 	  AND COALESCE(m.caused_by_session, 0) <> s.id
-	  AND (m.kind = 'system' OR fact.from_owner OR fact.request_to_it OR fact.answer_to_it)
+	  AND (m.kind = 'system' OR tp.woken_for_seat OR fact.from_owner OR fact.request_to_it OR fact.answer_to_it)
 	ORDER BY s.id, m.id
 `
 
@@ -75,7 +75,7 @@ func listQuietCalls(ctx context.Context, querier Querier, crypto contentCrypto, 
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := querier.Query(ctx, quietMessageFactsSQL, sessionIDs)
+	rows, err := querier.Query(ctx, quietMessageFactsSQL, sessionIDs, domain.ActionTypeSessionTerminate)
 	if err != nil {
 		return nil, fmt.Errorf("list messages calling quiet participants: %w", err)
 	}
@@ -92,9 +92,10 @@ func listQuietCalls(ctx context.Context, querier Querier, crypto contentCrypto, 
 			keyID *string
 		)
 		if err := rows.Scan(
-			&read.call.sessionID, &read.agentID, &read.call.threadID, &read.call.messageID, &kind,
+			&read.call.sessionID, &read.facts.SessionLineageID, &read.agentID, &read.call.threadID, &read.call.messageID, &kind,
 			&read.facts.Event, &read.facts.EventData, &keyID,
 			&read.facts.IsFromOwner, &read.facts.IsRequestToIt, &read.facts.IsAnswerToIt,
+			&read.facts.IsWokenForSeat, &read.facts.IsLeftToColleague,
 		); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan message calling a quiet participant: %w", err)
@@ -194,12 +195,13 @@ func listLiveQuietCalls(ctx context.Context, querier Querier, crypto contentCryp
 func (r *OrchestrationRepo) ReadSleepingParticipation(ctx context.Context, threadID, handoffID int64) (domain.SleepingParticipation, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	var sessionID int64
+	var isWokenForSeat bool
 	err := querier.QueryRow(ctx, `
-		SELECT h.session_id
+		SELECT h.session_id, tp.woken_for_seat
 		FROM handoffs h
 		JOIN thread_participants tp ON tp.session_id = h.session_id
 		WHERE h.id = $2 AND tp.thread_id = $1 AND NOT tp.woken_by_all
-	`, threadID, handoffID).Scan(&sessionID)
+	`, threadID, handoffID).Scan(&sessionID, &isWokenForSeat)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.SleepingParticipationOrdinary, nil
 	}
@@ -211,9 +213,13 @@ func (r *OrchestrationRepo) ReadSleepingParticipation(ctx context.Context, threa
 		return "", err
 	}
 	for _, call := range calls {
-		if call.threadID == threadID {
-			return domain.SleepingParticipationQuietCalled, nil
+		if call.threadID != threadID {
+			continue
 		}
+		if isWokenForSeat {
+			return domain.SleepingParticipationOrdinary, nil
+		}
+		return domain.SleepingParticipationQuietCalled, nil
 	}
 	return domain.SleepingParticipationQuiet, nil
 }
@@ -258,7 +264,7 @@ func rewindToHeldMessages(ctx context.Context, querier Querier, sessionID int64,
 		JOIN thread_participants tp ON tp.session_id = s.id AND NOT tp.woken_by_all
 		LEFT JOIN thread_receipts tr ON tr.session_id = s.id AND tr.thread_id = tp.thread_id
 		JOIN messages m ON m.thread_id = tp.thread_id
-		     AND m.id > GREATEST(tp.reads_from, COALESCE(tr.received_upto, 0))
+		     AND m.id > GREATEST(tp.reads_from - 1, COALESCE(tr.received_upto, 0))
 		WHERE s.id = $1
 		  AND m.id <= s.inbox_msg_cursor
 		  AND m.deleted_at IS NULL

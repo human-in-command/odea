@@ -359,10 +359,12 @@ export function carouselCardHeight(viewportHeight: number, stageTop: number): nu
   return Math.round(Math.max(520, Math.min(1200, vh - top - 16)));
 }
 
-export function carouselStageRoom({ viewportHeight, viewportWidth, stageTop, stageHidden }: { viewportHeight: number, viewportWidth: number, stageTop: number, stageHidden: boolean }): number | null | undefined {
-  if (stageHidden || Number(viewportWidth) <= 760) return null;
+export function carouselStageRoom({ viewportHeight, viewportWidth, stageTop, stageHidden, barTop = 0 }: { viewportHeight: number, viewportWidth: number, stageTop: number, stageHidden: boolean, barTop?: number }): number | null | undefined {
+  if (stageHidden) return null;
   if (!(Number(stageTop) > 0)) return undefined;
-  return carouselCardHeight(viewportHeight, stageTop);
+  if (Number(viewportWidth) > 760) return carouselCardHeight(viewportHeight, stageTop);
+  const floor = Number(barTop) > 0 ? Number(barTop) : Number(viewportHeight);
+  return Math.round(Math.max(340, Math.min(760, floor - stageTop - 8)));
 }
 
 /** Computes auto-grow height and scroll state for the Piste 2 reply textarea. */

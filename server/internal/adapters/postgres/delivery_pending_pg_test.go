@@ -8,15 +8,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	runtimeports "odea/server/internal/ports/runtime"
+	"odea/server/internal/testpg"
 )
 
 // The probe must name every session the read would serve: a probe too narrow loses messages.
 func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Now().UTC().Truncate(time.Second)
 	repo := postgres.NewOrchestrationRepo(pool)
 
@@ -94,7 +92,7 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	joiner := newSession("joiner", "prb03")
 	joinedThread := newThread()
 	history := post(joinedThread)
-	join(joinedThread, joiner, history)
+	join(joinedThread, joiner, history+1)
 	check("history before the reading point", joiner, 0, 0, false)
 	post(joinedThread)
 	check("message after the reading point", joiner, 0, 0, true)

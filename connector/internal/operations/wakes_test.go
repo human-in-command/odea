@@ -100,6 +100,7 @@ func TestWakeLocalRefusals(t *testing.T) {
 		{"chaque et toutes", A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "to": grammar.Str("09:00"), "each": grammar.Str("lun"), "every": grammar.Str("5m"), "times": grammar.Int64(2)}, "exclude each other"},
 		{"deux fins", A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"), "every": grammar.Str("5m"), "times": grammar.Int64(2), "until": grammar.Str("3h")}, "one end, not two"},
 		{"fois sans repetition", A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"), "times": grammar.Int64(2)}, "repetition"},
+		{"seat and self", A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"), "seat": grammar.StrList("desk"), "self": grammar.Bool(true)}, "--seat and --self exclude each other"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g, seenSet := fakeOperations(nil, nil)
@@ -167,5 +168,46 @@ func TestWakeRemove(t *testing.T) {
 	}
 	if output.Text != "ok wake-up 3 of thread 88 removed" {
 		t.Errorf("sortie : %q", output.Text)
+	}
+}
+
+func TestWakeTargetsAndEndlessLine(t *testing.T) {
+	ops, seenSet := fakeOperations(v3fake.WakeupCreated("wake-up 1 set in thread 88: once"), nil)
+	if _, err := ops.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"),
+		"seat": grammar.StrList("desk", "billing")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := jsonBody((*seenSet)[0].body); got != `{"body": "t", "in": "5m", "seats": ["desk", "billing"]}` {
+		t.Errorf("seats body = %s", got)
+	}
+
+	ops, seenSet = fakeOperations(v3fake.WakeupCreated("wake-up 2 set in thread 88: once"), nil)
+	if _, err := ops.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"),
+		"self": grammar.Bool(true)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := jsonBody((*seenSet)[0].body); got != `{"body": "t", "in": "5m", "self": true}` {
+		t.Errorf("self body = %s", got)
+	}
+
+	planWk := v3fake.Wakeup(3, apiv3.WakeupStateActive, "check billing")
+	planWk.NextLabel = strptr("09:00")
+	planWk.Cadence = "every weekday (Mon-Fri) at 09:00 (while the thread is open)"
+	planWk.Times, planWk.MaxTimes = 0, 0
+	planWk.Seats = []string{"billing"}
+	selfWk := v3fake.Wakeup(4, apiv3.WakeupStateActive, "check build")
+	selfWk.NextLabel = strptr("09:30")
+	selfWk.Cadence = "every 30 min, from 09:00 (while the thread is open)"
+	selfWk.Times, selfWk.MaxTimes = 2, 0
+	selfWk.Self = true
+	ops, _ = fakeOperations(v3fake.WakeupList(planWk, selfWk), nil)
+	output, err := ops.wakes(A{"thread": grammar.Int64(88)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "#3 · next 09:00 · every weekday (Mon-Fri) at 09:00 (while the thread is open) · seats billing : check billing\n" +
+		"#4 · next 09:30 · every 30 min, from 09:00 (while the thread is open) · 2 done · self : check build"
+	if output.Text != want {
+		t.Errorf("targeted wakes:\n got %q\nwant %q", output.Text, want)
 	}
 }

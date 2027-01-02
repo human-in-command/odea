@@ -348,23 +348,44 @@ func (r *MachineRepo) EndMachineSessions(ctx context.Context, machineID int64, r
 	if !reason.IsWritten() {
 		return 0, fmt.Errorf("end machine sessions %d: invalid end reason %q", machineID, reason)
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
-		UPDATE sessions
-		SET ended_at = $1, end_reason = $2
-		WHERE ended_at IS NULL
-		  AND agent_id IN (SELECT id FROM agents WHERE machine_id = $3)
-	`, now, string(reason), machineID)
-	if err != nil {
-		return 0, fmt.Errorf("end sessions machine=%d: %w", machineID, err)
-	}
-	if err := expirePendingEntryRequestsForMachine(ctx, q, machineID, now); err != nil {
-		return 0, err
-	}
-	if err := freeEndedSeatsOfMachine(ctx, q, machineID, now); err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
+	var affected int64
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		querier := QuerierFromContext(txCtx, r.pool)
+		tag, err := querier.Exec(txCtx, `
+			UPDATE sessions
+			SET ended_at = $1, end_reason = $2
+			WHERE ended_at IS NULL
+			  AND agent_id IN (SELECT id FROM agents WHERE machine_id = $3)
+		`, now, string(reason), machineID)
+		if err != nil {
+			return fmt.Errorf("end sessions machine=%d: %w", machineID, err)
+		}
+		if err := expirePendingEntryRequestsForMachine(txCtx, querier, machineID, now); err != nil {
+			return err
+		}
+		var cancelledSessions []int64
+		if !domain.HandoffSurvivesSessionEnd(reason) {
+			var cancelErr error
+			cancelledSessions, cancelErr = cancelMachineHandoffNotesTx(txCtx, r.pool, r.crypto, machineID, "machine sessions ended", now)
+			if cancelErr != nil {
+				return cancelErr
+			}
+		}
+		if err := freeEndedSeatsOfMachine(txCtx, &CrewRepo{pool: r.pool, crypto: r.crypto}, machineID, now); err != nil {
+			return err
+		}
+		if len(cancelledSessions) > 0 {
+			sessionRepo := &SessionRepo{pool: r.pool, crypto: r.crypto}
+			for _, cancelledSessionID := range cancelledSessions {
+				if err := sessionRepo.cleanupEndedSessionThreads(txCtx, cancelledSessionID, reason, now); err != nil {
+					return err
+				}
+			}
+		}
+		affected = tag.RowsAffected()
+		return nil
+	})
+	return affected, err
 }
 
 func (r *MachineRepo) LockMachineReturn(ctx context.Context, machineID int64) (domain.MachineReturn, error) {

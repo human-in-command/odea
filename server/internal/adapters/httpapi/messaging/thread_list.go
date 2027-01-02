@@ -102,9 +102,6 @@ func (b *threadListBuilder) createdBy(th domain.ThreadDetail) *httpx.AgentIdenti
 	if ident, ok := b.agentsMap[th.CreatedBy]; ok {
 		return httpx.AgentIdentityToJSONForViewer(ident, b.actor.UserID)
 	}
-	if th.CreatedByHandle == "" {
-		return nil
-	}
 	return httpx.BareIdentity(th.CreatedByHandle)
 }
 

@@ -308,6 +308,9 @@ func (s *Service) processQueuedAutoHandoffEntry(
 		h, hErr := s.stores.HandoffCore.GetActiveHandoffBySession(ctx, entry.SessionID)
 		if hErr == nil && h.State == domain.HandoffStateNote && h.DepositedAt != nil {
 			launched, drop, lErr := s.tryLaunchQueuedDepositedHandoff(ctx, ownerID, h, now)
+			if errors.Is(lErr, domain.ErrOutsideLevels) {
+				return 0, true, nil
+			}
 			if lErr != nil {
 				return 0, false, lErr
 			}
@@ -460,7 +463,7 @@ func (s *Service) tryLaunchQueuedDepositedHandoff(
 	if sErr != nil {
 		return false, false, sErr
 	}
-	if sess.EndedAt != nil {
+	if sess.EndedAt != nil && !domain.HandoffSurvivesSessionEnd(sess.EndReason) {
 		if s.stores.Handoffs != nil {
 			if _, cErr := s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(ctx, sess.ID, domain.HandoffAbandonSessionEnded, "session ended before queued launch", now); cErr != nil {
 				return false, false, cErr
@@ -483,6 +486,10 @@ func (s *Service) tryLaunchQueuedDepositedHandoff(
 		actor.Kind = domain.ActorOperator
 	}
 	prep, launchParams, dropPrep, prepErr := s.prepareQueuedDepositedLaunch(ctx, actor, sess, h, now)
+	if errors.Is(prepErr, domain.ErrOutsideLevels) {
+		s.signalLongWait(ctx, sess, h, domain.HandoffWaitCauseOf(prepErr), now)
+		return false, false, prepErr
+	}
 	if prepErr != nil {
 		return false, dropPrep, nil
 	}
@@ -517,8 +524,8 @@ func (s *Service) prepareQueuedDepositedLaunch(
 	handoffParams := readHandoffParameters(h.Parameters)
 	prep, prepErr := s.prepareHandoffDepositLaunch(ctx, actor, sess, h, handoffParams)
 	if prepErr != nil {
-		if errors.Is(prepErr, domain.ErrUnavailable) {
-			return preparedHandoff{}, handoffDepositLaunchParams{}, false, domain.ErrUnavailable
+		if stopsPreparation(prepErr) {
+			return preparedHandoff{}, handoffDepositLaunchParams{}, false, prepErr
 		}
 		ctxUsed, thresh := 0, 0
 		if h.TriggerContext != nil {

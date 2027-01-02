@@ -9,14 +9,12 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	runtimeports "odea/server/internal/ports/runtime"
+	"odea/server/internal/testpg"
 )
 
 func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
 	sessionRepo := postgres.NewSessionRepo(pool)

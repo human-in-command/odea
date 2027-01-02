@@ -36,7 +36,9 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 	for structureID, versions := range before.versions {
 		before.versions[structureID] = slices.Clone(versions)
 	}
+	tx.store.isWriting = true
 	err := run(ctx)
+	tx.store.isWriting = false
 	if err != nil {
 		before.locked = tx.store.locked
 		*tx.store = before
@@ -45,6 +47,12 @@ func (tx memoryTx) WithinTx(ctx context.Context, run func(context.Context) error
 }
 
 type memoryStore struct {
+	awaited         domain.AttentionFacts
+	unreadAttention error
+	isReadable      bool
+	threadStore
+	waitStore
+	occupantStore
 	records  []domain.StructureRecord
 	versions map[int64][]domain.StructureVersion
 	titles   map[int64]string
@@ -55,9 +63,17 @@ type memoryStore struct {
 	seated   map[domain.SeatKey][]int64
 	kept     []domain.SeatKey
 	told     map[int64]string
+	loads    map[domain.SeatKey][]domain.SeatHolderLoad
+	weighed  []domain.SeatKey
+	closed   bool
+	unread   error
 	sessions map[int64]int64
 	places   map[int64]heldPlace
 	liaisons []int64
+
+	ports.EventBus
+	isWriting bool
+	signals   []string
 }
 
 func (store *memoryStore) CreateStructure(_ context.Context, record domain.StructureRecord, first domain.StructureVersion) (int64, error) {
@@ -114,6 +130,14 @@ func (store *memoryStore) SaveStructureLayout(ctx context.Context, ownerUserID, 
 	return nil
 }
 
+func (store *memoryStore) SetStructureArchived(ctx context.Context, ownerUserID, structureID int64, archivedAt *time.Time) error {
+	if _, err := store.GetStructure(ctx, ownerUserID, structureID); err != nil {
+		return err
+	}
+	store.records[structureID-1].ArchivedAt = archivedAt
+	return nil
+}
+
 func (store *memoryStore) AddStructureVersion(_ context.Context, _ int64, version domain.StructureVersion) (int, error) {
 	record := &store.records[version.StructureID-1]
 	record.LastVersion++
@@ -152,12 +176,33 @@ func (store *memoryStore) ReadableDocumentTitles(_ context.Context, _ int64, doc
 	return titles, nil
 }
 
+func (store *memoryStore) ListDocumentThreads(_ context.Context, documentIDs []int64) (map[int64][]int64, error) {
+	threads := map[int64][]int64{}
+	for _, documentID := range documentIDs {
+		threads[documentID] = []int64{300, 300 + documentID}
+	}
+	return threads, nil
+}
+
+func (store *memoryStore) ThreadReadAccess(_ context.Context, actor domain.Actor, threadID int64) (domain.ThreadReadAccess, error) {
+	if actor != helper || threadID != 307 {
+		return domain.NoThreadReadAccess(), nil
+	}
+	if store.closed {
+		return domain.ThreadReadAccess{Level: domain.ThreadReadFree}, nil
+	}
+	return domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}, nil
+}
+
 func newBench() (*Service, *memoryStore) {
-	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}, sessions: map[int64]int64{}, places: map[int64]heldPlace{}}
+	store := &memoryStore{versions: map[int64][]domain.StructureVersion{}, titles: map[int64]string{7: "House rules"}, told: map[int64]string{}, sessions: map[int64]int64{}, places: map[int64]heldPlace{}, threadStore: threadStore{named: map[int64]map[domain.PlanDocumentKey]int64{}}}
 	store.caller.Sessions = []int64{helper.SessionID}
+	agreements := &agreementStore{memoryStore: store}
 	return NewService(memoryTx{store: store}, Stores{
-		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Changes: store, Callers: store, Owners: store,
-	}, fixedClock{}), store
+		Structures: store, Versions: store, Documents: store, ThreadAccess: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, ThreadLinks: store, CrewDocuments: store,
+		PlanWakeups: store, Waiting: store, ReadyWaits: store, Places: store, Work: store, ThreadChanges: store, Occupants: store, Releases: store,
+		Agreements: agreements, Relays: agreements, Attention: store, Works: agreements, Readable: store,
+	}, store, fixedClock{}), store
 }
 
 func supportDraft() Draft {
@@ -297,10 +342,10 @@ func TestTheStructureOfAnotherUserIsNotFound(t *testing.T) {
 			t.Errorf("%s: %v, want not found", name, err)
 		}
 	}
-	if listed, err := service.List(ctx, bob); err != nil || len(listed) != 0 {
+	if listed, err := service.List(ctx, bob, false); err != nil || len(listed) != 0 {
 		t.Errorf("list = %+v, %v", listed, err)
 	}
-	if _, err := service.List(ctx, domain.Actor{Kind: domain.ActorMachine, UserID: 1}); err == nil {
+	if _, err := service.List(ctx, domain.Actor{Kind: domain.ActorMachine, UserID: 1}, false); err == nil {
 		t.Error("a machine reads the structures")
 	}
 }

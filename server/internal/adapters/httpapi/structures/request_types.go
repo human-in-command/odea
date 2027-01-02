@@ -25,7 +25,7 @@ type createStructureBody struct {
 type saveStructureBody struct {
 	draftBody
 	BaseVersion int  `json:"base_version" api:"required"`
-	Confirm     bool `json:"confirm"`
+	ApplyNow    bool `json:"apply_now"`
 }
 
 type duplicateStructureBody struct {
@@ -37,17 +37,30 @@ type validateStructureBody struct {
 	ValidatedVersion int `json:"validated_version" api:"required"`
 }
 
+type archiveStructureBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
+type restoreStructureBody struct {
+	Reason string `json:"reason" api:"max=500"`
+}
+
 type decisionBody struct {
-	Reason  string `json:"reason" api:"max=500"`
-	Confirm bool   `json:"confirm"`
+	Reason   string `json:"reason" api:"max=500"`
+	ApplyNow bool   `json:"apply_now"`
 }
 
 type installCrewBody struct {
-	Name         string          `json:"name" api:"required,min=1,max=100"`
-	Version      int             `json:"version" api:"required"`
-	Mode         domain.CrewMode `json:"mode" api:"required"`
-	RepositoryID *int64          `json:"repository_id"`
-	Reason       string          `json:"reason" api:"max=500"`
+	Name         string                           `json:"name" api:"required,min=1,max=100"`
+	Version      int                              `json:"version" api:"required"`
+	Mode         domain.CrewMode                  `json:"mode" api:"required"`
+	RepositoryID *int64                           `json:"repository_id"`
+	Documents    map[domain.PlanDocumentKey]int64 `json:"documents"`
+	Reason       string                           `json:"reason" api:"max=500"`
+}
+
+type nameCrewDocumentsBody struct {
+	Documents map[domain.PlanDocumentKey]int64 `json:"documents" api:"required"`
 }
 
 type replaceCrewBody struct {
@@ -73,6 +86,10 @@ type switchCrewModeBody struct {
 	Reason string          `json:"reason" api:"max=500"`
 }
 
+type resumeCrewBody struct {
+	LiftAbsence bool `json:"lift_absence"`
+}
+
 func (body draftBody) draft() (structuresapp.Draft, *domain.Refusal) {
 	plan, refusal := domain.ReadStructurePlan(body.Plan)
 	if refusal != nil {
@@ -82,5 +99,5 @@ func (body draftBody) draft() (structuresapp.Draft, *domain.Refusal) {
 }
 
 func (body decisionBody) decision() structuresapp.Decision {
-	return structuresapp.Decision{Reason: body.Reason, IsConfirmed: body.Confirm}
+	return structuresapp.Decision{Reason: body.Reason, IsAppliedNow: body.ApplyNow}
 }

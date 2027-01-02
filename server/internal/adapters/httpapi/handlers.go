@@ -72,6 +72,7 @@ type Dependencies struct {
 	Memory           *memoryapp.Service
 	MemorySearch     *memoryapp.Search
 	Structures       *structuresapp.Service
+	Agreements       *structuresapp.AgreementDesk
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)
@@ -320,6 +321,7 @@ func (rt *Router) registerMessagingRoutes() {
 		LookupActionActor:       rt.lookupDeckActor,
 		EnsureHumanAgent:        rt.ensureHumanAgent,
 		RequireUIOperator:       rt.requireUIOperator,
+		ListWaitingAgreements:   rt.deps.Agreements.ListWaitingAgreements,
 	})
 }
 
@@ -395,6 +397,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		StaticAssetVersion:    rt.staticAssetVersion,
 		ListStaticStylesheets: rt.listStaticStylesheets,
 		ListStaticModules:     rt.listStaticModules,
+		ListWaitingAgreements: rt.deps.Agreements.ListWaitingAgreements,
 		LoadForYouProjectAlerts: func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 			var lookup projectshttp.UIForYouAlertsLookup
 			if rt.deps.UI != nil {
@@ -481,11 +484,12 @@ func (rt *Router) registerObjectActionRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
 	rt.mux.HandleFunc("GET /api/v3/ui/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
 
+	rt.mux.HandleFunc("POST /api/v3/threads/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+	rt.mux.HandleFunc("PATCH /api/v3/threads/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}", rt.messagingHandler.HandleRenameThread)
 		rt.mux.HandleFunc("PUT "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
-		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
-		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal/confirm", rt.messagingHandler.HandleConfirmThreadGoal)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/decisions", rt.messagingHandler.HandleCreateDecision)
 
@@ -569,7 +573,7 @@ func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Reque
 		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
 		return
 	}
-	rt.mux.ServeHTTP(writer, request)
+	rt.contentHandler.ServeThreadItem(rt.mux, writer, request)
 }
 
 func (rt *Router) toolAccounts() *toolaccountsapp.Service {

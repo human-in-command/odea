@@ -7,28 +7,40 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int64, decision Decision) error {
+func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int64, decision Decision) (StructureView, error) {
 	var isOutdated bool
+	var shownID int64
+	var missed []domain.MissedWakeupNotice
 	err := s.answer(ctx, actor, requestID, domain.StructureChangeApplied, decision.Reason,
 		func(txCtx context.Context, editor domain.StructureEditor, target domain.StructureRecord, request domain.StructureChangeRecord, stands bool) error {
 			if !stands {
 				isOutdated = true
 				request.State, request.Answer = domain.StructureChangeOutdated, nil
-				return s.close(txCtx, editor.OwnerUserID, target.Name, request)
+				return s.close(txCtx, editor.OwnerUserID, target, request)
 			}
 			change, err := s.changeAsked(txCtx, editor.OwnerUserID, request)
 			if err != nil {
 				return err
 			}
-			if err := s.apply(txCtx, editor, domain.StructureCaller{IsOwner: true}, change, decision.IsConfirmed); err != nil {
+			if err := s.apply(txCtx, editor, &change, decision.IsAppliedNow); err != nil {
 				return err
 			}
-			return s.tellAuthor(txCtx, target.Name, request)
+			missed = append(missed, change.missed...)
+			shownID = change.record.ShownStructure()
+			return s.tellAuthor(txCtx, target, change.record)
 		})
 	if err == nil && isOutdated {
-		return domain.OutdatedStructureRequest()
+		return StructureView{}, domain.OutdatedStructureRequest()
 	}
-	return err
+	if err != nil {
+		return StructureView{}, err
+	}
+	editor, refusal := domain.StructureEditorOf(actor)
+	if refusal != nil {
+		return StructureView{}, refusal
+	}
+	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
+	return s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: shownID})
 }
 
 func (s *Service) Refuse(ctx context.Context, actor domain.Actor, requestID int64, reason string) error {
@@ -40,7 +52,7 @@ func (s *Service) Close(ctx context.Context, actor domain.Actor, requestID int64
 }
 
 func (s *Service) closeUnapplied(ctx context.Context, editor domain.StructureEditor, target domain.StructureRecord, request domain.StructureChangeRecord, _ bool) error {
-	return s.close(ctx, editor.OwnerUserID, target.Name, request)
+	return s.close(ctx, editor.OwnerUserID, target, request)
 }
 
 func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int64, state domain.StructureChangeState, reason string,
@@ -56,7 +68,7 @@ func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int6
 	if refusal := domain.CheckStructureReason(reason); refusal != nil {
 		return refusal
 	}
-	return s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		request, err := s.lockRequest(txCtx, editor.OwnerUserID, requestID)
 		if err != nil {
 			return err
@@ -70,7 +82,11 @@ func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int6
 		}
 		request.State, request.Answer = state, &domain.StructureChangeAnswer{Reason: reason, AnsweredAt: s.clock.Now()}
 		return settle(txCtx, editor, target, request, stands)
-	})
+	}); err != nil {
+		return err
+	}
+	s.tellScreens(ctx, editor.OwnerUserID)
+	return nil
 }
 
 func (s *Service) lockRequest(ctx context.Context, ownerUserID, requestID int64) (domain.StructureChangeRecord, error) {
@@ -125,14 +141,18 @@ func (s *Service) movesOfOneCrew(ctx context.Context, ownerUserID int64, request
 			return nil, err
 		}
 		if request.Gesture == domain.CrewChangeRemove {
-			moves = append(moves, domain.CrewMove{Crew: crew, Before: target.Snapshot()})
+			moves = append(moves, domain.CrewMove{Crew: crew, Before: target.Snapshot(), IsRemoval: true})
 			continue
 		}
 		before, err := s.versions.GetStructureVersion(ctx, ownerUserID, crew.StructureID, crew.Version)
 		if err != nil {
 			return nil, err
 		}
-		moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: target.Snapshot(), IsReplacement: true})
+		if request.Gesture == domain.CrewChangeSwitchMode {
+			moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: before.Snapshot(), Mode: touched.Mode})
+			continue
+		}
+		moves = append(moves, domain.CrewMove{Crew: crew, Before: before.Snapshot(), After: target.Snapshot(), IsReplacement: crew.StructureID != target.StructureID})
 	}
 	return moves, nil
 }

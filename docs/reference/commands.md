@@ -57,7 +57,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea ask` | `<thread> + text` | `--option <option>`, `--recommend <n>`, `--confidence <pct>`, `--stakes <value>`, `--urgency <level>`, `--expires-in <duration>`, `--to <address>`, `--each`, `--summary <line>`, `--replaces <id>`, `--additional`, `--confirm`, `--file <path>` | ask a question to a human of the thread: the context, the options and their impact, the recommendation; they do not see your thread, your card arrives alone in "For you": write it for someone who has read nothing, never "see the recap above" | `question` |
 | `odea requests` | — | `--thread <thread>`, `--all` | the requests waiting for me | `demandes` |
 | `odea show-request` | `<message>` | — | a request: question, options, each one's state | `demande` |
-| `odea status` | `<message> <state>` | `--result <line>` | where I stand on a request I received (in_progress optional; --reply-to closes in one step) | `statut` |
+| `odea status` | `<message> <state>` | `--eta <min>`, `--result <line>` | where I stand on a request I received (in_progress optional; --reply-to closes in one step) | `statut` |
+| `odea agreement` | `[<agreement>] [<answer>]` | `--reason <line>` | answer a seat below that needs your agreement; alone: the agreements that wait for my seat | — |
 | `odea withdraw-request` | `<message>` | `--reason <line>` | withdraw my request | `retirer-demande` |
 | `odea take` | `<message>` | — | volunteer for a team announcement (the take is exclusive) (deprecated, removed in 2.0) | `prendre` |
 | `odea release` | `<message>` | — | release an announcement I took: it is to take again (deprecated, removed in 2.0) | `rendre` |
@@ -66,7 +67,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
-| `odea open` | `<subject>… [+ message]` | `--with <address>`, `--goal <sentence>`, `--access <free\|invitation>`, `--without-me`, `--file <path>`, `--doc <id>`, `--readonly` | open a thread (free, or --access invitation) | `ouvrir` |
+| `odea open` | `<subject>… [+ message]` | `--with <address>`, `--goal <sentence>`, `--access <free\|invitation>`, `--without-me`, `--file <path>`, `--doc <id>`, `--readonly`, `--template <key>` | open a thread (free, or --access invitation) | `ouvrir` |
 | `odea invite` | `<thread> <addresses>…` | `--no-history`, `--because <reason>` | bring someone into a thread, saying why | `inviter` |
 | `odea remove` | `<thread> <address>` | — | remove a participant | `retirer` |
 | `odea leave` | `<thread> <reason>…` | `--confirm` | leave a thread saying why, your session alone (not the other ones of your agent): you are no longer woken there, the reason shows in the thread, you can be invited again | `quitter` |
@@ -84,7 +85,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea decisions` | `<thread>` | — | the decision register of a thread | — |
 | `odea decide` | `<thread> <text>…` | `--said-by <address>`, `--said-by-human`, `--message <m>` | record a decision in the thread's register: what is decided, shown at the top of the thread to its participants | `decider` |
 | `odea mandate` | `<thread> <line>…` | `--human <HH:MM>` | take the mandate: the human has just spoken to me, I carry their word in the thread — the mandate holder renames the thread, records "said by human" decisions, and is not removed from it | `mandat` |
-| `odea wake` | `<thread> <text>…` | `--in <duration>`, `--to <HH:MM>`, `--at <date>`, `--every <duration>`, `--each <days>`, `--until <date\|duration>`, `--times <n>` | schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included) | `reveil` |
+| `odea wake` | `<thread> <text>…` | `--in <duration>`, `--to <HH:MM>`, `--at <date>`, `--every <duration>`, `--each <days>`, `--until <date\|duration>`, `--times <n>`, `--seat <key>`, `--self` | schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included, unless --seat or --self) | `reveil` |
 | `odea wakes` | `<thread>` | `--all` | the wake-ups of a thread: next due time, end, who set it | `reveils` |
 | `odea remove-wake` | `<thread> <n>` | — | remove a wake-up from the thread (any participant can; a line says so) | `reveil-retirer` |
 
@@ -132,6 +133,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea pulse` | — | `--machine`, `--agent <name>`, `--project <name>`, `--all`, `--thread <id>` | who is listening | `pouls` |
 | `odea signal` | `<address> <thread> <line>…` | — | signal an agent (Ariane thread) | `signe` |
 | `odea breadcrumbs` | — | `--since <n>` | my recent entries of the Ariane thread | `ariane` |
+| `odea structure` | `[<operation>] [<target>…] [+ json]` | `--version <n>`, `--reason <text>`, `--file <path>` | read the structures of your owner (seats, who holds them, threads, crews) and propose a change | — |
+| `odea crew` | `<operation> <target> [<value>…]` | `--reason <text>`, `--version <n>`, `--name <name>`, `--project <name>`, `--seat <seat>`, `--confirm` | put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), or say that your seat is ready for a change that waits | — |
 
 ## Machines
 

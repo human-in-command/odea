@@ -12,14 +12,12 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testpg"
 )
 
 func TestTurnFailureWrites(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	owner, err := postgres.NewAuthRepo(pool).CreateUser(ctx, domain.User{Login: "turn_owner", DisplayName: "Owner", Email: "owner@example.test", State: "active"})
 	if err != nil {
@@ -101,11 +99,8 @@ func TestTurnFailureWrites(t *testing.T) {
 }
 
 func TestFirstTurnFailureFailsOnlyASpawnThatWroteNothing(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	authRepo, machines, sessions := postgres.NewAuthRepo(pool), postgres.NewMachineRepo(pool), postgres.NewSessionRepo(pool)
 	orch := postgres.NewOrchestrationRepo(pool)

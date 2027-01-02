@@ -392,6 +392,7 @@ const (
 	UnreadPartAutoHandoffCount  UnreadPart = "auto_handoff_count"
 	UnreadPartProjectIndex      UnreadPart = "project_index"
 	UnreadPartStructureRequests UnreadPart = "structure_requests"
+	UnreadPartStructureCrews    UnreadPart = "structure_crews"
 )
 
 const (
@@ -416,4 +417,5 @@ const (
 	UnreadPartLaunchThreads    UnreadPart = "launch_threads"
 	UnreadPartSessionActivity  UnreadPart = "session_activity"
 	UnreadPartScheduledWakeups UnreadPart = "scheduled_wakeups"
+	UnreadPartOpenSeats        UnreadPart = "open_seats"
 )

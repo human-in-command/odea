@@ -12,7 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMessageInput) (domain.Message, error) {
+func (s *Service) makePost(ctx context.Context, actor domain.Actor, in PostMessageInput) (domain.Message, error) {
 	if !actor.IsAuthenticated() {
 		return domain.Message{}, domain.ErrUnauthorized
 	}
@@ -50,6 +50,7 @@ func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMe
 	if created.Kind != domain.MessageKindSystem {
 		created.UnwokenNote = s.wakeHibernatedForMessage(ctx, thread, created.AuthorSession, created, actor.Kind == domain.ActorOperator)
 	}
+	s.noteOwnerLeftOut(ctx, &created, in)
 	shared.RecordPostMessageConduct(ctx, s.conductRepo, s.logger, conductCapture, now)
 	created.Reminders = s.withStepsReminder(ctx, actor, thread, created.Reminders, now)
 	return created, nil
@@ -122,7 +123,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 			return err
 		}
 		if in.AuthorParticipant && part == nil {
-			s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor))
+			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor)); err != nil {
+				return err
+			}
 		}
 		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
 			return err
@@ -157,7 +160,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 			return err
 		}
 		if isReq && !in.Announcement {
-			s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...)
+			if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...); err != nil {
+				return err
+			}
 		}
 		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, answerMode, card, timing, in, recipients, now)
 		if err != nil {
@@ -233,8 +238,12 @@ func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor,
 	if err != nil {
 		return msg, nil, nil, nil, err
 	}
+	elsewhere, err := s.seatRequestsReminder(txCtx, actor, th.ID)
+	if err != nil {
+		return msg, nil, nil, nil, err
+	}
 	msg.RecipientsStatus = s.postRecipientsStatus(txCtx, author, recipients, parts, now)
-	msg.Reminders = domain.WithOpenRequestsReminder(conductReminders, openReqIDs)
+	msg.Reminders = append(domain.WithOpenRequestsReminder(conductReminders, openReqIDs), elsewhere...)
 	msg.PendingDelivery = pendingDelivery
 	msg.PendingDeliveryTotal = pendingDeliveryTotal
 	conductCapture.PendingDeliveryTotal = pendingDeliveryTotal
@@ -345,7 +354,7 @@ func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Acto
 		recipients, err := s.resolveQuestionPostRecipient(txCtx, th, in, now, loader)
 		return domain.MessageKindRequest, recipients, nil, err
 	}
-	recipients, err := s.resolveAllPostRecipients(txCtx, th, author, loader)
+	recipients, err := s.resolveAllPostRecipients(txCtx, th, author, in, loader)
 	return domain.MessageKindRequest, recipients, nil, err
 }
 
@@ -370,10 +379,17 @@ func (l *lazyPostParts) load(txCtx context.Context) ([]domain.ThreadParticipant,
 }
 
 func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, []domain.SessionRedirect, error) {
+	lockedCrews, err := s.lockAddressedCrews(txCtx, actor, author, in.RequestRecipients)
+	if err != nil {
+		return nil, nil, err
+	}
 	recipients := make([]resolvedTarget, 0, len(in.RequestRecipients))
 	seen := make(map[string]struct{}, len(in.RequestRecipients))
 	for _, raw := range in.RequestRecipients {
-		t, err := s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
+		t, isSeat, err := s.resolveSeatRecipient(txCtx, in, raw, lockedCrews, loader)
+		if !isSeat {
+			t, err = s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -535,11 +551,15 @@ func (s *Service) resolveQuestionPostRecipient(txCtx context.Context, th domain.
 	}}, nil
 }
 
-func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, loader *lazyPostParts) ([]resolvedTarget, error) {
+func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, input PostMessageInput, loader *lazyPostParts) ([]resolvedTarget, error) {
 	parts, err := loader.load(txCtx)
 	if err != nil {
 		return nil, err
 	}
+	if parts, err = s.spareSeatColleagues(txCtx, th.ID, author, input, parts); err != nil {
+		return nil, err
+	}
+	parts, isOwnerLeftOut := s.leaveOwnerOut(txCtx, th.ID, author.agentID, parts)
 	soleSessions := soleParticipatingSessions(parts)
 	recipients := make([]resolvedTarget, 0, len(parts))
 	seen := make(map[string]struct{}, len(parts))
@@ -567,11 +587,7 @@ func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thre
 		})
 	}
 	if len(recipients) == 0 {
-		return nil, domain.InvalidInput(
-			apiv3.CodeRecipientRequired,
-			fmt.Sprintf("Thread %d has no other participant to receive this request.", th.ID),
-			"Invite a recipient to the thread or post a plain message without 'request'.",
-		)
+		return nil, noRecipientLeft(th.ID, isOwnerLeftOut)
 	}
 	return recipients, nil
 }

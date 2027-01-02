@@ -27,3 +27,14 @@ func AllStructureGestureKinds() []StructureGestureKind {
 }
 
 func (value StructureGestureKind) Valid() bool { return inList(value, AllStructureGestureKinds()) }
+
+func (value StructureGestureKind) asJudged() StructureGestureKind {
+	if value == StructureGestureAlertAbove {
+		return StructureGestureWake
+	}
+	return value
+}
+
+func (value StructureGestureKind) canStop() bool {
+	return value != StructureGestureReply && value != StructureGestureAlertAbove
+}

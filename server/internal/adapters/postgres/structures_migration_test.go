@@ -10,16 +10,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestStructuresMigration000162(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000162_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000162_")); err != nil {
-		t.Fatalf("migrate pre-000162: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	lineage := func() int64 {
 		session := seed.session(seed.claude, "", nil)

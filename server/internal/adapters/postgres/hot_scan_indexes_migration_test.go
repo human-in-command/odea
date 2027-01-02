@@ -10,16 +10,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestHotScanIndexesMigration000095(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000095_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000095_")); err != nil {
-		t.Fatalf("migrate pre-000095: %v", err)
-	}
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
 		if err := pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
@@ -46,7 +44,7 @@ func TestHotScanIndexesMigration000095(t *testing.T) {
 	seed(`INSERT INTO thread_participants (thread_id, agent_id, role) VALUES ($1, $2, 'member') RETURNING id`, first, agentID)
 	seed(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member') RETURNING id`, first, agentID, reader)
 	read := message(second)
-	seed(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, reads_from) VALUES ($1, $2, $3, 'member', $4) RETURNING id`, second, agentID, reader, read)
+	seed(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, reads_from) VALUES ($1, $2, $3, 'member', $4) RETURNING id`, second, agentID, reader, read+1)
 	want := []int64{message(first), message(second), message(first)}
 
 	spawn := func(requester, target, result any) {

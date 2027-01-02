@@ -37,7 +37,7 @@ func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalConte
 	s.notifySpawnRefusal(ctx, rc.notifyTarget, rc.originThreadID, rc.role, rc.machineName, sel.Tool, sel.Model, ref.Why, refusalReasonCode(ref), ref.LaunchDetails())
 }
 
-func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
+func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
 	prepared, err := s.launchPrepareActor(ctx, actor, in)
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)
@@ -95,7 +95,7 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	if err := s.checkOwnerSeat(ctx, actor, in); err != nil {
 		return LaunchSessionResult{}, err
 	}
-	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID)
+	creation, err := s.launchCreateTargetThread(ctx, actor, in, actor.UserID, in.ThreadID, finalized.level)
 	if err != nil {
 		return LaunchSessionResult{}, err
 	}
@@ -120,7 +120,7 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 		}
 	}
 	return LaunchSessionResult{
-		Action:         result.action,
+		Action:         result.action.WithOriginFor(actor),
 		ThreadID:       creation.threadID,
 		BriefMessageID: result.briefMsgIDPtr,
 		ChosenTool:     sel.Tool,

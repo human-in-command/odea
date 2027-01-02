@@ -3,10 +3,7 @@ package domain
 import "fmt"
 
 func RequestFollowupText(req RequestFollowupRequest, reason RequestFollowupReason) string {
-	request := fmt.Sprintf("request %d in thread %d", req.MessageID, req.ThreadID)
-	if req.Excerpt != "" {
-		request += fmt.Sprintf(" (\"%s\")", req.Excerpt)
-	}
+	request := requestFollowupName(req)
 	switch reason {
 	case RequestFollowupReasonRequesterOrphaned:
 		return fmt.Sprintf("Odea: nobody holds your %s any more: the session that held it has ended with no successor. "+
@@ -16,6 +13,14 @@ func RequestFollowupText(req RequestFollowupRequest, reason RequestFollowupReaso
 			requestFollowupSettleLine(req)
 	}
 	return fmt.Sprintf("Odea reminder: %s is still open and nobody has answered it. ", request) + requestFollowupSettleLine(req)
+}
+
+func requestFollowupName(req RequestFollowupRequest) string {
+	name := fmt.Sprintf("request %d in thread %d", req.MessageID, req.ThreadID)
+	if req.Excerpt != "" {
+		name += fmt.Sprintf(" (\"%s\")", req.Excerpt)
+	}
+	return name
 }
 
 func requestFollowupSettleLine(req RequestFollowupRequest) string {

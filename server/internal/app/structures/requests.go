@@ -36,12 +36,22 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	card := RequestCard{Request: request, StructureName: target.Name, After: &VersionRef{StructureID: request.StructureID, Number: request.Version}}
 	before, after := domain.StructureSnapshot{}, target.Snapshot()
 	switch request.Gesture {
+	case domain.CrewChangeArchive:
+		card.Before, card.After = card.After, nil
+		after = domain.StructureSnapshot{}
 	case domain.CrewChangeRemove:
 		card.Before, card.After = card.After, nil
 		before, after = after, before
 	case domain.CrewChangeReplace:
 		for _, move := range moves {
 			before, card.Before = move.Before, &VersionRef{StructureID: move.Crew.StructureID, Number: move.Crew.Version}
+		}
+	case domain.CrewChangeSwitchMode:
+		for _, move := range moves {
+			before, after = move.Before, move.After
+			card.Before = &VersionRef{StructureID: move.Crew.StructureID, Number: move.Crew.Version}
+			card.After = card.Before
+			card.ModeBefore, card.ModeAfter = move.Crew.Mode, move.NextMode()
 		}
 	case domain.CrewChangeEditDraft, domain.CrewChangeValidate:
 		base, err := s.versions.GetStructureVersion(ctx, ownerUserID, request.StructureID, request.BaseVersion)
@@ -57,11 +67,18 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 	for _, move := range moves {
 		card.Crews = append(card.Crews, move.Crew)
 	}
-	card.OpenThreads = after.Structure.Plan.ThreadsOpenToOutside()
+	shownDocuments, err := s.loadCrewDocuments(ctx, card.Crews)
+	if err != nil {
+		return RequestCard{}, err
+	}
+	if request.Gesture != domain.CrewChangeSwitchMode {
+		card.OpenThreads = after.Structure.Plan.ThreadsOpenToOutside()
+	}
 	if len(card.OpenThreads) > 0 {
 		card.Documents = after.Documents
-		card.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, ownerUserID, slices.Collect(maps.Values(after.Documents)))
+		shownDocuments = slices.AppendSeq(shownDocuments, maps.Values(after.Documents))
 	}
+	card.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, ownerUserID, shownDocuments)
 	return card, err
 }
 
@@ -70,7 +87,7 @@ func (s *Service) movesShown(ctx context.Context, ownerUserID int64, request dom
 	case domain.CrewChangeInstall:
 		return nil, nil
 	case domain.CrewChangeEditDraft, domain.CrewChangeValidate:
-		crews, err := s.crews.ListStructureCrews(ctx, ownerUserID, request.StructureID)
+		crews, err := s.crews.ListCrewsHeadingTo(ctx, ownerUserID, request.StructureID)
 		if err != nil {
 			return nil, err
 		}

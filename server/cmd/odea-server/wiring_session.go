@@ -6,10 +6,11 @@ import (
 	"odea/server/internal/ports"
 )
 
-func newSessionService(clk ports.Clock, txMgr ports.TxManager, repo *postgres.SessionRepo, secrets *postgres.SessionSecretRepo, orchRepo *postgres.OrchestrationRepo, presence ports.PresenceStore) *sessionapp.Service {
+func newSessionService(clk ports.Clock, txMgr ports.TxManager, repo *postgres.SessionRepo, secrets *postgres.SessionSecretRepo, orchRepo *postgres.OrchestrationRepo, observations *postgres.StructureObservationRepo, presence ports.PresenceStore) *sessionapp.Service {
 	return sessionapp.NewService(txMgr, sessionapp.Stores{
 		Lifecycle:      repo,
 		Bindings:       repo,
+		Invitations:    repo,
 		Queries:        repo,
 		Secrets:        secrets,
 		News:           repo,
@@ -20,6 +21,7 @@ func newSessionService(clk ports.Clock, txMgr ports.TxManager, repo *postgres.Se
 		Capabilities:   repo,
 		Pulse:          repo,
 		PulseWakeups:   repo,
+		OpenSeats:      observations,
 		ThreadTeam:     repo,
 		Support:        repo,
 		Candidates:     repo,

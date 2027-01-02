@@ -34,9 +34,12 @@ const (
 	lockKeyUpdateCheck       int64 = 0x61676f726100000f
 	lockKeyContentEncryption int64 = 0x61676f7261000010
 	lockKeyQuestionExpiry    int64 = 0x61676f7261000011
+	lockKeyCrewChanges       int64 = 0x61676f7261000012
+	lockKeySeatWaits         int64 = 0x61676f7261000013
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
 	questionExpiryInterval          = 5 * time.Second
+	crewChangesInterval             = 5 * time.Second
 
 	creditAlertTTL = 90 * 24 * time.Hour
 	creditAlertCap = 4096
@@ -182,8 +185,9 @@ func (c Config) withDefaults() Config {
 }
 
 type pendingThreadEvent struct {
-	ThreadID int64
-	Event    domain.LiveEvent
+	ThreadID     int64
+	Event        domain.LiveEvent
+	SkipMachines bool
 }
 
 type pendingMachineEvent struct {
@@ -212,6 +216,7 @@ type Stores struct {
 	WarmHibernate      workerports.WarmHibernateRepository
 	ThreadFreshness    workerports.ThreadFreshnessRepository
 	AgentlessThreads   workerports.AgentlessThreadRepository
+	ThreadEndings      workerports.ThreadEndingRepository
 	SessionExpiry      workerports.SessionExpiryRepository
 	HandoffSweep       workerports.HandoffSweepRepository
 	HandoffActionSweep workerports.HandoffActionSweepRepository
@@ -264,6 +269,7 @@ type Service struct {
 	logger               *slog.Logger
 	cfg                  Config
 	stuck                *StuckSessionDetector
+	gestures             shared.GestureRule
 	warmHibernate        WarmHibernateOrchestrator
 	launches             launchSide
 	deliveryStates       deliveryStateSide
@@ -272,6 +278,8 @@ type Service struct {
 	subscriptionRequests subscriptionRequestExpirer
 	autoHandoffDrainer   AutoHandoffQueueDrainer
 	contentEncryption    ContentEncryptionRunner
+	crewChanges          CrewChangeRunner
+	seatWaits            SeatWaitFollower
 	updateCheck          *UpdateChecker
 	ticks                workerports.TickMetrics
 
@@ -389,6 +397,8 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "silent_launch", interval: s.cfg.FastInterval, fn: s.RunSilentLaunchTick},
 		{name: "request_followup", interval: s.cfg.FastInterval, fn: s.RunRequestFollowupTick},
 		{name: "question_expiry", interval: questionExpiryInterval, fn: s.RunQuestionExpiryTick},
+		{name: "crew_changes", interval: crewChangesInterval, fn: s.RunCrewChangesTick},
+		{name: "seat_waits", interval: s.cfg.FastInterval, fn: s.RunSeatWaitsTick},
 		{name: "gateways", interval: s.cfg.FastInterval, fn: s.RunGatewaysTick},
 		{name: "credit_failover", interval: s.cfg.FastInterval, fn: s.RunCreditFailoverTick},
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},

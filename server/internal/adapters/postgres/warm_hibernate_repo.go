@@ -367,7 +367,8 @@ func (r *OrchestrationRepo) PostHandoffStageLines(
 	q := QuerierFromContext(ctx, r.pool)
 	var line struct {
 		Handoff struct {
-			HandoffID int64 `json:"handoff_id"`
+			HandoffID int64  `json:"handoff_id"`
+			Stage     string `json:"stage"`
 		} `json:"handoff"`
 	}
 	if err := json.Unmarshal(eventData, &line); err != nil {
@@ -383,7 +384,7 @@ func (r *OrchestrationRepo) PostHandoffStageLines(
 	}
 	out := make([]domain.HandoffTransferredThread, 0)
 	for _, tgt := range targets {
-		existingID, err := handoffStageLineID(ctx, q, tgt.threadID, handoffID)
+		existingID, err := handoffStageLineID(ctx, q, tgt.threadID, handoffID, line.Handoff.Stage)
 		if err != nil {
 			return nil, err
 		}
@@ -441,24 +442,30 @@ func handoffStageTargetThreads(ctx context.Context, q Querier, predecessorSessio
 }
 
 // Returns 0 when the thread has no such line.
-func handoffStageLineID(ctx context.Context, q Querier, threadID, handoffID int64) (int64, error) {
-	var id int64
-	err := q.QueryRow(ctx, `
-		SELECT m.id
+func handoffStageLineID(ctx context.Context, q Querier, threadID, handoffID int64, stage string) (int64, error) {
+	var found int64
+	err := eachRow(ctx, q, func(rows pgx.Rows) error {
+		var id int64
+		var eventData []byte
+		if err := rows.Scan(&id, &eventData); err != nil {
+			return err
+		}
+		if found == 0 && domain.IsSameHandoffLine(stage, domain.HandoffLineStage(eventData)) {
+			found = id
+		}
+		return nil
+	}, `
+		SELECT m.id, m.event_data
 		FROM messages m
 		WHERE m.thread_id = $1
 		  AND m.event = 'invited'
 		  AND (m.event_data->'handoff'->>'handoff_id')::bigint = $2
 		ORDER BY m.id ASC
-		LIMIT 1
-	`, threadID, handoffID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
-	}
+	`, threadID, handoffID)
 	if err != nil {
 		return 0, fmt.Errorf("find handoff stage line of thread %d: %w", threadID, err)
 	}
-	return id, nil
+	return found, nil
 }
 
 func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID int64, content string, eventData []byte, enc contentCrypto) error {
@@ -516,6 +523,15 @@ func (r *OrchestrationRepo) HibernatedHandoffExists(ctx context.Context, session
 	return exists, nil
 }
 
+func (r *OrchestrationRepo) DepositedHandoffExists(ctx context.Context, sessionID int64) (bool, error) {
+	return hasSurvivingDepositedHandoff(ctx, QuerierFromContext(ctx, r.pool), sessionID)
+}
+
+func (r *OrchestrationRepo) AbandonDepositedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
+	affected, err := abandonDepositedHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, cause, reason, now)
+	return affected > 0, err
+}
+
 // Only a row still hibernated moves: a wake-up that claimed it first is never undone.
 // A false result means the caller must refuse the gesture.
 func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
@@ -557,7 +573,7 @@ func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessio
 			}
 			abandoned = true
 		}
-		return freeEndedSeats(txCtx, q, now, sessionID)
+		return freeEndedSeats(txCtx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, sessionID)
 	})
 	if err != nil {
 		return false, fmt.Errorf("abandon hibernated handoff of session %d: %w", sessionID, err)

@@ -13,20 +13,27 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, now time.Time) (int, error) {
+func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, heldThreadIDs []int64, now time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	if err := holdThreads(ctx, q, `id IN (SELECT waiting.thread_id FROM pending_invitations waiting WHERE waiting.agent_id = $1 AND waiting.state = 'pending')`, agentID); err != nil {
+		return 0, err
+	}
 	rows, err := q.Query(ctx, `
 		SELECT pi.id, pi.thread_id, t.owner_user_id, t.team_id,
 		       pi.invited_by, pi.invited_by_kind, pi.invited_by_label,
-		       pi.include_history, pi.reads_from, pi.created_at
+		       pi.include_history, `+invitedReadsFromSQL+`, pi.created_at
 		FROM pending_invitations pi
 		JOIN threads t ON t.id = pi.thread_id
+		JOIN agents a ON a.id = pi.agent_id
+		LEFT JOIN machines m ON m.id = a.machine_id
 		WHERE pi.agent_id = $1
 		  AND pi.state = 'pending'
 		  AND pi.expires_at > $2
 		  AND t.state = 'open'
+		  AND NOT `+stoppedByLinkSQL+`
+		  AND pi.thread_id <> ALL(COALESCE($3::bigint[], '{}'))
 		ORDER BY pi.id ASC
-	`, agentID, now)
+	`, agentID, now, heldThreadIDs)
 	if err != nil {
 		return 0, fmt.Errorf("list pending invitations for agent %d: %w", agentID, err)
 	}
@@ -61,7 +68,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 	for _, p := range pending {
 		tag, err := q.Exec(ctx, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-			VALUES ($1, $2, $3, 'member', $4, $5, $6)
+			VALUES ($1, $2, $3, 'member', `+enteredAtSQL("$4", "$1")+`, $5, $6)
 			ON CONFLICT DO NOTHING
 		`, p.threadID, agentID, sessionID, now, p.invitedBy, p.readsFrom)
 		if err != nil {
@@ -94,7 +101,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		}
 		accepted++
 	}
-	return accepted, nil
+	return accepted, settleSessionWakes(ctx, q, r.crypto, sessionID)
 }
 
 func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason apiv3.SessionEndReason, now time.Time) (domain.SessionDetail, error) {
@@ -124,16 +131,19 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	if err := expirePendingEntryRequestsForSession(ctx, q, sessionID, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
-	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
+	if domain.HandoffSurvivesSessionEnd(reason) {
+		if _, err := silentlyCancelUndepositedHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
+			return domain.SessionDetail{}, fmt.Errorf("abandon undeposited handoff_note handoffs for session %d: %w", sessionID, err)
+		}
+	} else {
+		if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
+			return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
+		}
+	}
+	if err := freeEndedSeats(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, sessionID); err != nil {
 		return domain.SessionDetail{}, err
 	}
-	// Silently cancel pending handoff_note handoffs without notifying the
-	// operator (seen_at is set so "For You" never claims a closed session
-	// "remains in place"). Never touch hibernated or launch-state handoffs.
-	if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
-		return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
-	}
-	if err := freeEndedSeats(ctx, q, now, sessionID); err != nil {
+	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
 	return r.GetSessionByID(ctx, sessionID)
@@ -187,9 +197,14 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	if hibernated || beingReplaced {
-		// Keep open threads, creator role, and mandates intact while the
-		// session sleeps in a hibernated handoff awaiting wake-up.
+	waitingHandoff := false
+	if domain.HandoffSurvivesSessionEnd(endReason) {
+		waitingHandoff, err = hasSurvivingDepositedHandoff(ctx, q, sessionID)
+		if err != nil {
+			return err
+		}
+	}
+	if hibernated || beingReplaced || waitingHandoff {
 		return nil
 	}
 	sess, err := r.GetSessionByID(ctx, sessionID)
@@ -295,7 +310,7 @@ func endedSessionLabel(sess domain.SessionDetail) string {
 func listEndedSessionThreads(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]endedSessionThreadRow, error) {
 	tRows, err := q.Query(ctx, `
 		SELECT t.id, t.subject, t.content_key_id, t.state, t.owner_user_id, t.team_id,
-		       t.created_by, t.created_session, t.mandate_holder, t.mandate_session
+		       COALESCE(t.created_by, 0), t.created_session, t.mandate_holder, t.mandate_session
 		FROM threads t
 		WHERE t.state <> 'archived'
 		  AND EXISTS (

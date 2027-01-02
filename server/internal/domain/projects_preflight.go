@@ -396,20 +396,20 @@ func ValidateSheetFields(sheet ShowableSheet, refs []ReferenceEntry, projectKey 
 
 	if !allowEmptyTitle && title == "" {
 		problems = append(problems, apiv3.FieldProblem{Name: "title", Problem: "title is required"})
-	} else if len(title) > ProjectTitleMax {
+	} else if utf8.RuneCountInString(title) > ProjectTitleMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "title", Problem: fmt.Sprintf("at most %d characters", ProjectTitleMax)})
 	}
 	if mission == "" {
 		problems = append(problems, apiv3.FieldProblem{Name: "mission", Problem: "mission is required"})
 	} else if strings.ContainsAny(mission, "\r\n") {
 		problems = append(problems, apiv3.FieldProblem{Name: "mission", Problem: "mission must be a single line"})
-	} else if len(mission) > ProjectMissionMax {
+	} else if utf8.RuneCountInString(mission) > ProjectMissionMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "mission", Problem: fmt.Sprintf("at most %d characters", ProjectMissionMax)})
 	}
-	if len(sheet.Purpose) > ProjectTextMax {
+	if utf8.RuneCountInString(sheet.Purpose) > ProjectTextMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "purpose", Problem: fmt.Sprintf("at most %d characters", ProjectTextMax)})
 	}
-	if len(sheet.Responsibilities) > ProjectTextMax {
+	if utf8.RuneCountInString(sheet.Responsibilities) > ProjectTextMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "responsibilities", Problem: fmt.Sprintf("at most %d characters", ProjectTextMax)})
 	}
 	status := strings.TrimSpace(string(sheet.Status))
@@ -424,7 +424,7 @@ func ValidateSheetFields(sheet ShowableSheet, refs []ReferenceEntry, projectKey 
 			problems = append(problems, apiv3.FieldProblem{Name: name, Problem: fmt.Sprintf("at most %d items", ProjectItemsMax)})
 		}
 		for i, item := range items {
-			if len(item) > ProjectItemMax {
+			if utf8.RuneCountInString(item) > ProjectItemMax {
 				problems = append(problems, apiv3.FieldProblem{Name: fmt.Sprintf("%s[%d]", name, i), Problem: fmt.Sprintf("at most %d characters", ProjectItemMax)})
 			}
 		}
@@ -434,10 +434,10 @@ func ValidateSheetFields(sheet ShowableSheet, refs []ReferenceEntry, projectKey 
 	if len(refs) > ProjectRefsMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "references", Problem: fmt.Sprintf("at most %d references", ProjectRefsMax)})
 	}
-	if projectKey != nil && len(*projectKey) > ProjectKeyMax {
+	if projectKey != nil && utf8.RuneCountInString(*projectKey) > ProjectKeyMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "project_key", Problem: fmt.Sprintf("at most %d characters", ProjectKeyMax)})
 	}
-	if len(reason) > ProjectReasonMax {
+	if utf8.RuneCountInString(reason) > ProjectReasonMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "reason", Problem: fmt.Sprintf("at most %d characters", ProjectReasonMax)})
 	}
 	if len(problems) > 0 {

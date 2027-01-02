@@ -1,5 +1,5 @@
 
-import type { Reply } from '../../../tests/front/types/api.generated.js';
+import type { Apiv3InviteAddedResponse, Reply } from '../../../tests/front/types/api.generated.js';
 export type Line = import('./participant-picker-pure.ts').Line;
 export type Approval = import('./participant-picker-pure.ts').Approval;
 export type LaunchBody = import('./participant-picker-pure.ts').LaunchBody;
@@ -19,13 +19,14 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { approvalRequested } from '../machines/machines-pure.ts';
-import { appendOutcome, confirmableRefusal, launchRequest } from './participant-picker-pure.ts';
+import { appendOutcome, confirmableRefusal, inviteWarningText, launchRequest } from './participant-picker-pure.ts';
 import type { PendingConfirmation } from './participant-picker-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
 function materializeDraftIfNeed(ctx: PickerContext) {
   const { draft, roleIn, brief } = ctx;
   if (!ctx.embeddedDraft()) return;
+  if (ctx.opts.seat) ctx.lines.splice(0);
   ctx.setLine({
     state: 'nouvelle',
     machine: draft.machine,
@@ -40,6 +41,7 @@ function materializeDraftIfNeed(ctx: PickerContext) {
     effort: draft.effort,
     effortKey: draft.effortKey,
   });
+  if (ctx.opts.seat) return;
   draft.role = '';
   draft.brief = '';
   draft.touched = false;
@@ -112,10 +114,34 @@ function checkedCreation(ctx: PickerContext): { team: number | null, subject: st
   return { team, subject: s };
 }
 
+async function fillSeat(ctx: PickerContext) {
+  const { opts, status, go, lines } = ctx;
+  const line = lines.find((held) => held.state === 'nouvelle');
+  if (!line || !opts.launch) return;
+  go.disabled = true;
+  status.textContent = '';
+  const body = ctx.launchBody(line);
+  try {
+    await opts.launch(body);
+  } catch (e) {
+    const err = (e as ApiFailure);
+    if (err.status === 401) return;
+    const ask = confirmableRefusal(err);
+    const approval = approvalRequested(err);
+    if (ask) ctx.askConfirmation(line.id, ask);
+    else ctx.mark(line.id, refusalText(err, body, !!approval) || tp('cp.launch_refused'), approval);
+    ctx.paintAll();
+    return;
+  }
+  ctx.close();
+  if (opts.onLaunched) opts.onLaunched();
+}
+
 async function create(ctx: PickerContext) {
   const { opts, status, go, msgInitial, initialMsgBlock } = ctx;
   const checked = checkedCreation(ctx);
   if (!checked) return;
+  if (opts.seat) return fillSeat(ctx);
   go.disabled = true;
   status.textContent = '';
   const { reqBody, launches } = threadRequest(ctx, checked.subject, checked.team);
@@ -140,13 +166,18 @@ async function create(ctx: PickerContext) {
   if (opts.afterCreation) opts.afterCreation(view, refused);
 }
 
-async function addParticipants(ctx: PickerContext, entries: { line: number, ref: string }[]): Promise<number | null> {
+type Invited = Partial<Apiv3InviteAddedResponse> & { pending_invitation?: boolean };
+
+async function addParticipants(ctx: PickerContext, entries: { line: number, ref: string }[]): Promise<{ refusal: number, warnings: string[] } | null> {
   const { opts, histo } = ctx;
   let refusal = 0;
+  const warnings: string[] = [];
   for (const e of entries) {
     const reqBody = { agent: e.ref, history: histo.checked };
     try {
-      await api('POST', `/api/v3/ui/threads/${opts.tid}/participants`, reqBody);
+      const answer = (await api('POST', `/api/v3/ui/threads/${opts.tid}/participants`, reqBody)) as Invited | null;
+      const note = inviteWarningText(answer);
+      if (note) warnings.push(note);
       ctx.withdraw(e.line);
     } catch (e2) {
       const err = (e2 as ApiFailure);
@@ -155,7 +186,7 @@ async function addParticipants(ctx: PickerContext, entries: { line: number, ref:
       ctx.mark(e.line, formatApiError(err, tp('cp.add_refused')).why, null);
     }
   }
-  return refusal;
+  return { refusal, warnings };
 }
 
 async function addLaunches(ctx: PickerContext, launches: { line: number, body: LaunchBody }[]): Promise<(LaunchTally & { refusal: number }) | null> {
@@ -204,11 +235,11 @@ async function append(ctx: PickerContext) {
   if (added === null) return;
   const launched = await addLaunches(ctx, launches);
   if (launched === null) return;
-  const refusal = added + launched.refusal;
+  const refusal = added.refusal + launched.refusal;
   if (launches.length && opts.afterLaunches) opts.afterLaunches();
   const outcome = appendOutcome({ refusal, toApprove: launched.toApprove, chain: launched.chain });
-  if (outcome.close) { ctx.close(); return; }
-  status.textContent = outcome.text;
+  if (outcome.close && !added.warnings.length) { ctx.close(); return; }
+  status.textContent = [...added.warnings, outcome.close ? '' : outcome.text].filter(Boolean).join(' ');
   ctx.updateSentenceAndFooter();
 }
 

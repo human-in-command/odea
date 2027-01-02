@@ -2,9 +2,11 @@ package structures
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -14,12 +16,21 @@ type StructureView struct {
 	DocumentTitles map[int64]string
 	Missing        *domain.Refusal
 	Crews          []domain.CrewAtWork
+	Occupants      []domain.SeatOccupant
 	HiddenCrews    int
 	Request        *domain.StructureChangeRecord
+	VersionRequest *domain.StructureChangeRecord
+	Attention      []domain.Attention
+	Installed      *domain.Crew
 }
 
-func (s *Service) viewAfter(ctx context.Context, editor domain.StructureEditor, structureID int64, number int, request *domain.StructureChangeRecord) (StructureView, error) {
-	shown, err := s.view(ctx, editor, structureID, number)
+func (s *Service) tellScreens(ctx context.Context, ownerUserID int64) {
+	shared.PublishUserEvent(ctx, s.bus, s.clock, ownerUserID, domain.LiveStructuresChanged{})
+}
+
+func (s *Service) tellAndView(ctx context.Context, editor domain.StructureEditor, written domain.StructureVersion, request *domain.StructureChangeRecord) (StructureView, error) {
+	s.tellScreens(ctx, editor.OwnerUserID)
+	shown, err := s.viewWritten(ctx, editor, written)
 	shown.Request = request
 	return shown, err
 }
@@ -36,16 +47,56 @@ func (s *Service) view(ctx context.Context, editor domain.StructureEditor, struc
 	if err != nil {
 		return StructureView{}, err
 	}
-	titles, err := s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, slices.Collect(maps.Values(version.Documents)))
-	if err != nil {
-		return StructureView{}, err
-	}
-	shown := StructureView{Record: record, Version: version, DocumentTitles: titles}
+	shown := StructureView{Record: record, Version: version}
 	if version.State() == domain.StructureVersionDraft {
 		shown.Missing = domain.ValidateStructure(version.Snapshot().Structure)
 	}
-	shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID)
+	if shown.Crews, shown.HiddenCrews, err = s.seenCrews(ctx, editor, structureID); err != nil {
+		return shown, err
+	}
+	if shown.Occupants, err = s.occupantsOf(ctx, editor, shown.Crews); err != nil {
+		return shown, err
+	}
+	if shown.Attention, err = s.attentionOf(ctx, editor, structureID, shown.Crews); err != nil {
+		return shown, err
+	}
+	documents, err := s.loadCrewDocuments(ctx, shown.Crews)
+	if err != nil {
+		return shown, err
+	}
+	for index := range shown.Crews {
+		held, err := s.waitIn(ctx, editor.OwnerUserID, shown.Crews[index])
+		if err != nil {
+			return shown, err
+		}
+		if held != nil {
+			shown.Crews[index].Waiting = &held.waiting
+		}
+	}
+	documents = slices.AppendSeq(documents, maps.Values(version.Documents))
+	shown.DocumentTitles, err = s.documents.ReadableDocumentTitles(ctx, editor.OwnerUserID, documents)
+	if err != nil {
+		return shown, err
+	}
+	shown.VersionRequest, err = s.versionRequest(ctx, editor, version, shown.Crews)
 	return shown, err
+}
+
+func (s *Service) versionRequest(ctx context.Context, editor domain.StructureEditor, version domain.StructureVersion, seen []domain.CrewAtWork) (*domain.StructureChangeRecord, error) {
+	last, err := s.changes.GetLastVersionChange(ctx, editor.OwnerUserID, version.StructureID, version.Number)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if last.IsApplied() {
+		return nil, nil
+	}
+	if editor.SessionID != nil {
+		last = last.SeenWith(seen)
+	}
+	return &last, nil
 }
 
 func (s *Service) seenCrews(ctx context.Context, editor domain.StructureEditor, structureID int64) ([]domain.CrewAtWork, int, error) {

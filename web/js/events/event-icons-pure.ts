@@ -92,6 +92,8 @@ const DIRECT_EVENT_ICONS: Record<string, EventIconKind> = {
   request_withdrawn: 'question',
   answer_automatic: 'question',
   answer_corrected: 'question',
+  answer_missing: 'question',
+  request_unanswered: 'question',
   block_status: 'block_decision',
   block_remark: 'feedback',
   document_remark: 'feedback',
@@ -108,6 +110,7 @@ const DIRECT_EVENT_ICONS: Record<string, EventIconKind> = {
   end_failed: 'echec',
   closed_cold: 'echec',
   closed_no_agent: 'echec',
+  crew_paused: 'waiting_turn',
 };
 
 const FAMILY_FALLBACK_ICONS = new Map<string, EventIconKind>([
@@ -144,7 +147,8 @@ export function eventIconKind(m: ThreadLine, rendering: EventRendering): EventIc
   }
   if (ev === 'invited') {
     if (d.cause === 'handoff') {
-      return d.handoff?.stage === 'note_deposited' ? 'handoff_note' : 'handoff_relais';
+      if (d.handoff?.stage === 'successor_waiting') return 'waiting_turn';
+      return d.handoff?.stage === 'note_deposited' || d.handoff?.stage === 'successor_cancelled' ? 'handoff_note' : 'handoff_relais';
     }
     if (d.cause === 'turn_cut_wait') return 'waiting_turn';
     if (d.cause === 'zdr' || d.cause === 'credit_exhausted' || d.cause === 'credit_moved' || d.cause === 'wake_failed') {

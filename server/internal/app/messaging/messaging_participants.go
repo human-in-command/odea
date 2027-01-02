@@ -7,12 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
 )
 
-func (s *Service) InviteParticipant(ctx context.Context, actor domain.Actor, in InviteParticipantInput) (InviteParticipantResult, error) {
+func (s *Service) makeInvitation(ctx context.Context, actor domain.Actor, in InviteParticipantInput) (InviteParticipantResult, error) {
 	if !actor.IsAuthenticated() {
 		return InviteParticipantResult{}, domain.ErrUnauthorized
 	}
@@ -44,11 +45,16 @@ type inviteTxResult struct {
 	offlineTargetAgentID int64
 	inviterSessionID     *int64
 	redirects            []domain.SessionRedirect
+	historyNote          string
+	historyCode          domain.InviteWarningCode
 }
 
 func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor, in InviteParticipantInput, now time.Time) (inviteTxResult, error) {
 	var result inviteTxResult
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		if err := s.lockThreadEntries(txCtx, in.ThreadID); err != nil {
+			return err
+		}
 		th, err := s.loadThreadForParticipantChange(txCtx, actor, in.ThreadID)
 		if err != nil {
 			return err
@@ -69,10 +75,15 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 		if err != nil {
 			return err
 		}
+		if err := s.refuseOtherSessionOfCrew(txCtx, actor, in.AgentRef, th, target); err != nil {
+			return err
+		}
 		if target.redirect != nil {
 			result.redirects = []domain.SessionRedirect{*target.redirect}
 		}
-		s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor), target)
+		if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor), target); err != nil {
+			return err
+		}
 		handled, err := s.resolveInviteAdmission(txCtx, th, actor, inviter, target, in, now, &result)
 		if err != nil {
 			return err
@@ -80,18 +91,20 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 		if handled {
 			return nil
 		}
-		var readsFrom int64
-		if !in.History && th.LastMessageID != nil {
-			readsFrom = *th.LastMessageID + 1
+		reading, err := s.invitedReading(txCtx, actor, th, target, in.History)
+		if err != nil {
+			return err
 		}
-		handled, err = s.tryCreateOfflineInvite(txCtx, actor, th, target, inviter, readsFrom, in, now, &result)
+		result.historyNote = reading.note
+		result.historyCode = reading.warningCode
+		handled, err = s.tryCreateOfflineInvite(txCtx, actor, th, target, inviter, reading, in, now, &result)
 		if err != nil {
 			return err
 		}
 		if handled {
 			return nil
 		}
-		return s.finalizeDirectInvite(txCtx, th, target, inviter, readsFrom, in.Reason, now, &result)
+		return s.finalizeDirectInvite(txCtx, th, target, inviter, reading.from, in.Reason, now, &result)
 	})
 	if err != nil {
 		return inviteTxResult{}, err
@@ -135,6 +148,10 @@ func (s *Service) resolveInviteTarget(txCtx context.Context, actor domain.Actor,
 }
 
 func (s *Service) resolveInviteAdmission(txCtx context.Context, th domain.Thread, actor domain.Actor, inviter resolvedActorIdentity, target resolvedTarget, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
+	entrant := domain.OwnerThreadEntrant{AccountID: target.ownerUserID, IsPerson: isHumanAgentType(target.agentType)}
+	if refusal := domain.RefuseOutsideInOwnerThread(th.ReservedTo, entrant); refusal != nil {
+		return false, refusal
+	}
 	admitErr := s.verifyParticipantAdmission(txCtx, th.ID, th.Scope, th.OwnerUserID, th.TeamID, target)
 	if admitErr == nil {
 		return false, nil
@@ -262,7 +279,7 @@ func (s *Service) tryQueueTeamPendingInvite(txCtx context.Context, th domain.Thr
 	return true, nil
 }
 
-func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Actor, th domain.Thread, target resolvedTarget, inviter resolvedActorIdentity, readsFrom int64, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
+func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Actor, th domain.Thread, target resolvedTarget, inviter resolvedActorIdentity, reading invitedReading, in InviteParticipantInput, now time.Time, result *inviteTxResult) (bool, error) {
 	// An agent without any live session cannot join yet: record a pending
 	// invitation that its next declared session will accept.
 	if isHumanAgentType(target.agentType) || target.sessionID != nil {
@@ -280,21 +297,27 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 		kind = "operator"
 	}
 	expires := now.Add(offlineInvitationTTL)
-	invID, created, cErr := s.stores.OfflineInvitations.CreateOfflineInvitation(txCtx, messagingports.OfflineInvitationInput{
-		ThreadID:       th.ID,
-		AgentID:        target.agentID,
-		InvitedBy:      &inviter.agentID,
-		InvitedByKind:  kind,
-		InvitedByLabel: domain.TruncateRunes(inviter.handle, 200),
-		IncludeHistory: in.History,
-		ReadsFrom:      readsFrom,
-		CreatedAt:      now,
-		ExpiresAt:      expires,
+	waiting, cErr := s.stores.OfflineInvitations.CreateOfflineInvitation(txCtx, messagingports.OfflineInvitationInput{
+		ThreadID:        th.ID,
+		AgentID:         target.agentID,
+		InvitedBy:       &inviter.agentID,
+		InvitedByKind:   kind,
+		InvitedByLabel:  domain.TruncateRunes(inviter.handle, 200),
+		IncludeHistory:  in.History,
+		ReadsFrom:       reading.from,
+		CreatedAt:       now,
+		ExpiresAt:       expires,
+		ReplacesWaiting: reading.replacesWaiting,
+		AgreementID:     shared.AgreementOf(txCtx),
 	})
 	if cErr != nil {
 		return false, cErr
 	}
-	if created {
+	if waiting.ReadsFrom == 0 {
+		result.historyNote = ""
+		result.historyCode = ""
+	}
+	if waiting.IsCreated {
 		// The sessions the line speaks of: the role it reads is that of the one who
 		// invites, and of the one that enters when it already has a session (#943).
 		invitedEvent, evPayload, evErr := domain.EncodeEventFields(domain.InvitedEvent{
@@ -326,7 +349,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 		if msgErr != nil {
 			return false, msgErr
 		}
-		if err := s.stores.OfflineInvitations.SetOfflineInvitationMessage(txCtx, invID, sysMsg.ID); err != nil {
+		if err := s.stores.OfflineInvitations.SetOfflineInvitationMessage(txCtx, waiting.ID, sysMsg.ID); err != nil {
 			return false, err
 		}
 		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
@@ -341,7 +364,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 	}
 	result.thread = th
 	result.parts = allParts
-	result.offlineInvID = invID
+	result.offlineInvID = waiting.ID
 	result.offlineExpiry = expires
 	result.offlineHandle = target.handle
 	result.offlineTargetAgentID = target.agentID
@@ -465,6 +488,9 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 		if err != nil {
 			return InviteParticipantResult{}, err
 		}
+		codes, warning := result.withHistoryWarning(domain.InviteWarningWaitingForSession,
+			fmt.Sprintf("%s has no open session: the invitation is waiting for its next session, which will join the thread (expires %s).",
+				result.offlineHandle, result.offlineExpiry.UTC().Format("2006-01-02 15:04")))
 		return InviteParticipantResult{
 			Thread:               detail,
 			Offline:              true,
@@ -472,8 +498,8 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 			OfflineExpiresAt:     result.offlineExpiry,
 			OfflineTargetAgentID: result.offlineTargetAgentID,
 			OfflineTargetHandle:  result.offlineHandle,
-			Warning: fmt.Sprintf("%s has no open session: the invitation is waiting for its next session, which will join the thread (expires %s).",
-				result.offlineHandle, result.offlineExpiry.UTC().Format("2006-01-02 15:04")),
+			Warning:              warning,
+			WarningCodes:         codes,
 		}, nil
 	}
 	if result.added {
@@ -482,19 +508,22 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 		}, now)
 		s.wakeHibernatedForOpenThread(ctx, result.thread, result.inviterSessionID, "participant_added", result.participant.AgentID)
 	}
+	var zdrCode domain.InviteWarningCode
 	warning := ""
 	if result.added {
-		warning = s.inviteThreadWarning(ctx, actor, result.thread, result.participant, in.History)
+		zdrCode, warning = s.inviteThreadWarning(ctx, actor, result.thread, result.participant, in.History && result.historyNote == "")
 	}
+	codes, combinedWarning := result.withHistoryWarning(zdrCode, warning)
 	detail, err := s.buildThreadDetail(ctx, result.thread, result.parts)
 	if err != nil {
 		return InviteParticipantResult{}, err
 	}
 	detail.SessionRedirects = result.redirects
 	return InviteParticipantResult{
-		Participant: result.participant,
-		Added:       result.added,
-		Thread:      detail,
-		Warning:     warning,
+		Participant:  result.participant,
+		Added:        result.added,
+		Thread:       detail,
+		Warning:      combinedWarning,
+		WarningCodes: codes,
 	}, nil
 }

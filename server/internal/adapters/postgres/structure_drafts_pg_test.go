@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"errors"
 	"maps"
+	"slices"
 	"testing"
 
 	structuresapp "odea/server/internal/app/structures"
@@ -48,6 +49,10 @@ func TestStructureHistoryAndDocumentTitlesPG(t *testing.T) {
 		if err != nil || !maps.Equal(titles, want) {
 			t.Errorf("titles for user %d = %v, %v, want %v", reader, titles, err, want)
 		}
+	}
+	threads, err := bench.structures.ListDocumentThreads(ctx, []int64{rules, rules + 1})
+	if err != nil || len(threads) != 1 || !slices.Equal(threads[rules], []int64{thread}) {
+		t.Errorf("threads of the documents = %v, %v, want %d in %d", threads, err, rules, thread)
 	}
 }
 

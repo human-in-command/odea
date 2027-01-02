@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 type observingBench struct {
@@ -80,6 +82,13 @@ func (bench *observingBench) observed() []string {
 	return lines
 }
 
+func (bench *observingBench) observe(ctx context.Context, asked domain.AskedGesture) {
+	bench.t.Helper()
+	if err := bench.service.ObserveGesture(ctx, asked); err != nil {
+		bench.t.Errorf("a crew that observes stops a %s: %v", asked.Kind, err)
+	}
+}
+
 func TestEveryGestureOfACrewIsObservedPG(t *testing.T) {
 	ctx, bench := newObservingBench(t)
 	lead, desk, stranger := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ddddd")
@@ -88,7 +97,7 @@ func TestEveryGestureOfACrewIsObservedPG(t *testing.T) {
 
 	everyGesture := func() {
 		for _, kind := range domain.AllStructureGestureKinds() {
-			bench.service.ObserveGesture(ctx, bench.ask(kind, thread, lead))
+			bench.observe(ctx, bench.ask(kind, thread, lead))
 		}
 	}
 	everyGesture()
@@ -129,7 +138,7 @@ func TestEveryGestureOfACrewIsObservedPG(t *testing.T) {
 	}
 	want := []string{}
 	for _, tc := range cases {
-		bench.service.ObserveGesture(ctx, tc.asked)
+		bench.observe(ctx, tc.asked)
 		want = append(want, tc.want)
 	}
 	if got := bench.observed(); !slices.Equal(got, want) || bench.log.Len() != 0 {
@@ -197,7 +206,7 @@ func TestALineageThatGoesAwayLeavesItsObservationsPG(t *testing.T) {
 	ctx, bench := newObservingBench(t)
 	crew, lead := bench.team(), bench.declare("aaaaa")
 	bench.hold(crew, lead, "lead")
-	bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", lead, lead), lead))
+	bench.observe(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", lead, lead), lead))
 	gone := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, bench.declare("bbbbb"))
 	pgExec(t, ctx, bench.pool, `UPDATE structure_observations SET author_lineage_id = $1`, gone)
 	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = NULL WHERE lineage_id = $1`, gone)
@@ -213,7 +222,7 @@ func TestAnObservationThatFailsLeavesTheGestureWholePG(t *testing.T) {
 	bench.hold(crew, lead, "lead")
 	thread := bench.thread("One task", lead, lead)
 	err := postgres.NewTxManager(bench.pool).WithinTx(ctx, func(txCtx context.Context) error {
-		bench.service.ObserveGesture(txCtx, bench.ask("a gesture the table refuses", thread, lead))
+		bench.observe(txCtx, bench.ask("a gesture the table refuses", thread, lead))
 		tag, err := postgres.QuerierFromContext(txCtx, bench.pool).Exec(txCtx, `UPDATE threads SET subject = 'Renamed' WHERE id = $1`, thread)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = errors.New("the thread is not renamed")
@@ -236,7 +245,7 @@ func TestObservationsFollowTheLineagePG(t *testing.T) {
 	crew, lead, heir := bench.team(), bench.declare("aaaaa"), bench.declare("bbbbb")
 	bench.hold(crew, lead, "lead")
 	bench.hold(crew, heir, "desk")
-	bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", heir, heir), heir))
+	bench.observe(ctx, bench.ask(domain.StructureGestureCloseThread, bench.thread("One task", heir, heir), heir))
 	bench.handOver(lead, heir)
 	shared := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, lead)
 	if author := bench.id(`SELECT author_lineage_id FROM structure_observations`); author != shared {
@@ -270,12 +279,100 @@ func TestObservingStaysWithinItsBudgetPG(t *testing.T) {
 	for range rounds {
 		for _, kind := range []domain.StructureGestureKind{domain.StructureGestureOpenThread, domain.StructureGestureCloseThread, domain.StructureGestureLaunchSession} {
 			started := time.Now()
-			bench.service.ObserveGesture(ctx, bench.ask(kind, thread, lead))
+			bench.observe(ctx, bench.ask(kind, thread, lead))
 			took = append(took, time.Since(started))
 		}
 	}
 	slices.Sort(took)
 	if slowest := took[len(took)*95/100]; slowest > 20*time.Millisecond || bench.log.Len() != 0 {
 		t.Errorf("95 %% of the gestures take up to %v, want 20ms at most; log %s", slowest, bench.log)
+	}
+}
+
+func TestBlockModeHoldsLoweredLimitsAndConcurrentLaunchesPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	plan := supportPlan("")
+	plan.Seats[0].Above = "lead"
+	plan.Seats[0].HeldBy = domain.PlanCount{AtMost: 2}
+	underLead := 2
+	lead := plan.Seats[0]
+	lead.Key, lead.Name, lead.Above, lead.HeldBy, lead.SessionsUnder = "lead", "Lead", "", domain.PlanCount{AtMost: 1}, &underLead
+	lead.OpensThreads = &domain.SeatThreadOpening{Total: &domain.PlanCount{AtMost: 2}}
+	plan.Seats = append(plan.Seats, lead)
+	structure := bench.create(plan, nil)
+	crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{StructureID: structure, Version: 1, Name: "Strict", Mode: domain.CrewBlocks, CreatedAt: bench.now})
+	if err != nil {
+		t.Fatalf("create crew: %v", err)
+	}
+	leadSess, first, second := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	bench.hold(crew, leadSess, "lead")
+	bench.hold(crew, first, "desk")
+	bench.hold(crew, second, "desk")
+	t1, t2 := bench.thread("One", leadSess, leadSess), bench.thread("Two", leadSess, leadSess)
+
+	plan.Seats[0].HeldBy = domain.PlanCount{AtMost: 1}
+	one := 1
+	plan.Seats[1].SessionsUnder = &one
+	plan.Seats[1].OpensThreads.Total = &domain.PlanCount{AtMost: 1}
+	nextVersion, err := bench.structures.AddStructureVersion(ctx, bench.user, domain.StructureVersion{
+		StructureID: structure, Name: "Support", Purpose: "Answers customers", Plan: plan, Reason: "Tighten limits", CreatedAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("add tightened version: %v", err)
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET version_number = $2 WHERE id = $1`, crew, nextVersion)
+	bench.open(crew, leadSess, first, second)
+
+	launchDesk := bench.ask(domain.StructureGestureLaunchSession, 0, leadSess)
+	launchDesk.Seat, launchDesk.Run.Level = "desk", domain.CognitiveLevelStandard
+	if err := bench.service.ObserveGesture(ctx, launchDesk); err == nil {
+		t.Fatal("launch allowed while 2 of 1 hold desk")
+	}
+	if err := bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureOpenThread, bench.thread("Three", leadSess), leadSess)); err == nil {
+		t.Fatal("open thread allowed while 2 of 1 are open")
+	}
+	bench.close(first, apiv3.SessionEndStopRequested)
+	if err := bench.service.ObserveGesture(ctx, launchDesk); err == nil {
+		t.Fatal("launch allowed while still at 1 of 1")
+	}
+	bench.close(second, apiv3.SessionEndStopRequested)
+	pgExec(t, ctx, bench.pool, `UPDATE threads SET state = 'closed', closed_at = $2 WHERE id = ANY($1::bigint[])`, []int64{t1, t2}, bench.now)
+
+	actions := []int64{bench.launch(leadSess), bench.launch(leadSess)}
+	launches := bench.launches()
+	tx := postgres.NewTxManager(bench.pool)
+	results := make([]error, 2)
+	var wg sync.WaitGroup
+	for index, actionID := range actions {
+		wg.Go(func() {
+			results[index] = tx.WithinTx(ctx, func(txCtx context.Context) error {
+				if err := bench.service.ObserveGesture(txCtx, launchDesk); err != nil {
+					return err
+				}
+				_, err := launches.ReserveLaunchedSeat(txCtx, domain.SeatLaunch{
+					ActionID: actionID, LauncherSessionID: leadSess, Seat: "desk",
+				}, bench.now)
+				return err
+			})
+		})
+	}
+	wg.Wait()
+	succeeded, refused := 0, 0
+	for _, res := range results {
+		var stopped *domain.StoppedGesture
+		switch {
+		case res == nil:
+			succeeded++
+		case errors.As(res, &stopped):
+			refused++
+		default:
+			t.Errorf("unexpected concurrent launch error: %v", res)
+		}
+	}
+	if succeeded != 1 || refused != 1 {
+		t.Errorf("concurrent launches: %d succeeded, %d refused, want 1 and 1", succeeded, refused)
+	}
+	if counts, err := bench.count(bench.user, crew); err != nil || counts["desk"] != 1 {
+		t.Errorf("desk holds after concurrent launches = %v, %v, want 1", counts, err)
 	}
 }

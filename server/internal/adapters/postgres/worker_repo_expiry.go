@@ -84,7 +84,7 @@ func (r *WorkerRepo) ExpireIdleSessions(
 			if err := expirePendingEntryRequestsForSession(ctx, q, c.sess.SessionID, now); err != nil {
 				return nil, err
 			}
-			if err := freeEndedSeats(ctx, q, now, c.sess.SessionID); err != nil {
+			if err := freeEndedSeats(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, c.sess.SessionID); err != nil {
 				return nil, err
 			}
 			expired = append(expired, c.sess)
@@ -95,17 +95,17 @@ func (r *WorkerRepo) ExpireIdleSessions(
 
 func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess workerports.ExpiredSession, now time.Time) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var hibernated bool
+	var protected bool
 	if err := q.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM handoffs
-			WHERE session_id = $1 AND state = 'hibernated'
+			WHERE session_id = $1
+			  AND (state = 'hibernated' OR (state = 'handoff_note' AND deposited_at IS NOT NULL))
 		)
-	`, sess.SessionID).Scan(&hibernated); err != nil {
-		return nil, fmt.Errorf("check hibernated handoff for expired session %d: %w", sess.SessionID, err)
+	`, sess.SessionID).Scan(&protected); err != nil {
+		return nil, fmt.Errorf("check protected handoff for expired session %d: %w", sess.SessionID, err)
 	}
-	if hibernated {
-		// A session sleeping in a hibernated handoff keeps its open threads, creator role and mandates.
+	if protected {
 		return nil, nil
 	}
 	if err := closeEndedSessionRequests(ctx, q, sess.SessionID, sess.AgentID, apiv3.SessionEndExpired, now); err != nil {

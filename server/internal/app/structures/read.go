@@ -7,12 +7,16 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (s *Service) List(ctx context.Context, actor domain.Actor) ([]domain.StructureRecord, error) {
+func (s *Service) List(ctx context.Context, actor domain.Actor, includesArchived bool) ([]domain.StructureRecord, error) {
 	editor, refusal := domain.StructureEditorOf(actor)
 	if refusal != nil {
 		return nil, refusal
 	}
-	return s.structures.ListStructures(ctx, editor.OwnerUserID)
+	records, err := s.structures.ListStructures(ctx, editor.OwnerUserID)
+	if err != nil || includesArchived {
+		return records, err
+	}
+	return slices.DeleteFunc(records, func(record domain.StructureRecord) bool { return record.ArchivedAt != nil }), nil
 }
 
 func (s *Service) Read(ctx context.Context, actor domain.Actor, structureID int64) (StructureView, error) {
@@ -52,10 +56,7 @@ func (s *Service) Changes(ctx context.Context, actor domain.Actor, structureID i
 		return nil, err
 	}
 	for index, change := range changes {
-		changes[index].Crews = slices.DeleteFunc(change.Crews, func(touched domain.StructureChangeCrew) bool {
-			return !slices.ContainsFunc(seen, func(crew domain.CrewAtWork) bool { return crew.ID == touched.CrewID })
-		})
-		changes[index].HiddenCrews = len(change.Crews) - len(changes[index].Crews)
+		changes[index] = change.SeenWith(seen)
 	}
 	return changes, nil
 }

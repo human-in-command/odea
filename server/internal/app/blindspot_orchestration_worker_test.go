@@ -148,6 +148,14 @@ func (*stubOrchRepo) HibernatedHandoffExists(context.Context, int64) (bool, erro
 	return false, nil
 }
 
+func (*stubOrchRepo) DepositedHandoffExists(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (*stubOrchRepo) AbandonDepositedHandoff(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (bool, error) {
+	return false, nil
+}
+
 func (*stubOrchRepo) SilentlyCancelPendingHandoffNotes(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (int64, error) {
 	return 0, nil
 }

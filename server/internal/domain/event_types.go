@@ -46,6 +46,9 @@ const (
 	EventKindQuestionExpired        EventKind = "question_expired"
 	EventKindAnswerAutomatic        EventKind = "answer_automatic"
 	EventKindAnswerCorrected        EventKind = "answer_corrected"
+	EventKindAnswerMissing          EventKind = "answer_missing"
+	EventKindRequestUnanswered      EventKind = "request_unanswered"
+	EventKindCrewPaused             EventKind = "crew_paused"
 	EventKindWake                   EventKind = "wake"
 	EventKindWaitingTurn            EventKind = "waiting_turn"
 	EventKindSecretForHuman         EventKind = "secret_for_human"
@@ -90,6 +93,9 @@ var allEventKinds = []EventKind{
 	EventKindQuestionExpired,
 	EventKindAnswerAutomatic,
 	EventKindAnswerCorrected,
+	EventKindAnswerMissing,
+	EventKindRequestUnanswered,
+	EventKindCrewPaused,
 	EventKindWake,
 	EventKindWaitingTurn,
 	EventKindSecretForHuman,

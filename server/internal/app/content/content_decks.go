@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
@@ -86,6 +87,9 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 	if err != nil {
 		return nil, err
 	}
+	if decks, err = s.decksInReach(ctx, actor, threadID, decks); err != nil {
+		return nil, err
+	}
 	now := s.clock.Now().UTC()
 	gwCache := make(map[int64]bool, len(decks))
 	var candidateTIDs []int64
@@ -119,7 +123,11 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 			return nil, err
 		}
 	}
-	return decks, nil
+	pinned, err := s.listPinnedDecks(ctx, actor, threadID, decks, includeArchived)
+	if err != nil {
+		return nil, err
+	}
+	return append(decks, pinned...), nil
 }
 
 func (s *Service) GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, includeArchived bool) (domain.Deck, error) {
@@ -141,6 +149,7 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return domain.Deck{}, nil, err
 	}
+	named := []int64{deckID}
 	deck, rounds, err := s.stores.Decks.GetDeckForRound(ctx, threadID, deckID, includeArchived, round)
 	if errors.Is(err, domain.ErrNotFound) {
 		resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID)
@@ -148,12 +157,13 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 			return domain.Deck{}, nil, domain.Unavailable(rErr)
 		}
 		if rErr == nil && resolved != deckID {
+			named = append(named, resolved)
 			deck, rounds, err = s.stores.Decks.GetDeckForRound(ctx, threadID, resolved, includeArchived, round)
 		}
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Deck{}, nil, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
+			return s.pinnedDeckForRound(ctx, actor, threadID, named, includeArchived, round)
 		}
 		return domain.Deck{}, nil, err
 	}
@@ -286,7 +296,7 @@ func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID
 		return err
 	})
 	if err != nil {
-		return SetDeckReadyResult{}, err
+		return SetDeckReadyResult{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return res, nil
 }
@@ -315,7 +325,9 @@ func (s *Service) markDeckReadyAndAnnounce(ctx context.Context, thread domain.Th
 		}
 		return SetDeckReadyResult{}, err
 	}
-	s.observeDocumentQuestion(ctx, actor, threadID, updated)
+	if err := s.observeDocumentQuestion(ctx, actor, threadID, updated); err != nil {
+		return SetDeckReadyResult{}, err
+	}
 	readyEvent := domain.DocumentEvent{
 		Action:     domain.DocumentActionReady,
 		Actor:      domain.NamedEventActor(par, whoName),

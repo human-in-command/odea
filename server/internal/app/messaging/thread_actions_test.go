@@ -182,3 +182,73 @@ func TestSetMessageHiddenParity(t *testing.T) {
 		}
 	})
 }
+
+func TestAnAgreedRenameChecksTheAccessAgain(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		present []int64
+		isMade  bool
+	}{
+		"still in the thread": {present: []int64{5}, isMade: true},
+		"no longer in it":     {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			owner := int64(3)
+			names := &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{CreatedBy: 5}}
+			thread := newStubEntryReceiptRepo(domain.Thread{ID: 10, Subject: "Old", State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner, Access: domain.ThreadAccessInvitation})
+			for _, agentID := range tc.present {
+				thread.participants = append(thread.participants, domain.ThreadParticipant{ThreadID: 10, AgentID: agentID})
+			}
+			svc := newEntryReceiptTestService(thread, time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC))
+			svc.stores.ThreadMetadataActions = names
+			kept := domain.KeptGesture{
+				Asker: domain.Actor{Kind: domain.ActorSession, UserID: owner, AgentID: 5, SessionID: 50, AgentName: "claude", MachineName: "m"},
+				Call:  domain.KeptCallRenameThread, Input: []byte(`{"ThreadID":10,"Subject":"Autumn"}`),
+			}
+			_, err := svc.RepeatKeptGesture(context.Background(), kept)
+			if (err == nil) != tc.isMade || (names.renamedTo == "Autumn") != tc.isMade {
+				t.Errorf("renamed to %q, %v", names.renamedTo, err)
+			}
+		})
+	}
+}
+
+type keepingRule struct {
+	entryRule
+	kept []domain.KeptGesture
+}
+
+func (rule *keepingRule) ObserveGesture(context.Context, domain.AskedGesture) error {
+	return &domain.StoppedGesture{Refusal: domain.Conflict(apiv3.CodeStructureAgreement, "Not foreseen.", "Wait."), Needed: &domain.NeededAgreement{}}
+}
+
+func (rule *keepingRule) StopGesture(_ context.Context, stopped *domain.StoppedGesture, kept domain.KeptGesture) error {
+	rule.kept = append(rule.kept, kept)
+	return stopped.Refusal
+}
+
+func TestTheSameRenameIsTheSameGestureAfterAMessage(t *testing.T) {
+	t.Parallel()
+	rule := &keepingRule{}
+	svc := NewService(stubInlineTx{}, Stores{ThreadMetadataActions: &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{CreatedBy: 5}}}, nil, nil, ports.NewFakeClock(time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)))
+	svc.SetGestureObserver(rule)
+	asker := domain.Actor{Kind: domain.ActorSession, AgentID: 5, AgentName: "claude", MachineName: "m"}
+	var agreements []domain.CrewAgreement
+	for _, asked := range []struct {
+		last    int64
+		subject string
+	}{{100, "Autumn"}, {101, "Autumn"}, {101, "Winter"}} {
+		thread := domain.ThreadSummary{ID: 10, Subject: "Old", State: domain.ThreadStateOpen, LastMessageID: &asked.last}
+		if _, err := svc.RenameThreadParity(t.Context(), asker, thread, 10, asked.subject); err == nil {
+			t.Fatal("the rename does not wait")
+		}
+		request, err := rule.kept[len(rule.kept)-1].Stored()
+		if err != nil {
+			t.Fatal(err)
+		}
+		agreements = append(agreements, domain.CrewAgreement{Request: request})
+	}
+	if !agreements[0].IsSameAs(agreements[1]) || agreements[1].IsSameAs(agreements[2]) {
+		t.Errorf("kept gestures = %+v", agreements)
+	}
+}

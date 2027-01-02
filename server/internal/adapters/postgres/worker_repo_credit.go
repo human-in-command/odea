@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -258,9 +259,11 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 	defer rows.Close()
 
 	var out []workerports.CreditSession
+	sessionLineage := make(map[int64]int64)
 	for rows.Next() {
 		var (
 			cs                workerports.CreditSession
+			lineageID         int64
 			launchBriefJSON   []byte
 			launchBriefKeyID  *string
 			launchBriefOwner  int64
@@ -273,7 +276,7 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 			&cs.Code, &cs.Role, &cs.Adapter, &cs.ToolAccountID, &cs.InstallationID, &cs.Model, &cs.Reasoning,
 			&cs.Repo, &cs.CWD, &cs.SessionKey,
 			&cs.StartedAt,
-			&cs.LastOwnMessageAt, &cs.WaitingSince, &cs.WaitingThreadIDs,
+			&cs.LastOwnMessageAt, &lineageID,
 			&cs.ActiveHandoffID, &cs.ActiveHandoffState,
 			&cs.AlreadyRelayed, &cs.CreditSwitchedLineage, &cs.HasPendingTerminate,
 			&cs.AbandonedAutoCount, &cs.LastAbandonedAt, &cs.LastOwnerAutoAt,
@@ -302,9 +305,13 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 			}
 		}
 		cs.HasActiveHandoff = cs.ActiveHandoffID != nil
+		sessionLineage[cs.SessionID] = lineageID
 		out = append(out, cs)
 	}
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := r.fillCreditWaitingMessages(ctx, q, out, sessionLineage); err != nil {
 		return nil, err
 	}
 	ids := make([]int64, 0, len(out))
@@ -328,10 +335,12 @@ func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, si
 		return nil, err
 	}
 	rows, err := q.Query(ctx, `
-		SELECT s.id, MAX(msg.created_at),
-		       ARRAY_AGG(DISTINCT msg.thread_id) FILTER (WHERE tp.session_id = s.id)
+		SELECT s.id, msg.thread_id, COALESCE(tp.session_id = s.id, FALSE), msg.created_at,
+		       COALESCE(s.lineage_id, 0), COALESCE(msg.event, ''),
+		       CASE WHEN msg.event = 'wake' THEN msg.event_data END,
+		       CASE WHEN msg.event = 'wake' THEN msg.content_key_id END
 		FROM messages msg
-		JOIN thread_participants tp ON tp.thread_id = msg.thread_id AND msg.id > tp.reads_from
+		JOIN thread_participants tp ON tp.thread_id = msg.thread_id AND msg.id >= tp.reads_from
 		JOIN sessions s ON s.agent_id = tp.agent_id
 		               AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		JOIN agents a ON a.id = s.agent_id
@@ -353,7 +362,6 @@ func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, si
 		        AND tr.received_upto >= msg.id
 		  )
 		  AND `+calledParticipationSQL("s.id", "msg.id", "$3", "$4")+`
-		GROUP BY s.id
 	`, ownerUserID, since, calledSessions, callingMessages)
 	if err != nil {
 		return nil, fmt.Errorf("list held messages: %w", err)
@@ -362,11 +370,29 @@ func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, si
 	out := make(map[int64]workerports.HeldMessages)
 	for rows.Next() {
 		var (
-			id   int64
-			held workerports.HeldMessages
+			id, threadID, lineageID int64
+			direct                  bool
+			createdAt               time.Time
+			event                   string
+			eventData               []byte
+			keyID                   *string
 		)
-		if err := rows.Scan(&id, &held.Since, &held.ThreadIDs); err != nil {
+		if err := rows.Scan(&id, &threadID, &direct, &createdAt, &lineageID, &event, &eventData, &keyID); err != nil {
 			return nil, fmt.Errorf("scan held messages: %w", err)
+		}
+		reaches, err := r.wakeMessageReaches(threadID, event, keyID, eventData, lineageID)
+		if err != nil {
+			return nil, err
+		}
+		if !reaches {
+			continue
+		}
+		held := out[id]
+		if createdAt.After(held.Since) {
+			held.Since = createdAt
+		}
+		if direct && !slices.Contains(held.ThreadIDs, threadID) {
+			held.ThreadIDs = append(held.ThreadIDs, threadID)
 		}
 		out[id] = held
 	}

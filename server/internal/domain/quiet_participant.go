@@ -3,27 +3,44 @@ package domain
 import "encoding/json"
 
 type QuietMessageFacts struct {
-	IsSystem      bool
-	Event         string
-	EventData     []byte
-	IsAimedAtIt   bool
-	IsFromOwner   bool
-	IsRequestToIt bool
-	IsAnswerToIt  bool
+	IsSystem          bool
+	Event             string
+	EventData         []byte
+	SessionLineageID  int64
+	IsAimedAtIt       bool
+	IsFromOwner       bool
+	IsRequestToIt     bool
+	IsAnswerToIt      bool
+	IsWokenForSeat    bool
+	IsLeftToColleague bool
 }
 
 func (facts QuietMessageFacts) CallsParticipant() bool {
 	if facts.IsSystem {
-		return isWakeUpRinging(facts.Event, facts.EventData) ||
-			(facts.IsAimedAtIt && CarriesSystemAnswer(facts.Event, facts.EventData))
+		if facts.IsAimedAtIt && CarriesSystemAnswer(facts.Event, facts.EventData) {
+			return true
+		}
+		if wake, isOccurrence := wakeUpOccurrence(facts.Event, facts.EventData); isOccurrence {
+			if wake.Self || len(wake.TargetLineages) > 0 {
+				return wake.reachesLineage(facts.SessionLineageID)
+			}
+			return !facts.IsLeftToColleague && wake.reachesLineage(facts.SessionLineageID)
+		}
+		return !facts.IsLeftToColleague && facts.IsWokenForSeat && facts.IsAimedAtIt
 	}
-	return facts.IsFromOwner || facts.IsRequestToIt || facts.IsAnswerToIt
+	if facts.IsRequestToIt || facts.IsAnswerToIt {
+		return true
+	}
+	return !facts.IsLeftToColleague && (facts.IsFromOwner || facts.IsWokenForSeat)
 }
 
-func isWakeUpRinging(event string, eventData []byte) bool {
+func wakeUpOccurrence(event string, eventData []byte) (storedWakeTargets, bool) {
 	if event != string(EventKindWake) || len(eventData) == 0 {
-		return false
+		return storedWakeTargets{}, false
 	}
-	var ring WakeEvent
-	return json.Unmarshal(eventData, &ring) == nil && ring.What == WakeWhatOccurrence
+	var ring storedWakeTargets
+	if json.Unmarshal(eventData, &ring) != nil || ring.What != WakeWhatOccurrence {
+		return storedWakeTargets{}, false
+	}
+	return ring, true
 }

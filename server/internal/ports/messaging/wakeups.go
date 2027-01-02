@@ -12,4 +12,6 @@ type WakeupRepository interface {
 	ListWakeups(ctx context.Context, threadID int64, includeAll bool) ([]domain.Wakeup, error)
 	WithdrawWakeup(ctx context.Context, threadID int64, number int, reason string, at time.Time) (domain.Wakeup, error)
 	StopActiveWakeupsForThread(ctx context.Context, threadID int64, reason string, at time.Time) ([]int, error)
+	ResolveSessionLineageID(ctx context.Context, sessionID int64) (int64, error)
+	FindThreadCrewPlan(ctx context.Context, threadID int64) (domain.CrewThreadOrigin, domain.StructurePlan, bool, bool, error)
 }

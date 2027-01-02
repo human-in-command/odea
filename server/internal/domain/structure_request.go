@@ -24,6 +24,13 @@ func CheckStructureAnswerer(editor StructureEditor) *Refusal {
 	return Forbidden(apiv3.CodeNotOwner, "Only the owner answers a request about a structure.", "Wait for the answer: it reaches you in this session.")
 }
 
+func (caller StructureCaller) CheckApplyNow(isNow bool) *Refusal {
+	if !isNow || caller.IsOwner {
+		return nil
+	}
+	return Forbidden(apiv3.CodeNotOwner, "Only the owner applies a change without waiting for the seats.", "Leave it out: the change waits until the seats concerned are ready.")
+}
+
 func CheckStructureRequestAnswer(state StructureChangeState) *Refusal {
 	if state == StructureChangePending {
 		return nil
@@ -36,6 +43,9 @@ func OutdatedStructureRequest() *Refusal {
 }
 
 func (change StructureChangeRecord) StillStands(target StructureRecord, crews map[int64]Crew) bool {
+	if target.ArchivedAt != nil {
+		return false
+	}
 	switch change.Gesture {
 	case CrewChangeEditDraft:
 		return target.LastValidated == 0 && target.LastVersion == change.Version && target.FollowedVersion() == change.BaseVersion
@@ -47,8 +57,18 @@ func (change StructureChangeRecord) StillStands(target StructureRecord, crews ma
 		return target.FollowedVersion() == change.Version && change.findsItsCrews(crews)
 	case CrewChangeRemove:
 		return change.findsItsCrews(crews)
+	case CrewChangeArchive:
+		return target.LastVersion == change.Version
+	case CrewChangeSwitchMode:
+		return change.findsItsCrews(crews) && change.findsItsModes(crews)
 	}
 	return false
+}
+
+func (change StructureChangeRecord) findsItsModes(crews map[int64]Crew) bool {
+	return !slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool {
+		return crews[touched.CrewID].Mode != touched.FormerMode
+	})
 }
 
 func (change StructureChangeRecord) findsItsCrews(crews map[int64]Crew) bool {
@@ -62,11 +82,13 @@ func (change StructureChangeRecord) competesWith(other StructureChangeRecord) bo
 	switch change.Gesture {
 	case CrewChangeEditDraft, CrewChangeValidate:
 		return other.StructureID == change.StructureID && (other.Gesture == CrewChangeEditDraft || other.Gesture == CrewChangeValidate)
+	case CrewChangeArchive:
+		return other.StructureID == change.StructureID && other.Gesture == CrewChangeArchive
 	case CrewChangeInstall:
 		return other.StructureID == change.StructureID && other.Setup != nil && change.Setup != nil &&
 			sameOptionalID(other.Setup.RepositoryID, change.Setup.RepositoryID)
-	case CrewChangeReplace, CrewChangeRemove:
-		if other.Gesture != CrewChangeReplace && other.Gesture != CrewChangeRemove {
+	case CrewChangeReplace, CrewChangeRemove, CrewChangeSwitchMode:
+		if other.Gesture != CrewChangeReplace && other.Gesture != CrewChangeRemove && other.Gesture != CrewChangeSwitchMode {
 			return false
 		}
 		return slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool {
@@ -112,12 +134,18 @@ func CheckStructureRequestChanges(change StructureChangeRecord, lastValidated in
 		"Change something, or leave the structure as it is.")
 }
 
-func (change StructureChangeRecord) LineToAuthor(structureName string) string {
+func (change StructureChangeRecord) LineToAuthor(structureName string, isArchived bool) string {
+	if change.State == StructureChangeOutdated && isArchived {
+		return change.lineOfArchived(structureName)
+	}
 	about := fmt.Sprintf("your request #%d about the structure %q", change.ID, structureName)
 	var line string
 	switch change.State {
 	case StructureChangeApplied:
 		line = fmt.Sprintf("The owner accepted %s: %s.", about, change.whatWasApplied())
+		if change.waitsSomewhere() {
+			line = fmt.Sprintf("The owner accepted %s. In crews where it takes something from a held seat, it applies once the seats concerned are ready.", about)
+		}
 	case StructureChangeRefused:
 		line = fmt.Sprintf("The owner refused %s: nothing was applied.", about)
 	case StructureChangeClosed:
@@ -129,6 +157,18 @@ func (change StructureChangeRecord) LineToAuthor(structureName string) string {
 		line += " The owner says: " + strings.TrimSpace(change.Answer.Reason)
 	}
 	return line
+}
+
+func (change StructureChangeRecord) waitsSomewhere() bool {
+	return slices.ContainsFunc(change.Crews, func(touched StructureChangeCrew) bool { return touched.State == CrewChangeWaiting })
+}
+
+func (change StructureChangeRecord) lineOfArchived(structureName string) string {
+	closed := fmt.Sprintf("The structure %q is archived: your request #%d is closed", structureName, change.ID)
+	if change.Gesture == CrewChangeArchive {
+		return closed + "."
+	}
+	return closed + ", and nothing was applied. Ask the owner to restore it, or duplicate it and work on the copy."
 }
 
 func (change StructureChangeRecord) whatWasApplied() string {
@@ -143,6 +183,14 @@ func (change StructureChangeRecord) whatWasApplied() string {
 		return "the crew now follows this structure"
 	case CrewChangeRemove:
 		return "the crew is removed"
+	case CrewChangeArchive:
+		return "the structure is archived"
+	case CrewChangeRestore:
+		return "the structure is restored"
+	case CrewChangeSwitchMode:
+		if len(change.Crews) > 0 {
+			return fmt.Sprintf("the crew %q is now in %s mode", change.Crews[0].CrewName, change.Crews[0].Mode)
+		}
 	}
 	return "it applies now"
 }

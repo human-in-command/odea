@@ -178,6 +178,7 @@ test('a read position or a reaction starts no read of For You; what it can show 
     'gateway.expired', 'gateway.expiring_soon',
     'repository.approval_requested',
     'secret.approval_requested',
+    'structures.changed',
   ]) {
     assert.equal(forYou(type), true, type);
   }

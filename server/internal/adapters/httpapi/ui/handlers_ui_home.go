@@ -170,6 +170,7 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 	return domain.ForYouBadgeCounts{
 		SessionEnds:            sessionEnds,
 		SecretApprovals:        len(payload.SecretApprovals),
+		Agreements:             len(payload.Agreements),
 		SubscriptionRequests:   subscriptionRequests,
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,
@@ -224,6 +225,7 @@ func (h *Handler) handleUIOverview(writer http.ResponseWriter, req *http.Request
 		}
 		unread := uiapp.NewUnreadParts(h.deps.Logger)
 		unread.Add(payload.Unread...)
+		h.addOverviewCrews(r.Context(), actor, &payload, unread)
 		var teamVisible map[int64]bool
 		if contextMode != domain.SpaceKeyAll {
 			var teamsUnread []apiv3.UnreadPart

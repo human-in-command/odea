@@ -20,7 +20,8 @@ func (handler *Handler) handleAccept(resp http.ResponseWriter, req *http.Request
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	handler.settled(resp, req, handler.svc.Accept(req.Context(), actor, requestID, body.decision()))
+	view, err := handler.svc.Accept(req.Context(), actor, requestID, body.decision())
+	handler.answer(resp, req, http.StatusOK, view, err)
 }
 
 func (handler *Handler) handleRefuse(resp http.ResponseWriter, req *http.Request) {
@@ -81,7 +82,8 @@ func requestCardToJSON(card structuresapp.RequestCard) httpx.ForYouStructureRequ
 		Reason: card.Request.Reason, CreatedAt: card.Request.CreatedAt.UTC(), Author: httpx.StructureAuthorOf(card.Request.Author),
 		Setup: httpx.StructureCrewSetupOf(card.Request.Setup), Before: versionRefToJSON(card.Before), After: versionRefToJSON(card.After),
 		Comparison: httpx.StructureComparisonOf(card.Comparison), SessionsBefore: card.SessionsBefore, SessionsAfter: card.SessionsAfter,
-		Crews: httpx.StructureCrewsOf(card.Crews), HeldSeats: card.HeldSeats,
+		ModeBefore: card.ModeBefore, ModeAfter: card.ModeAfter,
+		Crews: httpx.StructureCrewsOf(card.Crews, card.DocumentTitles), HeldSeats: card.HeldSeats,
 		OpenThreads: httpx.StructureOpenThreadsOf(card.OpenThreads, card.Documents, card.DocumentTitles),
 	}
 }

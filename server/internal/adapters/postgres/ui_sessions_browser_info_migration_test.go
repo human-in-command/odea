@@ -11,16 +11,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestUISessionsBrowserInfoMigration000143(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000143_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000143_")); err != nil {
-		t.Fatalf("migrate pre-000143: %v", err)
-	}
 	var alice, bob int64
 	for login, id := range map[string]*int64{"alice-browsers": &alice, "bob-browsers": &bob} {
 		if err := pool.QueryRow(ctx, `

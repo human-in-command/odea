@@ -42,9 +42,9 @@ func (situation CrewSituation) refuseOutside(requester CrewMember, ground Struct
 		return refuseGesture(StructureReasonOutside, ground, why, situation.changeOrTellAbove(requester))
 	}
 	for _, seat := range situation.Plan.Seats {
-		if seat.OpensThreads.opensFor(PlanPartyOutside) && !seat.OpensThreads.isNever() {
+		if situation.IsShared && situation.Plan.takesThreadsOf(seat, PlanPartyOutside) {
 			answer := refuseGesture(StructureReasonOutside, ground, why,
-				fmt.Sprintf("Ask seat %q for a thread: it opens them at the request of the outside.", seat.Key))
+				fmt.Sprintf("Write to %s: that seat opens threads at the request of the outside.", SeatAddress(situation.CrewID, seat.Key)))
 			answer.OpenSeat = seat.Key
 			return answer
 		}
@@ -56,9 +56,12 @@ func (situation CrewSituation) refusePaused(requester CrewMember) StructureAnswe
 	if requester.Party == PlanPartyOutside {
 		return refuseGesture(StructureReasonCrewPaused, StructureGround{}, "Nothing new can start here now.", outsideWaits)
 	}
+	why := "The crew is paused. Nothing new starts."
+	if seats := situation.pausingSeats(); len(seats) > 0 {
+		why = fmt.Sprintf("The crew is paused until an agent at the right level holds %s. Nothing new starts.", quotedSeats(seats))
+	}
 	return refuseGesture(StructureReasonCrewPaused, StructureGround{},
-		fmt.Sprintf("The crew is paused until an agent at the right level holds %s. Nothing new starts.",
-			quotedSeats(situation.pausingSeats())),
+		why,
 		fmt.Sprintf("Finish, reply, close or hand off what is in progress. If this cannot wait, tell %s.",
 			situation.tellAbove(requester).describe()))
 }

@@ -21,8 +21,8 @@ func TestDeclarationBodyLinger(t *testing.T) {
 	}
 
 	t.Run("absent when reader unset", func(t *testing.T) {
-		c := newConn(nil)
-		raw, err := json.Marshal(c.DeclarationBody())
+		conn := newConn(nil)
+		raw, err := json.Marshal(conn.DeclarationBody())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -33,8 +33,8 @@ func TestDeclarationBodyLinger(t *testing.T) {
 
 	for _, want := range apiv3.AllLingerStates() {
 		t.Run(string(want), func(t *testing.T) {
-			c := newConn(func() apiv3.LingerState { return want })
-			body := c.DeclarationBody()
+			conn := newConn(func() apiv3.LingerState { return want })
+			body := conn.DeclarationBody()
 			if body.Linger != want {
 				t.Fatalf("body.Linger = %q, want %q", body.Linger, want)
 			}
@@ -42,8 +42,8 @@ func TestDeclarationBodyLinger(t *testing.T) {
 	}
 
 	t.Run("absent when unreadable", func(t *testing.T) {
-		c := newConn(func() apiv3.LingerState { return "" })
-		raw, err := json.Marshal(c.DeclarationBody())
+		conn := newConn(func() apiv3.LingerState { return "" })
+		raw, err := json.Marshal(conn.DeclarationBody())
 		if err != nil {
 			t.Fatal(err)
 		}

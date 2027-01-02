@@ -17,13 +17,9 @@ import (
 )
 
 func TestContentEncryptionDefaultMigration000122PopulatedDBStaysOff(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000122_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000122_")); err != nil {
-		t.Fatalf("migrate pre-000122: %v", err)
-	}
 
 	var userID int64
 	if err := pool.QueryRow(ctx, `

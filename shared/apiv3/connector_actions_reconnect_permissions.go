@@ -124,6 +124,7 @@ type Action struct {
 	Tool                 *string              `json:"tool,omitempty"`
 	AttachedDocs         []AttachedDocSummary `json:"attached_docs,omitempty"`
 	TaskContract         *TaskContract        `json:"task_contract,omitempty"`
+	StructureOrigin      *StructureOrigin     `json:"structure_origin,omitempty"`
 }
 
 // ConnectorActionsResponse is returned by GET /api/v3/connector/actions.

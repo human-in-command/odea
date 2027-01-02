@@ -10,6 +10,7 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func migrationsBefore(t *testing.T, prefix string) fs.FS {
@@ -32,14 +33,33 @@ func migrationsBefore(t *testing.T, prefix string) fs.FS {
 	return mem
 }
 
+func migrationsThrough(t *testing.T, prefix string) fs.FS {
+	t.Helper()
+	entries, err := fs.ReadDir(migrations.FS, ".")
+	if err != nil {
+		t.Fatalf("read embedded migrations: %v", err)
+	}
+	mem := fstest.MapFS{}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
+			continue
+		}
+		if entry.Name() >= prefix && !strings.HasPrefix(entry.Name(), prefix) {
+			continue
+		}
+		data, err := fs.ReadFile(migrations.FS, entry.Name())
+		if err != nil {
+			t.Fatalf("read migration %s: %v", entry.Name(), err)
+		}
+		mem[entry.Name()] = &fstest.MapFile{Data: data}
+	}
+	return mem
+}
+
 func TestWindowsRepoPathKeysMigration000021(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000021_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000021_")); err != nil {
-		t.Fatalf("migrate pre-000021: %v", err)
-	}
 	old := time.Date(2026, 10, 9, 21, 0, 0, 0, time.UTC)
 	recent := time.Date(2026, 12, 8, 8, 23, 0, 0, time.UTC)
 
@@ -128,7 +148,7 @@ func TestWindowsRepoPathKeysMigration000021(t *testing.T) {
 		}
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000021_")); err != nil {
 		t.Fatalf("migrate 000021: %v", err)
 	}
 	check("after 000021")

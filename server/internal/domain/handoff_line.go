@@ -14,9 +14,11 @@ const ReplacedHandoffReason = "another session took over its work"
 
 // A completed takeover omits the stage field, for backward compatibility with older rows.
 const (
-	HandoffLineStageNoteDeposited   = "note_deposited"
-	HandoffLineStageLaunchRequested = "launch_requested"
-	HandoffLineStageReplaced        = "replaced"
+	HandoffLineStageNoteDeposited      = "note_deposited"
+	HandoffLineStageSuccessorWaiting   = "successor_waiting"
+	HandoffLineStageSuccessorCancelled = "successor_cancelled"
+	HandoffLineStageLaunchRequested    = "launch_requested"
+	HandoffLineStageReplaced           = "replaced"
 )
 
 func CheckHandoffReason(actor Actor, session, tool, model, effort, level string, approvedBy int64, reason string) error {
@@ -104,6 +106,17 @@ func (l handoffLine) stage() string {
 	return detail.Stage
 }
 
+func HandoffLineStage(data []byte) string {
+	return readHandoffLine(data).stage()
+}
+
+func IsSameHandoffLine(posted, stored string) bool {
+	if IsAddedHandoffLine(posted) || IsAddedHandoffLine(stored) {
+		return posted == stored
+	}
+	return true
+}
+
 func IsReplacedLine(data []byte) bool {
 	return readHandoffLine(data).stage() == HandoffLineStageReplaced
 }
@@ -151,6 +164,10 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 		return HandoffNoteDepositedContent(pred, kept.Hibernated), shared
 	case HandoffLineStageLaunchRequested:
 		return HandoffLaunchRequestedContent(pred), shared
+	case HandoffLineStageSuccessorWaiting:
+		return HandoffSuccessorWaitingContent(pred), shared
+	case HandoffLineStageSuccessorCancelled:
+		return HandoffSuccessorCancelledContent(pred), shared
 	case HandoffLineStageReplaced:
 		return HandoffReplacedContent(text(kept.Successor), pred), shared
 	default:
@@ -182,6 +199,25 @@ func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 	return fmt.Sprintf("handoff: %s deposited its handoff note", predecessor)
 }
 
+func IsAddedHandoffLine(stage string) bool {
+	return stage == HandoffLineStageSuccessorWaiting || stage == HandoffLineStageSuccessorCancelled
+}
+
+func HandoffSuccessorWaitingContent(predecessor string) string {
+	return fmt.Sprintf("handoff: the successor of %s waits: no model allowed by the seat is free", predecessor)
+}
+
+func HandoffSuccessorWaitingWithCauseContent(predecessor string, cause HandoffWaitCause) string {
+	if cause == HandoffWaitLevelsUnread {
+		return fmt.Sprintf("handoff: the successor of %s waits: its seat levels could not be read", predecessor)
+	}
+	return HandoffSuccessorWaitingContent(predecessor)
+}
+
+func HandoffSuccessorCancelledContent(predecessor string) string {
+	return fmt.Sprintf("handoff: %s closed before its successor launched; its handoff note is kept", predecessor)
+}
+
 func HandoffLaunchRequestedContent(predecessor string) string {
 	return fmt.Sprintf("handoff: successor launched for %s", predecessor)
 }
@@ -202,6 +238,12 @@ func HandoffRequestLine(handoff Handoff) string {
 			return "paused on credit — successor launch queued immediately without a handoff note"
 		}
 		return "successor launch queued"
+	}
+	if handoff.WaitsForLevels && handoff.DepositedAt != nil {
+		return "handoff note kept — waiting for a model within the levels of the seat"
+	}
+	if handoff.DepositedAt != nil {
+		return "handoff note deposited — successor launch waiting"
 	}
 	if handoff.DueAt != nil {
 		return "writing its handoff note (before " + handoff.DueAt.UTC().Format("15:04 UTC") + ")"
