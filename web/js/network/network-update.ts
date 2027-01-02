@@ -236,7 +236,7 @@ function settleReplay(rawOv: NetworkOverview): boolean {
   const cut = replayCut();
   const w = rawOv.window, slice = replaySlice(w, cut, Date.now());
   if (!slice) return false;
-  const { nodes, links } = g.G.graphData(), sessions = g.sessionsEtiquetees || [];
+  const { nodes } = g.G.graphData(), links = Array.from(g.links.values()), sessions = g.sessionsEtiquetees || [];
   stepValues({ sessions, threads: g.sceneThreads || [] }, slice.finMs, Date.now(), {
     thread: (t) => temperature(t, w), live: (t) => threadLiveliness(t, w) });
   const fadeAgain = applyReplayVolumes({ cut }, { nodes, links });

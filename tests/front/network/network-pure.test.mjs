@@ -88,6 +88,23 @@ cas('decide does not mutate the received state', () => {
   R.decide(s, entree({ signature: 'z', glissement: true }));
 });
 
+cas('rebuildFingerprint ignores link-only changes when nodesOnly is true', () => {
+  const before = R.rebuildFingerprint({ sig: ['s:a', 't:1', 't1|s:a'], nodesSig: 's:a|t:1', nodesOnly: true });
+  const after = R.rebuildFingerprint({ sig: ['s:a', 't:1', 't1|s:a', 't1|s:b'], nodesSig: 's:a|t:1', nodesOnly: true });
+  assert.equal(before, 's:a|t:1');
+  assert.equal(after, before);
+  const fullBefore = R.rebuildFingerprint({ sig: ['t:1', 's:a', 't1|s:a'], nodesSig: 's:a|t:1', nodesOnly: false });
+  const fullAfter = R.rebuildFingerprint({ sig: ['t:1', 's:a', 't1|s:a', 't1|s:b'], nodesSig: 's:a|t:1', nodesOnly: false });
+  assert.notEqual(fullAfter, fullBefore);
+});
+
+cas('countAddedNodes counts initial nodes and incremental arrivals without counting existing nodes', () => {
+  assert.equal(R.countAddedNodes(null, ['s:a', 't:1']), 2);
+  assert.equal(R.countAddedNodes(new Set(['s:a', 't:1']), ['s:a', 't:1']), 0);
+  assert.equal(R.countAddedNodes(new Set(['s:a', 't:1']), ['s:a', 't:1', 's:b']), 1);
+  assert.equal(R.countAddedNodes(new Set(['s:a', 't:1']), ['s:a']), 0);
+});
+
 function horloge() {
   let t = 0; const taches = [];
   return {
