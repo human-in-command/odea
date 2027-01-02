@@ -142,3 +142,90 @@ func TestLaunchSessionStructureBarrierBeforeConfirmRunning(t *testing.T) {
 		}
 	})
 }
+
+func TestLaunchSessionBlockModeWithoutLevel(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	ownerID := int64(1)
+	agentID, sessID := int64(22), int64(50)
+	crewID := int64(40)
+	threadID := int64(101)
+	installations := []domain.Installation{
+		{ID: 1, MachineID: 10, Tool: "claude-code",
+			Accounts: []domain.InstallationAccount{{ToolAccountID: 7, Models: []byte(`["claude-sonnet-5-5"]`)}}},
+	}
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: agentID, SessionID: sessID, MachineID: 10, MachineName: "workstation"}
+
+	newBlockFixture := func() *Service {
+		svc, repo, _ := newSpawnCatalogTestEnv(installations, map[int64]domain.Thread{threadID: {ID: threadID, State: domain.ThreadStateOpen, OwnerUserID: &ownerID}}, nil)
+		svc.messaging = nil
+		repo.toolAccounts = []domain.ToolAccount{
+			{ID: 7, OwnerUserID: ownerID, Provider: "anthropic", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+		}
+		store := &launchGuardObsStore{
+			around: domain.GestureSurroundings{
+				Asked: []domain.GestureActor{{
+					Asked:   domain.RecordedActor{Agent: agentID, Session: sessID},
+					Session: sessID,
+					Account: ownerID,
+					Lineage: 3,
+					Hold:    domain.SeatHold{CrewID: crewID, Seat: "worker"},
+				}},
+			},
+			works: map[int64]domain.CrewWork{
+				crewID: {
+					CrewID:      crewID,
+					StructureID: 4,
+					Version:     2,
+					Mode:        domain.CrewBlocks,
+					Choices:     []domain.LevelModelChoice{{Tool: "claude-code", ModelID: "claude-sonnet-5-5", LevelRank: domain.StandardRank}},
+					Situation: domain.CrewSituation{
+						CrewID:   crewID,
+						Owner:    ownerID,
+						Sessions: []domain.CrewSession{{Seat: "worker", Lineage: 3}},
+						Plan: domain.StructurePlan{
+							Seats: []domain.Seat{
+								{Key: "worker", HeldBy: domain.PlanCount{AtMost: 1}},
+								{Key: "desk", Above: "worker", HeldBy: domain.PlanCount{AtMost: 1}, Levels: domain.SeatLevels{Lowest: domain.CognitiveLevelStandard, Highest: domain.CognitiveLevelStandard}},
+							},
+						},
+					},
+				},
+			},
+		}
+		origin := domain.CrewThreadOrigin{ThreadID: threadID, CrewID: crewID, Kind: domain.StructureObjectThread, Key: "daily", IsKept: true}
+		svc.SetGestureObserver(newLaunchGuardObserver(store, origin))
+		return svc
+	}
+
+	t.Run("explicit tool and model without level resolves level from choices and passes block barrier", func(t *testing.T) {
+		svc := newBlockFixture()
+		if _, err := svc.LaunchSession(ctx, actor, LaunchSessionInput{
+			ThreadID: threadID, Machine: "workstation", Tool: "claude-code", Model: "claude-sonnet-5-5", Because: "requested by human", Role: "Builder", Seat: "desk",
+		}); err != nil {
+			t.Fatalf("expected launch without --level to pass structure barrier, got %v", err)
+		}
+	})
+
+	t.Run("missing level and missing tool/model returns level_required before structure_refuses", func(t *testing.T) {
+		svc := newBlockFixture()
+		_, err := svc.LaunchSession(ctx, actor, LaunchSessionInput{
+			ThreadID: threadID, Machine: "workstation", Role: "Builder", Seat: "desk",
+		})
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Code != apiv3.CodeLevelRequired {
+			t.Fatalf("expected level_required, got %v", err)
+		}
+	})
+
+	t.Run("new_thread from standing owner thread does not trigger EnterThread on originThreadID", func(t *testing.T) {
+		svc := newBlockFixture()
+		originThreadID := int64(777)
+		if err := svc.observeLaunchBeforePreflights(ctx, actor, LaunchSessionInput{
+			Machine: "workstation", Level: "standard", Role: "Builder", Seat: "desk",
+			NewThread: &NewThreadSpec{Subject: "Subtask"},
+		}, launchPrepared{originThreadID: originThreadID}); err != nil {
+			t.Fatalf("expected new_thread launch to skip originThreadID EnterThread, got %v", err)
+		}
+	})
+}

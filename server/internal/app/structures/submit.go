@@ -119,8 +119,12 @@ func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, chan
 			err = s.askSeats(ctx, record.ID, wait)
 		} else {
 			var movedMissed []domain.MissedWakeupNotice
-			movedMissed, err = s.move(ctx, editor.OwnerUserID, record.Gesture, move, change.target)
+			var movedResumed *resumedCrewNotice
+			movedMissed, movedResumed, err = s.move(ctx, editor.OwnerUserID, record.Gesture, move, change.target)
 			change.missed = append(change.missed, movedMissed...)
+			if movedResumed != nil {
+				change.resumed = append(change.resumed, *movedResumed)
+			}
 		}
 		if err != nil {
 			return err
@@ -131,6 +135,9 @@ func (s *Service) apply(ctx context.Context, editor domain.StructureEditor, chan
 	}
 	if change.onMissed != nil && len(change.missed) > 0 {
 		change.onMissed(change.missed)
+	}
+	if change.onResumed != nil && len(change.resumed) > 0 {
+		change.onResumed(change.resumed)
 	}
 	return nil
 }

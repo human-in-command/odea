@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"odea/server/internal/app/shared"
@@ -187,14 +188,7 @@ func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domai
 	}
 	publishMissedWakeups(ctx, follower.bus, follower.clock, ownerID, missed)
 	if didResumeAuto {
-		if store, ok := follower.pauses.(interface {
-			sessionWakeTeller
-			GetCrew(ctx context.Context, ownerUserID, crewID int64) (domain.Crew, error)
-		}); ok {
-			if crew, crewErr := store.GetCrew(ctx, ownerID, work.CrewID); crewErr == nil {
-				tellResumedCrewSessions(ctx, store, work.CrewID, crew.Name, work.Situation.Plan, 0, now)
-			}
-		}
+		follower.tellAutoResumedCrew(ctx, ownerID, work, now)
 	}
 	nextAbsences := domain.ApplyCrewPauseDiff(work.Situation.Absences, diff, alertedSeats, alertedAt)
 	changes := len(diff.Upsert) + len(diff.Remove) + len(diff.RemoveIfUnlifted)
@@ -202,6 +196,23 @@ func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domai
 		changes = 1
 	}
 	return changes, nextAbsences, nil
+}
+
+func (follower *SeatFollower) tellAutoResumedCrew(ctx context.Context, ownerID int64, work domain.CrewWork, now time.Time) {
+	store, ok := follower.pauses.(interface {
+		sessionWakeTeller
+		GetCrew(ctx context.Context, ownerUserID, crewID int64) (domain.Crew, error)
+	})
+	if !ok {
+		return
+	}
+	crew, err := store.GetCrew(ctx, ownerID, work.CrewID)
+	if err != nil {
+		return
+	}
+	if err := tellResumedCrewSessions(ctx, store, work.CrewID, crew.Name, work.Situation.Plan, 0, now); err != nil {
+		slog.WarnContext(ctx, "auto-resume crew wakeup signal failed", slog.Int64("crew_id", work.CrewID), slog.Any("error", err))
+	}
 }
 
 func (follower *SeatFollower) followRequests(ctx context.Context, work domain.CrewWork) (int, error) {

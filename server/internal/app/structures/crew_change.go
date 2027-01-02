@@ -10,6 +10,8 @@ type crewChange struct {
 	onInstall func(domain.Crew)
 	onMissed  func([]domain.MissedWakeupNotice)
 	missed    []domain.MissedWakeupNotice
+	onResumed func([]resumedCrewNotice)
+	resumed   []resumedCrewNotice
 }
 
 func (change crewChange) touched() []domain.StructureChangeCrew {

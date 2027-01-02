@@ -69,9 +69,12 @@ func assertGuardRefusalCode(t *testing.T, err error, wantCode apiv3.RefusalCode)
 
 type guardOrderPostRepo struct {
 	*leaveReqStubRepo
+	messagingports.AgentResolutionRepository
+	messagingports.AvailabilityRepository
 	messagingports.MessageDeliveryRepository
 	messagingports.MessageReadRepository
 	messagingports.ReceiptRepository
+	messagingports.TeamMembershipRepository
 	openQuestions []domain.OpenHumanQuestion
 	pendingCount  int
 	closedCount   int
@@ -132,6 +135,10 @@ func (r *guardOrderPostRepo) UpdateThreadLastActivity(context.Context, int64, *i
 	return nil
 }
 
+func (r *guardOrderPostRepo) AddParticipant(_ context.Context, p domain.ThreadParticipant) (domain.ThreadParticipant, bool, error) {
+	return p, true, nil
+}
+
 func (r *guardOrderPostRepo) CreateMessage(_ context.Context, m domain.Message) (domain.Message, error) {
 	r.nextMsgID++
 	m.ID = r.nextMsgID
@@ -139,8 +146,49 @@ func (r *guardOrderPostRepo) CreateMessage(_ context.Context, m domain.Message) 
 	return m, nil
 }
 
+func (r *guardOrderPostRepo) IsTeamMember(context.Context, int64, int64) (bool, error) {
+	return true, nil
+}
+
+func (r *guardOrderPostRepo) HasActiveLiaisonAvailability(context.Context, int64, int64, *int64, string) (bool, error) {
+	return false, nil
+}
+
+func (r *guardOrderPostRepo) HasActiveThreadAgentGrant(context.Context, int64, int64) (bool, error) {
+	return true, nil
+}
+
+func (r *guardOrderPostRepo) ResolveAgentByHandle(_ context.Context, ownerUserID int64, agentName, machineName string) (domain.Agent, string, error) {
+	if agentName == "alice" && machineName == "odea" {
+		return domain.Agent{ID: 33, Name: "alice", AgentType: "human", UserID: &ownerUserID}, "odea", nil
+	}
+	if agentName == "worker" && machineName == "dev" {
+		return domain.Agent{ID: 22, Name: "worker", AgentType: "claude-code", UserID: &ownerUserID}, "dev", nil
+	}
+	return domain.Agent{}, "", domain.ErrNotFound
+}
+
+func (r *guardOrderPostRepo) ListLiveSessionsByAgent(context.Context, int64, int64) ([]domain.SessionDetail, error) {
+	return nil, nil
+}
+
+func (r *guardOrderPostRepo) GetUserByID(_ context.Context, id int64) (domain.User, error) {
+	return domain.User{ID: id, Login: "alice", DisplayName: "Alice", State: "active"}, nil
+}
+
+func (r *guardOrderPostRepo) GetUserByLogin(_ context.Context, login string) (domain.User, error) {
+	return domain.User{ID: 7, Login: login, DisplayName: "Alice", State: "active"}, nil
+}
+
+func (r *guardOrderPostRepo) EnsureHumanAgent(_ context.Context, u domain.User, _ time.Time) (domain.Agent, error) {
+	return domain.Agent{ID: 33, Name: u.Login, AgentType: "human", UserID: &u.ID}, nil
+}
+
 func newGuardOrderMessagingService(repo *guardOrderPostRepo, obs *shared.GestureObserver, now time.Time) *Service {
 	svc := NewService(stubInlineTx{}, Stores{
+		AgentResolution:   repo,
+		Availability:      repo,
+		TeamMembership:    repo,
 		ThreadQueries:     repo,
 		ThreadWrites:      repo,
 		ThreadLifecycle:   repo,
@@ -157,7 +205,7 @@ func newGuardOrderMessagingService(repo *guardOrderPostRepo, obs *shared.Gesture
 		RequestLeave:      repo,
 		Conduct:           repo,
 		AgentIdentity:     repo,
-	}, nil, nil, stubFixedClock{now: now})
+	}, repo, nil, stubFixedClock{now: now})
 	svc.SetGestureObserver(obs)
 	return svc
 }
@@ -237,6 +285,9 @@ func TestPostMessageStructureBarrierBeforeConfirm(t *testing.T) {
 
 	t.Run("block mode returns structure_refuses before question_already_open and self_contained_confirmation_required", func(t *testing.T) {
 		store, origin, repo := guardOrderFixture(domain.CrewBlocks, seat, domain.PlanThreadEnd{}, now)
+		work := store.works[40]
+		work.Situation.PausedManually = true
+		store.works[40] = work
 		repo.openQuestions = []domain.OpenHumanQuestion{{ID: 99, AuthorHandle: "worker@dev", Excerpt: "Open?", CreatedAt: now}}
 		svc := newGuardOrderMessagingService(repo, newGuardOrderObserver(store, origin, now), now)
 
@@ -361,4 +412,50 @@ func TestLeaveThreadStructureBarrierBeforePendingRequests(t *testing.T) {
 			t.Fatalf("expected exactly 1 recorded observation after confirm=true, got %d", len(store.recorded))
 		}
 	})
+}
+
+func TestPostMessageEnterThreadObserveNotDoubleCounted(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	ownerID := int64(7)
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID}
+	seat := domain.Seat{Key: "desk", QuestionsOwner: false}
+	store, origin, repo := guardOrderFixture(domain.CrewObserves, seat, domain.PlanThreadEnd{}, now)
+	repo.participants = repo.participants[:2]
+	store.works[40].Situation.Plan.Threads[0].Participants = []domain.PlanParticipant{
+		{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantMayEnter},
+		{Party: domain.PlanPartySeat, Seat: seat.Key, Entry: domain.PlanParticipantPresent},
+	}
+	svc := newGuardOrderMessagingService(repo, newGuardOrderObserver(store, origin, now), now)
+
+	_, err := svc.PostMessage(t.Context(), actor, PostMessageInput{
+		ThreadID:          400,
+		Content:           "Check this",
+		IsRequest:         true,
+		RequestRecipients: []string{"alice@odea"},
+		AuthorParticipant: true,
+	})
+	assertGuardRefusalCode(t, err, apiv3.CodeSelfTarget)
+	if len(store.recorded) != 0 {
+		t.Fatalf("expected 0 recorded observations (including EnterThread) on 409, got %d: %+v", len(store.recorded), store.recorded)
+	}
+
+	if _, err := svc.PostMessage(t.Context(), actor, PostMessageInput{
+		ThreadID:          400,
+		Content:           "Check this",
+		IsRequest:         true,
+		RequestRecipients: []string{"worker@dev"},
+		AuthorParticipant: true,
+	}); err != nil {
+		t.Fatalf("retry targeting worker failed: %v", err)
+	}
+	enterCount := 0
+	for _, obs := range store.recorded {
+		if obs.Gesture == domain.StructureGestureEnterThread {
+			enterCount++
+		}
+	}
+	if enterCount != 1 {
+		t.Fatalf("expected exactly 1 EnterThread observation after retry, got %d (total %d)", enterCount, len(store.recorded))
+	}
 }

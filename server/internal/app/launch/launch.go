@@ -57,7 +57,10 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
 		return LaunchSessionResult{}, err
 	}
-	if err := s.observeLaunchBeforePreflights(ctx, actor, in, prepared.originThreadID); err != nil {
+	if _, err := s.launchValidateInput(ctx, actor, in, prepared, earlyRC); err != nil {
+		return LaunchSessionResult{}, err
+	}
+	if err := s.observeLaunchBeforePreflights(ctx, actor, in, prepared); err != nil {
 		return LaunchSessionResult{}, err
 	}
 	// #1007 C: while a launch chain of this requester is alive for this thread
@@ -432,24 +435,31 @@ func (s *Service) launchCheckThreadParticipant(ctx context.Context, actor domain
 
 // launchCheckRequest refuses what a launch refuses whatever its machine, and
 // returns the rank asked.
-func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, error) {
-	rank, ref := domain.ParseLevel(in.Level)
+func (s *Service) launchValidateInput(ctx context.Context, actor domain.Actor, input LaunchSessionInput, prepared launchPrepared, refCtx launchRefusalContext) (int, error) {
+	rank, ref := domain.ParseLevel(input.Level)
 	if ref != nil {
-		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
+		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
 		return 0, ref
 	}
-	if ref := domain.CheckLevelWithoutExplicitChoice(in.Level, prepared.rawTool, prepared.sel.Model); ref != nil {
-		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
+	if ref := domain.CheckLevelWithoutExplicitChoice(input.Level, prepared.rawTool, prepared.sel.Model); ref != nil {
+		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
 		return 0, ref
 	}
 	if ref := domain.CheckModelRequiresTool(prepared.rawTool, prepared.sel.Model); ref != nil {
-		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
+		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
 		return 0, ref
 	}
-	// An agent's pre-flight: a plain 409 before anything is created or posted.
-	if ref := domain.CheckSpawnChoice(actor, in.AvailabilityID != nil && *in.AvailabilityID > 0,
-		in.Level, prepared.rawTool, prepared.sel.Model, in.Reasoning, in.Because, in.ApprovedBy); ref != nil {
+	if ref := domain.CheckSpawnChoice(actor, input.AvailabilityID != nil && *input.AvailabilityID > 0,
+		input.Level, prepared.rawTool, prepared.sel.Model, input.Reasoning, input.Because, input.ApprovedBy); ref != nil {
 		return 0, ref
+	}
+	return rank, nil
+}
+
+func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, error) {
+	rank, err := s.launchValidateInput(ctx, actor, in, prepared, rc)
+	if err != nil {
+		return 0, err
 	}
 	// An explicit max level is refused before any arbitration; the model
 	// that will really run is judged once resolved, below.

@@ -83,7 +83,7 @@ func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domai
 	case refused != nil:
 		refused.Observed = observed
 		return refused
-	case unforeseen != nil:
+	case unforeseen != nil && !IsObservationDeferred(ctx):
 		unforeseen.Observed = observer.dated(unforeseen.Observed)
 		return unforeseen
 	}

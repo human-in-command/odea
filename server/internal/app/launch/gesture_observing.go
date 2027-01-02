@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -24,33 +25,58 @@ func (s *Service) observeLaunch(ctx context.Context, input launchCreationInput, 
 	if entered != nil {
 		asked.Thread = *entered
 	}
-	asked.Seat, asked.Run.Level = domain.SeatKey(strings.TrimSpace(input.in.Seat)), input.level
+	asked.Seat = domain.SeatKey(strings.TrimSpace(input.in.Seat))
+	asked.Run = domain.AskedRun{
+		Tool:   input.sel.Tool,
+		Model:  input.sel.Model,
+		Effort: strings.TrimSpace(input.in.Reasoning),
+		Level:  input.level,
+	}
 	return s.observeGesture(ctx, asked)
 }
 
-func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput, level domain.CognitiveLevel) error {
+func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, input LaunchSessionInput, level domain.CognitiveLevel) error {
+	return s.observeOpeningRun(ctx, actor, input, domain.AskedRun{
+		Tool:   strings.TrimSpace(input.Tool),
+		Model:  strings.TrimSpace(input.Model),
+		Effort: strings.TrimSpace(input.Reasoning),
+		Level:  level,
+	})
+}
+
+func (s *Service) observeOpeningRun(ctx context.Context, actor domain.Actor, input LaunchSessionInput, run domain.AskedRun) error {
 	asked := domain.AskGesture(domain.StructureGestureLaunchSession, 0, actor)
-	asked.Seat, asked.OpensThread, asked.Run.Level = domain.SeatKey(strings.TrimSpace(in.Seat)), true, level
+	asked.Seat, asked.OpensThread, asked.Run = domain.SeatKey(strings.TrimSpace(input.Seat)), true, run
 	return s.observeGesture(ctx, asked)
 }
 
-func (s *Service) observeLaunchBeforePreflights(ctx context.Context, actor domain.Actor, input LaunchSessionInput, originThreadID int64) error {
+func (s *Service) observeLaunchBeforePreflights(ctx context.Context, actor domain.Actor, input LaunchSessionInput, prepared launchPrepared) error {
 	deferred := shared.DeferObservation(ctx)
 	level := domain.CognitiveLevel(strings.TrimSpace(input.Level))
+	tool := cmp.Or(prepared.normalizedTool, prepared.rawTool)
+	run := domain.AskedRun{
+		Tool:   tool,
+		Model:  prepared.sel.Model,
+		Effort: strings.TrimSpace(input.Reasoning),
+		Level:  level,
+	}
 	if input.ThreadID == 0 && input.NewThread != nil {
-		if err := s.observeOpeningLaunch(deferred, actor, input, level); err != nil {
-			return err
-		}
+		return s.observeOpeningRun(deferred, actor, input, run)
 	}
 	var entered *int64
 	if input.ThreadID > 0 {
 		tid := input.ThreadID
 		entered = &tid
-	} else if originThreadID > 0 {
-		oid := originThreadID
+	} else if prepared.originThreadID > 0 {
+		oid := prepared.originThreadID
 		entered = &oid
 	}
-	return s.observeLaunch(deferred, launchCreationInput{actor: actor, in: input, level: level}, entered)
+	return s.observeLaunch(deferred, launchCreationInput{
+		actor: actor,
+		in:    input,
+		sel:   launchSelection{LaunchTarget: domain.LaunchTarget{Tool: tool, Model: prepared.sel.Model}},
+		level: level,
+	}, entered)
 }
 
 func (s *Service) observeRepeatedLaunch(ctx context.Context, failed domain.Action) error {

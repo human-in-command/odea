@@ -17,18 +17,22 @@ func (s *Service) ApplyWaiting(ctx context.Context, actor domain.Actor, crewID i
 	}
 	var shownID int64
 	var missed []domain.MissedWakeupNotice
+	var resumed *resumedCrewNotice
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		held, err := s.lockWait(txCtx, editor.OwnerUserID, crewID)
 		if err != nil {
 			return err
 		}
 		shownID = held.target.StructureID
-		missed, err = s.finish(txCtx, editor.OwnerUserID, *held)
+		missed, resumed, err = s.finish(txCtx, editor.OwnerUserID, *held)
 		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
 	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
+	if resumed != nil {
+		s.tellResumedCrews(ctx, []resumedCrewNotice{*resumed}, s.clock.Now().UTC())
+	}
 	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: shownID}, nil)
 }
 
@@ -149,7 +153,10 @@ func (s *Service) sayReady(ctx context.Context, actor domain.Actor, editor domai
 	if !held.wait.IsOver() {
 		return wait.Move.Crew.StructureID, nil, nil
 	}
-	missed, err := s.finish(ctx, editor.OwnerUserID, *held)
+	missed, resumed, err := s.finish(ctx, editor.OwnerUserID, *held)
+	if resumed != nil {
+		s.tellResumedCrews(ctx, []resumedCrewNotice{*resumed}, s.clock.Now().UTC())
+	}
 	return held.target.StructureID, missed, err
 }
 

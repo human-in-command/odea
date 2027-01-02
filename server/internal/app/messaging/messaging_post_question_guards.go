@@ -59,3 +59,10 @@ func (s *Service) observeWakeIfNeeded(ctx context.Context, th domain.Thread, act
 	}
 	return s.observeTowards(ctx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...)
 }
+
+func (s *Service) observeEnterThreadIfNeeded(ctx context.Context, th domain.Thread, actor domain.Actor, in PostMessageInput, part *domain.ThreadParticipant) error {
+	if !in.AuthorParticipant || part != nil {
+		return nil
+	}
+	return s.observeGesture(ctx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor))
+}

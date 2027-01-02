@@ -32,7 +32,7 @@ func (s *handoffGuardObsStore) RecordObservations(_ context.Context, observation
 	return nil
 }
 
-func TestRequestHandoffStructureBarrierBeforeConfirmExhausted(t *testing.T) {
+func TestRequestHandoffObserveNoDoubleCountOnConfirmExhausted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
