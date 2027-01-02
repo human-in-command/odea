@@ -22,6 +22,7 @@ type UIRepo struct {
 var (
 	_ uiports.ViewsRepository           = (*UIRepo)(nil)
 	_ uiports.UIOverviewViewsRepository = (*UIRepo)(nil)
+	_ uiports.UIOverviewCrewsRepository = (*UIRepo)(nil)
 	_ ports.TeamContextRepository       = (*UIRepo)(nil)
 )
 
