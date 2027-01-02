@@ -52822,6 +52822,7 @@ components:
             - no_agent
             - no_machine
             - no_place
+            - no_project
         seat:
           type: string
         status:

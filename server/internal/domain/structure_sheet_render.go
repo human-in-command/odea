@@ -328,6 +328,8 @@ func renderCrewFillSummary(fill *CrewFillResult, isDraft bool) string {
 
 func crewFillReasonLabel(reason CrewFillReason) string {
 	switch reason {
+	case CrewFillNoProject:
+		return "no project chosen for this crew"
 	case CrewFillNoMachine:
 		return "no online machine available for this crew"
 	case CrewFillNoAgent:
