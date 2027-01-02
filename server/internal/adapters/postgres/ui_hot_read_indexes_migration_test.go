@@ -20,10 +20,10 @@ func TestUIHotReadIndexesMigration000190(t *testing.T) {
 	seed := newLineageSeed(t, ctx, pool)
 	thread := seed.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Alice Review', $1, 'personal', $2) RETURNING id`, seed.claude, seed.user)
 	docMsg := seed.id(`
-		INSERT INTO messages (thread_id, owner_user_id, author_agent, kind, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', 'Document sent', 'document', '{"deck":true,"document_id":1,"round":1,"feedback":true}'::jsonb, $4)
+		INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, created_at)
+		VALUES ($1, $2, 'system', 'Document sent', 'document', '{"deck":true,"document_id":1,"round":1,"feedback":true}'::jsonb, $3)
 		RETURNING id
-	`, thread, seed.user, seed.claude, now)
+	`, thread, seed.user, now)
 	wakeup := seed.id(`
 		INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, state)
 		VALUES ($1, 1, 'Check progress', $2, $3, $2, $4, 'active')

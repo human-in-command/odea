@@ -224,7 +224,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 
 	multiRound := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, round, ready_at, created_at) VALUES ($1, 'Multi Round', 'decide', 'human', $2, 'ready', 2, $3, $3) RETURNING id`, th1, agentOwn, now)
 	mustExec(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'round 2 choice', 'to_review', 2, $3, $3, $3, $4, $4)`, multiRound, th1, agentOwn, now)
-	mustExec(`INSERT INTO messages (thread_id, team_id, author_agent, kind, content, event, event_data, created_at) VALUES ($1, $2, $3, 'system', 'feedback sent', 'document', jsonb_build_object('deck', true, 'document_id', $4::bigint, 'round', 1, 'feedback', true), $5)`, th1, team1, humanOwn, multiRound, now)
+	mustExec(`INSERT INTO messages (thread_id, team_id, kind, content, event, event_data, created_at) VALUES ($1, $2, 'system', 'feedback sent', 'document', jsonb_build_object('deck', true, 'document_id', $3::bigint, 'round', 1, 'feedback', true), $4)`, th1, team1, multiRound, now)
 	recMulti, countMulti := forYou()
 	if recMulti.Code != http.StatusOK {
 		t.Fatalf("for-you with multi-round deck = %d: %s", recMulti.Code, recMulti.Body.String())
