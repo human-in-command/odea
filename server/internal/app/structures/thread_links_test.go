@@ -235,6 +235,7 @@ func TestLinkingThreadTransfersPlanWakeupsAndLeavesManualWakeupIntact(t *testing
 			keptNext := testNow.Add(90 * time.Minute)
 			store.wakeups[0].FirstFireAt = keptFirst
 			store.wakeups[0].NextFireAt = &keptNext
+			store.wakeups[0].PausedAt, store.wakeups[0].PausedBySeat = &testNow, "desk"
 			store.wakeups[1].State = string(domain.WakeupStateWithdrawn)
 			store.wakeups[1].NextFireAt = nil
 
@@ -274,6 +275,9 @@ func TestLinkingThreadTransfersPlanWakeupsAndLeavesManualWakeupIntact(t *testing
 			if linkedWakeups[0].Body != "Active Shop wake" || linkedWakeups[0].State != string(domain.WakeupStateActive) ||
 				!linkedWakeups[0].FirstFireAt.Equal(keptFirst) || linkedWakeups[0].NextFireAt == nil || !linkedWakeups[0].NextFireAt.Equal(keptNext) {
 				t.Errorf("transferred active wakeup = %+v, want preserved FirstFireAt %v and NextFireAt %v", linkedWakeups[0], keptFirst, keptNext)
+			}
+			if linkedWakeups[0].PausedAt == nil || !linkedWakeups[0].PausedAt.Equal(testNow) || linkedWakeups[0].PausedBySeat != "desk" {
+				t.Errorf("transferred wakeup pause = %v by %q, want %v by desk", linkedWakeups[0].PausedAt, linkedWakeups[0].PausedBySeat, testNow)
 			}
 			if linkedWakeups[1].Body != "Withdrawn Shop wake" || linkedWakeups[1].State != string(domain.WakeupStateWithdrawn) ||
 				linkedWakeups[1].NextFireAt != nil || linkedWakeups[1].FinishedAt == nil || linkedWakeups[1].EndReason != "withdrawn" {

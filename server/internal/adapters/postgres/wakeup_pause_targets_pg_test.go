@@ -101,3 +101,57 @@ func TestWakeupReachesASeatWaitingForItsSuccessorPG(t *testing.T) {
 		}
 	}
 }
+
+func TestAReplacedThreadKeepsItsWakeupsPausedPG(t *testing.T) {
+	plan := presentPlan(ownerThere, deskThere)
+	for _, text := range []string{"By the desk", "By the owner", "Running"} {
+		plan.Threads[0].Wakeups = append(plan.Threads[0].Wakeups, domain.PlanWakeup{Every: domain.PlanDuration(2 * time.Hour), Seats: []domain.SeatKey{"desk"}, Text: text})
+	}
+	ctx, links := newLinkBenchOn(t, plan)
+	msgs, former := links.messages(), links.daily(links.crew)
+	pausedAt := links.now.Add(time.Minute)
+	before, err := msgs.ListWakeups(ctx, former, false)
+	if err != nil || len(before) != 3 {
+		t.Fatalf("wake-ups of the former thread = %+v, %v, want 3", before, err)
+	}
+	for _, wakeup := range before {
+		if wakeup.Body == "Running" {
+			continue
+		}
+		var bySeat domain.SeatKey
+		if wakeup.Body == "By the desk" {
+			bySeat = "desk"
+		}
+		if _, err := msgs.PauseWakeup(ctx, former, wakeup.Number, bySeat, pausedAt); err != nil {
+			t.Fatalf("pause %q: %v", wakeup.Body, err)
+		}
+	}
+	links.link()
+
+	after, err := msgs.ListWakeups(ctx, links.thread, false)
+	if err != nil || len(after) != 3 {
+		t.Fatalf("wake-ups of the linked thread = %+v, %v, want 3", after, err)
+	}
+	var running int64
+	for _, wakeup := range after {
+		switch wakeup.Body {
+		case "Running":
+			running = wakeup.ID
+			if wakeup.IsPaused() {
+				t.Errorf("the running wake-up came back paused: %+v", wakeup)
+			}
+		case "By the desk", "By the owner":
+			wantSeat := map[string]domain.SeatKey{"By the desk": "desk"}[wakeup.Body]
+			if !wakeup.IsPaused() || !wakeup.PausedAt.Equal(pausedAt) || wakeup.PausedBySeat != wantSeat {
+				t.Errorf("%q: paused at %v by %q, want %v by %q", wakeup.Body, wakeup.PausedAt, wakeup.PausedBySeat, pausedAt, wantSeat)
+			}
+		default:
+			t.Errorf("unexpected wake-up %+v", wakeup)
+		}
+	}
+	worker := postgres.NewWorkerRepo(links.pool).WithContentEncryption(domain.ContentEncryptionOn, links.ring)
+	claimed, err := worker.ClaimDueWakeups(ctx, time.Now().Add(3*time.Hour), 10)
+	if err != nil || len(claimed) != 1 || claimed[0].ID != running {
+		t.Errorf("due after the link = %+v, %v, want only wake-up %d", claimed, err, running)
+	}
+}
