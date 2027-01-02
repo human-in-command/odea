@@ -67,13 +67,18 @@ func (bench *structureBench) validatedBlockingCrew(plan domain.StructurePlan) in
 
 func (bench *structureBench) odeaReinforcementAction() int64 {
 	bench.t.Helper()
+	var instID int64
+	if err := bench.pool.QueryRow(bench.ctx, `SELECT id FROM installations WHERE machine_id = $1 AND tool = 'claude-code' LIMIT 1`, bench.machine).Scan(&instID); err != nil {
+		instID = bench.id(`INSERT INTO installations (machine_id, tool) VALUES ($1, 'claude-code') RETURNING id`, bench.machine)
+	}
 	act, err := bench.launches().CreateAction(bench.ctx, domain.Action{
-		Type:            domain.ActionTypeSessionSpawn,
-		RequesterKind:   domain.RequesterKindOperator,
-		RequesterHandle: domain.SystemEventActorName,
-		State:           domain.ActionStateRequested,
-		Parameters:      []byte(`{"tool":"claude-code","role":"Technical"}`),
-		RequestedAt:     bench.now,
+		Type:                 domain.ActionTypeSessionSpawn,
+		TargetInstallationID: &instID,
+		RequesterKind:        domain.RequesterKindOperator,
+		RequesterHandle:      domain.SystemEventActorName,
+		State:                domain.ActionStateRequested,
+		Parameters:           []byte(`{"tool":"claude-code","role":"Technical"}`),
+		RequestedAt:          bench.now,
 	})
 	if err != nil {
 		bench.t.Fatalf("create reinforcement action: %v", err)

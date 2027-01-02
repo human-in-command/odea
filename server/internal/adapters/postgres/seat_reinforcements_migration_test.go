@@ -23,8 +23,8 @@ func TestSeatReinforcementsMigration000184(t *testing.T) {
 	crew := seed.id(`INSERT INTO crews (structure_id, version_number, name, mode) VALUES ($1, 1, 'Shop', 'block') RETURNING id`, structure)
 	thread := seed.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Support', $1, 'personal', $2) RETURNING id`, seed.claude, seed.user)
 	request := seed.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content) VALUES ($1, $2, 'request', $3, 'help') RETURNING id`, thread, seed.user, seed.claude)
-	action := seed.id(`INSERT INTO actions (type, requester_kind, requester_handle, depth) VALUES ($1, 'operator', 'Odea', 1) RETURNING id`, domain.ActionTypeSessionSpawn)
 	session := seed.id(`INSERT INTO sessions (agent_id, code, adapter, wake_mode) VALUES ($1, 'aaaaa', 'claude', 'push') RETURNING id`, seed.claude)
+	action := seed.id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth) VALUES ($1, $2, 'operator', 'Odea', 1) RETURNING id`, domain.ActionTypeSessionSpawn, session)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000184_")); err != nil {
 		t.Fatalf("migrate 000184: %v", err)

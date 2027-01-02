@@ -156,7 +156,7 @@ func call(store *oneStructure, actor domain.Actor, method, path, body string) *h
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, ThreadLinks: store, CrewDocuments: store,
-		Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store, Releases: store,
+		Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store, Releases: store, Figures: store,
 		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
 	}, nil, fixedClock{}), &httpx.ReadModel{Clock: fixedClock{}}, nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
@@ -206,7 +206,7 @@ func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 	for _, route := range []struct{ method, path string }{
 		{http.MethodGet, "/structures"}, {http.MethodPost, "/structures"}, {http.MethodGet, "/structures/5"}, {http.MethodPut, "/structures/5/layout"}, {http.MethodPost, "/structures/5/duplicate"},
 		{http.MethodGet, "/structures/5/versions"}, {http.MethodPost, "/structures/5/versions"}, {http.MethodGet, "/structures/5/versions/1"}, {http.MethodPost, "/structures/5/versions/1/validate"},
-		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodPost, "/structures/5/crews"},
+		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodGet, "/structures/5/figures"}, {http.MethodPost, "/structures/5/crews"},
 		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"}, {http.MethodPut, "/crews/8/documents"},
 		{http.MethodPost, "/structure-requests/3/accept"}, {http.MethodPost, "/structure-requests/3/refuse"}, {http.MethodPost, "/structure-requests/3/close"},
 		{http.MethodPost, "/structures/5/archive"}, {http.MethodPost, "/structures/5/restore"},

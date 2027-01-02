@@ -34,36 +34,11 @@ func (r *OrchestrationRepo) reserveReinforcementSeat(ctx context.Context, querie
 	if err != nil {
 		return nil, err
 	}
-	var decision *domain.SeatReinforcement
-	decisions := work.SeatReinforcements(awaited, claimed)
-	for index := range decisions {
-		if decisions[index].Seat.Key == launch.Seat {
-			decision = &decisions[index]
-			break
-		}
+	decision, err := findReinforcementDecision(work.SeatReinforcements(awaited, claimed), launch.Seat)
+	if err != nil {
+		return nil, err
 	}
-	if decision == nil || decision.Step == domain.ReinforcementStepNothing || decision.Step == domain.ReinforcementStepObserve {
-		return nil, domain.ErrReinforcementNotNeeded
-	}
-	if decision.Step == domain.ReinforcementStepTellAbove {
-		if decision.Reason == domain.ReinforcementNoPlace {
-			return nil, domain.ErrReinforcementNoPlace
-		}
-		return nil, domain.ErrReinforcementNotNeeded
-	}
-	callingID := decision.CallingRequest.Request.MessageID
-	if launch.Reinforcement.CallingRequestID != nil && *launch.Reinforcement.CallingRequestID > 0 {
-		preferred := *launch.Reinforcement.CallingRequestID
-		if !claimed[preferred] {
-			for _, request := range awaited {
-				if request.Request.MessageID == preferred && !request.IsStopping && !request.IsHolderGone && !request.HolderPause.IsWaiting &&
-					request.Holder.Hold.CrewID == launch.CrewID && request.Holder.Hold.Seat == launch.Seat {
-					callingID = preferred
-					break
-				}
-			}
-		}
-	}
+	callingID := resolveCallingRequestID(launch, decision, awaited, claimed)
 	origin := decision.Origin(work)
 	reserved := &domain.LaunchedSeat{SeatHold: domain.SeatHold{
 		CrewID: launch.CrewID, Seat: launch.Seat, ActionID: &launch.ActionID, StructureOrigin: &origin, StartedAt: now,
@@ -85,6 +60,47 @@ func (r *OrchestrationRepo) reserveReinforcementSeat(ctx context.Context, querie
 		return nil, fmt.Errorf("clear reinforcement alert for seat %s in crew %d: %w", launch.Seat, launch.CrewID, err)
 	}
 	return reserved, nil
+}
+
+func findReinforcementDecision(decisions []domain.SeatReinforcement, seat domain.SeatKey) (*domain.SeatReinforcement, error) {
+	for index := range decisions {
+		if decisions[index].Seat.Key != seat {
+			continue
+		}
+		decision := &decisions[index]
+		switch decision.Step {
+		case domain.ReinforcementStepLaunch:
+			return decision, nil
+		case domain.ReinforcementStepTellAbove:
+			if decision.Reason == domain.ReinforcementNoPlace {
+				return nil, domain.ErrReinforcementNoPlace
+			}
+			return nil, domain.ErrReinforcementNotNeeded
+		default:
+			return nil, domain.ErrReinforcementNotNeeded
+		}
+	}
+	return nil, domain.ErrReinforcementNotNeeded
+}
+
+func resolveCallingRequestID(launch domain.SeatLaunch, decision *domain.SeatReinforcement, awaited []domain.AwaitedRequest, claimed map[int64]bool) int64 {
+	callingID := decision.CallingRequest.Request.MessageID
+	if launch.Reinforcement.CallingRequestID == nil || *launch.Reinforcement.CallingRequestID <= 0 {
+		return callingID
+	}
+	preferred := *launch.Reinforcement.CallingRequestID
+	if claimed[preferred] {
+		return callingID
+	}
+	for _, request := range awaited {
+		if request.Request.MessageID != preferred || request.IsStopping || request.IsHolderGone || request.HolderPause.IsWaiting {
+			continue
+		}
+		if request.Holder.Hold.CrewID == launch.CrewID && request.Holder.Hold.Seat == launch.Seat {
+			return preferred
+		}
+	}
+	return callingID
 }
 
 func handCallingRequest(ctx context.Context, pool *pgxpool.Pool, querier Querier, crypto contentCrypto, sessionID int64, now time.Time) error {

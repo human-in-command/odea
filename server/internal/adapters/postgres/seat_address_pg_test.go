@@ -377,12 +377,20 @@ func TestARequestFromOutsideClimbsPG(t *testing.T) {
 
 func TestARequestFromOutsidePassesWithItsSeatPG(t *testing.T) {
 	ctx, bench := newAddressBench(t, domain.PlanCount{Unlimited: true})
-	bench.hold(bench.crew, "lead", bench.lead)
+	leadAgent := bench.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'lead-claude', 'claude-code', '') RETURNING id`, bench.machine)
+	createdLead, err := bench.sessionRepo().CreateSession(ctx, domain.Session{
+		AgentID: leadAgent, Code: "ll111", Adapter: "claude-code", WakeMode: domain.WakeModePush,
+		StartedAt: bench.now, LastSeenAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create lead session: %v", err)
+	}
+	leadSession := createdLead.ID
+	bench.hold(bench.crew, "lead", leadSession)
 	thread := bench.opened()
 	request := bench.askTheDesk(thread)
 	holder := bench.id(`SELECT session_id FROM request_statuses WHERE message_id = $1`, request)
-	pgExec(t, ctx, bench.pool, `UPDATE thread_agent_grants SET revoked_at = now(), revoked_by = granted_by WHERE thread_id = $1`, thread)
-	pass := domain.SeatRequestPass{OwnerUserID: bench.stranger, MessageIDs: []int64{request}, FromSessions: []int64{holder}, ToSession: bench.lead}
+	pass := domain.SeatRequestPass{OwnerUserID: bench.stranger, MessageIDs: []int64{request}, FromSessions: []int64{holder}, ToSession: leadSession}
 	if passed, err := bench.crews.PassRequests(ctx, pass, bench.now); err != nil || len(passed) != 0 {
 		t.Errorf("for another owner: %v, %v, want nothing passed", passed, err)
 	}
@@ -390,10 +398,10 @@ func TestARequestFromOutsidePassesWithItsSeatPG(t *testing.T) {
 	if passed, err := bench.crews.PassRequests(ctx, pass, bench.now); err != nil || !slices.Equal(passed, []int64{request}) {
 		t.Fatalf("passed = %v, %v, want the request", passed, err)
 	}
-	if entered := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND reads_from = $3`, thread, bench.lead, request); entered != 1 {
+	if entered := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND reads_from = $3`, thread, leadSession, request); entered != 1 {
 		t.Errorf("the lead entered %d times from the request, want once", entered)
 	}
-	if granted := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2 AND granted_by = $3 AND revoked_at IS NULL`, thread, bench.claude, bench.user); granted != 1 {
+	if granted := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2 AND granted_by = $3 AND revoked_at IS NULL`, thread, leadAgent, bench.user); granted != 1 {
 		t.Errorf("%d grants stand, want one", granted)
 	}
 	if joined := bench.id(`SELECT count(*) FROM messages WHERE thread_id = $1 AND event = 'joined' AND team_id = $2 AND owner_user_id IS NULL`, thread, bench.support); joined != 1 {
