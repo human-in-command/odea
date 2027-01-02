@@ -78,4 +78,5 @@ type SessionCapabilitiesRepository interface {
 	ListInstallationDeclaredModelsRaw(ctx context.Context, machineID int64) ([]InstallationDeclaredModelsRow, error)
 	ListToolAccountQuotas(ctx context.Context, toolAccountID int64) ([]SessionQuotaRow, error)
 	ListSessionLaunchedActions(ctx context.Context, sessionID int64) ([]SessionLaunchedActionRow, error)
+	GetSessionSeat(ctx context.Context, targetSessionID, viewerSessionID int64) (*SessionSeatRow, error)
 }

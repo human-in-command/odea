@@ -82,6 +82,7 @@ var Table = map[string]action{
 	"decisions": (*Operations).decisions, "decide": (*Operations).decide, "mandate": (*Operations).mandate,
 	"search": (*Operations).search, "recall": (*Operations).recall,
 	"wake": (*Operations).wakeup, "wakes": (*Operations).wakes, "remove-wake": (*Operations).removeWake,
+	"pause-wake": (*Operations).pauseWake, "resume-wake": (*Operations).resumeWake,
 	"doc": (*Operations).doc, "file": (*Operations).fileCmd,
 	"documents": (*Operations).documents, "document": (*Operations).document, "deposit": (*Operations).deposit,
 	"attachment": (*Operations).attachment, "attach": (*Operations).joinPath, "display": (*Operations).display,

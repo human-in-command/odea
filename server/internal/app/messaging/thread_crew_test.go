@@ -11,8 +11,9 @@ import (
 
 type threadCrewStub struct {
 	messagingports.StructureOriginRepository
-	audience *domain.CrewAudience
-	crew     *domain.ThreadCrew
+	audience  *domain.CrewAudience
+	crew      *domain.ThreadCrew
+	escalated map[int64]domain.StructureOriginReading
 }
 
 func (stub threadCrewStub) GetThreadCrewAudience(context.Context, int64, int64) (*domain.CrewAudience, error) {
@@ -24,6 +25,10 @@ func (stub threadCrewStub) GetThreadCrew(context.Context, int64) (*domain.Thread
 		return nil, errors.New("unreadable plan")
 	}
 	return stub.crew, nil
+}
+
+func (stub threadCrewStub) ListEscalatedRequestOrigins(context.Context, []int64, int64) (map[int64]domain.StructureOriginReading, error) {
+	return stub.escalated, nil
 }
 
 func TestOnlyTheOwnerAndTheCrewOpenTheTextsOfACrew(t *testing.T) {
@@ -57,5 +62,42 @@ func TestOnlyTheOwnerAndTheCrewOpenTheTextsOfACrew(t *testing.T) {
 	}
 	if crew, err := read(threadCrewStub{}, domain.Actor{Kind: domain.ActorOperator, UserID: 1}); crew != nil || err != nil {
 		t.Errorf("an ordinary thread shows %+v, %v", crew, err)
+	}
+}
+
+func TestListEscalatedRequestOriginsAudience(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	escalated := domain.StructureOrigin{
+		CrewID:      3,
+		StructureID: 5,
+		Version:     2,
+		Kind:        domain.StructureObjectSeat,
+		Key:         "desk",
+		Constraint:  "answer_within",
+	}
+	for name, tc := range map[string]struct {
+		actor     domain.Actor
+		holdsSeat bool
+		want      bool
+	}{
+		"owner":           {domain.Actor{Kind: domain.ActorOperator, UserID: 1}, false, true},
+		"crew member":     {domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 5}, true, true},
+		"outside session": {domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 6}, false, false},
+		"guest":           {domain.Actor{Kind: domain.ActorGateway, UserID: 1}, true, false},
+		"other account":   {domain.Actor{Kind: domain.ActorOperator, UserID: 2}, false, false},
+	} {
+		svc := &Service{stores: Stores{StructureOrigins: threadCrewStub{
+			escalated: map[int64]domain.StructureOriginReading{
+				101: {Origin: escalated, Audience: domain.CrewAudience{OwnerUserID: 1, HoldsSeat: tc.holdsSeat}},
+			},
+		}}}
+		got, err := svc.ListEscalatedRequestOrigins(ctx, tc.actor, []int64{101})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, ok := got[101]; ok != tc.want {
+			t.Errorf("%s: got %+v, want present=%v", name, got, tc.want)
+		}
 	}
 }

@@ -61,3 +61,20 @@ func (s *Service) GetThreadCrew(ctx context.Context, actor domain.Actor, threadI
 	}
 	return crew, nil
 }
+
+func (s *Service) ListEscalatedRequestOrigins(ctx context.Context, actor domain.Actor, messageIDs []int64) (map[int64]domain.StructureOrigin, error) {
+	if s.stores.StructureOrigins == nil || len(messageIDs) == 0 {
+		return nil, nil
+	}
+	readings, err := s.stores.StructureOrigins.ListEscalatedRequestOrigins(ctx, messageIDs, actor.SessionID)
+	if err != nil {
+		return nil, domain.Unavailable(err)
+	}
+	out := make(map[int64]domain.StructureOrigin, len(readings))
+	for msgID, reading := range readings {
+		if reading.Audience.Includes(actor) {
+			out[msgID] = reading.Origin
+		}
+	}
+	return out, nil
+}

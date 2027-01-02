@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRefs map[string]string, reactionsMap map[string][]httpx.ReactionGroupJSON) messageItemResponse {
@@ -165,6 +166,16 @@ func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex 
 	}
 	if ann, ok := d.announcementsByMsg[m.ID]; ok {
 		req.Announcement = &ann
+	}
+	if origin, ok := d.requestOrigins[m.ID]; ok {
+		req.StructureOrigin = &apiv3.StructureOrigin{
+			CrewID:      origin.CrewID,
+			StructureID: origin.StructureID,
+			Version:     origin.Version,
+			Kind:        apiv3.StructureOriginKind(origin.Kind),
+			Key:         origin.Key,
+			Constraint:  apiv3.StructureOriginConstraint(origin.Constraint),
+		}
 	}
 	return req
 }

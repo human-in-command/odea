@@ -73,6 +73,10 @@ func (r *seatVisibilityOrigins) GetThreadCrewAudience(_ context.Context, _ int64
 	return &domain.CrewAudience{OwnerUserID: 7, HoldsSeat: r.seatSessions[sessionID]}, nil
 }
 
+func (r *seatVisibilityOrigins) ListEscalatedRequestOrigins(context.Context, []int64, int64) (map[int64]domain.StructureOriginReading, error) {
+	return nil, nil
+}
+
 type seatVisibilityMsgContext struct {
 	messagingports.ThreadMessagesContextRepository
 }

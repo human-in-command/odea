@@ -67,3 +67,43 @@ func TestTheSeatsOfAThreadAreShownToTheOwnerAndTheCrewPG(t *testing.T) {
 	shows("once the crew is removed, the owner", bench.owner(), thread, second, "")
 	shows("once the crew is removed, its former agent", bench.agent(seated), thread, 0, "")
 }
+
+func TestEscalatedRequestStructureOriginPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(supportPlan(""), nil)
+	structure := bench.id(`SELECT structure_id FROM crews WHERE id = $1`, crew)
+	thread := bench.standing(crew)
+	seated, outsider := bench.declare("aaaaa"), bench.declare("bbbbb")
+	bench.hold(crew, "desk", seated)
+
+	escalatedMsg := bench.id(`INSERT INTO messages (thread_id, sender_agent_id, sender_session_id, kind, body) VALUES ($1, $2, $3, 'request', 'Need help') RETURNING id`, thread, bench.claude, seated)
+	escalatedRS := bench.id(`INSERT INTO request_statuses (message_id, target_agent_id, status) VALUES ($1, $2, 'pending') RETURNING id`, escalatedMsg, bench.claude)
+	pgExec(t, ctx, bench.pool, `INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, left_seats) VALUES ($1, $2, NULL, $3, ARRAY['desk'])`, crew, escalatedRS, bench.now)
+
+	waitingMsg := bench.id(`INSERT INTO messages (thread_id, sender_agent_id, sender_session_id, kind, body) VALUES ($1, $2, $3, 'request', 'Still at seat') RETURNING id`, thread, bench.claude, seated)
+	waitingRS := bench.id(`INSERT INTO request_statuses (message_id, target_agent_id, status) VALUES ($1, $2, 'pending') RETURNING id`, waitingMsg, bench.claude)
+	pgExec(t, ctx, bench.pool, `INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, left_seats) VALUES ($1, $2, 'desk', $3, '{}')`, crew, waitingRS, bench.now)
+
+	check := func(name string, actor domain.Actor, wantEscalated bool) {
+		t.Helper()
+		got, err := bench.messaging().ListEscalatedRequestOrigins(ctx, actor, []int64{escalatedMsg, waitingMsg})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, ok := got[waitingMsg]; ok {
+			t.Errorf("%s: non-escalated request must never have structure_origin, got %+v", name, got[waitingMsg])
+		}
+		origin, ok := got[escalatedMsg]
+		if ok != wantEscalated {
+			t.Errorf("%s: escalated present=%v, want %v", name, ok, wantEscalated)
+			return
+		}
+		if ok && origin != (domain.StructureOrigin{CrewID: crew, StructureID: structure, Version: 1, Kind: domain.StructureObjectSeat, Key: "desk", Constraint: "answer_within"}) {
+			t.Errorf("%s: unexpected origin %+v", name, origin)
+		}
+	}
+	check("owner", bench.owner(), true)
+	check("crew member", bench.agent(seated), true)
+	check("outside session", bench.agent(outsider), false)
+	check("guest", domain.Actor{Kind: domain.ActorGateway, GatewayThreadID: thread}, false)
+}

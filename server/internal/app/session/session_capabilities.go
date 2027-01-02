@@ -17,6 +17,7 @@ type SessionCapabilitiesSnapshot struct {
 	DeclaredModelsRaw []sessionports.InstallationDeclaredModelsRow
 	Quotas            []sessionports.SessionQuotaRow
 	Launched          []sessionports.SessionLaunchedActionRow
+	Seat              *sessionports.SessionSeatRow
 }
 
 // GetSessionCapabilitiesSnapshot is sealed across users, platform admins included.
@@ -75,6 +76,13 @@ func (s *Service) GetSessionCapabilitiesSnapshot(
 		return SessionCapabilitiesSnapshot{}, err
 	}
 
+	var visibleSeat *sessionports.SessionSeatRow
+	if seatRow, seatErr := s.stores.Capabilities.GetSessionSeat(ctx, row.SessionID, actor.SessionID); seatErr != nil {
+		return SessionCapabilitiesSnapshot{}, seatErr
+	} else if seatRow != nil && seatRow.Audience.Includes(actor) {
+		visibleSeat = seatRow
+	}
+
 	return SessionCapabilitiesSnapshot{
 		Row:               row,
 		Account:           acc,
@@ -82,6 +90,7 @@ func (s *Service) GetSessionCapabilitiesSnapshot(
 		DeclaredModelsRaw: modelsRaw,
 		Quotas:            quotas,
 		Launched:          launched,
+		Seat:              visibleSeat,
 	}, nil
 }
 
