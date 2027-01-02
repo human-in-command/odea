@@ -2,12 +2,14 @@ package connector
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
-	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
@@ -48,11 +50,14 @@ func (tool *versionSwitchTool) RefreshModels() {
 }
 
 func TestSyncLoopStateRedeclaresWhenToolVersionChangesBeforeHourlyTimer(t *testing.T) {
-	t.Parallel()
+	before := api.Transport
+	api.Transport = &http.Transport{}
+	defer func() { api.Transport = before }()
+
 	var mu sync.Mutex
 	var declaredVersions []string
 	var declaredMajors []string
-	server := httptest.NewServer(http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
+	api.Transport.RegisterProtocol("memory", inMemory(func(req *http.Request) (*http.Response, error) {
 		if req.Method == http.MethodPut && req.URL.Path == "/api/v3/connector/installations" {
 			var body struct {
 				Installations []struct {
@@ -72,13 +77,18 @@ func TestSyncLoopStateRedeclaresWhenToolVersionChangesBeforeHourlyTimer(t *testi
 				}
 			}
 			mu.Unlock()
-			resp.Header().Set("Content-Type", "application/json")
-			_, _ = resp.Write([]byte(`{"installations":[{"tool":"opencode","version":"ok"}]}`))
-			return
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"installations":[{"tool":"opencode","version":"ok"}]}`)),
+			}, nil
 		}
-		resp.WriteHeader(http.StatusNotFound)
+		return &http.Response{
+			StatusCode: http.StatusNotFound,
+			Header:     http.Header{},
+			Body:       io.NopCloser(strings.NewReader("")),
+		}, nil
 	}))
-	defer server.Close()
 
 	now := time.Date(2027, 1, 2, 4, 0, 0, 0, time.UTC)
 	tool := &versionSwitchTool{
@@ -86,7 +96,7 @@ func TestSyncLoopStateRedeclaresWhenToolVersionChangesBeforeHourlyTimer(t *testi
 	}
 	conn := &Connector{
 		Conf:          &config.MachineConfig{},
-		URL:           server.URL,
+		URL:           "memory://odea",
 		token:         "tok",
 		Machine:       machine.LocalePath(),
 		Tools:         []contract.Tool{tool},

@@ -112,69 +112,85 @@ func ParseOutputWith(drv driver.Driver, output string) Result {
 	if drv == nil {
 		drv = driverByMajor("1")
 	}
-	var r Result
+	var parsed Result
 	var text, stepText []string
 	now := time.Now()
-	for _, l := range strings.Split(output, "\n") {
-		l = strings.TrimSpace(l)
-		if !strings.HasPrefix(l, "{") {
+	for _, rawLine := range strings.Split(output, "\n") {
+		line := strings.TrimSpace(rawLine)
+		if !strings.HasPrefix(line, "{") {
 			continue
 		}
-		var e event
-		if json.Unmarshal([]byte(l), &e) != nil || e.Type == "" {
+		var item event
+		if json.Unmarshal([]byte(line), &item) != nil || item.Type == "" {
 			continue
 		}
-		if r.Session == "" && SessionRe.MatchString(e.SessionID) {
-			r.Session = e.SessionID
+		if parsed.Session == "" && SessionRe.MatchString(item.SessionID) {
+			parsed.Session = item.SessionID
 		}
-		switch e.Type {
-		case "step_start":
-			stepText = nil
-		case "text":
-			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				stepText = append(stepText, s)
-				text = stepText
-			}
-		case "odea_text":
-			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				stepText = []string{s}
-				text = stepText
-			}
-		case "step_finish":
-			r.Steps++
-			if t := e.Part.Tokens; t != nil {
-				r.Usage.Input += t.Input
-				r.Usage.Output += t.Output + t.Reasoning
-				r.Usage.CacheRead += t.Cache.Read
-				var cw int64
-				if t.Cache.Write != nil {
-					cw = *t.Cache.Write
-					r.Usage.CacheWrite += cw
-					r.Usage.WithCacheWrite = true
-				}
-				r.Usage.Requests++
-				total := t.Total
-				if total <= 0 {
-					total = t.Input + t.Output + t.Reasoning + t.Cache.Read + cw
-				}
-				if total > 0 {
-					r.Context = total
-				}
-			}
-		case "error":
-			if e.Error != nil && e.Error.Name == "StoppedByConnector" {
-				r.ErrMessage = strings.TrimSpace(e.Error.Data.Message)
-				r.ErrStatus = e.Error.Data.StatusCode
-				r.RetryAfter = 0
-			} else if ev, ok := drv.ParseErrorEvent([]byte(l), now); ok {
-				r.ErrMessage = ev.Message
-				r.ErrStatus = ev.Status
-				r.RetryAfter = ev.RetryAfter
-			}
-		}
+		text, stepText = applyOutputEvent(&parsed, drv, item, line, now, text, stepText)
 	}
-	r.Text = strings.Join(text, "\n")
-	return r
+	parsed.Text = strings.Join(text, "\n")
+	return parsed
+}
+
+func applyOutputEvent(parsed *Result, drv driver.Driver, item event, rawLine string, now time.Time, text, stepText []string) ([]string, []string) {
+	switch item.Type {
+	case "step_start":
+		return text, nil
+	case "text":
+		if trimmed := strings.TrimSpace(item.Part.Text); trimmed != "" {
+			stepText = append(stepText, trimmed)
+			return stepText, stepText
+		}
+	case "odea_text":
+		if trimmed := strings.TrimSpace(item.Part.Text); trimmed != "" {
+			stepText = []string{trimmed}
+			return stepText, stepText
+		}
+	case "step_finish":
+		applyStepFinish(parsed, item.Part.Tokens)
+	case "error":
+		applyErrorEvent(parsed, drv, item, rawLine, now)
+	}
+	return text, stepText
+}
+
+func applyStepFinish(parsed *Result, tokens *stepTokens) {
+	parsed.Steps++
+	if tokens == nil {
+		return
+	}
+	parsed.Usage.Input += tokens.Input
+	parsed.Usage.Output += tokens.Output + tokens.Reasoning
+	parsed.Usage.CacheRead += tokens.Cache.Read
+	var cacheWrite int64
+	if tokens.Cache.Write != nil {
+		cacheWrite = *tokens.Cache.Write
+		parsed.Usage.CacheWrite += cacheWrite
+		parsed.Usage.WithCacheWrite = true
+	}
+	parsed.Usage.Requests++
+	total := tokens.Total
+	if total <= 0 {
+		total = tokens.Input + tokens.Output + tokens.Reasoning + tokens.Cache.Read + cacheWrite
+	}
+	if total > 0 {
+		parsed.Context = total
+	}
+}
+
+func applyErrorEvent(parsed *Result, drv driver.Driver, item event, rawLine string, now time.Time) {
+	if item.Error != nil && item.Error.Name == "StoppedByConnector" {
+		parsed.ErrMessage = strings.TrimSpace(item.Error.Data.Message)
+		parsed.ErrStatus = item.Error.Data.StatusCode
+		parsed.RetryAfter = 0
+		return
+	}
+	if parsedErr, ok := drv.ParseErrorEvent([]byte(rawLine), now); ok {
+		parsed.ErrMessage = parsedErr.Message
+		parsed.ErrStatus = parsedErr.Status
+		parsed.RetryAfter = parsedErr.RetryAfter
+	}
 }
 
 func (r Result) Err() error {
