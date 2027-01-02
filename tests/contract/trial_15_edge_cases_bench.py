@@ -712,10 +712,10 @@ def main():
     ctx["phase"] = "Case 5. v1->v2->v3 evolution (ready/ApplyWaiting/CancelWaiting) & linked_at"
 
     def case5_evolution_and_linked_at():
-        rules_doc_id = owner("POST", f"/api/v3/threads/{st1['owner']}/documents", {
+        rules_doc_id = call("POST", f"/api/v3/threads/{st1['owner']}/documents", {
             "title": "Harbor Rules",
             "content": "# Harbor Rules\n\nFollow harbor protocol.\n",
-        })["id"]
+        }, session=lead["sid"])["id"]
         ext_tid = owner("POST", "/api/v3/threads", {
             "subject": "Pre-existing Harbor Log",
             "participants": ["#" + outsider["code"], "#" + watch["code"]],
