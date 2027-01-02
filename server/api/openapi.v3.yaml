@@ -15244,6 +15244,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/figures:
+    get:
+      operationId: get_ui_structures_structure_id_figures
+      summary: Figures of a structure over 7 or 30 days, with the period before, and the load of its seats
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+            default: 7
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureFiguresJSON'
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/structures/{structure_id}/layout:
     put:
       operationId: put_ui_structures_structure_id_layout
@@ -52081,6 +52117,40 @@ components:
           type: integer
         thread_subject:
           type: string
+    StructuresFigureLineJSON:
+      type: object
+      required:
+        - agents
+        - current
+        - previous
+        - waiting_requests
+      properties:
+        agents:
+          type: integer
+        current:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        previous:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        waiting_requests:
+          type: integer
+    StructuresPeriodFiguresJSON:
+      type: object
+      required:
+        - answers
+        - launches
+        - refusals
+        - requests
+      properties:
+        answers:
+          type: integer
+        launches:
+          type: integer
+        median_answer_seconds:
+          type: integer
+        refusals:
+          type: integer
+        requests:
+          type: integer
     StructuresReplacedThreadJSON:
       type: object
       required:
@@ -52094,6 +52164,28 @@ components:
           type: integer
         subject:
           type: string
+    StructuresSeatFiguresJSON:
+      type: object
+      required:
+        - agents
+        - current
+        - key
+        - name
+        - previous
+        - waiting_requests
+      properties:
+        agents:
+          type: integer
+        current:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        key:
+          type: string
+        name:
+          type: string
+        previous:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        waiting_requests:
+          type: integer
     StructuresStructureChangeAnswerJSON:
       type: object
       required:
@@ -52201,6 +52293,23 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/StructuresStructureChangeJSON'
+    StructuresStructureFiguresJSON:
+      type: object
+      required:
+        - days
+        - seats
+        - total
+      properties:
+        days:
+          type: integer
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresSeatFiguresJSON'
+        total:
+          $ref: '#/components/schemas/StructuresFigureLineJSON'
     StructuresStructureHistoryEntryJSON:
       type: object
       required:
