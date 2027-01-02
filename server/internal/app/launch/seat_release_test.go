@@ -13,11 +13,11 @@ import (
 
 type fakeSeatReleaseStore struct {
 	ownerUserID int64
-	releasedIDs []int64
+	checkedIDs  []int64
 }
 
-func (store *fakeSeatReleaseStore) ReleaseFailedLaunchSeat(_ context.Context, actionID int64, _ time.Time) (int64, error) {
-	store.releasedIDs = append(store.releasedIDs, actionID)
+func (store *fakeSeatReleaseStore) UnclaimedSeatOwner(_ context.Context, actionID int64) (int64, error) {
+	store.checkedIDs = append(store.checkedIDs, actionID)
 	return store.ownerUserID, nil
 }
 
@@ -85,8 +85,8 @@ func TestReportActionResultReleasesUnclaimedSeatOnTerminalFailure(t *testing.T) 
 			if _, err := svc.ReportActionResult(context.Background(), actor, action.ID, ActionResultInput{State: tc.state}); err != nil {
 				t.Fatalf("ReportActionResult: %v", err)
 			}
-			if got := len(releases.releasedIDs) > 0; got != tc.wantRelease {
-				t.Fatalf("released=%t, want %t (ids=%v)", got, tc.wantRelease, releases.releasedIDs)
+			if got := len(releases.checkedIDs) > 0; got != tc.wantRelease {
+				t.Fatalf("checked=%t, want %t (ids=%v)", got, tc.wantRelease, releases.checkedIDs)
 			}
 			if got := hasLiveStructuresChanged(bus.events); got != tc.wantRelease {
 				t.Fatalf("LiveStructuresChanged published=%t, want %t", got, tc.wantRelease)
@@ -116,11 +116,19 @@ func TestFailUnprovenLaunchReleasesUnclaimedSeat(t *testing.T) {
 	if err := svc.failUnprovenLaunch(context.Background(), action, now); err != nil {
 		t.Fatalf("failUnprovenLaunch: %v", err)
 	}
-	if len(releases.releasedIDs) != 1 || releases.releasedIDs[0] != 77 {
-		t.Fatalf("releasedIDs = %v, want [77]", releases.releasedIDs)
+	if len(releases.checkedIDs) != 1 || releases.checkedIDs[0] != 77 {
+		t.Fatalf("checkedIDs = %v, want [77]", releases.checkedIDs)
 	}
 	if !hasLiveStructuresChanged(bus.events) {
 		t.Fatal("expected LiveStructuresChanged after failUnprovenLaunch")
+	}
+
+	bus.events = nil
+	if err := svc.failUnprovenLaunch(context.Background(), action, now); err != nil {
+		t.Fatalf("repeat failUnprovenLaunch: %v", err)
+	}
+	if hasLiveStructuresChanged(bus.events) {
+		t.Fatal("must not publish LiveStructuresChanged when FailSpawnAction did not transition")
 	}
 }
 
@@ -158,8 +166,8 @@ func TestFirstTurnFailureReleasesUnclaimedSeat(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ReportTurnFailure: %v", err)
 	}
-	if len(releases.releasedIDs) != 1 || releases.releasedIDs[0] != 88 {
-		t.Fatalf("releasedIDs = %v, want [88]", releases.releasedIDs)
+	if len(releases.checkedIDs) != 1 || releases.checkedIDs[0] != 88 {
+		t.Fatalf("checkedIDs = %v, want [88]", releases.checkedIDs)
 	}
 	if !hasLiveStructuresChanged(bus.events) {
 		t.Fatal("expected LiveStructuresChanged after first-turn spawn failure")

@@ -5,10 +5,23 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
+
+type authenticatedThreadReader struct {
+	subject string
+}
+
+func (reader authenticatedThreadReader) CanReadThread(_ context.Context, actor domain.Actor, _ int64) (bool, error) {
+	return actor.IsAuthenticated(), nil
+}
+
+func (reader authenticatedThreadReader) LoadThread(_ context.Context, _ int64) (domain.Thread, error) {
+	return domain.Thread{Subject: reader.subject}, nil
+}
 
 type fakeCrewFiller struct {
 	repo     string
@@ -330,5 +343,35 @@ func TestEmptySeatsUsesCrewFollowedVersionNotNewerDraft(t *testing.T) {
 	readEmpty, err := service.Read(ctx, alice, structureID)
 	if err != nil || readEmpty.Crews[0].EmptySeats != 1 {
 		t.Fatalf("EmptySeats when v1 desk empty = %d, want 1 (not 2 from v2 draft), err=%v", readEmpty.Crews[0].EmptySeats, err)
+	}
+}
+
+func TestFillCrewPreservesAttentionThreadDetailsForAuthenticatedOwner(t *testing.T) {
+	service, store, _, _ := newFillBench()
+	service.readable = authenticatedThreadReader{subject: "Launch plan"}
+	ctx := context.Background()
+	structureID := created(t, service, helper, supportDraft())
+	if _, err := service.InstallForAgent(ctx, helper, CrewSetup{StructureID: structureID, Version: 1, Name: "DraftCrew"}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	crewID := store.crews[0].ID
+	store.awaited.Holds = []domain.SeatHold{{Seat: "desk"}}
+	store.awaited.Requests = []domain.AttentionRequest{{
+		MessageID: 9,
+		ThreadID:  12,
+		Seat:      "desk",
+		At:        fixedClock{}.Now().Add(-1000 * time.Hour),
+	}}
+
+	view, err := service.FillCrew(ctx, alice, crewID)
+	if err != nil {
+		t.Fatalf("FillCrew: %v", err)
+	}
+	if len(view.Attention) != 1 {
+		t.Fatalf("Attention = %+v, want 1 item", view.Attention)
+	}
+	got := view.Attention[0]
+	if got.ThreadID != 12 || got.ThreadSubject != "Launch plan" || got.MessageID != 9 {
+		t.Fatalf("FillCrew stripped attention thread details: %+v", got)
 	}
 }

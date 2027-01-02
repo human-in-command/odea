@@ -9,24 +9,28 @@ import (
 )
 
 func (s *Service) FillCrew(ctx context.Context, actor domain.Actor, crewID int64) (StructureView, error) {
+	editor, refusal := domain.StructureEditorOf(actor)
+	if refusal != nil {
+		return StructureView{}, refusal
+	}
 	if refusal := domain.CheckSeatFilledByOwner(actor); refusal != nil {
 		return StructureView{}, refusal
 	}
 	if s.fillSources == nil || s.launcher == nil {
 		return StructureView{}, domain.Unavailable(errors.New("crew fill is not configured"))
 	}
-	crew, err := s.crews.GetCrewAtWork(ctx, actor.UserID, crewID)
+	crew, err := s.crews.GetCrewAtWork(ctx, editor.OwnerUserID, crewID)
 	if err != nil {
 		return StructureView{}, err
 	}
 	if refusal := domain.CheckCrewFill(crew.IsPaused()); refusal != nil {
 		return StructureView{}, refusal
 	}
-	fill, err := s.fillCrewSeats(ctx, actor.UserID, crewID)
+	fill, err := s.fillCrewSeats(ctx, editor.OwnerUserID, crewID)
 	if err != nil {
 		return StructureView{}, err
 	}
-	shown, err := s.tellAndView(ctx, domain.StructureEditor{OwnerUserID: actor.UserID}, domain.StructureVersion{StructureID: crew.StructureID}, nil)
+	shown, err := s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: crew.StructureID}, nil)
 	shown.Fill = fill
 	return shown, err
 }

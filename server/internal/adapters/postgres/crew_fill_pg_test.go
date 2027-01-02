@@ -51,8 +51,20 @@ func TestCrewFillReservationConcurrencyAndReleasePG(t *testing.T) {
 		t.Fatalf("GetWelcomeSeat pending holders = (%+v, %v), want lead=1", welcomeSeat, err)
 	}
 
+	failTime := bench.now.Add(time.Minute)
+	ownerBeforeFail, err := bench.launches().UnclaimedSeatOwner(ctx, fillAction)
+	if err != nil || ownerBeforeFail != bench.user {
+		t.Fatalf("UnclaimedSeatOwner before CompleteAction = (%d, %v), want owner %d", ownerBeforeFail, err, bench.user)
+	}
+	if _, err := bench.launches().CompleteAction(ctx, fillAction, domain.ActionStateFailed, []byte(`{"detail":"spawn failed"}`), failTime); err != nil {
+		t.Fatalf("CompleteAction(failed): %v", err)
+	}
+	if ownerAfterFail, err := bench.launches().UnclaimedSeatOwner(ctx, fillAction); err != nil || ownerAfterFail != 0 {
+		t.Fatalf("UnclaimedSeatOwner after CompleteAction(failed) = (%d, %v), want 0 (freed by trigger)", ownerAfterFail, err)
+	}
+
 	retryAction := bench.odeaReinforcementAction()
-	if err := bench.launches().RepeatSeatReservation(ctx, fillAction, retryAction, bench.now); err != nil {
+	if err := bench.launches().RepeatSeatReservation(ctx, fillAction, retryAction, failTime); err != nil {
 		t.Fatalf("RepeatSeatReservation: %v", err)
 	}
 	retried, err := bench.launches().GetActionByID(ctx, retryAction)
@@ -60,19 +72,34 @@ func TestCrewFillReservationConcurrencyAndReleasePG(t *testing.T) {
 		t.Fatalf("retried fill action origin = (%+v, %v)", retried.StructureOrigin, err)
 	}
 
-	releasedOwner, err := bench.launches().ReleaseFailedLaunchSeat(ctx, fillAction, bench.now.Add(time.Minute))
-	if err != nil || releasedOwner != bench.user {
-		t.Fatalf("ReleaseFailedLaunchSeat(fillAction) = (%d, %v), want owner %d", releasedOwner, err, bench.user)
+	failTurnTime := bench.now.Add(2 * time.Minute)
+	if _, err := bench.launches().CompleteAction(ctx, retryAction, domain.ActionStateDone, []byte(`{}`), failTime.Add(time.Second)); err != nil {
+		t.Fatalf("CompleteAction(done): %v", err)
 	}
-	if secondRelease, err := bench.launches().ReleaseFailedLaunchSeat(ctx, fillAction, bench.now.Add(2*time.Minute)); err != nil || secondRelease != 0 {
-		t.Fatalf("idempotent ReleaseFailedLaunchSeat = (%d, %v), want 0", secondRelease, err)
+	ownerBeforeTurnFail, err := bench.launches().UnclaimedSeatOwner(ctx, retryAction)
+	if err != nil || ownerBeforeTurnFail != bench.user {
+		t.Fatalf("UnclaimedSeatOwner after CompleteAction(done) = (%d, %v), want owner %d", ownerBeforeTurnFail, err, bench.user)
+	}
+	if failed, err := bench.launches().FailSpawnAction(ctx, retryAction, []byte(`{"detail":"first turn failed"}`), failTurnTime); err != nil || !failed {
+		t.Fatalf("FailSpawnAction = (%t, %v), want true", failed, err)
+	}
+	if ownerAfterTurnFail, err := bench.launches().UnclaimedSeatOwner(ctx, retryAction); err != nil || ownerAfterTurnFail != 0 {
+		t.Fatalf("UnclaimedSeatOwner after FailSpawnAction = (%d, %v), want 0 (freed by trigger)", ownerAfterTurnFail, err)
+	}
+
+	finalAction := bench.odeaReinforcementAction()
+	if err := bench.launches().RepeatSeatReservation(ctx, retryAction, finalAction, failTurnTime); err != nil {
+		t.Fatalf("RepeatSeatReservation(final): %v", err)
 	}
 
 	leadSession := bench.declare("eeeee")
-	if _, err := bench.launches().SeatLaunchedSession(ctx, retryAction, leadSession, bench.now.Add(time.Minute)); err != nil {
+	if _, err := bench.launches().SeatLaunchedSession(ctx, finalAction, leadSession, failTurnTime); err != nil {
 		t.Fatalf("SeatLaunchedSession: %v", err)
 	}
-	if err := bench.launches().EnterSeatThreads(ctx, leadSession, bench.now.Add(time.Minute)); err != nil {
+	if ownerAfterClaim, err := bench.launches().UnclaimedSeatOwner(ctx, finalAction); err != nil || ownerAfterClaim != 0 {
+		t.Fatalf("UnclaimedSeatOwner after SeatLaunchedSession = (%d, %v), want 0", ownerAfterClaim, err)
+	}
+	if err := bench.launches().EnterSeatThreads(ctx, leadSession, failTurnTime); err != nil {
 		t.Fatalf("EnterSeatThreads: %v", err)
 	}
 	candidates, err := bench.crews.ListReinforcementIdleCandidates(ctx, crew, bench.now)
@@ -84,7 +111,7 @@ func TestCrewFillReservationConcurrencyAndReleasePG(t *testing.T) {
 		t.Fatalf("ListSessionLaunchOrigins = (%+v, %v), want held_by", origins, err)
 	}
 
-	facts, err := bench.crews.ReadAttentionFacts(ctx, bench.user, crew, bench.now.Add(2*time.Minute))
+	facts, err := bench.crews.ReadAttentionFacts(ctx, bench.user, crew, bench.now.Add(3*time.Minute))
 	if err != nil {
 		t.Fatalf("ReadAttentionFacts: %v", err)
 	}

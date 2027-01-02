@@ -319,16 +319,17 @@ func (s *Service) completeActionResultTx(ctx context.Context, actor domain.Actor
 	var releasedOwnerID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		releasedOwnerID = 0
+		seatOwnerID, txErr := s.unclaimedSeatOwnerInTx(txCtx, existing.Type, state, existing.ID)
+		if txErr != nil {
+			return txErr
+		}
 		done, txErr := s.completeActionResultInTx(txCtx, existing, state, rawResult, payload, now)
 		if txErr != nil {
 			return txErr
 		}
 		updated = done
+		releasedOwnerID = seatOwnerID
 		retried, txErr = s.retryLaunchOfUnusableKey(txCtx, actor, updated, extractActionFailureReason(in, payload), now)
-		if txErr != nil {
-			return txErr
-		}
-		releasedOwnerID, txErr = s.releaseFailedLaunchSeatInTx(txCtx, updated, now)
 		if txErr != nil || retried != nil {
 			return txErr
 		}

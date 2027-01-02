@@ -268,6 +268,10 @@ func (s *Service) applySpawnFailureInTx(
 	now time.Time,
 ) (string, domain.ThreadEvent, []int64, *domain.Action, *domain.Action, int64, error) {
 	result, _ := json.Marshal(firstTurnFailureResult{Detail: cause, FirstTurnFailed: true})
+	seatOwnerID, err := s.unclaimedSeatOwnerInTx(txCtx, act.Type, domain.ActionStateFailed, act.ID)
+	if err != nil {
+		return "", nil, nil, nil, nil, 0, err
+	}
 	failed, err := s.stores.SpawnActions.FailSpawnAction(txCtx, act.ID, result, now)
 	if err != nil || !failed {
 		return "", nil, nil, nil, nil, 0, err
@@ -297,8 +301,7 @@ func (s *Service) applySpawnFailureInTx(
 			return content, launchEv, threadIDs, retryAct, retryTermAct, 0, err
 		}
 	}
-	releasedOwnerID, err := s.releaseFailedLaunchSeatInTx(txCtx, *act, now)
-	return content, launchEv, threadIDs, retryAct, retryTermAct, releasedOwnerID, err
+	return content, launchEv, threadIDs, retryAct, retryTermAct, seatOwnerID, nil
 }
 
 func (s *Service) terminateRetriedSessionInTx(

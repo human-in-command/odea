@@ -17,22 +17,21 @@ import (
 
 var _ launchports.SeatReleaseRepository = (*OrchestrationRepo)(nil)
 
-func (r *OrchestrationRepo) ReleaseFailedLaunchSeat(ctx context.Context, actionID int64, now time.Time) (int64, error) {
+func (r *OrchestrationRepo) UnclaimedSeatOwner(ctx context.Context, actionID int64) (int64, error) {
 	var ownerUserID int64
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		UPDATE seat_holds h
-		SET ended_at = $2, end_reason = $3
-		FROM crews c
+		SELECT st.owner_user_id
+		FROM seat_holds h
+		JOIN crews c ON c.id = h.crew_id
 		JOIN structures st ON st.id = c.structure_id
 		WHERE h.action_id = $1 AND h.lineage_id IS NULL AND h.ended_at IS NULL
-		  AND c.id = h.crew_id
-		RETURNING st.owner_user_id
-	`, actionID, now, string(domain.SeatHoldLaunchFailed)).Scan(&ownerUserID)
+		LIMIT 1
+	`, actionID).Scan(&ownerUserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("release unclaimed seat hold for failed launch %d: %w", actionID, err)
+		return 0, fmt.Errorf("read unclaimed seat owner for launch %d: %w", actionID, err)
 	}
 	return ownerUserID, nil
 }

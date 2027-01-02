@@ -10,6 +10,17 @@ import (
 	"odea/shared/apiv3"
 )
 
+func TestCrewFillClosedLists(t *testing.T) {
+	checkPlanList(t, "crew fill statuses", AllCrewFillStatuses())
+	if len(AllCrewFillStatuses()) != 2 || CrewFillStatus("unknown").Valid() {
+		t.Fatalf("unexpected crew fill statuses: %v", AllCrewFillStatuses())
+	}
+	checkPlanList(t, "crew fill reasons", AllCrewFillReasons())
+	if len(AllCrewFillReasons()) != 5 || CrewFillReason("unknown").Valid() {
+		t.Fatalf("unexpected crew fill reasons: %v", AllCrewFillReasons())
+	}
+}
+
 func TestShouldAutoFillOnInstall(t *testing.T) {
 	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
 	draft := StructureVersion{StructureID: 1, Number: 1}

@@ -1,10 +1,7 @@
 package launch
 
-import (
-	"context"
-	"time"
-)
+import "context"
 
 type SeatReleaseRepository interface {
-	ReleaseFailedLaunchSeat(ctx context.Context, actionID int64, now time.Time) (int64, error)
+	UnclaimedSeatOwner(ctx context.Context, actionID int64) (int64, error)
 }

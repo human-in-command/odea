@@ -3,7 +3,6 @@ package launch
 import (
 	"context"
 	"strings"
-	"time"
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/app/toolaccounts"
@@ -51,13 +50,13 @@ func (s *Service) seatLaunchOf(actor domain.Actor, asked string) (domain.SeatLau
 	return domain.SeatLaunch{LauncherSessionID: actor.SessionID, Seat: domain.SeatKey(strings.TrimSpace(asked))}, true
 }
 
-func (s *Service) releaseFailedLaunchSeatInTx(txCtx context.Context, act domain.Action, now time.Time) (int64, error) {
-	if s.stores.SeatReleases == nil || !toolaccounts.IsSpawnActionType(act.Type) {
+func (s *Service) unclaimedSeatOwnerInTx(txCtx context.Context, actType, targetState string, actionID int64) (int64, error) {
+	if s.stores.SeatReleases == nil || !toolaccounts.IsSpawnActionType(actType) {
 		return 0, nil
 	}
-	switch act.State {
+	switch targetState {
 	case domain.ActionStateFailed, domain.ActionStateRejected, domain.ActionStateCancelled:
-		return s.stores.SeatReleases.ReleaseFailedLaunchSeat(txCtx, act.ID, now)
+		return s.stores.SeatReleases.UnclaimedSeatOwner(txCtx, actionID)
 	default:
 		return 0, nil
 	}
