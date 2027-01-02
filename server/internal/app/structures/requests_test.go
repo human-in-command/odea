@@ -268,6 +268,52 @@ func TestAnAgentAsksToInstallAndToValidate(t *testing.T) {
 	}
 }
 
+func TestFirstValidationCardHasNoPreviousVersionAndSubsequentKeepsDiff(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	structure := created(t, service, helper, supportDraft())
+
+	firstAsk, err := service.Validate(ctx, helper, structure, 1, 0, Decision{Reason: "Ready for first validation"})
+	if err != nil || firstAsk.Request == nil || firstAsk.Request.BaseVersion != 0 {
+		t.Fatalf("first validate = %+v, %v", firstAsk.Request, err)
+	}
+	cards, err := service.PendingRequests(ctx, alice.UserID)
+	if err != nil || len(cards) != 1 {
+		t.Fatalf("first cards = %+v, %v", cards, err)
+	}
+	firstCard := cards[0]
+	if firstCard.Before != nil || firstCard.After == nil || *firstCard.After != (VersionRef{StructureID: structure, Number: 1}) ||
+		firstCard.SessionsBefore != (domain.PlanCount{}) || firstCard.SessionsAfter.AtMost != 1 ||
+		firstCard.Comparison.Effect != domain.StructureEffectWidens || len(firstCard.Comparison.Changes) == 0 {
+		t.Fatalf("first card = %+v", firstCard)
+	}
+	if _, err := service.Accept(ctx, alice, firstAsk.Request.ID, Decision{}); err != nil || store.records[0].LastValidated != 1 {
+		t.Fatalf("accept first validation = %+v, %v", store.records[0], err)
+	}
+
+	if _, err := service.Save(ctx, alice, structure, 1, widerDraft(3), false); err != nil {
+		t.Fatalf("save v2: %v", err)
+	}
+	secondAsk, err := service.Validate(ctx, helper, structure, 2, 1, Decision{Reason: "Needs more seats"})
+	if err != nil || secondAsk.Request == nil || secondAsk.Request.BaseVersion != 1 {
+		t.Fatalf("second validate = %+v, %v", secondAsk.Request, err)
+	}
+	nextCards, err := service.PendingRequests(ctx, alice.UserID)
+	if err != nil || len(nextCards) != 1 {
+		t.Fatalf("second cards = %+v, %v", nextCards, err)
+	}
+	secondCard := nextCards[0]
+	if secondCard.Before == nil || *secondCard.Before != (VersionRef{StructureID: structure, Number: 1}) ||
+		secondCard.After == nil || *secondCard.After != (VersionRef{StructureID: structure, Number: 2}) ||
+		secondCard.SessionsBefore.AtMost != 1 || secondCard.SessionsAfter.AtMost != 3 ||
+		secondCard.Comparison.Effect != domain.StructureEffectWidens {
+		t.Fatalf("second card = %+v", secondCard)
+	}
+	if _, err := service.Accept(ctx, alice, secondAsk.Request.ID, Decision{}); err != nil || store.records[0].LastValidated != 2 {
+		t.Fatalf("accept second validation = %+v, %v", store.records[0], err)
+	}
+}
+
 func TestTheVersionShownSaysWhatWasAskedAboutIt(t *testing.T) {
 	service, store := benchWithARequest(t)
 	ctx := context.Background()

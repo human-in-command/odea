@@ -30,11 +30,15 @@ func (s *Service) submit(ctx context.Context, editor domain.StructureEditor, cal
 }
 
 func (s *Service) checkAskedChanges(ctx context.Context, ownerUserID int64, change crewChange, lastValidated int) error {
-	base, err := s.versions.GetStructureVersion(ctx, ownerUserID, change.record.StructureID, change.record.BaseVersion)
-	if err != nil {
-		return err
+	var before domain.StructureSnapshot
+	if change.record.BaseVersion > 0 {
+		base, err := s.versions.GetStructureVersion(ctx, ownerUserID, change.record.StructureID, change.record.BaseVersion)
+		if err != nil {
+			return err
+		}
+		before = base.Snapshot()
 	}
-	comparison := domain.CompareStructures(base.Snapshot(), change.target.Snapshot())
+	comparison := domain.CompareStructures(before, change.target.Snapshot())
 	if refusal := domain.CheckStructureRequestChanges(change.record, lastValidated, comparison); refusal != nil {
 		return refusal
 	}

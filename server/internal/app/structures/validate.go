@@ -38,7 +38,7 @@ func (s *Service) Validate(ctx context.Context, actor domain.Actor, structureID 
 		if err != nil {
 			return err
 		}
-		change := crewChange{record: s.newChange(editor, domain.CrewChangeValidate, version, record.FollowedVersion(), decision.Reason), target: version}
+		change := crewChange{record: s.newChange(editor, domain.CrewChangeValidate, version, record.LastValidated, decision.Reason), target: version}
 		if change.moves, err = s.movesTo(txCtx, editor.OwnerUserID, crews, version); err != nil {
 			return err
 		}
