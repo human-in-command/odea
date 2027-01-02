@@ -272,6 +272,7 @@ func TestManualPauseAndResumeCrewAuthorityLiftAbsenceAndIdempotence(t *testing.T
 		Agreements: &agreementStore{},
 		Attention:  store, Works: store, Readable: store, Waiting: store,
 		ReadyWaits: store, Places: store, Work: store, ThreadChanges: store,
+		Occupants: store, Releases: store,
 	}, store, fixedClock{})
 	svc.SetCrewPauses(store, time.UTC)
 
