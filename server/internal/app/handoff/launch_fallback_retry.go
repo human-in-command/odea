@@ -139,6 +139,9 @@ func (s *Service) retryRejectedHandoffLaunchTx(
 			}
 			return true, &act, claimed.ID, nil
 		}
+		if errors.Is(prepErr, domain.ErrUnavailable) {
+			return false, nil, 0, prepErr
+		}
 		if len(tried) > len(rctx.tried) {
 			rctx.tried = tried
 		}
@@ -200,6 +203,9 @@ func (s *Service) prepareRejectedHandoffFallback(ctx context.Context, rctx rejec
 		if err != nil {
 			return prep, err
 		}
+		if _, err := s.departBelowMax(ctx, rctx.sess, claimed, rctx.handoffParams, false, &prep, tried); err != nil {
+			return prep, err
+		}
 		if err := s.checkHandoffToolNotSuspended(ctx, rctx.sess, prep.Tool); err != nil {
 			return prep, err
 		}
@@ -212,6 +218,9 @@ func (s *Service) prepareRejectedHandoffFallback(ctx context.Context, rctx rejec
 			return prep, depositRefusal(consent, opActor.Kind)
 		} else if prep.TargetMajor == "" {
 			prep.TargetMajor = targetMajor
+		}
+		if err := s.settlePromptCache(ctx, rctx.sess, &prep, rctx.handoffParams); err != nil {
+			return prep, err
 		}
 		prep.LaunchChoice = domain.ChoiceOdea
 		return prep, nil
@@ -291,6 +300,8 @@ func (s *Service) repointHandoffToNextToolTx(
 	nextParams.Model = prep.Model
 	nextParams.Reasoning = prep.Reasoning
 	nextParams.Provider = prep.Provider
+	nextParams.PromptCacheTTL = storedHandoffPromptCacheTTL(rctx.handoffParams.PromptCacheTTL, prep.PromptCacheTTL)
+	nextParams.PromptCacheOrigin = prep.PromptCacheOrigin
 	nextParams.Choice = domain.ChoiceOdea
 	nextParams.ToolChanged = prep.ToolChanged
 	nextParams.TriedTools = tried

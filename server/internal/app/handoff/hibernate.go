@@ -322,7 +322,26 @@ func (s *Service) tryWakeSetupCandidate(
 	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, cand.Tool); err != nil {
 		return cand, isLowered, err
 	}
+	if targetMajor, consent, cErr := s.handoffSetupRefusal(ctx, opActor.Kind, sess, cand.Tool); cErr != nil {
+		return cand, isLowered, cErr
+	} else if consent != nil && !wakePinnedMajorAlreadyVerified(sess, cand, consent) {
+		return cand, isLowered, consent
+	} else if consent == nil && cand.TargetMajor == "" {
+		cand.TargetMajor = targetMajor
+	}
 	return cand, isLowered, nil
+}
+
+func wakePinnedMajorAlreadyVerified(sess domain.SessionDetail, cand preparedHandoff, ref *domain.Refusal) bool {
+	if ref == nil || ref.Code != apiv3.CodeUntestedMajorVersion {
+		return false
+	}
+	pinned := strings.TrimSpace(sess.ToolVersionMajor)
+	if pinned == "" || cand.TargetMajor != pinned {
+		return false
+	}
+	currentTool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
+	return strings.EqualFold(domain.NormalizeToolAlias(cand.Tool), domain.NormalizeToolAlias(currentTool))
 }
 
 func (s *Service) checkWakeCandidateAvailability(

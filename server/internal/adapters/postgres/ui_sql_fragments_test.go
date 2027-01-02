@@ -48,3 +48,18 @@ func TestUIUserSeesThreadSQLFragments(t *testing.T) {
 		}
 	}
 }
+
+func TestForYouMainLaunchRefusalSQLScopesThreadVisibility(t *testing.T) {
+	t.Parallel()
+
+	wantJoin := "LEFT JOIN threads t ON t.id = lr.thread_id AND " + uiUserSeesThreadSQL
+	if !strings.Contains(forYouMainLaunchRefusalSQL, wantJoin) {
+		t.Fatalf("forYouMainLaunchRefusalSQL must scope thread join with uiUserSeesThreadSQL")
+	}
+	if !strings.Contains(forYouMainLaunchRefusalSQL, "COALESCE(t.id::text, '') AS thread_id_text") {
+		t.Fatalf("forYouMainLaunchRefusalSQL must project thread_id_text from scoped t.id")
+	}
+	if strings.Contains(forYouMainLaunchRefusalSQL, "lr.thread_id::text") {
+		t.Fatalf("forYouMainLaunchRefusalSQL must not project raw lr.thread_id::text")
+	}
+}

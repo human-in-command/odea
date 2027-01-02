@@ -206,7 +206,7 @@ func (s *Service) tryRetryRejectedHandoff(ctx context.Context, h workerports.Act
 			slog.String("error", err.Error()),
 		)
 		// Never destroy a sleeping hibernation handoff on a transient error (Axiom 7).
-		if h.TriggerKind == domain.HandoffTriggerHibernate {
+		if h.TriggerKind == domain.HandoffTriggerHibernate || errors.Is(err, domain.ErrUnavailable) {
 			return true, false
 		}
 		return false, false

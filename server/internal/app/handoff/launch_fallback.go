@@ -290,6 +290,9 @@ func (s *Service) verifyDepositToolOrFallback(
 		if pErr != nil {
 			return cand, pErr
 		}
+		if _, err := s.departBelowMax(ctx, sess, handoff, handoffParams, false, &cand, tried); err != nil {
+			return cand, err
+		}
 		if err := s.checkDepositToolGuards(ctx, actor, sess, &cand); err != nil {
 			return cand, err
 		}
@@ -297,6 +300,9 @@ func (s *Service) verifyDepositToolOrFallback(
 		return cand, nil
 	})
 	if altErr != nil {
+		if errors.Is(altErr, domain.ErrUnavailable) {
+			return altErr
+		}
 		return firstErr
 	}
 	alt.FallbackCredit = alt.FallbackCredit || prep.FallbackCredit

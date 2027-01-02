@@ -21,14 +21,14 @@ const forYouMainLaunchRefusalSQL = `
 			       COALESCE(s.code, '') AS session_code,
 			       COALESCE(NULLIF(s.role, ''), s.code, '') AS session_name,
 			       lr.repo, lr.reason_code, lr.reason,
-			       COALESCE(lr.thread_id::text, '') AS thread_id_text,
+			       COALESCE(t.id::text, '') AS thread_id_text,
 			       COALESCE(t.subject, '') AS thread_subject,
 			       t.content_key_id AS thread_key_id,
 			       lr.tried_tools, lr.content_key_id
 			FROM launch_refusals lr
 			JOIN machines m ON m.id = lr.machine_id
 			LEFT JOIN sessions s ON s.id = lr.session_id
-			LEFT JOIN threads t ON t.id = lr.thread_id
+			LEFT JOIN threads t ON t.id = lr.thread_id AND ` + uiUserSeesThreadSQL + `
 			WHERE lr.owner_user_id = $1
 			  AND lr.seen_at IS NULL
 			ORDER BY lr.occurred_at DESC, lr.id DESC

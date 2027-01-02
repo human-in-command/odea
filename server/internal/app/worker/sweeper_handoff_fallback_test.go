@@ -71,4 +71,22 @@ func TestSweeperDelegatesRejectedHandoffToRetrierAndProtectsHibernate(t *testing
 			t.Fatalf("hibernate handoff must be skipped on transient retrier error, got reason=%q skip=%v rescued=%v", reason, skip, rescued)
 		}
 	})
+
+	t.Run("ErrUnavailable never abandons relay handoff", func(t *testing.T) {
+		t.Parallel()
+		svc := NewService(nil, Stores{}, nil, nil, nil, nil, Config{})
+		retrier := &fakeHandoffLaunchRetrier{err: domain.ErrUnavailable}
+		svc.SetHandoffLaunchRetrier(retrier)
+		handoff := workerports.ActiveHandoff{
+			ID:          11,
+			State:       domain.HandoffStateLaunch,
+			TriggerKind: domain.HandoffTriggerAuto,
+			ActionID:    &actID,
+			ActionState: domain.ActionStateRejected,
+		}
+		reason, _, _, skip, rescued := svc.activeHandoffAbandonDecision(context.Background(), handoff, now)
+		if !skip || rescued || reason != "" {
+			t.Fatalf("relay handoff must be skipped on ErrUnavailable, got reason=%q skip=%v rescued=%v", reason, skip, rescued)
+		}
+	})
 }

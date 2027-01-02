@@ -27,6 +27,8 @@ func handoffIDOfParams(raw []byte) int64 {
 	return *params.HandoffID
 }
 
+const maxAutoLaunchToolFallbackAttempts = 8
+
 func (s *Service) retryRejectedAutoLaunch(
 	txCtx context.Context,
 	actor domain.Actor,
@@ -51,29 +53,32 @@ func (s *Service) retryRejectedAutoLaunch(
 	if len(triedTools) == 0 {
 		return nil, nil, nil
 	}
+	_, ownerID, ownErr := s.resolveAutoLaunchOwnership(txCtx, actor, 0, failedAct)
+	if ownErr != nil {
+		if errors.Is(ownErr, domain.ErrNotFound) {
+			return nil, nil, nil
+		}
+		return nil, nil, ownErr
+	}
+	if ownerID <= 0 {
+		return nil, nil, nil
+	}
 
-	input, prepared, reqActor := autoLaunchToolFallbackRequest(actor, failedAct, params, triedTools)
-	refusalCtx := launchRefusalContext{role: input.Role, machineName: input.Machine}
 	txCtx = s.withRetryBounds(txCtx, failedAct)
 	triedAccounts := domain.TriedOfParams(failedAct.Parameters)
-	plan, err := s.planLaunch(txCtx, reqActor, input, prepared, refusalCtx, triedAccounts)
+	plan, reqActor, triedTools, err := s.planRejectedAutoLaunchFallback(txCtx, actor, ownerID, failedAct, params, triedTools, triedAccounts)
 	if err != nil {
-		if asRefusal(err) != nil && !errors.Is(err, domain.ErrUnavailable) {
-			return nil, triedTools, nil
-		}
 		return nil, nil, err
 	}
-	if plan == nil || !s.isWithinRetryBounds(txCtx, reqActor, plan.sel) {
-		return nil, triedTools, nil
-	}
-	normNext := strings.ToLower(strings.TrimSpace(domain.NormalizeToolAlias(plan.sel.Tool)))
-	if normNext == "" || slices.Contains(triedTools, normNext) {
+	if plan == nil {
 		return nil, triedTools, nil
 	}
 
 	prov, label := s.refusedSubscription(txCtx, reqActor, failedAct, params)
 	next := chainRetryParams(failedAct.Parameters, params, plan, triedAccounts, prov, label, cause)
 	next.TriedTools = triedTools
+	next.PromptCacheTTL = string(plan.sel.promptCache.TTL)
+	next.PromptCacheOrigin = plan.sel.promptCache.Origin
 	if levels := shared.LevelBoundsIn(txCtx); levels.IsBounded() {
 		level := s.launchedLevel(txCtx, reqActor, plan.sel)
 		next.Level = &level
@@ -112,8 +117,99 @@ func (s *Service) retryRejectedAutoLaunch(
 	return &created, nil, nil
 }
 
+func (s *Service) planRejectedAutoLaunchFallback(
+	txCtx context.Context,
+	actor domain.Actor,
+	ownerID int64,
+	failedAct domain.Action,
+	params apiv3.SpawnParameters,
+	triedTools []string,
+	triedAccounts []domain.TriedAttempt,
+) (*launchPlan, domain.Actor, []string, error) {
+	for range maxAutoLaunchToolFallbackAttempts {
+		input, prepared, reqActor := autoLaunchToolFallbackRequest(actor, ownerID, failedAct, params, triedTools)
+		refusalCtx := launchRefusalContext{role: input.Role, machineName: input.Machine}
+		plan, err := s.planLaunch(txCtx, reqActor, input, prepared, refusalCtx, triedAccounts)
+		if err != nil {
+			if ref := asRefusal(err); ref != nil && !errors.Is(err, domain.ErrUnavailable) {
+				if nextTried, retry := advanceTriedToolsFromRefusal(triedTools, ref); retry {
+					triedTools = nextTried
+					continue
+				}
+				return nil, reqActor, triedTools, nil
+			}
+			return nil, reqActor, nil, err
+		}
+		if plan == nil || !s.isWithinRetryBounds(txCtx, reqActor, plan.sel) {
+			return nil, reqActor, triedTools, nil
+		}
+		normNext := strings.ToLower(strings.TrimSpace(domain.NormalizeToolAlias(plan.sel.Tool)))
+		if normNext == "" || slices.Contains(triedTools, normNext) {
+			return nil, reqActor, triedTools, nil
+		}
+		if input.Starter {
+			inst := toolaccounts.FindInstallationByIDOrTool(plan.snap.installations, plan.sel.InstallationID, plan.sel.Tool)
+			if inst == nil || !domain.InstallationOffersStarter(inst.Capabilities) {
+				triedTools = domain.AppendTriedTool(triedTools, plan.sel.Tool)
+				continue
+			}
+		}
+		return plan, reqActor, triedTools, nil
+	}
+	return nil, domain.Actor{}, triedTools, nil
+}
+
+func advanceTriedToolsFromRefusal(triedTools []string, ref *domain.Refusal) ([]string, bool) {
+	if !domain.HandoffRefusalAllowsToolFallback(ref) {
+		return triedTools, false
+	}
+	details := ref.LaunchDetails()
+	if details.Tool == nil {
+		return triedTools, false
+	}
+	nextTried := domain.AppendTriedTool(triedTools, *details.Tool)
+	if len(nextTried) == len(triedTools) {
+		return triedTools, false
+	}
+	return nextTried, true
+}
+
+func autoLaunchRetryPromptCacheTTL(params apiv3.SpawnParameters) string {
+	if params.PromptCacheOrigin == apiv3.PromptCacheOriginSession {
+		return strings.TrimSpace(params.PromptCacheTTL)
+	}
+	return ""
+}
+
+func (s *Service) resolveAutoLaunchOwnership(
+	ctx context.Context,
+	actor domain.Actor,
+	targetMachineID int64,
+	act domain.Action,
+) (int64, int64, error) {
+	machineID := cmp.Or(targetMachineID, actor.MachineID)
+	var ownerID int64
+	if actor.Kind == domain.ActorMachine {
+		ownerID = actor.UserID
+	}
+	if s.stores.Actions != nil && (actor.Kind != domain.ActorMachine || ownerID <= 0 || machineID <= 0) {
+		ownMachineID, ownOwnerID, err := s.stores.Actions.GetActionOwnership(ctx, act.ID)
+		if err != nil {
+			return machineID, ownerID, err
+		}
+		if ownMachineID > 0 {
+			machineID = ownMachineID
+		}
+		if ownOwnerID > 0 {
+			ownerID = ownOwnerID
+		}
+	}
+	return machineID, ownerID, nil
+}
+
 func autoLaunchToolFallbackRequest(
 	actor domain.Actor,
+	ownerID int64,
 	failedAct domain.Action,
 	params apiv3.SpawnParameters,
 	triedTools []string,
@@ -139,6 +235,9 @@ func autoLaunchToolFallbackRequest(
 		Brief:          str(params.Brief),
 		Repo:           cmp.Or(str(params.Repo), str(params.Repository)),
 		CWD:            cmp.Or(str(params.CWD), str(params.Folder)),
+		Isolation:      strings.TrimSpace(params.Isolation),
+		Starter:        params.Starter,
+		PromptCacheTTL: autoLaunchRetryPromptCacheTTL(params),
 		Confirm:        true,
 	}
 	prepared := launchPrepared{
@@ -147,7 +246,7 @@ func autoLaunchToolFallbackRequest(
 		sel:            launchSelection{},
 		triedTools:     triedTools,
 	}
-	reqActor := domain.Actor{UserID: actor.UserID, Kind: domain.ActorOperator}
+	reqActor := domain.Actor{UserID: ownerID, Kind: domain.ActorOperator}
 	if failedAct.RequesterKind == domain.RequesterKindAgent {
 		reqActor.Kind = domain.ActorSession
 		reqActor.SessionID = deref(failedAct.RequesterSessionID)
@@ -168,22 +267,12 @@ func (s *Service) recordAutoLaunchRefusal(
 	if s.stores.LaunchRefusals == nil || len(triedTools) == 0 {
 		return
 	}
-	ownerID := actor.UserID
-	machineID := targetMachineID
-	if (ownerID <= 0 || machineID <= 0) && s.stores.Actions != nil {
-		if mID, oID, err := s.stores.Actions.GetActionOwnership(ctx, failedAct.ID); err == nil {
-			if machineID <= 0 {
-				machineID = mID
-			}
-			if ownerID <= 0 {
-				ownerID = oID
-			}
-		} else if s.logger != nil {
-			s.logger.Warn("read action ownership for launch refusal failed",
-				slog.Int64("action_id", failedAct.ID),
-				slog.String("error", err.Error()),
-			)
-		}
+	machineID, ownerID, ownErr := s.resolveAutoLaunchOwnership(ctx, actor, targetMachineID, failedAct)
+	if ownErr != nil && s.logger != nil {
+		s.logger.Warn("read action ownership for launch refusal failed",
+			slog.Int64("action_id", failedAct.ID),
+			slog.String("error", ownErr.Error()),
+		)
 	}
 	if ownerID <= 0 || machineID <= 0 {
 		return
