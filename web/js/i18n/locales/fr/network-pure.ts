@@ -279,6 +279,7 @@ export const TEXTS: Record<string, string> = {
   'partition.dial_back_short': '← tous',
   'partition.dial_bridges_one': '{n} lien',
   'partition.dial_bridges_many': '{n} liens',
+  'partition.dial_msg_short': '{n} msg',
   'partition.dial_more_one': '{n} autre session hors du cadran',
   'partition.dial_more_many': '{n} autres sessions hors du cadran',
   'partition.dial_legend': 'Couronne or : humains · anneaux : travail mesuré et messages · ◆ passation · pointillé : fil entre deux projets',

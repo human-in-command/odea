@@ -13,6 +13,8 @@ import {
   dialExchangePaths,
   dialFrameOf,
   dialGoldOf,
+  dialLabelAnchor,
+  dialLabelPos,
   dialLaunchPaths,
   dialLineagePaths,
   dialLineageRingsOf,
@@ -55,19 +57,44 @@ test('temporal mode normalizes to the closed partition or dial list', () => {
 });
 
 test('dial frame preserves nested concentric zones on desktop and phone', () => {
-  for (const frame of [desk, dialFrameOf(700, 520), phone, dialFrameOf(320, 360)]) {
+  for (const frame of [desk, dialFrameOf(700, 520), dialFrameOf(374, 480), phone, dialFrameOf(320, 360)]) {
     assert.ok(frame.hubR < frame.bandInnerR, `${frame.width}: hub < bandInner`);
     assert.ok(frame.bandInnerR < frame.bandOuterR, `${frame.width}: bandInner < bandOuter`);
     assert.ok(frame.bandOuterR < frame.crownR, `${frame.width}: bandOuter < crown`);
     assert.ok(frame.crownR < frame.outerR, `${frame.width}: crown < outer`);
     assert.ok(frame.outerR < frame.tickLabelR, `${frame.width}: outer < tickLabel`);
-    assert.ok(frame.cx - frame.tickLabelR >= 0, `${frame.width}: left margin`);
-    assert.ok(frame.cx + frame.tickLabelR <= frame.svgWidth, `${frame.width}: right margin`);
-    assert.ok(frame.cy - frame.tickLabelR >= 0, `${frame.width}: top margin`);
-    assert.ok(frame.cy + frame.tickLabelR <= frame.svgHeight, `${frame.width}: bottom margin`);
+    assert.equal(frame.tickLabelR, Math.round((frame.outerR + (frame.narrow ? 9 : 10)) * 10) / 10);
+    assert.ok(frame.cx - frame.tickLabelR >= 46, `${frame.width}: horizontal left room`);
+    assert.ok(frame.svgWidth - (frame.cx + frame.tickLabelR) >= 46, `${frame.width}: horizontal right room`);
+    assert.ok(frame.cy - (frame.tickLabelR + 5) >= 12, `${frame.width}: top margin`);
+    assert.ok(frame.svgHeight - (frame.cy + frame.tickLabelR + 5) >= 12, `${frame.width}: bottom margin`);
   }
   assert.equal(desk.narrow, false);
   assert.equal(phone.narrow, true);
+});
+
+test('dial labels anchor hemispherically and stay clear of outer circle, ticks, and SVG edges', () => {
+  assert.equal(dialLabelAnchor(0), 'start');
+  assert.equal(dialLabelAnchor(Math.PI), 'end');
+  assert.equal(dialLabelAnchor(-Math.PI / 2), 'middle');
+  assert.equal(dialLabelAnchor(Math.PI / 2), 'middle');
+  for (const frame of [desk, dialFrameOf(700, 520), dialFrameOf(374, 480), phone, dialFrameOf(320, 360)]) {
+    for (let deg = 0; deg < 360; deg += 5) {
+      const a = (deg * Math.PI) / 180;
+      const pos = dialLabelPos(frame, a);
+      const w = 41, h = 10;
+      const x0 = pos.anchor === 'start' ? pos.x : pos.anchor === 'end' ? pos.x - w : pos.x - w / 2;
+      const x1 = x0 + w, y0 = pos.y - h / 2, y1 = pos.y + h / 2;
+      const nearX = Math.max(x0, Math.min(frame.cx, x1));
+      const nearY = Math.max(y0, Math.min(frame.cy, y1));
+      assert.ok(Math.hypot(nearX - frame.cx, nearY - frame.cy) >= frame.outerR + 2.5, `${frame.width} ${deg}deg circle`);
+      const tx = frame.cx + (frame.outerR + 5) * Math.cos(a), ty = frame.cy + (frame.outerR + 5) * Math.sin(a);
+      const ntx = Math.max(x0, Math.min(tx, x1)), nty = Math.max(y0, Math.min(ty, y1));
+      assert.ok(Math.hypot(ntx - tx, nty - ty) >= 2.5, `${frame.width} ${deg}deg tick`);
+      assert.ok(x0 >= 4 && x1 <= frame.svgWidth - 4, `${frame.width} ${deg}deg horizontal bounds`);
+      assert.ok(y0 >= 6 && y1 <= frame.svgHeight - 6, `${frame.width} ${deg}deg vertical bounds`);
+    }
+  }
 });
 
 test('24h dial anchors midnight at top and inverts polar coordinates back to time', () => {

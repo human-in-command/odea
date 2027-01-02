@@ -96,6 +96,8 @@ test('toggling Partition to Dial renders a pure 2D SVG dial without WebGL and pe
   assert.equal($$('.dl-crown').length, 1);
   assert.equal($$('.dl-bridge').length, 1);
   assert.equal($('.dl-hub-value').textContent, '4');
+  const anchors = new Set($$('.dl-hour, .dl-now-text').map((el) => el.getAttribute('text-anchor')));
+  assert.ok(anchors.has('start') && anchors.has('end'), 'hemispherical text-anchor attributes applied');
   assert.deepEqual(names(), ['alpha', 'beta']);
 });
 
@@ -105,6 +107,8 @@ test('clicking a dial ring focuses hierarchical lineages indexed by session_id a
   await settled();
   assert.equal($('.pt-project').value, '=alpha');
   assert.deepEqual(names(), ['Lead A', 'Lead B', 'Worker']);
+  const hubLabels = $$('.dl-hub-label').map((el) => el.textContent);
+  assert.deepEqual(hubLabels, ['3 messages', '3 sessions']);
   const lineageIds = $$('.dl-lineage').map((el) => Number(el.getAttribute('data-session-id')));
   assert.deepEqual(lineageIds, [101, 202, 303]);
   assert.equal($$('.dl-launch').length, 1);
@@ -142,6 +146,12 @@ test('dial updates labels on language switch, handles hover and pin, and adapts 
   assert.ok($$('.dl-cursor-line').length === 1);
   $('.pt-stage').dispatchEvent({ type: 'pointerleave', target: $('.pt-stage') });
   assert.equal($('.pt-tip').hidden, true);
+
+  $('.pt-stage').dispatchEvent({ type: 'click', target: $('.dl-ring'), clientX: 200, clientY: 180 });
+  await settled();
+  assert.deepEqual($$('.dl-hub-label').map((el) => el.textContent), ['3 msg', '3 sessions']);
+  $('.pt-stage').dispatchEvent({ type: 'click', target: $('.dl-hub-back'), clientX: 179, clientY: 151 });
+  await settled();
 });
 
 test('switching back to Partition restores rivers and keeps the chosen period', async () => {

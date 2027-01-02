@@ -24,6 +24,8 @@ export type DialFrame = {
   hubR: number; tickLabelR: number; svgWidth: number; svgHeight: number; listWidth: number;
 };
 export type DialSpan = { startAngle: number; sweep: number; circadian: boolean };
+export type DialTextAnchor = 'start' | 'middle' | 'end';
+export type DialLabelPos = { x: number; y: number; anchor: DialTextAnchor };
 export type DialTick = { atMs: number; angle: number; day: boolean; major: boolean; labeled: boolean };
 export type DialProjectRing = { key: string; r: number; half: number; maxHalf: number; outer: number; inner: number };
 export type DialGold = { petals: string; drops: string; dots: { x: number; y: number }[] };
@@ -47,11 +49,14 @@ export function dialFrameOf(width: number, height: number): DialFrame {
   const narrow = width < NARROW_WIDTH;
   const listWidth = narrow ? width : clamp(Math.round(width * 0.27), 200, 260);
   const dialW = narrow ? width : Math.max(240, width - listWidth - 16);
-  const dialH = narrow ? Math.max(220, Math.min(width, Math.max(300, Math.round(height * 0.85)))) : Math.max(260, height);
-  const size = Math.min(dialW, dialH);
-  const margin = narrow ? 36 : 40;
-  const outerR = Math.max(72, r1(size / 2 - margin));
-  const tickLabelR = r1(outerR + (narrow ? 17 : 19));
+  const marginX = narrow ? 56 : 60;
+  const marginY = narrow ? 28 : 30;
+  const maxRByW = dialW / 2 - marginX;
+  const dialH = narrow
+    ? Math.max(220, Math.min(Math.round(height * 0.85), Math.round(2 * (Math.max(72, maxRByW) + marginY))))
+    : Math.max(260, height);
+  const outerR = Math.max(72, r1(Math.min(maxRByW, dialH / 2 - marginY)));
+  const tickLabelR = r1(outerR + (narrow ? 9 : 10));
   const crownR = r1(outerR - (narrow ? 9 : 11));
   const bandOuterR = r1(crownR - (narrow ? 12 : 14));
   const bandInnerR = r1(Math.max(36, outerR * 0.34));
@@ -80,6 +85,22 @@ export function angleOf(axis: Axis, atMs: number): number {
 
 export function polar(cx: number, cy: number, r: number, angle: number): { x: number; y: number } {
   return { x: r1(cx + r * Math.cos(angle)), y: r1(cy + r * Math.sin(angle)) };
+}
+
+export function dialLabelAnchor(angle: number): DialTextAnchor {
+  const cos = Math.cos(angle);
+  if (cos > 0.35) return 'start';
+  if (cos < -0.35) return 'end';
+  return 'middle';
+}
+
+export function dialLabelPos(frame: DialFrame, angle: number): DialLabelPos {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  return {
+    x: r1(frame.cx + frame.tickLabelR * cos),
+    y: r1(frame.cy + (frame.tickLabelR + 5) * sin),
+    anchor: dialLabelAnchor(angle),
+  };
 }
 
 function angleDelta(a: number, b: number): number {
@@ -117,6 +138,7 @@ export function dialTicksOf(axis: Axis, frame: DialFrame): DialTick[] {
   d.setMinutes(0, 0, 0);
   d.setHours(stepH === 24 ? 0 : Math.floor(d.getHours() / stepH) * stepH);
   const out: DialTick[] = [];
+  const nowClearRad = Math.max(NOW_LABEL_CLEAR_RAD, 38 / frame.tickLabelR);
   let lastLabeledAngle: number | null = null;
   for (let n = 0; d.getTime() < axis.endMs; n += 1) {
     const atMs = d.getTime();
@@ -124,7 +146,7 @@ export function dialTicksOf(axis: Axis, frame: DialFrame): DialTick[] {
       const angle = angleOf(axis, atMs);
       const day = d.getHours() === 0;
       const major = stepH === 24 ? n % (labelEvery / 24) === 0 : d.getHours() % labelEvery === 0;
-      const clearNow = angleDelta(angle, nowAngle) >= NOW_LABEL_CLEAR_RAD;
+      const clearNow = angleDelta(angle, nowAngle) >= nowClearRad;
       const clearPrev = lastLabeledAngle === null || angleDelta(angle, lastLabeledAngle) * frame.tickLabelR >= MIN_TICK_ARC * 0.85;
       const labeled = major && clearNow && clearPrev;
       if (labeled) lastLabeledAngle = angle;

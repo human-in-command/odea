@@ -255,8 +255,11 @@ function drawDialScene(
     projectName: nameOf,
     count: formatInteger,
     messagesUnit: (n: number) => tn('net.msg', n),
+    messagesCount: (n: number, compact: boolean) => (compact
+      ? tp('partition.dial_msg_short', { n: formatInteger(n) })
+      : tn('partition.messages', n, { n: formatInteger(n) })),
+    sessionsCount: (n: number) => tn('partition.sessions', n),
     bridgesShort: (n: number) => tn('partition.dial_bridges', n),
-    focusSub: (sessions: number, messages: number) => `${tn('partition.sessions', sessions)} · ${formatInteger(messages)}`,
     back: tp('partition.dial_back'),
     backShort: tp('partition.dial_back_short'),
   };

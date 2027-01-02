@@ -70,7 +70,7 @@
   border-radius: 50%; transform: translateY(-50%); background: var(--river, var(--view-name-rest-text)); }
 .dial .pt-name:hover, .dial .pt-name.hl { background: var(--partition-alone); }
 .dial.narrow .pt-stage { flex-direction: column; align-items: center; gap: 10px; }
-.dial.narrow .pt-names { width: 100%; max-height: none; padding: 2px 4px; }
+.dial.narrow .pt-names { flex: none; width: 100%; max-height: none; padding: 2px 4px; overflow: visible; }
 .dial.narrow .pt-name { flex-direction: row; align-items: baseline; gap: 8px; min-height: 36px; padding-top: 7px; padding-bottom: 7px; }
 
 .dl-alone { fill: var(--partition-alone); pointer-events: none; }
@@ -82,7 +82,7 @@
 .dl-tick.dl-day { stroke: var(--view-name-rest-text); stroke-opacity: .72; stroke-width: 1.3; }
 .dl-spoke { stroke: var(--partition-grid); stroke-width: .7; stroke-opacity: .65; pointer-events: none; }
 .dl-spoke.dl-day { stroke: var(--view-name-rest-text); stroke-opacity: .24; }
-.dl-hour { fill: var(--view-name-rest-text); font: 11px var(--mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.dl-hour { fill: var(--view-name-rest-text); font: 11px var(--mono); dominant-baseline: central; pointer-events: none; }
 .dl-hour-day { fill: var(--view-name-text); font-weight: 600; }
 
 .dl-crown-track { fill: none; stroke: var(--partition-gold); stroke-opacity: .32; stroke-width: 1; pointer-events: none; }
@@ -103,7 +103,7 @@
 .dl-launch { fill: none; stroke: var(--river, var(--view-name-rest-text)); stroke-width: 1.1; stroke-opacity: .6; pointer-events: none; }
 .dl-now-casing { stroke: var(--view-ground); stroke-width: 3.4; pointer-events: none; }
 .dl-now { stroke: var(--partition-gold); stroke-width: 1.6; pointer-events: none; }
-.dl-now-text { fill: var(--view-message-human-text); font: 600 11px var(--mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.dl-now-text { fill: var(--view-message-human-text); font: 600 11px var(--mono); dominant-baseline: central; pointer-events: none; }
 .dl-cursor-line { stroke: var(--view-name-text); stroke-opacity: .75; stroke-dasharray: 4 3; stroke-width: 1.1; }
 .dl-arch { fill: none; stroke: var(--partition-bridge); stroke-width: 1.6; }
 

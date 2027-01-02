@@ -6,6 +6,7 @@ import {
   dialBridgePath,
   dialExchangePaths,
   dialGoldOf,
+  dialLabelPos,
   dialLaunchPaths,
   dialLineagePaths,
   dialLineageRingsOf,
@@ -27,8 +28,9 @@ export interface DialPaintTexts {
   projectName: (key: string) => string;
   count: (n: number) => string;
   messagesUnit: (n: number) => string;
+  messagesCount: (n: number, compact: boolean) => string;
+  sessionsCount: (n: number) => string;
   bridgesShort: (n: number) => string;
-  focusSub: (sessions: number, messages: number) => string;
   back: string;
   backShort: string;
 }
@@ -62,19 +64,22 @@ function dialGround(score: Score, frame: DialFrame, texts: DialPaintTexts): { un
       under.push(svg('line', { class: t.day ? 'dl-spoke dl-day' : 'dl-spoke', x1: s0.x, y1: s0.y, x2: s1.x, y2: s1.y }));
     }
     if (t.labeled) {
-      const pt = polar(frame.cx, frame.cy, frame.tickLabelR, t.angle);
-      under.push(svg('text', { class: t.day ? 'dl-hour dl-hour-day' : 'dl-hour', x: pt.x, y: pt.y }, texts.tick(t.atMs, t.day)));
+      const pt = dialLabelPos(frame, t.angle);
+      under.push(svg('text', {
+        class: t.day ? 'dl-hour dl-hour-day' : 'dl-hour',
+        x: pt.x, y: pt.y, 'text-anchor': pt.anchor,
+      }, texts.tick(t.atMs, t.day)));
     }
   }
   const nowAngle = angleOf(axis, axis.nowMs);
   const n0 = polar(frame.cx, frame.cy, frame.hubR, nowAngle);
   const n1 = polar(frame.cx, frame.cy, frame.outerR + 5, nowAngle);
-  const nLbl = polar(frame.cx, frame.cy, frame.tickLabelR, nowAngle);
+  const nLbl = dialLabelPos(frame, nowAngle);
   const hand = [
     svg('line', { class: 'dl-now-casing', x1: n0.x, y1: n0.y, x2: n1.x, y2: n1.y }),
     svg('line', { class: 'dl-now', x1: n0.x, y1: n0.y, x2: n1.x, y2: n1.y }),
     svg('circle', { class: 'dl-now-dot', cx: n1.x, cy: n1.y, r: 2.3 }),
-    svg('text', { class: 'dl-now-text', x: nLbl.x, y: nLbl.y }, texts.now),
+    svg('text', { class: 'dl-now-text', x: nLbl.x, y: nLbl.y, 'text-anchor': nLbl.anchor }, texts.now),
   ];
   return { under, hand };
 }
@@ -117,14 +122,15 @@ function dialHub(summary: DialSummary, frame: DialFrame, focusTint: string | nul
     return g;
   }
   if (focusTint) {
-    const dot = svg('circle', { class: 'dl-hub-swatch', cx: frame.cx, cy: frame.cy - (roomy ? 25 : 17), r: 3.5 });
+    const dot = svg('circle', { class: 'dl-hub-swatch', cx: frame.cx, cy: frame.cy - (roomy ? 30 : 21), r: roomy ? 3.5 : 3 });
     dot.style.setProperty('--river', focusTint);
     g.appendChild(dot);
   }
-  g.appendChild(svg('text', { class: 'dl-hub-title', x: frame.cx, y: frame.cy - (roomy ? 6 : 2) }, fitHubLabel(summary.title, frame.hubR)));
-  g.appendChild(svg('text', { class: 'dl-hub-label', x: frame.cx, y: frame.cy + (roomy ? 11 : 12) }, texts.focusSub(summary.sessions, summary.messages)));
+  g.appendChild(svg('text', { class: 'dl-hub-title', x: frame.cx, y: frame.cy - (roomy ? 13 : 8) }, fitHubLabel(summary.title, frame.hubR)));
+  g.appendChild(svg('text', { class: 'dl-hub-label', x: frame.cx, y: frame.cy + (roomy ? 4 : 5) }, texts.messagesCount(summary.messages, !roomy)));
+  g.appendChild(svg('text', { class: 'dl-hub-label', x: frame.cx, y: frame.cy + (roomy ? 18 : 17) }, texts.sessionsCount(summary.sessions)));
   if (roomy) {
-    g.appendChild(svg('text', { class: 'dl-hub-cue', x: frame.cx, y: frame.cy + 27 }, texts.backShort));
+    g.appendChild(svg('text', { class: 'dl-hub-cue', x: frame.cx, y: frame.cy + 33 }, texts.backShort));
   }
   return g;
 }
