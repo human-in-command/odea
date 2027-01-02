@@ -147,6 +147,7 @@ const (
 	MessageEventClosed                 MessageEvent = "closed"
 	MessageEventClosedCold             MessageEvent = "closed_cold"
 	MessageEventClosedNoAgent          MessageEvent = "closed_no_agent"
+	MessageEventCrewPaused             MessageEvent = "crew_paused"
 	MessageEventDocument               MessageEvent = "document"
 	MessageEventDocumentRemark         MessageEvent = "document_remark"
 	MessageEventEffort                 MessageEvent = "effort"

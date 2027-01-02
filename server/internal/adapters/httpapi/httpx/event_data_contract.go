@@ -48,6 +48,7 @@ type EventDataByName struct {
 	Closed                 domain.ClosedEvent                 `json:"closed"`
 	ClosedCold             domain.ClosedColdEvent             `json:"closed_cold"`
 	ClosedNoAgent          domain.ClosedNoAgentEvent          `json:"closed_no_agent"`
+	CrewPaused             domain.CrewPausedEvent             `json:"crew_paused"`
 	Document               domain.DocumentEvent               `json:"document"`
 	DocumentRemark         domain.DocumentRemarkEvent         `json:"document_remark"`
 	EndDone                domain.EndDoneEvent                `json:"end_done"`

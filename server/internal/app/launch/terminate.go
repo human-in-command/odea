@@ -47,7 +47,7 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 	if !endReason.IsWritten() {
 		return domain.Action{}, none, fmt.Errorf("terminate session %d: invalid end_reason %q", sessionID, endReason)
 	}
-	sess, sleeping, err := s.loadTerminableSession(ctx, actor, sessionID)
+	sess, sleeping, survivingHandoff, err := s.loadTerminableSession(ctx, actor, sessionID)
 	if ask.isOnlyAsleep && !sleeping && (err == nil || endedRefusal(err)) {
 		return domain.Action{}, none, domain.Conflict(
 			apiv3.CodeSessionNotHibernated,
@@ -101,6 +101,10 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 		}
 		return created, none, nil
 	}
+	if survivingHandoff {
+		closed, _, endErr := s.endSurvivingHandoffSession(ctx, sess, reason, endReason, now, termCtx)
+		return closed, none, endErr
+	}
 	dead, err := s.isDeadSessionForTermination(ctx, sess, now)
 	if err != nil {
 		return domain.Action{}, none, err
@@ -123,9 +127,9 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 // loadTerminableSession reads the session a caller wants to end, and says whether
 // it is only asleep. A session that went to sleep in a warm hibernation is stored
 // as ended, but nothing runs for it: ending it cancels the sleep (#1000).
-func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor, sessionID int64) (domain.SessionDetail, bool, error) {
+func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor, sessionID int64) (domain.SessionDetail, bool, bool, error) {
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		return domain.SessionDetail{}, false, domain.Forbidden(
+		return domain.SessionDetail{}, false, false, domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"External gateways cannot terminate sessions.",
 			"Authenticate as a session, machine, or operator.",
@@ -134,18 +138,18 @@ func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor,
 	sess, err := s.sessions.GetSessionByID(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.SessionDetail{}, false, domain.NotFound(
+			return domain.SessionDetail{}, false, false, domain.NotFound(
 				apiv3.CodeUnknownSession,
 				fmt.Sprintf("Session %d was not found.", sessionID),
 				"Verify the session identifier.",
 			)
 		}
-		return domain.SessionDetail{}, false, err
+		return domain.SessionDetail{}, false, false, err
 	}
 	if !domain.CanPerformSessionAction(domain.SessionActionStop, domain.SessionActionRelation{
 		Owner: sess.OwnerUserID == actor.UserID,
 	}) {
-		return domain.SessionDetail{}, false, domain.Forbidden(
+		return domain.SessionDetail{}, false, false, domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"You cannot terminate a session belonging to another owner.",
 			"Target a session within your own workspace.",
@@ -154,18 +158,27 @@ func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor,
 	if sess.EndedAt != nil {
 		hibernated, hErr := s.stores.WarmHibernateCancel.HibernatedHandoffExists(ctx, sessionID)
 		if hErr != nil {
-			return domain.SessionDetail{}, false, hErr
+			return domain.SessionDetail{}, false, false, hErr
 		}
-		if !domain.SessionIsSleeping(sess.EndedAt, hibernated) {
-			return domain.SessionDetail{}, false, domain.Conflict(
-				apiv3.CodeSessionEnded,
-				fmt.Sprintf("Session %d has already ended.", sessionID),
-				"No termination action is needed.",
-			)
+		if domain.SessionIsSleeping(sess.EndedAt, hibernated) {
+			return sess, true, false, nil
 		}
-		return sess, true, nil
+		if domain.HandoffSurvivesSessionEnd(sess.EndReason) {
+			deposited, dErr := s.stores.WarmHibernateCancel.DepositedHandoffExists(ctx, sessionID)
+			if dErr != nil {
+				return domain.SessionDetail{}, false, false, dErr
+			}
+			if deposited {
+				return sess, false, true, nil
+			}
+		}
+		return domain.SessionDetail{}, false, false, domain.Conflict(
+			apiv3.CodeSessionEnded,
+			fmt.Sprintf("Session %d has already ended.", sessionID),
+			"No termination action is needed.",
+		)
 	}
-	return sess, false, nil
+	return sess, false, false, nil
 }
 
 func endedRefusal(err error) bool {

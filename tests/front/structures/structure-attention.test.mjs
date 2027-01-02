@@ -45,3 +45,35 @@ test('the same gesture stopped by two rules gives two lines that differ', () => 
   assert.equal(lines[0].title, '« Répondre » a dépassé 3 fois la règle « nombre d’agents »');
   assert.notEqual(lines[0].title, lines[1].title);
 });
+
+test('a waiting handoff names the seat and gives the real cause when levels are unread', () => {
+  const noModel = found('handoff_waiting', 'change_structure', { seat: 'quality', wait_cause: 'no_model' });
+  const unread = found('handoff_waiting', 'open_thread', { seat: 'quality', thread_id: 9, wait_cause: 'levels_unread' });
+  const [first, second] = attentionLines([source([noModel, unread])], now, true, false);
+  assert.equal(first.title, tp('structures.attention_handoff_waiting', { seat: 'Quality' }));
+  assert.deepEqual(first.act, { label: tp('structures.attention_change'), target: { seat: 'quality', crew: 4 } });
+  assert.equal(second.title, tp('structures.attention_handoff_levels_unread', { seat: 'Quality' }));
+  assert.deepEqual(second.act, { label: tp('structures.attention_open_thread'), target: { thread: 9 } });
+});
+
+test('an auto-paused crew puts Lift the pause first, names who takes requests above, and offers Lower the minimum', () => {
+  const paused = found('crew_paused', 'lift_pause', { seat: 'quality' });
+  const withAbove = {
+    structure: 1,
+    name: 'Customer support',
+    seats: [{ key: 'lead', name: 'Lead' }, { key: 'quality', name: 'Quality', above: 'lead' }],
+    attention: [paused],
+  };
+  const [line] = attentionLines([withAbove], now, true, false);
+  assert.equal(line.title, tp('structures.attention_crew_paused_above', { seat: 'Quality', above: 'Lead' }));
+  assert.deepEqual(line.act, { label: tp('structures.attention_lift_pause'), target: { crew: 4, lift_pause: true } });
+  assert.deepEqual(line.secondary, { label: tp('structures.attention_lower_minimum'), target: { seat: 'quality', crew: 4 } });
+
+  const [phone] = attentionLines([withAbove], now, false, false);
+  assert.deepEqual(phone.act, { label: tp('structures.attention_lift_pause'), target: { crew: 4, lift_pause: true } });
+  assert.equal(phone.secondary, undefined);
+
+  const [topLine] = attentionLines([source([paused])], now, true, false);
+  assert.equal(topLine.title, tp('structures.attention_crew_paused', { seat: 'Quality' }));
+  assert.deepEqual(topLine.act, { label: tp('structures.attention_lift_pause'), target: { crew: 4, lift_pause: true } });
+});

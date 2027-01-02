@@ -129,6 +129,7 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 		SELECT h.id, h.session_id, h.agent_id, h.state,
 		       h.action_id, COALESCE(a.state, ''), a.result, a.content_key_id, `+actionOwnerUserIDSQL("a")+`,
 		       (s.ended_at IS NOT NULL) AS session_ended,
+		       COALESCE(s.end_reason, ''),
 		       h.due_at, COALESCE(h.trigger_kind, 'manual'),
 		       (h.deposited_at IS NOT NULL) AS note_deposited
 		FROM handoffs h
@@ -148,14 +149,16 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 			h           workerports.ActiveHandoff
 			actionKeyID *string
 			ownerUserID int64
+			endReason   string
 		)
 		if err := rows.Scan(
 			&h.ID, &h.SessionID, &h.AgentID, &h.State,
 			&h.ActionID, &h.ActionState, &h.ActionResult, &actionKeyID, &ownerUserID,
-			&h.SessionEnded, &h.DueAt, &h.TriggerKind, &h.NoteDeposited,
+			&h.SessionEnded, &endReason, &h.DueAt, &h.TriggerKind, &h.NoteDeposited,
 		); err != nil {
 			return nil, fmt.Errorf("scan active handoff: %w", err)
 		}
+		h.SessionEndReason = apiv3.SessionEndReason(endReason)
 		if len(h.ActionResult) > 0 {
 			if h.ActionResult, err = r.crypto.openActionJSON(ownerUserID, "result", actionKeyID, h.ActionResult); err != nil {
 				return nil, fmt.Errorf("open active handoff %d action result: %w", h.ID, err)
@@ -209,6 +212,8 @@ func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64,
 			    abandoned_at = COALESCE(abandoned_at, $2),
 			    seen_at = COALESCE(seen_at, $2),
 			    due_at = NULL,
+			    wait_cause = NULL,
+			    waiting_since = NULL,
 			    handoff_note = $3,
 			    reason = $4,
 			    parameters = $5,
@@ -219,7 +224,10 @@ func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64,
 			return err
 		}
 		cancelled = true
-		return freeEndedSeats(txCtx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, locked.sessionID)
+		if err := freeEndedSeats(txCtx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, locked.sessionID); err != nil {
+			return err
+		}
+		return cleanupEndedSessionAfterHandoffEndTx(txCtx, r.pool, r.crypto, locked.sessionID, now)
 	})
 	if err != nil {
 		return false, fmt.Errorf("silently cancel handoff %d: %w", handoffID, err)

@@ -24,6 +24,10 @@ type SeatFollower struct {
 	clock      ports.Clock
 	wakes      structuresports.SeatWakeRepository
 	waker      structuresports.SleeperWaker
+	txMgr      ports.TxManager
+	pauses     structuresports.CrewPauseRepository
+	levels     structuresports.OwnerAvailableLevelsReader
+	location   *time.Location
 }
 
 func NewSeatFollower(waits structuresports.SeatWaitRepository, works structuresports.CrewWorkRepository, agreements agreementFollower, bus ports.EventBus, clock ports.Clock) *SeatFollower {
@@ -34,6 +38,10 @@ func (follower *SeatFollower) SetSleeperWaker(wakes structuresports.SeatWakeRepo
 	follower.wakes, follower.waker = wakes, waker
 }
 
+func (follower *SeatFollower) SetCrewPause(txMgr ports.TxManager, pauses structuresports.CrewPauseRepository, levels structuresports.OwnerAvailableLevelsReader, location *time.Location) {
+	follower.txMgr, follower.pauses, follower.levels, follower.location = txMgr, pauses, levels, location
+}
+
 func (follower *SeatFollower) FollowSeatWaits(ctx context.Context) (int, error) {
 	crews, err := follower.waits.ListFollowedCrews(ctx)
 	if err != nil {
@@ -41,8 +49,10 @@ func (follower *SeatFollower) FollowSeatWaits(ctx context.Context) (int, error) 
 	}
 	var failures []error
 	followed := 0
+	levelsByOwner := map[int64]map[domain.CognitiveLevel]bool{}
+	levelReadErrByOwner := map[int64]error{}
 	for _, crew := range crews {
-		count, err := follower.followCrew(ctx, crew)
+		count, err := follower.followCrew(ctx, crew, levelsByOwner, levelReadErrByOwner)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("follow what waits in crew %d: %w", crew.ID, err))
 		}
@@ -75,7 +85,7 @@ func (follower *SeatFollower) wakeHolders(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-func (follower *SeatFollower) followCrew(ctx context.Context, crew domain.FollowedCrew) (int, error) {
+func (follower *SeatFollower) followCrew(ctx context.Context, crew domain.FollowedCrew, levelsByOwner map[int64]map[domain.CognitiveLevel]bool, levelReadErr map[int64]error) (int, error) {
 	if crew.IsRemoved {
 		return follower.followRequests(ctx, crew.RemovedWork())
 	}
@@ -83,12 +93,90 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crew domain.Follow
 	if err != nil || !isWorking {
 		return 0, err
 	}
+	pauseChanges, nextAbsences, pauseErr := follower.reconcileCrewPause(ctx, work, levelsByOwner, levelReadErr)
+	if pauseErr == nil {
+		work.Situation.Absences = nextAbsences
+	}
 	requests, requestErr := follower.followRequests(ctx, work)
-	agreements, agreementErr := follower.agreements.FollowAgreements(ctx, work)
-	if agreements > 0 {
+	var agreements int
+	var agreementErr error
+	if follower.agreements != nil {
+		agreements, agreementErr = follower.agreements.FollowAgreements(ctx, work)
+	}
+	if agreements > 0 || pauseChanges > 0 {
 		shared.PublishUserEvent(ctx, follower.bus, follower.clock, work.Situation.Owner, domain.LiveStructuresChanged{})
 	}
-	return requests + agreements, errors.Join(requestErr, agreementErr)
+	return requests + agreements + pauseChanges, errors.Join(pauseErr, requestErr, agreementErr)
+}
+
+func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domain.CrewWork, levelsByOwner map[int64]map[domain.CognitiveLevel]bool, levelReadErr map[int64]error) (int, []domain.CrewAbsence, error) {
+	if follower.pauses == nil || follower.levels == nil || work.Mode != domain.CrewBlocks {
+		return 0, work.Situation.Absences, nil
+	}
+	ownerID := work.Situation.Owner
+	available, seen := levelsByOwner[ownerID]
+	if !seen {
+		if _, failed := levelReadErr[ownerID]; failed {
+			return 0, work.Situation.Absences, nil
+		}
+		var err error
+		available, err = follower.levels.AvailableCognitiveLevels(ctx, ownerID)
+		if err != nil {
+			levelReadErr[ownerID] = err
+			return 0, work.Situation.Absences, err
+		}
+		levelsByOwner[ownerID] = available
+	}
+	now := follower.clock.Now().UTC()
+	diff := domain.EvaluateCrewLevelAbsences(work.Situation.Plan, work.Situation.Sessions, available, work.Situation.Absences, now)
+	if diff.IsEmpty() {
+		return 0, work.Situation.Absences, nil
+	}
+	var alertThreadID int64
+	var alertedSeats []domain.SeatKey
+	var missed []domain.MissedWakeupNotice
+	run := func(txCtx context.Context) error {
+		needAlert, resumedAuto, err := follower.pauses.ApplyCrewAbsenceDiff(txCtx, work.CrewID, diff)
+		if err != nil {
+			return err
+		}
+		if len(needAlert) > 0 {
+			if alertThreadID, err = follower.pauses.PostCrewPauseAlert(txCtx, ownerID, work.CrewID, needAlert, now); err != nil {
+				return err
+			}
+			if alertThreadID != 0 {
+				alertedSeats = needAlert
+			}
+		}
+		if resumedAuto {
+			missed, err = follower.pauses.ResumeCrewOverdueWakeups(txCtx, work.CrewID, now, follower.location)
+			return err
+		}
+		return nil
+	}
+	var err error
+	if follower.txMgr != nil {
+		err = follower.txMgr.WithinTx(ctx, run)
+	} else {
+		err = run(ctx)
+	}
+	if err != nil {
+		return 0, work.Situation.Absences, err
+	}
+	var alertedAt *time.Time
+	if alertThreadID != 0 {
+		alertedAt = &now
+		liveMsg := domain.LiveMessageCreated{ThreadID: alertThreadID}
+		shared.PublishUserEvent(ctx, follower.bus, follower.clock, ownerID, liveMsg)
+		shared.PublishThreadEvent(ctx, follower.bus, follower.clock, alertThreadID, liveMsg)
+	}
+	publishMissedWakeups(ctx, follower.bus, follower.clock, ownerID, missed)
+	nextAbsences := domain.ApplyCrewPauseDiff(work.Situation.Absences, diff, alertedSeats, alertedAt)
+	changes := len(diff.Upsert) + len(diff.Remove) + len(diff.RemoveIfUnlifted)
+	if changes == 0 && alertThreadID != 0 {
+		changes = 1
+	}
+	return changes, nextAbsences, nil
 }
 
 func (follower *SeatFollower) followRequests(ctx context.Context, work domain.CrewWork) (int, error) {

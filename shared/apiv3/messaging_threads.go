@@ -387,6 +387,9 @@ type Wakeup struct {
 	FinishedAt    *string     `json:"finished_at"`
 	Seats         []string    `json:"seats,omitempty"`
 	Self          bool        `json:"self,omitempty"`
+	Paused        bool        `json:"paused,omitempty"`
+	PausedAt      *string     `json:"paused_at,omitempty"`
+	MissedDueAt   *string     `json:"missed_due_at,omitempty"`
 }
 
 // CreateWakeupResponse is returned by POST /api/v3/threads/{thread_id}/wakeups.
