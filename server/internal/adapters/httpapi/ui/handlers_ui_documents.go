@@ -406,7 +406,7 @@ func (h *Handler) renderDeckInboxPage(
 }
 
 func (h *Handler) HandleUIListDocumentsParity(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
+	ctx, timer := httpx.NewStageTimer(reqcache.WithDeckInbox(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))))
 	r = r.WithContext(ctx)
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

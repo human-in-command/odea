@@ -116,3 +116,27 @@ func TestANoticeOfABare429DoesNotPauseAPaidKey(t *testing.T) {
 		}
 	}
 }
+
+func TestQuotaWindowReportsShare(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		source                       string
+		hasUtil, hasReset            bool
+		wantShareRead, wantShareless bool
+	}{
+		{"probe", true, true, true, false},
+		{"probe", true, false, true, false},
+		{"probe", false, true, false, true},
+		{"probe", false, false, false, false},
+		{"out_of_credit", true, true, false, false},
+		{"backoff", true, true, false, false},
+		{"backoff", false, true, false, false},
+	}
+	for _, tc := range cases {
+		sr, sl := QuotaWindowReportsShare(tc.source, tc.hasUtil, tc.hasReset)
+		if sr != tc.wantShareRead || sl != tc.wantShareless {
+			t.Errorf("QuotaWindowReportsShare(%q, %v, %v) = (%v, %v), want (%v, %v)",
+				tc.source, tc.hasUtil, tc.hasReset, sr, sl, tc.wantShareRead, tc.wantShareless)
+		}
+	}
+}

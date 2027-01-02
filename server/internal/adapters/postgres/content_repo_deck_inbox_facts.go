@@ -15,13 +15,12 @@ import (
 )
 
 const (
-	deckFactSelfAgents   = "self_agents"
-	deckFactToReview     = "to_review"
-	deckFactNews         = "news"
-	deckFactThreads      = "threads"
-	deckFactTurnBlocks   = "turn_blocks"
-	deckFactTurnRemarks  = "turn_remarks"
-	deckFactPreviewBlock = "preview_blocks"
+	deckFactSelfAgents  = "self_agents"
+	deckFactToReview    = "to_review"
+	deckFactNews        = "news"
+	deckFactThreads     = "threads"
+	deckFactTurnBlocks  = "turn_blocks"
+	deckFactTurnRemarks = "turn_remarks"
 )
 
 type deckRowSource interface {
@@ -43,9 +42,8 @@ func deckFactSources() []deckFactSource {
 		{deckFactToReview, 11, deckToReviewSQL("$2")},
 		{deckFactNews, 5, deckNewsSQL("$1", "$2", "$3", "$4", "$5")},
 		{deckFactThreads, 12, visibleDeckThreadsSQL("$1", "$2")},
-		{deckFactTurnBlocks, 18, deckTurnBlocksSQL("$2")},
+		{deckFactTurnBlocks, deckTurnBlocksColumnCount, deckTurnBlocksSQL("$2")},
 		{deckFactTurnRemarks, 6, deckTurnRemarksSQL("$2")},
-		{deckFactPreviewBlock, 10, deckPreviewSQL("$2")},
 	}
 }
 
@@ -104,7 +102,17 @@ func (r *ContentRepo) loadDeckInboxFacts(ctx context.Context, facts *reqcache.De
 		decoded[s.name] = list
 	}
 	facts.Loaded, facts.UserID, facts.DeckIDs, facts.Sources = true, userID, wanted, decoded
+	facts.PreviewBlocks, facts.PrepBlocks = nil, nil
 	return nil
+}
+
+func deckFactsCover(facts *reqcache.DeckInboxFacts, deckIDs []int64) bool {
+	for _, id := range deckIDs {
+		if !facts.DeckIDs[id] {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *ContentRepo) deckRows(ctx context.Context, source string, deckColumn int, deckIDs []int64, query string, args ...any) (deckRowSource, error) {
