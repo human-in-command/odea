@@ -14,7 +14,7 @@ export function messageLength(value: string | null | undefined): number {
   return Array.from(String(value ?? '').trim()).length;
 }
 
-export function messageTooLong(value: string | null | undefined, max = MESSAGE_MAX, key = 'saisie.too_long'): { length: number; max: number; tooLong: boolean; text: string } {
+export function messageTooLong(value: string | null | undefined, max: number = MESSAGE_MAX, key = 'saisie.too_long'): { length: number; max: number; tooLong: boolean; text: string } {
   const length = messageLength(value);
   if (length <= max) return { length, max, tooLong: false, text: '' };
   // Supply both {n} (saisie.too_long) and {len} (pt.msg_too_long).

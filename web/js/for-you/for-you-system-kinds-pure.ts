@@ -23,6 +23,8 @@ export type SharedContext = {
 };
 export type Payload = import('./for-you-sections-pure.ts').Payload;
 
+export const SYSTEM_REASON_MAX = 4000;
+
 export type Choice = {
   id: string;
   label: string;
