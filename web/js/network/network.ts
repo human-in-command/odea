@@ -51,6 +51,8 @@ import {
 import {
   loadSessionsPane, renderOvSessions, renderOvThreads, renderSharingDock,
 } from './network-panels.ts';
+import { invalidateCircuitCrews, refreshCircuitCrews } from './network-circuit-crews-data.ts';
+import { isStructureRefreshScope } from './network-circuit-crews-pure.ts';
 
 import type { ReadOptions } from '../core/core-pure.ts';
 import type { NetworkSceneCtx } from './network-graph.ts';
@@ -219,7 +221,10 @@ function networkBackground() {
 }
 
 const rereadGate = createRereadGate({ run: () => (current === 'reseau' ? loadNetwork() : undefined) });
-afterAction('reseau', (scope) => { if (current === 'reseau') rereadGate.request(scope); });
+afterAction('reseau', (scope) => {
+  if (isStructureRefreshScope(scope)) invalidateCircuitCrews();
+  if (current === 'reseau') rereadGate.request(scope);
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
@@ -257,6 +262,7 @@ export async function loadNetwork(opts?: ReadOptions) {
   noteOvFresh(null);
   if (current === 'reseau') { markNetworkOpenStep('data_received'); noteRead(); renderNetwork(); }
   readTokens(ov, opts);
+  void refreshCircuitCrews(opts);
 }
 
 const REREAD_TOKENS_MS = 60000;

@@ -25,6 +25,7 @@ import { startSceneLoop } from './network-loop.ts';
 import { updateCaption } from './network-caption.ts';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.ts';
 import { chooseRepoColor, plateUnder } from './network-repo-colors.ts';
+import { clearCircuitCrews } from './network-circuit-crews.ts';
 import type {
   NetworkGraph, SceneForceGraph, SceneNode, SceneObject3D, SceneVendor3D,
 } from '../../../tests/front/types/network-scene.ts';
@@ -163,6 +164,7 @@ export function forgetDrawn(): void {
     graph.depots.clear();
   }
   graph.ilesSig = null;
+  clearCircuitCrews();
 }
 
 function disposeScene(): void {
