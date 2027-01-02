@@ -62,6 +62,9 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 		missed, err := s.dissolve(ctx, ownerUserID, next, move, wasPausedForWakeups)
 		return missed, nil, err
 	}
+	if err := s.threadChanges.KeepDetachedReaders(ctx, next.ID, target.StructureID, move.KeptSeats()); err != nil {
+		return nil, nil, err
+	}
 	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
 		return nil, nil, err
 	}
@@ -103,6 +106,11 @@ func (s *Service) dissolve(ctx context.Context, ownerUserID int64, crew domain.C
 	}
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return nil, err
+	}
+	if s.threadChanges != nil {
+		if err := s.threadChanges.KeepDetachedReaders(ctx, crew.ID, 0, nil); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
 		return nil, err

@@ -2,7 +2,10 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	messagingapp "odea/server/internal/app/messaging"
 	structuresapp "odea/server/internal/app/structures"
@@ -52,6 +55,13 @@ func (links *linkBench) approvedSeats(moment string, want int64) {
 	}
 }
 
+func (links *linkBench) freeRefused(moment string) {
+	links.t.Helper()
+	if _, err := links.messaging().SetThreadAccessFromInterface(links.ctx, links.owner(), links.thread, "free"); !errors.Is(err, domain.ErrConflict) {
+		links.t.Errorf("%s: a free access gives %v, want a refusal", moment, err)
+	}
+}
+
 func TestALinkedThreadThatLeavesThePlanStaysOpenAndKeepsItsPastPG(t *testing.T) {
 	ctx, links, desk, night := newLeftBench(t)
 	if left, err := links.messages().GetThread(ctx, links.thread); err != nil || left.State != domain.ThreadStateOpen {
@@ -61,38 +71,58 @@ func TestALinkedThreadThatLeavesThePlanStaysOpenAndKeepsItsPastPG(t *testing.T) 
 		t.Errorf("the plan still holds the thread: %+v, %v", origin, err)
 	}
 	links.reads("an approved seat already there", desk, links.past, true)
-	links.reads("an unapproved seat", night, links.past, false)
 	links.guarded("once left", night)
-	brief := links.say(links.thread, "Ship the orders")
-	launched := links.attachLaunch(links.crew, &links.thread, brief, "ccccc")
-	links.reads("launched into the thread", launched, links.past, false)
+	links.freeRefused("once left")
 
-	byAgent, byOwner := links.declare("ddddd"), links.declare("eeeee")
-	links.invite(links.agent(desk), "web-claude@laptop#ddddd")
-	links.reads("invited by an agent", byAgent, links.past, false)
+	links.invite(links.agent(desk), "web-claude@laptop#bbbbb")
+	links.reads("an unapproved seat invited by an agent", night, links.say(links.thread, "Since then"), true)
+	links.reads("an unapproved seat invited by an agent", night, links.past, false)
+
+	byOwner := links.declare("eeeee")
 	links.invite(links.owner(), "web-claude@laptop#eeeee")
 	links.reads("invited by the owner", byOwner, links.past, true)
+}
 
+func TestALaunchIntoAThreadThatLeftThePlanReadsFromItsBriefPG(t *testing.T) {
+	_, links := newLinkBench(t, ownerThere, nightThere)
+	links.link()
+	links.validate(2, withoutDaily())
+	brief := links.say(links.thread, "Ship the orders")
+	launched := links.attachLaunch(links.crew, &links.thread, brief, "aaaaa")
+	links.reads("launched in an unapproved seat", launched, brief, true)
+	links.reads("launched in an unapproved seat", launched, links.past, false)
+}
+
+func TestAThreadClosedWithoutItsApprovalsStaysGuardedOnceReopenedPG(t *testing.T) {
+	ctx, links, desk, night := newLeftBench(t)
+	pgExec(t, ctx, links.pool, `DELETE FROM crew_thread_readers WHERE thread_id = $1`, links.thread)
 	if _, err := links.messaging().CloseThread(ctx, links.owner(), messagingapp.CloseThreadInput{ThreadID: links.thread, Conclusion: "Done", Confirm: true}); err != nil {
 		t.Fatalf("close: %v", err)
 	}
 	if _, err := links.messaging().ReopenThread(ctx, links.owner(), messagingapp.ReopenThreadInput{ThreadID: links.thread, Reason: "More"}); err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
-	links.reads("closed and reopened", night, links.past, false)
 	links.guarded("closed and reopened", night)
+	links.freeRefused("closed and reopened")
+	links.invite(links.agent(desk), "web-claude@laptop#bbbbb")
+	links.reads("closed and reopened", night, links.say(links.thread, "Since then"), true)
+	links.reads("closed and reopened", night, links.past, false)
 }
 
 func TestAReliefDoesNotOpenThePastOfAThreadThatLeftThePlanPG(t *testing.T) {
 	ctx, links := newLinkBench(t, ownerThere, deskThere)
-	first, next := links.declare("aaaaa"), links.declare("bbbbb")
+	first, refused, next := links.declare("aaaaa"), links.declare("bbbbb"), links.declare("ccccc")
 	links.hold(links.crew, "night", first)
 	links.link()
-	links.validate(2, withoutDaily())
-	pending := links.reliefOf(first)
-	pgExec(t, ctx, links.pool, `DELETE FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, links.thread, first)
-	links.attach(pending, first, next)
-	links.reads("the relief of an unapproved seat", next, links.past, false)
+	links.addNightDesk()
+	links.validate(3, withoutDaily())
+	links.attach(links.reliefOf(first), first, refused)
+	pending := links.reliefOf(refused)
+	pgExec(t, ctx, links.pool, `DELETE FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, links.thread, refused)
+	links.attach(pending, refused, next)
+	links.present(links.thread, next)
+	links.reads("after two reliefs", next, links.say(links.thread, "Since then"), true)
+	links.reads("after two reliefs", next, links.past, false)
 }
 
 func TestTheApprovalOfAThreadThatLeftDoesNotPassToAnotherSeatPG(t *testing.T) {
@@ -104,6 +134,28 @@ func TestTheApprovalOfAThreadThatLeftDoesNotPassToAnotherSeatPG(t *testing.T) {
 	withoutDesk.Threads = nil
 	links.validate(3, withoutDesk)
 	links.approvedSeats("the seat is gone", 0)
+}
+
+func TestOneChangeThatMovesAndDropsTheThreadEndsItsApprovalsPG(t *testing.T) {
+	_, links := newLinkBench(t, ownerThere, deskThere)
+	links.link()
+	links.follow(links.crew, links.create(withoutDaily(), nil))
+	links.approvedSeats("one change", 0)
+}
+
+func TestARequestFromBeforeTheLinkStillClimbsToAnApprovedSeatPG(t *testing.T) {
+	ctx, links := newLinkBench(t, ownerThere, deskThere)
+	asked := links.declare("aaaaa")
+	links.join(asked, time.Now().Add(-time.Minute))
+	links.hold(links.crew, "night", asked)
+	early := links.request(asked)
+	pgExec(t, ctx, links.pool, `UPDATE messages SET created_at = $2 WHERE id = $1`, early, time.Now().Add(-time.Minute))
+	links.link()
+	links.validate(2, withoutDaily())
+	awaited, err := links.crews.ListAwaitedRequests(ctx, links.crew)
+	if err != nil || len(awaited) != 1 || !slices.Contains(awaited[0].Past.ApprovedSeats, domain.SeatKey("desk")) {
+		t.Errorf("awaited = %+v, %v", awaited, err)
+	}
 }
 
 func TestAnotherStructureEmptiesTheApprovalOfAThreadThatLeftPG(t *testing.T) {
