@@ -73,7 +73,7 @@ jobs:
       - name: Validate pinned PostgreSQL 17 archive digests
         run: |
           python3 tools/postgresql_pin.py validate \
-            packaging/postgresql-pin.json \
+            deploy/postgresql-pin.json \
             --require-published
 
       - name: Cross-compile odea-server and pack 6 target bundles
@@ -109,7 +109,7 @@ jobs:
               --connector-bin "connector-dist/odea-${slug}${bin_ext}" \
               --web-dir web \
               --license LICENSE \
-              --pin packaging/postgresql-pin.json \
+              --pin deploy/postgresql-pin.json \
               --output "${BUNDLE_DIST}/odea-server-${VERSION}-${slug}.${arc_ext}"
           done
 
@@ -364,7 +364,7 @@ jobs:
           chmod 600 "$KEY"
 
           python3 tools/release_manifest.py build-release \
-            --pin packaging/postgresql-pin.json \
+            --pin deploy/postgresql-pin.json \
             --dist dist \
             --key "$KEY" \
             --tag "${GITHUB_REF_NAME}" \

@@ -20,7 +20,7 @@ import postgresql_pin  # noqa: E402
 import release_manifest  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-PIN_PATH = ROOT / "packaging" / "postgresql-pin.json"
+PIN_PATH = ROOT / "deploy" / "postgresql-pin.json"
 
 
 def _generate_ed25519_key(path: Path) -> bytes:

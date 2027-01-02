@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import postgresql_pin  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-PIN_PATH = ROOT / "packaging" / "postgresql-pin.json"
+PIN_PATH = ROOT / "deploy" / "postgresql-pin.json"
 
 
 def _sample_digest(seed: str) -> str:

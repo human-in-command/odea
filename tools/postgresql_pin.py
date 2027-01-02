@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate, inspect, and update packaging/postgresql-pin.json.
+"""Validate, inspect, and update deploy/postgresql-pin.json.
 
 Single source of truth for the pinned PostgreSQL 17 version, official source
 archive SHA-256, build dependency SHA-256 digests, and the 6 published target
@@ -123,7 +123,7 @@ def validate_pin(data: Any, *, require_published: bool = False) -> dict[str, Any
             if require_published:
                 raise PinError(
                     f"targets.{target}.sha256 is empty; publish {release_tag} and "
-                    "populate target digests in packaging/postgresql-pin.json first"
+                    "populate target digests in deploy/postgresql-pin.json first"
                 )
         elif not RE_SHA256.match(sha):
             raise PinError(f"targets.{target}.sha256: expected 64 lowercase hex characters or empty string")
@@ -197,7 +197,7 @@ def _load_json(path: Path) -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate and inspect packaging/postgresql-pin.json.")
+    parser = argparse.ArgumentParser(description="Validate and inspect deploy/postgresql-pin.json.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_val = sub.add_parser("validate", help="validate pin file schema")

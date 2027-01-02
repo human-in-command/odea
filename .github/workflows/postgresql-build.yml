@@ -3,7 +3,7 @@ name: PostgreSQL 17 Minimal Archives
 on:
   pull_request:
     paths:
-      - "packaging/postgresql-pin.json"
+      - "deploy/postgresql-pin.json"
       - ".github/workflows/postgresql-build.yml"
       - "tools/postgresql_pin.py"
       - "tools/postgresql_pin_test.py"
@@ -61,7 +61,7 @@ jobs:
             tools/postgresql_watch_test.py \
             tools/pe_inspect_test.py
 
-      - name: Validate packaging/postgresql-pin.json
+      - name: Validate deploy/postgresql-pin.json
         id: pin
         run: |
           set -euo pipefail
@@ -70,7 +70,7 @@ jobs:
             EXTRA_ARGS+=(--expect-tag "${GITHUB_REF_NAME}")
           fi
           python3 tools/postgresql_pin.py github-outputs \
-            packaging/postgresql-pin.json \
+            deploy/postgresql-pin.json \
             "${EXTRA_ARGS[@]}" \
             --output-file "$GITHUB_OUTPUT"
 
@@ -457,11 +457,9 @@ jobs:
               raise SystemExit(f"ERROR: could not find app-local vcruntime140.dll for {arch} under {roots}")
 
           chosen = candidates[0]
-          for name in ("vcruntime140.dll", "vcruntime140_1.dll"):
-              src = chosen / name
-              if src.is_file():
-                  shutil.copy2(src, dest / name)
-                  print(f"Bundled app-local {name} from {src}")
+          src = chosen / "vcruntime140.dll"
+          shutil.copy2(src, dest / "vcruntime140.dll")
+          print(f"Bundled app-local vcruntime140.dll from {src}")
           PY
 
           cat > "$RTEMP/build_win.bat" <<'BAT'
@@ -983,7 +981,7 @@ jobs:
           trap 'rm -f "$KEY"' EXIT
 
           python3 tools/release_manifest.py build-postgresql \
-            --pin packaging/postgresql-pin.json \
+            --pin deploy/postgresql-pin.json \
             --dist dist \
             --key "$KEY" \
             --tag "$RELEASE_TAG" \
@@ -1012,7 +1010,7 @@ jobs:
             exit 1
           fi
 
-          cp packaging/postgresql-pin.json "$RUNNER_TEMP/pin-copy.json"
+          cp deploy/postgresql-pin.json "$RUNNER_TEMP/pin-copy.json"
           python3 tools/postgresql_pin.py apply-manifest \
             --pin "$RUNNER_TEMP/pin-copy.json" \
             --manifest dist/postgresql-manifest.json \
@@ -1062,7 +1060,7 @@ jobs:
           chmod 600 "$KEY"
 
           python3 tools/release_manifest.py build-postgresql \
-            --pin packaging/postgresql-pin.json \
+            --pin deploy/postgresql-pin.json \
             --dist dist \
             --key "$KEY" \
             --tag "${GITHUB_REF_NAME}" \

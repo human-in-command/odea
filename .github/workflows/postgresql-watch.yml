@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           curl -fsSL --retry 3 "https://ftp.postgresql.org/pub/source/" -o "$RUNNER_TEMP/pg-index.html"
           python3 tools/postgresql_watch.py check \
-            --pin packaging/postgresql-pin.json \
+            --pin deploy/postgresql-pin.json \
             --index-file "$RUNNER_TEMP/pg-index.html" \
             --github-output "$GITHUB_OUTPUT"
 
@@ -87,7 +87,7 @@ jobs:
             --json number,title,body > "$RUNNER_TEMP/existing-issues.json"
 
           python3 tools/postgresql_watch.py plan-alert \
-            --pin packaging/postgresql-pin.json \
+            --pin deploy/postgresql-pin.json \
             --latest "$LATEST_VERSION" \
             --source-sha256 "$SOURCE_SHA256" \
             --existing-issues-json "$RUNNER_TEMP/existing-issues.json" \

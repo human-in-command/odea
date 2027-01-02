@@ -29,7 +29,7 @@ Upload the PEM contents of `~/odea-release-signing.pem` to the GitHub repository
 
 ## Pinning PostgreSQL 17 Archives
 
-`packaging/postgresql-pin.json` is the single source of truth for:
+`deploy/postgresql-pin.json` is the single source of truth for:
 
 - `version`: pinned PostgreSQL 17 minor release (for example `17.12`).
 - `release_tag`: separate PostgreSQL release tag (`postgresql-17.12-1`).
@@ -41,13 +41,13 @@ After tagging `postgresql-17.x-N` and letting `.github/workflows/postgresql-buil
 
 ```bash
 python3 tools/postgresql_pin.py apply-manifest \
-  --pin packaging/postgresql-pin.json \
+  --pin deploy/postgresql-pin.json \
   --manifest postgresql-manifest.json \
   --write
-python3 tools/postgresql_pin.py validate packaging/postgresql-pin.json --require-published
+python3 tools/postgresql_pin.py validate deploy/postgresql-pin.json --require-published
 ```
 
-`.github/workflows/release.yml` refuses to publish an Odea release unless all six PostgreSQL target digests in `packaging/postgresql-pin.json` are populated and valid.
+`.github/workflows/release.yml` refuses to publish an Odea release unless all six PostgreSQL target digests in `deploy/postgresql-pin.json` are populated and valid.
 
 ## Canonical Manifest and Signature Format
 
