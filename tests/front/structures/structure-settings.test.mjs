@@ -48,23 +48,31 @@ test('a fixed time wakes several seats on the ticked days, all ticked at first',
   const panel = document.createElement('aside');
   const sent = [];
   paintThreadForm(panel, standing, false, plan, (change) => sent.push(change), () => {}, () => {}, {}, [], () => {});
-  const kind = named(panel, 'select', 'wakeup_kind');
-  kind.value = 'at';
-  kind.dispatchEvent({ type: 'change' });
-  named(panel, 'input', 'wakeup_time').value = '9:00';
-  named(panel, 'input', 'wakeup_text').value = 'Look';
-  for (const seat of panel.querySelectorAll('button').filter((button) => button.dataset.field?.startsWith('wakeup_seat:'))) {
-    if (seat.getAttribute('aria-pressed') === 'false') seat.click();
-  }
+  assert.equal(named(panel, 'select', 'wakeup_kind'), undefined);
+  const fillAndOpen = () => {
+    named(panel, 'button', 'wakeup_open').click();
+    const kind = named(panel, 'select', 'wakeup_kind');
+    kind.value = 'at';
+    kind.dispatchEvent({ type: 'change' });
+    named(panel, 'input', 'wakeup_time').value = '9:00';
+    named(panel, 'input', 'wakeup_text').value = 'Look';
+    for (const seat of panel.querySelectorAll('button').filter((button) => button.dataset.field?.startsWith('wakeup_seat:'))) {
+      if (seat.getAttribute('aria-pressed') === 'false') seat.click();
+    }
+  };
+  fillAndOpen();
   named(panel, 'button', 'wakeup_add').click();
   assert.equal(sent[0].value.at, '09:00');
   assert.equal(sent[0].value.days.length, 7);
   assert.ok(sent[0].value.seats.length > 1);
+  assert.equal(named(panel, 'select', 'wakeup_kind'), undefined);
+  fillAndOpen();
   const tick = (...days) => { for (const day of days) named(panel, 'button', `wakeup_day:${day}`).click(); };
   tick('tue', 'wed', 'thu', 'sat', 'sun');
   named(panel, 'button', 'wakeup_add').click();
   assert.deepEqual(sent[1].value.days, ['mon', 'fri']);
-  tick('mon', 'fri');
+  fillAndOpen();
+  tick('mon', 'wed', 'thu', 'fri', 'tue', 'sat', 'sun');
   named(panel, 'button', 'wakeup_add').click();
   assert.equal(sent.length, 2);
 });
@@ -75,11 +83,46 @@ test('the pin list offers the documents not yet pinned on the thread', () => {
   const thread = { ...standing, documents: ['tone'] };
   paintThreadForm(panel, thread, false, plan, () => {}, () => {}, () => {}, { tone: { id: 1, title: 'Tone' } },
     [{ id: 1, title: 'Tone' }, { id: 2, title: 'Delays' }], (found) => pinned.push(found.id));
+  assert.equal(named(panel, 'select', 'pin_add'), undefined);
+  named(panel, 'button', 'pin_open').click();
   const select = named(panel, 'select', 'pin_add');
   assert.deepEqual(select.querySelectorAll('option').map((option) => option.textContent).slice(1), ['Delays']);
   select.value = '2';
   select.dispatchEvent({ type: 'change' });
   assert.deepEqual(pinned, [2]);
+  assert.equal(named(panel, 'select', 'pin_add'), undefined);
+});
+
+test('wake-ups and pinned documents show existing items or none, keep add forms closed by default, and close on cancel', () => {
+  const empty = { ...standing, wakeups: [], documents: [] };
+  const panel = document.createElement('aside');
+  paintThreadForm(panel, empty, false, plan, () => {}, () => {}, () => {}, {}, [{ id: 1, title: 'Tone' }], () => {});
+  const fields = panel.querySelectorAll('.st-field');
+  const wakeupsField = fields.find((node) => node.querySelectorAll('button').some((button) => button.dataset.field === 'wakeup_open'));
+  const pinsField = fields.find((node) => node.querySelectorAll('button').some((button) => button.dataset.field === 'pin_open'));
+  assert.equal(wakeupsField.querySelector('.st-note').textContent, 'aucun');
+  assert.equal(pinsField.querySelector('.st-note').textContent, 'aucun');
+  assert.equal(named(panel, 'select', 'wakeup_kind'), undefined);
+  assert.equal(named(panel, 'select', 'pin_add'), undefined);
+
+  named(panel, 'button', 'wakeup_open').click();
+  assert.ok(named(panel, 'select', 'wakeup_kind'));
+  assert.equal(named(panel, 'button', 'wakeup_open'), undefined);
+  named(panel, 'button', 'wakeup_cancel').click();
+  assert.equal(named(panel, 'select', 'wakeup_kind'), undefined);
+  assert.ok(named(panel, 'button', 'wakeup_open'));
+
+  named(panel, 'button', 'pin_open').click();
+  assert.ok(named(panel, 'select', 'pin_add'));
+  assert.equal(named(panel, 'button', 'pin_open'), undefined);
+  named(panel, 'button', 'pin_cancel').click();
+  assert.equal(named(panel, 'select', 'pin_add'), undefined);
+  assert.ok(named(panel, 'button', 'pin_open'));
+
+  const unaddable = { ...empty, participants: empty.participants.filter((participant) => participant.party !== 'seat') };
+  paintThreadForm(panel, unaddable, false, plan, () => {}, () => {}, () => {}, {}, [], () => {});
+  assert.equal(named(panel, 'button', 'wakeup_open'), undefined);
+  assert.equal(named(panel, 'button', 'pin_open'), undefined);
 });
 
 test('a seat panel offers where it sits and the temporary threads it opens', () => {
