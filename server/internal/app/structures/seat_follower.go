@@ -208,6 +208,7 @@ func (follower *SeatFollower) tellAutoResumedCrew(ctx context.Context, ownerID i
 	}
 	crew, err := store.GetCrew(ctx, ownerID, work.CrewID)
 	if err != nil {
+		slog.WarnContext(ctx, "auto-resume crew lookup failed", slog.Int64("crew_id", work.CrewID), slog.Any("error", err))
 		return
 	}
 	if err := tellResumedCrewSessions(ctx, store, work.CrewID, crew.Name, work.Situation.Plan, 0, now); err != nil {
