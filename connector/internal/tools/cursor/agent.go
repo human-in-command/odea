@@ -17,6 +17,7 @@ import (
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -59,7 +60,6 @@ type Agent struct {
 	allowedGlobals []string
 	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
-	gate      mcpconf.CommandGate
 }
 
 func NewAgent(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
@@ -253,6 +253,10 @@ func (a *Agent) persist() { a.Persist() }
 func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) }
 func (a *Agent) confArgs() []string         { return turnspine.ConfArgs(&a.Core) }
 
+func (*Agent) PermissionEffect(permission string) apiv3.PermissionEffect {
+	return contract.UnpromptedOnly(permission)
+}
+
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -287,7 +291,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	mcpEnv, err := a.prepareMCP(root)
 	if err != nil {
-		return nil, contract.ProjectMCPFailure(root, err)
+		return nil, contract.NewRefusal("project MCP in %s: %v", root, err)
 	}
 	c, d, err := turnspine.DeclareLaunch(&a.Core, job, root, l, strings.TrimSpace(l.Model), "")
 	if err != nil {

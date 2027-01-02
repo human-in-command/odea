@@ -5,6 +5,7 @@ import { loadDocuments } from '../documents/documents.ts';
 import { goalCardSig } from './goal-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { isHidden, visibilityLine, whoLabel } from './one-to-one-thread-pure.ts';
+import { structureChip } from '../structures/structure-sign.ts';
 import { peopleCard } from '../participants/participants.ts';
 import { panelGateway } from './thread-gateway.ts';
 import { actionsMenu, backButton, closePanel, closingBanner, goalPanel, joinChip,
@@ -85,6 +86,7 @@ export function fillHead(col: HTMLElement, t: ThreadDetail, rail: RailElement, a
       threadTagsHead(t, { skipScope: true }),
       h('span', { class: 'thread-essence', text: threadEssence(t) }),
       rail.__jumpDocs),
+    structureChip(t),
     steps,
     isHidden(t) ? h('p', { class: 'thread-vis' },
       h('span', { text: visibilityLine(t) }),

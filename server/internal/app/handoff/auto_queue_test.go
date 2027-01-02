@@ -100,6 +100,7 @@ type autoQueueTestRepo struct {
 	queue    []domain.AutoHandoffQueueEntry
 	nextSeq  int64
 	launched []int64
+	replaced map[int64]bool
 }
 
 func (r *autoQueueTestRepo) GetUserAutoSuccessorConfig(_ context.Context, userID int64) (domain.UserAutoSuccessorConfig, error) {
@@ -198,6 +199,7 @@ func (r *autoQueueTestRepo) GetSessionAutoHandoffGuard(_ context.Context, sessio
 		SessionEnded:    sess.EndedAt != nil,
 		LaunchedByAgora: true,
 		OwnerUserID:     sess.OwnerUserID,
+		Replaced:        r.replaced[sessionID],
 	}
 	if h, ok := r.handoffs[sessionID]; ok {
 		if h.State == domain.HandoffStateNote || h.State == domain.HandoffStateLaunch {
@@ -246,6 +248,10 @@ func (r *autoQueueTestRepo) EnqueueAutoHandoff(_ context.Context, sessionID, own
 		Seq:         r.nextSeq,
 	})
 	return true, nil
+}
+
+func (r *autoQueueTestRepo) KeepHandoffNote(context.Context, int64, string, time.Time) (domain.Handoff, error) {
+	return domain.Handoff{}, domain.ErrNotFound
 }
 
 func (r *autoQueueTestRepo) DequeueAutoHandoff(_ context.Context, sessionID int64) error {

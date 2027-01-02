@@ -106,7 +106,7 @@ func (h *Handler) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 		return
 	}
 	resp := terminateLaunchActionResponseJSON{
-		Action:   httpx.ActionToJSON(act),
+		Action:   httpx.ActionToJSONFor(actor, act),
 		ActionID: act.ID,
 		Launch:   actionID,
 	}
@@ -145,6 +145,9 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		ConfirmExhausted:       body.ConfirmExhausted,
 		ConfirmUntestedVersion: body.ConfirmUntestedVersion,
 		ConfirmRunning:         body.ConfirmRunning,
+		GuardPausedRole:        true,
+		Replaces:               body.Replaces,
+		ConfirmPausedRole:      body.ConfirmPausedRole,
 		DocIDs:                 body.DocIDs,
 		DocReadOnly:            body.DocReadOnly || body.ReadOnly,
 		ApprovedBy:             body.ApprovedBy,
@@ -235,6 +238,9 @@ func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 		ConfirmExhausted:       body.ConfirmExhausted,
 		ConfirmUntestedVersion: body.ConfirmUntestedVersion,
 		ConfirmRunning:         body.ConfirmRunning,
+		GuardPausedRole:        true,
+		Replaces:               body.Replaces,
+		ConfirmPausedRole:      body.ConfirmPausedRole,
 		DocIDs:                 body.DocIDs,
 		DocReadOnly:            body.DocReadOnly || body.ReadOnly,
 		ApprovedBy:             body.ApprovedBy,
@@ -366,7 +372,7 @@ func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body an
 		}
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, terminateSessionResponseJSON{
-		Action:    httpx.ActionToJSON(act),
+		Action:    httpx.ActionToJSONFor(actor, act),
 		ActionID:  act.ID,
 		SessionID: sessionID,
 		Mode:      mode,

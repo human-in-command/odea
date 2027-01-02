@@ -28,13 +28,14 @@ type SessionRepo struct {
 }
 
 var (
-	_ sessionports.Lifecycle           = (*SessionRepo)(nil)
-	_ sessionports.SessionBindings     = (*SessionRepo)(nil)
-	_ sessionports.Queries             = (*SessionRepo)(nil)
-	_ authports.SessionLookup          = (*SessionRepo)(nil)
-	_ toolaccountsports.SessionStore   = (*SessionRepo)(nil)
-	_ launchports.SessionStore         = (*SessionRepo)(nil)
-	_ launchports.SessionMetadataStore = (*SessionRepo)(nil)
+	_ sessionports.Lifecycle                   = (*SessionRepo)(nil)
+	_ sessionports.SessionBindings             = (*SessionRepo)(nil)
+	_ sessionports.WaitingInvitationRepository = (*SessionRepo)(nil)
+	_ sessionports.Queries                     = (*SessionRepo)(nil)
+	_ authports.SessionLookup                  = (*SessionRepo)(nil)
+	_ toolaccountsports.SessionStore           = (*SessionRepo)(nil)
+	_ launchports.SessionStore                 = (*SessionRepo)(nil)
+	_ launchports.SessionMetadataStore         = (*SessionRepo)(nil)
 )
 
 // NewSessionRepo creates a SessionRepo bound to pool.
@@ -341,7 +342,10 @@ func (r *SessionRepo) LinkResumedSession(ctx context.Context, closedID, newSessi
 		if err := linkResumedSession(txCtx, querier, closedID, newSessionID, now); err != nil {
 			return err
 		}
-		return returnLineageToSeat(txCtx, querier, r.crypto, newSessionID, now)
+		if err := returnLineageToSeat(txCtx, r.pool, querier, r.crypto, newSessionID, now); err != nil {
+			return err
+		}
+		return takeSeat(txCtx, querier, r.crypto, newSessionID, now)
 	})
 }
 
@@ -518,6 +522,7 @@ const sessionDetailSelect = `
 	       s.installation_id, s.tool_account_id, COALESCE(s.model, ''),
 	       a.name, a.agent_type, a.repo,
 	       m.id, m.name, m.owner_user_id, EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')),
+	       ` + sessionHandedOverSQL + `,
 	       s.secret_hash, s.content_key_id, COALESCE(a.user_id, m.owner_user_id, 0),
 	       COALESCE(s.tool_version_major, '')
 	FROM sessions s
@@ -544,7 +549,7 @@ func (c contentCrypto) scanSessionDetail(row rowScanner) (domain.SessionDetail, 
 		&out.PID, &cwd, &remote, &repoRoot, &out.TaskContract,
 		&out.InstallationID, &out.ToolAccountID, &out.Model,
 		&out.AgentName, &out.AgentType, &out.Repo,
-		&out.MachineID, &out.MachineName, &out.OwnerUserID, &out.Hibernated,
+		&out.MachineID, &out.MachineName, &out.OwnerUserID, &out.Hibernated, &out.HandedOver,
 		&secretHash, &keyID, &taskOwnerID, &out.ToolVersionMajor,
 	)
 	if err != nil {

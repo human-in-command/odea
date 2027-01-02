@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contentapp "odea/server/internal/app/content"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
@@ -42,6 +43,9 @@ type Stores struct {
 	Announcements         messagingports.AnnouncementRepository
 	Reactions             messagingports.ReactionRepository
 	Wakeups               messagingports.WakeupRepository
+	PlanWakeups           messagingports.PlanWakeupRepository
+	StructureOrigins      messagingports.StructureOriginRepository
+	PlanThreadEntries     messagingports.PlanThreadEntryRepository
 	Receipts              messagingports.ReceiptRepository
 	MessageDelivery       messagingports.MessageDeliveryRepository
 	Conduct               messagingports.GovernanceConductRepository
@@ -75,6 +79,9 @@ type Stores struct {
 	UIPostContext         messagingports.UIPostContextRepository
 	PublicAgentNames      ports.PublicAgentNameResolver
 	ThreadZDR             ports.ThreadZDRRepository
+	CrewTemplates         messagingports.CrewTemplateRepository
+	SeatAddresses         messagingports.SeatAddressRepository
+	SeatRequests          messagingports.SeatRequestRepository
 }
 
 type Service struct {
@@ -91,6 +98,12 @@ type Service struct {
 	logger          *slog.Logger
 	location        *time.Location
 	secretKeys      domain.SecretKeyRing
+	gestures        shared.GestureRule
+	wakeupPauses    messagingports.WakeupPauseRepository
+}
+
+func (s *Service) SetWakeupPauses(repo messagingports.WakeupPauseRepository) {
+	s.wakeupPauses = repo
 }
 
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
@@ -153,6 +166,7 @@ type CreateThreadInput struct {
 	DocReadOnly  bool
 	// WithoutMe opens the thread for its participants without its creator entering it.
 	WithoutMe bool
+	Template  string
 }
 
 type ListThreadsInput struct {
@@ -192,6 +206,7 @@ type InviteParticipantResult struct {
 	OfflineTargetAgentID int64
 	OfflineTargetHandle  string
 	Warning              string
+	WarningCodes         []domain.InviteWarningCode
 }
 
 const offlineInvitationTTL = 168 * time.Hour
@@ -301,6 +316,8 @@ type CreateWakeupInput struct {
 	EveryInterval string
 	Until         string
 	Times         *int
+	Seats         []string
+	Self          bool
 }
 
 type CreateWakeupResult struct {

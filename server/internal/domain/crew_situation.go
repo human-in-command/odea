@@ -3,11 +3,14 @@ package domain
 import "slices"
 
 type CrewSituation struct {
-	Plan     StructurePlan
-	Owner    int64
-	Sessions []CrewSession
-	Threads  []CrewThread
-	Absences []CrewAbsence
+	CrewID         int64
+	IsShared       bool
+	Plan           StructurePlan
+	Owner          int64
+	Sessions       []CrewSession
+	Threads        []CrewThread
+	Absences       []CrewAbsence
+	PausedManually bool
 }
 
 func (situation CrewSituation) session(lineage int64) CrewSession {
@@ -43,6 +46,32 @@ func (situation CrewSituation) heldBy(seat SeatKey) int {
 	return held
 }
 
+func (situation CrewSituation) arrivedIn(seat SeatKey) int {
+	arrived := 0
+	for _, session := range situation.Sessions {
+		if session.Seat == seat && session.Lineage != 0 {
+			arrived++
+		}
+	}
+	return arrived
+}
+
+func (situation CrewSituation) HasFreePlace(seat, countsFor SeatKey) bool {
+	if seat == "" {
+		if _, planned := situation.Plan.seat(countsFor); !planned {
+			return false
+		}
+		_, reached := situation.sessionsUnderLimit(CrewMember{}, append([]SeatKey{countsFor}, situation.Plan.seatsAbove(countsFor)...))
+		return !reached
+	}
+	planned, known := situation.Plan.seat(seat)
+	if !known || !planned.HeldBy.HasRoom(situation.heldBy(seat)) {
+		return false
+	}
+	_, reached := situation.sessionsUnderLimit(CrewMember{}, situation.Plan.seatsAbove(seat))
+	return !reached
+}
+
 func (situation CrewSituation) sessionsUnder(seat SeatKey) int {
 	under := 0
 	for _, session := range situation.Sessions {
@@ -74,8 +103,14 @@ func (situation CrewSituation) pausingSeats() []SeatKey {
 	return seats
 }
 
+func (situation CrewSituation) IsPaused() bool {
+	return situation.PausedManually || len(situation.pausingSeats()) > 0
+}
+
 func (situation CrewSituation) lacks(seat SeatKey) bool {
-	return slices.ContainsFunc(situation.Absences, func(absence CrewAbsence) bool { return absence.Seat == seat })
+	return slices.ContainsFunc(situation.Absences, func(absence CrewAbsence) bool {
+		return absence.Seat == seat && !absence.PauseLifted
+	})
 }
 
 func (situation CrewSituation) classify(member CrewMember) CrewMember {

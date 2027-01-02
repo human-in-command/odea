@@ -34,10 +34,14 @@ func requestFollowupFactsSQL(sess, agent, machine string) string {
 		` + agent + `.name || '@' || COALESCE(` + machine + `.name, '') || '#' || ` + sess + `.code,
 		` + sess + `.ended_at IS NOT NULL,
 		EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = ` + sess + `.id AND h.state = 'hibernated'),
-		EXISTS (
+		` + waitingCardSQL("card.author_session = "+sess+".id", "ca.agent_type = 'human' OR COALESCE(cm.is_interface, FALSE)")
+}
+
+func waitingCardSQL(askedBy, recipient string) string {
+	return `EXISTS (
 			SELECT 1 FROM messages card
 			JOIN threads ct ON ct.id = card.thread_id AND ct.state = 'open' AND ct.archived_at IS NULL
-			WHERE card.author_session = ` + sess + `.id
+			WHERE ` + askedBy + `
 			  AND card.kind = 'request' AND card.answered_at IS NULL
 			  AND card.withdrawn_at IS NULL AND card.deleted_at IS NULL
 			  AND EXISTS (
@@ -45,7 +49,7 @@ func requestFollowupFactsSQL(sess, agent, machine string) string {
 				JOIN agents ca ON ca.id = crs.agent_id
 				LEFT JOIN machines cm ON cm.id = ca.machine_id
 				WHERE crs.message_id = card.id AND crs.done_at IS NULL AND crs.left_at IS NULL
-				  AND (ca.agent_type = 'human' OR COALESCE(cm.is_interface, FALSE))
+				  AND (` + recipient + `)
 			  )
 		)`
 }
@@ -93,6 +97,11 @@ var requestFollowupCandidatesSQL = `
 	  AND msg.author_agent IS NOT NULL AND msg.created_at >= $1
 	  AND t.state = 'open' AND t.archived_at IS NULL
 	  AND NOT (ha.agent_type = 'human' OR COALESCE(hm.is_interface, FALSE))
+	  AND NOT ` + keptBySeatWaitSQL + `
+	  AND NOT EXISTS (
+		SELECT 1 FROM seat_holds held JOIN crews c ON c.id = held.crew_id AND c.removed_at IS NULL
+		WHERE held.lineage_id = hs.lineage_id AND held.ended_at IS NULL AND held.seat_key IS NOT NULL
+	  )
 	ORDER BY rs.id`
 
 func (r *WorkerRepo) RequestFollowupReleasedAt(ctx context.Context) (time.Time, error) {

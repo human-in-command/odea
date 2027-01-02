@@ -7,7 +7,6 @@ export type MachineRow = {
   system?: { os?: string; wsl?: boolean };
   id?: string | number;
   retired?: boolean;
-  pending_project_commands?: number;
   access_cut?: boolean;
   sessions?: Array<{ declaration?: { tool?: string | null; version?: string | null } | null; agent_type?: string | null; state?: string | null }> | null;
   connector?: { alive?: boolean } | null;

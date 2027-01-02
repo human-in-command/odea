@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.ts';
+import { classifyEvent, eventRendering, mergeEvents } from '../../../web/js/events/events-pure.ts';
+import { eventIconKind } from '../../../web/js/events/event-icons-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 function handoffMsg(data) {
@@ -63,4 +64,41 @@ test('launch_requested stage renders in FR and EN with optional tool/model chang
   assert.equal(rEn.qui, null);
   assert.equal(rEn.texte, 'Successor launched for Watcher');
   setAppLanguage('fr');
+});
+
+test('a waiting or cancelled successor is its own line, never a takeover', () => {
+  const predecessor = 'agora-gemini@workstation#Watcher';
+  setAppLanguage('en');
+  for (const [stage, text, icon] of [
+    ['successor_waiting', 'The successor of Watcher is waiting: no model allowed by the seat is free', 'waiting_turn'],
+    ['successor_cancelled', 'Watcher closed before its successor launched; the handoff note is kept', 'handoff_note'],
+  ]) {
+    const line = handoffMsg({ stage, predecessor });
+    assert.equal(eventRendering(line).texte, text);
+    assert.equal(eventIconKind(line, eventRendering(line)), icon);
+    assert.equal(mergeEvents([handoffMsg({ stage: 'launch_requested', predecessor }), line]).length, 2);
+  }
+  for (const [waitCause, text] of [
+    ['no_credit', 'Wake-up of Watcher is waiting for credit: no usable subscription is free; it will wake automatically when credit returns'],
+    ['seat_levels', 'Wake-up of Watcher is waiting: no model allowed by the seat is free; it will wake automatically when one is'],
+    [undefined, 'Wake-up of Watcher is waiting'],
+  ]) {
+    const line = handoffMsg({ stage: 'wake_waiting', ...(waitCause ? { wait_cause: waitCause } : {}), predecessor });
+    assert.equal(eventRendering(line).texte, text);
+    assert.equal(eventIconKind(line, eventRendering(line)), 'waiting_turn');
+    assert.equal(mergeEvents([handoffMsg({ stage: 'launch_requested', predecessor }), line]).length, 2);
+  }
+  setAppLanguage('fr');
+  assert.equal(
+    eventRendering(handoffMsg({ stage: 'wake_waiting', wait_cause: 'no_credit', predecessor })).texte,
+    'Le réveil de Watcher attend le retour du crédit : aucun abonnement utilisable n’est libre ; il repartira automatiquement dès son retour',
+  );
+  assert.equal(
+    eventRendering(handoffMsg({ stage: 'wake_waiting', wait_cause: 'seat_levels', predecessor })).texte,
+    'Le réveil de Watcher est en attente : aucun modèle permis par le poste n’est libre ; il repartira automatiquement dès qu’un modèle autorisé sera libre',
+  );
+  assert.equal(
+    eventRendering(handoffMsg({ stage: 'wake_waiting', predecessor })).texte,
+    'Le réveil de Watcher est en attente',
+  );
 });

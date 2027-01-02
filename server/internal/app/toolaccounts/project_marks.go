@@ -124,7 +124,11 @@ func (s *Service) PickForClient(ctx context.Context, p ClientPick) (*domain.Arbi
 	}
 	choice, reason := board.pick(p.Rank)
 	if choice == nil {
-		return nil, domain.NoModelForProject(p.Project, domain.LevelRoles[p.Rank])
+		ref := domain.NoModelForProject(p.Project, domain.LevelRoles[p.Rank])
+		if board.arb.HasCreditBlockedModel(board.models, board.accounts) {
+			ref = ref.WithCause(domain.ErrNoCredit)
+		}
+		return nil, ref
 	}
 	if choice.Unavailable != "" {
 		choice.Unavailable = "no ZDR model of this level is available"

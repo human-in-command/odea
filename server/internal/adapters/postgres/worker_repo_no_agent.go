@@ -24,7 +24,7 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		  COALESCE((
 		    SELECT json_agg(json_build_object(
 		             'live', (s.ended_at IS NULL OR EXISTS (
-		                       SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated')),
+		                       SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND (h.state = 'hibernated' OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL)))),
 		             'ended_at', s.ended_at))
 		    FROM sessions s
 		    WHERE s.id IN (
@@ -52,7 +52,8 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		  (SELECT max(m.created_at) FROM messages m JOIN agents a ON a.id = m.author_agent
 		   WHERE m.thread_id = t.id AND m.deleted_at IS NULL
 		     AND a.agent_type IN ('human', 'guest')
-		     AND NOT `+automaticAnswerSQL("m.id")+`)
+		     AND NOT `+automaticAnswerSQL("m.id")+`),
+		  `+keptThreadSQL("t.id")+`
 		FROM threads t
 		WHERE t.state = 'open' AND ($1::bigint = 0 OR t.id = $1)
 		ORDER BY t.id ASC
@@ -67,7 +68,7 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 			p       workerports.ThreadPresence
 			session []byte
 		)
-		if err := rows.Scan(&p.ThreadID, &session, &p.Facts.HumanRequestPending, &p.Facts.AnnouncementUntaken, &p.Facts.LastHumanMessageAt); err != nil {
+		if err := rows.Scan(&p.ThreadID, &session, &p.Facts.HumanRequestPending, &p.Facts.AnnouncementUntaken, &p.Facts.LastHumanMessageAt, &p.Facts.IsKept); err != nil {
 			return nil, fmt.Errorf("scan thread presence facts: %w", err)
 		}
 		var sessions []struct {
@@ -92,7 +93,7 @@ func (r *WorkerRepo) CloseThreadNoAgent(ctx context.Context, threadID int64, now
 	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		UPDATE threads
 		SET state = 'closed', closed_at = $1, closed_reason = $2
-		WHERE id = $3 AND state = 'open'
+		WHERE id = $3 AND state = 'open' AND NOT `+keptThreadSQL("threads.id")+`
 	`, now, domain.ThreadClosedReasonNoAgent, threadID)
 	if err != nil {
 		return false, fmt.Errorf("close thread %d for no agent: %w", threadID, err)

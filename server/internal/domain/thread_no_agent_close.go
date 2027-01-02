@@ -47,10 +47,11 @@ type ThreadPresenceFacts struct {
 	HumanRequestPending bool
 	AnnouncementUntaken bool
 	LastHumanMessageAt  *time.Time
+	IsKept              bool
 }
 
 func ShouldCloseForNoAgent(f ThreadPresenceFacts, now time.Time, delay time.Duration) bool {
-	if len(f.Sessions) == 0 || f.HumanRequestPending || f.AnnouncementUntaken {
+	if f.IsKept || len(f.Sessions) == 0 || f.HumanRequestPending || f.AnnouncementUntaken {
 		return false
 	}
 	if f.LastHumanMessageAt != nil && now.Sub(*f.LastHumanMessageAt) < delay {

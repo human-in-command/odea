@@ -29,22 +29,27 @@ func (r *OrchestrationRepo) CreateAction(ctx context.Context, a domain.Action) (
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("create action %q: %w", a.Type, err)
 	}
+	var agreedWith *int64
+	if a.Type == domain.ActionTypeSessionSpawn {
+		agreedWith = a.ParentActionID
+	}
 	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_session_id, target_installation_id, target_tool_account_id,
 			requester_kind, requester_agent_id, requester_session_id, requester_handle,
 			origin_thread_id, parent_action_id, depth, state, parameters, result,
-			result_session_id, requested_at, finished_at, content_key_id
+			result_session_id, requested_at, finished_at, content_key_id, replaces_session_id, agreement_id
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-			(SELECT s.id FROM sessions s WHERE s.id = $17::bigint), $15, $16, $18
+			(SELECT s.id FROM sessions s WHERE s.id = $17::bigint), $15, $16, $18, $19,
+			COALESCE($20::bigint, (SELECT parent.agreement_id FROM actions parent WHERE parent.id = $21::bigint))
 		)
 		RETURNING `+actionSelectColumns("")+`
 	`, a.Type, a.TargetSessionID, a.TargetInstallationID, a.TargetToolAccountID,
 		a.RequesterKind, a.RequesterAgentID, a.RequesterSessionID, a.RequesterHandle,
 		a.OriginThreadID, a.ParentActionID, depth, state, nullableJSON(sealed.parameters), nullableJSON(sealed.result),
-		a.RequestedAt, a.FinishedAt, resultSessionID, sealed.keyID))
+		a.RequestedAt, a.FinishedAt, resultSessionID, sealed.keyID, a.ReplacesSessionID, a.AgreementID, agreedWith))
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("create action %q: %w", a.Type, err)
 	}
@@ -63,6 +68,9 @@ func (r *OrchestrationRepo) GetActionByID(ctx context.Context, id int64) (domain
 			return domain.Action{}, domain.ErrNotFound
 		}
 		return domain.Action{}, fmt.Errorf("get action %d: %w", id, err)
+	}
+	if err := r.attachActionStructureOrigins(ctx, &out); err != nil {
+		return domain.Action{}, err
 	}
 	return out, nil
 }
@@ -141,6 +149,13 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate claimed actions: %w", err)
 	}
+	ptrs := make([]*domain.Action, len(out))
+	for index := range out {
+		ptrs[index] = &out[index]
+	}
+	if err := r.attachActionStructureOrigins(ctx, ptrs...); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -181,7 +196,10 @@ func (r *OrchestrationRepo) CompleteAction(ctx context.Context, actionID int64, 
 			WHERE id = $1
 			RETURNING `+actionSelectColumns("")+`
 		`, actionID, state, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID, finishedAt, resultSessionID))
-		return err
+		if err != nil {
+			return err
+		}
+		return r.attachActionStructureOrigins(txCtx, &out)
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrConflict) {
@@ -215,6 +233,9 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 			return domain.Action{}, domain.ErrNotFound
 		}
 		return domain.Action{}, fmt.Errorf("find unattached spawn action for key %q on machine %d: %w", sessionKey, machineID, err)
+	}
+	if err := r.attachActionStructureOrigins(ctx, &out); err != nil {
+		return domain.Action{}, err
 	}
 	return out, nil
 }
@@ -260,6 +281,9 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 			return domain.Action{}, domain.ErrNotFound
 		}
 		return domain.Action{}, fmt.Errorf("find spawn action for session %d: %w", sessionID, err)
+	}
+	if err := r.attachActionStructureOrigins(ctx, &out); err != nil {
+		return domain.Action{}, err
 	}
 	return out, nil
 }

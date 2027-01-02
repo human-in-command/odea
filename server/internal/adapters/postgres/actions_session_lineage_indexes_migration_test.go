@@ -9,16 +9,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestActionsSessionLineageIndexesMigration000028(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000028_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000028_")); err != nil {
-		t.Fatalf("migrate pre-000028: %v", err)
-	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO users (login, display_name, email, state) VALUES ('lin', 'Lin', 'lin@example.test', 'active')
 	`); err != nil {
@@ -52,7 +50,7 @@ func TestActionsSessionLineageIndexesMigration000028(t *testing.T) {
 		}
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000028_")); err != nil {
 		t.Fatalf("migrate 000028: %v", err)
 	}
 

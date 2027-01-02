@@ -8,16 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestAutoSuccessorExcludedClearedMigration000059(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000059_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000059_")); err != nil {
-		t.Fatalf("migrate pre-000059: %v", err)
-	}
 
 	var userID, machineID, agentID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('owner59', 'Owner', 'owner59@example.test') RETURNING id`).Scan(&userID); err != nil {
@@ -43,7 +40,7 @@ func TestAutoSuccessorExcludedClearedMigration000059(t *testing.T) {
 	marked := seedSession("s1059", true)
 	plain := seedSession("s2059", false)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000059_")); err != nil {
 		t.Fatalf("migrate 000059: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000059_clear_session_auto_successor_excluded.sql")

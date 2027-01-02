@@ -72,4 +72,11 @@ cas('accessBody: the PUT request body', () => {
 });
 
 console.log(`${n - echecs}/${n} cas`);
+
+cas('a thread linked to a crew offers no open access, and can still be closed back', () => {
+  const linked = { access_editable: true, structure_link: { crew_id: 1 } };
+  assert.equal(P.accessAction({ ...linked, access: 'invitation' }), null);
+  assert.equal(P.accessAction({ ...linked, access: 'free' }).target, 'invitation');
+});
+
 if (echecs) throw new Error(`${echecs} failure(s)`);

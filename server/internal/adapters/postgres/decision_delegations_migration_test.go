@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestDecisionDelegationsMigration000130(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000130_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000130_")); err != nil {
-		t.Fatalf("migrate pre-000130: %v", err)
-	}
 	var userID, machineID, agentID int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()
@@ -29,7 +27,7 @@ func TestDecisionDelegationsMigration000130(t *testing.T) {
 	seed(&machineID, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box', 'machine') RETURNING id`, userID)
 	seed(&agentID, `INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'tool-a', 'worker', 'demo') RETURNING id`, machineID)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000130_")); err != nil {
 		t.Fatalf("migrate 000130: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000130_decision_delegations.sql")
@@ -79,7 +77,7 @@ func TestDecisionDelegationsMigration000130(t *testing.T) {
 	`, delegationID, grantedAt.Add(time.Hour), userID); err != nil {
 		t.Fatalf("withdraw delegation: %v", err)
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000130_")); err != nil {
 		t.Fatalf("second migrate run: %v", err)
 	}
 }

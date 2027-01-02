@@ -76,7 +76,7 @@ func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, session
 	err := q.QueryRow(ctx, `
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
 		       sd.deliverer,
-		       `+deliveryHeldSQL+`, s.ended_at, s.inbox_msg_cursor, s.inbox_bc_cursor,
+		       `+deliveryHeldSQL+`, s.ended_at, `+sessionHandedOverSQL+`, s.inbox_msg_cursor, s.inbox_bc_cursor,
 		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
 		       s.adapter, a.agent_type,
 		       COALESCE(s.model, ''), s.tool_account_id, s.installation_id
@@ -87,7 +87,7 @@ func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, session
 		WHERE s.id = $1
 	`, sessionID).Scan(
 		&st.SessionID, &st.AgentID, &st.MachineID, &st.OwnerUserID, &st.Code, &st.WakeMode,
-		&deliverer, &st.HeldAt, &st.EndedAt, &st.InboxMsgCursor, &st.InboxBCCursor,
+		&deliverer, &st.HeldAt, &st.EndedAt, &st.HandedOver, &st.InboxMsgCursor, &st.InboxBCCursor,
 		&blocked, &st.DeliveryBlockedAuthor, &st.TurnFailureKind,
 		&adapter, &agentType, &model, &toolAccountID, &installationID,
 	)
@@ -125,7 +125,7 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
 		       sd.deliverer,
-		       `+deliveryHeldSQL+`, s.ended_at, s.inbox_msg_cursor, s.inbox_bc_cursor,
+		       `+deliveryHeldSQL+`, s.ended_at, `+sessionHandedOverSQL+`, s.inbox_msg_cursor, s.inbox_bc_cursor,
 		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
 		       s.adapter, a.agent_type,
 		       COALESCE(s.model, ''), s.tool_account_id, s.installation_id
@@ -155,7 +155,7 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 		)
 		if err := rows.Scan(
 			&st.SessionID, &st.AgentID, &st.MachineID, &st.OwnerUserID, &st.Code, &st.WakeMode,
-			&deliverer, &st.HeldAt, &st.EndedAt, &st.InboxMsgCursor, &st.InboxBCCursor,
+			&deliverer, &st.HeldAt, &st.EndedAt, &st.HandedOver, &st.InboxMsgCursor, &st.InboxBCCursor,
 			&blocked, &st.DeliveryBlockedAuthor, &st.TurnFailureKind,
 			&adapter, &agentType, &model, &toolAccountID, &installationID,
 		); err != nil {

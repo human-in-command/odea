@@ -35,10 +35,3 @@ type enrollTokenBody struct {
 	_          struct{} `api:"name=TokenBody,open"`
 	DeviceCode string   `json:"device_code" api:"required"`
 }
-
-type projectCommandsDecisionBody struct {
-	_           struct{} `api:"name=ProjectCommandsDecisionIn"`
-	MachineID   int64    `json:"machine_id" api:"required,min=1"`
-	Folder      string   `json:"folder" api:"required,max=4096,min=1"`
-	Fingerprint string   `json:"fingerprint" api:"required,max=64,min=1"`
-}

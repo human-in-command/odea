@@ -240,7 +240,7 @@ func (h *W3Harness) PostAnnouncement(t *testing.T, tid int64, code, text string)
 	}, h.SessionHeaders(code))
 }
 
-func newTestMachineService(pool *pgxpool.Pool, repo *postgres.MachineRepo) *machinesapp.Service {
+func newTestMachineService(repo *postgres.MachineRepo) *machinesapp.Service {
 	return machinesapp.NewService(machinesapp.Stores{
 		Machines:          repo,
 		Overview:          repo,
@@ -251,8 +251,6 @@ func newTestMachineService(pool *pgxpool.Pool, repo *postgres.MachineRepo) *mach
 		RepoProposals:     repo,
 		AdminDetails:      repo,
 		ToolUpdates:       repo,
-		ProjectCommands:   repo,
-		Tx:                postgres.NewTxManager(pool),
 	})
 }
 
@@ -300,7 +298,7 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 		Installed:          machRepo,
 		InstallationTokens: machRepo,
 	}, clk)
-	machSvc := newTestMachineService(pool, machRepo)
+	machSvc := newTestMachineService(machRepo)
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-lot1a")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
@@ -408,7 +406,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Installed:          machRepo,
 		InstallationTokens: machRepo,
 	}, clk)
-	machSvc := newTestMachineService(pool, machRepo)
+	machSvc := newTestMachineService(machRepo)
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-w3")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := testhttp.NewTestContentService(tx, contentRepo, nil, clk, ring)

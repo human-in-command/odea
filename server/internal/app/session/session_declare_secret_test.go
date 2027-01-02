@@ -86,7 +86,7 @@ func (f *declareFakeStore) UpdateSessionAttachment(ctx context.Context, id int64
 	return f.GetSessionByID(ctx, id)
 }
 
-func (f *declareFakeStore) AcceptPendingInvitations(ctx context.Context, _, sessionID int64, _ time.Time) (int, error) {
+func (f *declareFakeStore) AcceptPendingInvitations(ctx context.Context, _, sessionID int64, _ []int64, _ time.Time) (int, error) {
 	if ctx.Err() != nil {
 		return 0, ctx.Err()
 	}

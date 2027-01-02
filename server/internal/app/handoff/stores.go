@@ -12,7 +12,10 @@ type Stores struct {
 	HandoffReminders   handoffports.HandoffReminderRepository
 	AutoHandoffQueue   handoffports.AutoHandoffQueueRepository
 	AutoHandoffNotices handoffports.AutoHandoffNoticeRepository
+	HandoffWaitCauses  handoffports.HandoffWaitCauseRepository
 	WarmHibernate      handoffports.WarmHibernateHandoffRepository
+	WakeWaits          handoffports.HibernatedWakeWaitRepository
+	Sleeping           handoffports.SleepingParticipationRepository
 	Launches           handoffports.LaunchRepository
 	Actions            handoffports.ActionRepository
 	Installations      handoffports.InstallationRepository

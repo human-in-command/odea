@@ -9,15 +9,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestSessionShadeMigration000110(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000110_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000110_")); err != nil {
-		t.Fatalf("migrate pre-000110: %v", err)
-	}
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 	insert := func(query string, args ...any) int64 {
 		var id int64

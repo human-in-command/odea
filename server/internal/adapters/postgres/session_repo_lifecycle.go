@@ -13,20 +13,27 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, now time.Time) (int, error) {
+func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, heldThreadIDs []int64, now time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	if err := holdThreads(ctx, q, `id IN (SELECT waiting.thread_id FROM pending_invitations waiting WHERE waiting.agent_id = $1 AND waiting.state = 'pending')`, agentID); err != nil {
+		return 0, err
+	}
 	rows, err := q.Query(ctx, `
 		SELECT pi.id, pi.thread_id, t.owner_user_id, t.team_id,
 		       pi.invited_by, pi.invited_by_kind, pi.invited_by_label,
-		       pi.include_history, pi.reads_from, pi.created_at
+		       pi.include_history, `+invitedReadsFromSQL+`, pi.created_at
 		FROM pending_invitations pi
 		JOIN threads t ON t.id = pi.thread_id
+		JOIN agents a ON a.id = pi.agent_id
+		LEFT JOIN machines m ON m.id = a.machine_id
 		WHERE pi.agent_id = $1
 		  AND pi.state = 'pending'
 		  AND pi.expires_at > $2
 		  AND t.state = 'open'
+		  AND NOT `+stoppedByLinkSQL+`
+		  AND pi.thread_id <> ALL(COALESCE($3::bigint[], '{}'))
 		ORDER BY pi.id ASC
-	`, agentID, now)
+	`, agentID, now, heldThreadIDs)
 	if err != nil {
 		return 0, fmt.Errorf("list pending invitations for agent %d: %w", agentID, err)
 	}
@@ -61,7 +68,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 	for _, p := range pending {
 		tag, err := q.Exec(ctx, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
-			VALUES ($1, $2, $3, 'member', $4, $5, $6)
+			VALUES ($1, $2, $3, 'member', `+enteredAtSQL("$4", "$1")+`, $5, $6)
 			ON CONFLICT DO NOTHING
 		`, p.threadID, agentID, sessionID, now, p.invitedBy, p.readsFrom)
 		if err != nil {
@@ -94,7 +101,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		}
 		accepted++
 	}
-	return accepted, nil
+	return accepted, settleSessionWakes(ctx, q, r.crypto, sessionID)
 }
 
 func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason apiv3.SessionEndReason, now time.Time) (domain.SessionDetail, error) {
@@ -124,16 +131,19 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	if err := expirePendingEntryRequestsForSession(ctx, q, sessionID, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
-	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
+	if domain.HandoffSurvivesSessionEnd(reason) {
+		if _, err := silentlyCancelUndepositedHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
+			return domain.SessionDetail{}, fmt.Errorf("abandon undeposited handoff_note handoffs for session %d: %w", sessionID, err)
+		}
+	} else {
+		if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
+			return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
+		}
+	}
+	if err := freeEndedSeats(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, sessionID); err != nil {
 		return domain.SessionDetail{}, err
 	}
-	// Silently cancel pending handoff_note handoffs without notifying the
-	// operator (seen_at is set so "For You" never claims a closed session
-	// "remains in place"). Never touch hibernated or launch-state handoffs.
-	if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
-		return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
-	}
-	if err := freeEndedSeats(ctx, q, now, sessionID); err != nil {
+	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
 	return r.GetSessionByID(ctx, sessionID)
@@ -187,9 +197,14 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	if hibernated || beingReplaced {
-		// Keep open threads, creator role, and mandates intact while the
-		// session sleeps in a hibernated handoff awaiting wake-up.
+	waitingHandoff := false
+	if domain.HandoffSurvivesSessionEnd(endReason) {
+		waitingHandoff, err = hasSurvivingDepositedHandoff(ctx, q, sessionID)
+		if err != nil {
+			return err
+		}
+	}
+	if hibernated || beingReplaced || waitingHandoff {
 		return nil
 	}
 	sess, err := r.GetSessionByID(ctx, sessionID)
@@ -200,49 +215,62 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 		return err
 	}
 	sessLabel := endedSessionLabel(sess)
+	lineageID, handedOver, err := readEndedSessionSuccession(ctx, q, sessionID)
+	if err != nil {
+		return err
+	}
 	threads, err := listEndedSessionThreads(ctx, q, r.crypto, sessionID)
 	if err != nil {
 		return err
 	}
 	for _, th := range threads {
-		if err := cleanupEndedSessionThread(ctx, q, th, sess, sessLabel, sessionID, endReason, now, r.crypto); err != nil {
+		if err := cleanupEndedSessionThread(ctx, q, th, sess, sessLabel, sessionID, lineageID, handedOver, endReason, now, r.crypto); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionThreadRow, sess domain.SessionDetail, sessLabel string, sessionID int64, endReason apiv3.SessionEndReason, now time.Time, enc contentCrypto) error {
+func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionThreadRow, sess domain.SessionDetail, sessLabel string, sessionID, lineageID int64, handedOver bool, endReason apiv3.SessionEndReason, now time.Time, enc contentCrypto) error {
 	remaining, err := listRemainingThreadParticipants(ctx, q, th.id, sessionID)
 	if err != nil {
 		return err
 	}
-	// Never orphan a thread by removing its last participant.
-	if len(remaining) == 0 {
+	outcome := domain.DecideEndedSessionThreadDeparture(domain.EndedSessionThreadContext{
+		SessionID:      sessionID,
+		AgentID:        sess.AgentID,
+		LineageID:      lineageID,
+		HandedOver:     handedOver,
+		CreatedBy:      th.createdBy,
+		CreatedSession: th.createdSession,
+		MandateSession: th.mandateSession,
+		Remaining:      toSessionThreadPresences(remaining),
+	})
+	switch outcome.Action {
+	case domain.SessionDepartureSkip:
 		return nil
+	case domain.SessionDepartureSilentSuperseded:
+		return finishSupersededSessionDeparture(ctx, q, th.id, sessionID, remaining, outcome, now)
 	}
-	coversCreator := (th.createdSession != nil && *th.createdSession == sessionID) ||
-		(th.createdSession == nil && th.createdBy == sess.AgentID)
-	coversMandate := th.mandateSession != nil && *th.mandateSession == sessionID
 	successorLabel := ""
-	if coversCreator {
+	if outcome.CoversCreator {
 		successorLabel, err = transferEndedSessionCreator(ctx, q, th, remaining)
 		if err != nil {
 			return err
 		}
 	}
-	if coversMandate {
+	if outcome.CoversMandate {
 		if err := liftEndedSessionMandate(ctx, q, th.id); err != nil {
 			return err
 		}
 	}
-	if err := removeEndedSessionParticipant(ctx, q, th.id, sessionID); err != nil {
+	if err := removeEndedSessionParticipant(ctx, q, th.id, sessionID, now); err != nil {
 		return err
 	}
 	if th.state != domain.ThreadStateOpen {
 		return nil
 	}
-	if err := emitSessionRemovedMessage(ctx, q, th, sessLabel, endReason, successorLabel, coversMandate, now, enc); err != nil {
+	if err := emitSessionRemovedMessage(ctx, q, th, sessLabel, endReason, successorLabel, outcome.CoversMandate, now, enc); err != nil {
 		return err
 	}
 	return notifySoleRemainingParticipant(ctx, q, enc, th, remaining, now)
@@ -261,15 +289,18 @@ type endedSessionThreadRow struct {
 }
 
 type endedSessionParticipantRow struct {
-	id             int64
-	agentID        int64
-	sessionID      *int64
-	agentName      string
-	agentType      string
-	machineName    string
-	sessionCode    string
-	sessionRole    string
-	sessionEndedAt *time.Time
+	id              int64
+	agentID         int64
+	sessionID       *int64
+	agentName       string
+	agentType       string
+	machineName     string
+	sessionCode     string
+	sessionRole     string
+	sessionEndedAt  *time.Time
+	lineageID       int64
+	sessionActive   bool
+	directSuccessor bool
 }
 
 func hasHibernatedHandoff(ctx context.Context, q Querier, sessionID int64) (bool, error) {
@@ -295,7 +326,7 @@ func endedSessionLabel(sess domain.SessionDetail) string {
 func listEndedSessionThreads(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]endedSessionThreadRow, error) {
 	tRows, err := q.Query(ctx, `
 		SELECT t.id, t.subject, t.content_key_id, t.state, t.owner_user_id, t.team_id,
-		       t.created_by, t.created_session, t.mandate_holder, t.mandate_session
+		       COALESCE(t.created_by, 0), t.created_session, t.mandate_holder, t.mandate_session
 		FROM threads t
 		WHERE t.state <> 'archived'
 		  AND EXISTS (
@@ -338,14 +369,25 @@ func listRemainingThreadParticipants(ctx context.Context, q Querier, threadID, e
 	pRows, err := q.Query(ctx, `
 		SELECT tp.id, tp.agent_id, tp.session_id,
 		       a.name, a.agent_type, m.name,
-		       COALESCE(s.code, ''), COALESCE(s.role, ''), s.ended_at
+		       COALESCE(s.code, ''), COALESCE(s.role, ''), s.ended_at,
+		       COALESCE(s.lineage_id, 0),
+		       s.id IS NOT NULL AND (
+		           s.ended_at IS NULL
+		           OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch'))
+		       ),
+		       s.id IS NOT NULL AND EXISTS (
+		           SELECT 1 FROM handoffs h
+		           WHERE h.session_id = $2
+		             AND h.state = 'done'
+		             AND h.successor_session_id = s.id
+		       )
 		FROM thread_participants tp
 		JOIN agents a ON a.id = tp.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = tp.session_id
 		WHERE tp.thread_id = $1
 		ORDER BY tp.joined_at ASC, tp.id ASC
-	`, threadID)
+	`, threadID, endedSessionID)
 	if err != nil {
 		return nil, fmt.Errorf("list participants for thread %d during session close: %w", threadID, err)
 	}
@@ -356,6 +398,7 @@ func listRemainingThreadParticipants(ctx context.Context, q Querier, threadID, e
 			&pr.id, &pr.agentID, &pr.sessionID,
 			&pr.agentName, &pr.agentType, &pr.machineName,
 			&pr.sessionCode, &pr.sessionRole, &pr.sessionEndedAt,
+			&pr.lineageID, &pr.sessionActive, &pr.directSuccessor,
 		); err != nil {
 			pRows.Close()
 			return nil, fmt.Errorf("scan participant for thread %d during session close: %w", threadID, err)
@@ -373,22 +416,7 @@ func listRemainingThreadParticipants(ctx context.Context, q Querier, threadID, e
 }
 
 func transferEndedSessionCreator(ctx context.Context, q Querier, th endedSessionThreadRow, remaining []endedSessionParticipantRow) (string, error) {
-	succ := remaining[0]
-	if _, err := q.Exec(ctx, `
-		UPDATE threads
-		SET created_by = $2, created_session = $3
-		WHERE id = $1
-	`, th.id, succ.agentID, succ.sessionID); err != nil {
-		return "", fmt.Errorf("transfer creator on thread %d: %w", th.id, err)
-	}
-	if _, err := q.Exec(ctx, `
-		UPDATE thread_participants
-		SET role = 'creator'
-		WHERE id = $1
-	`, succ.id); err != nil {
-		return "", fmt.Errorf("promote successor participant %d on thread %d: %w", succ.id, th.id, err)
-	}
-	return endedSessionSuccessorLabel(succ), nil
+	return transferEndedSessionCreatorTo(ctx, q, th.id, remaining[0])
 }
 
 func endedSessionSuccessorLabel(succ endedSessionParticipantRow) string {
@@ -418,11 +446,13 @@ func liftEndedSessionMandate(ctx context.Context, q Querier, threadID int64) err
 	return nil
 }
 
-func removeEndedSessionParticipant(ctx context.Context, q Querier, threadID, sessionID int64) error {
-	if _, err := q.Exec(ctx, `
-		DELETE FROM thread_participants
-		WHERE thread_id = $1 AND session_id = $2
-	`, threadID, sessionID); err != nil {
+func removeEndedSessionParticipant(ctx context.Context, querier Querier, threadID, sessionID int64, now time.Time) error {
+	if _, err := querier.Exec(ctx, `
+		WITH gone AS (
+			DELETE FROM thread_participants
+			WHERE thread_id = $1 AND session_id = $2
+			RETURNING session_id, thread_id, reads_from, woken_by_all
+		)`+noteLeftQuietSQL("$3::timestamptz"), threadID, sessionID, now); err != nil {
 		return fmt.Errorf("remove session %d from thread %d: %w", sessionID, threadID, err)
 	}
 	return nil

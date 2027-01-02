@@ -1,5 +1,5 @@
 import { compareText } from '../core/formats-pure.ts';
-import { isMine, launchesElsewhere, machineHealth, repoWaits, unreadAt, unreadParts } from './machines-view-pure.ts';
+import { isMine, machineHealth, repoWaits, unreadAt, unreadParts } from './machines-view-pure.ts';
 import type { InvMachine } from './machines-inventory-types.ts';
 import type { MachinesMachineRecordJSON } from '../../../tests/front/types/api.generated.js';
 
@@ -130,10 +130,6 @@ export function trustOf(p: { inventory?: { roots?: MachineTrustRoot[] | null } |
 export function folderName(path: string | null | undefined): string {
   const parts = String(path || '').split(/[\\/]/).filter(Boolean);
   return parts.length ? parts[parts.length - 1] : String(path || '');
-}
-
-export function anyLaunchRight(columns: Array<{ host?: BoardHost | null }> | null | undefined, machines: Array<{ id?: string | number; mine?: boolean }> | null | undefined): boolean {
-  return (columns || []).some((c) => c.host && launchesElsewhere(c.host, machines) !== null);
 }
 
 function toolState(entry: BoardToolEntry | null | undefined): string {

@@ -10,6 +10,10 @@ import (
 
 // New wires the messaging service with every store served by repo, as the server does.
 func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
+	return NewWithCrews(tx, repo, nil, auth, bus, clk)
+}
+
+func NewWithCrews(tx ports.TxManager, repo *postgres.MessagingRepo, crews *postgres.CrewRepo, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
 	return messagingapp.NewService(tx, messagingapp.Stores{
 		TeamMembership:        repo,
 		ThreadGrants:          repo,
@@ -30,6 +34,7 @@ func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.U
 		Announcements:         repo,
 		Reactions:             repo,
 		Wakeups:               repo,
+		PlanWakeups:           postgres.CrewRepoFromMessaging(repo),
 		Receipts:              repo,
 		MessageDelivery:       repo,
 		Conduct:               repo,
@@ -59,10 +64,15 @@ func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.U
 		MessagePayloadData:    repo,
 		ThreadRead:            repo,
 		ThreadView:            repo,
+		StructureOrigins:      repo,
+		SeatRequests:          repo,
+		PlanThreadEntries:     repo,
 		UIPostRecipient:       repo,
 		UIPostContext:         repo,
 		PublicAgentNames:      repo,
 		ThreadZDR:             repo,
+		CrewTemplates:         crews,
+		SeatAddresses:         crews,
 		QuestionTiming:        repo,
 	}, auth, bus, clk)
 }

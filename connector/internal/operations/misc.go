@@ -155,6 +155,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		if notice := formatPulseScopeNotice(resp.ScopeProject, resp.HiddenListeningSessions); notice != "" {
 			t += "\n" + notice
 		}
+		t = appendOpenSeats(t, resp.OpenSeats, resp.Unread)
 		return Output{Text: t, Raw: raw}, nil
 	}
 	rawItemsField, _ := rawObjectField(raw, "items")

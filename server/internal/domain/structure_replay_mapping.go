@@ -8,6 +8,8 @@ import (
 	"io"
 	"maps"
 	"slices"
+
+	"odea/shared/apiv3"
 )
 
 type StructureReplayMapping struct {
@@ -45,6 +47,7 @@ func ReadStructureReplayMapping(text []byte, plan StructurePlan) (StructureRepla
 }
 
 func mappingRefusal(why string) *Refusal {
-	return planRefusal("mapping", "", "mapping", why,
-		`Give {"sessions": {"<code>": "<seat>"}, "threads": {"<number>": "<thread or template>"}}. An empty template means that the plan foresees no such thread.`)
+	return InvalidInput(apiv3.CodeInvalidField, why,
+		`Give {"sessions": {"<code>": "<seat>"}, "threads": {"<number>": "<thread or template>"}}. An empty template means that the plan foresees no such thread.`,
+		apiv3.FieldProblem{Name: "mapping", Problem: why}).WithResource("mapping", "")
 }

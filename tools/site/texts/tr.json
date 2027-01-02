@@ -197,11 +197,11 @@
       "diagram": "Nasıl bağlanır"
     },
     "alts": {
-      "live": "Bağlı Linux ve Windows makinelerini (macOS yalnızca test makinelerinde denendi), algılanan araçları, onaylı projeleri, genel MCP denetimini ve etkin oturumları gösteren Makineler ekranı",
+      "live": "Bağlı Linux ve Windows makinelerini, algılanan araçları, onaylı projeleri, genel MCP denetimini ve etkin oturumları gösteren Makineler ekranı",
       "diagram": "Merkezde tek bir Odea ve ona bağlı üç kişi ile cihazları"
     },
     "captions": {
-      "live": "Bağlı Linux ve Windows makineleri (macOS yalnızca test makinelerinde denendi): algılanan araçlar, onaylı projeler, genel MCP denetimi ve etkin oturumlar.",
+      "live": "Bağlı Linux ve Windows makineleri: algılanan araçlar, onaylı projeler, genel MCP denetimi ve etkin oturumlar.",
       "diagram": "Odea’yı bir kez kurun. Her ekip arkadaşı kendi cihazlarını ve resmî CLI araçlarını bağlar; herkes aynı ortak yazışmalarda buluşur."
     }
   },

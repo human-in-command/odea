@@ -48,7 +48,7 @@ func (handler *Handler) handleSave(resp http.ResponseWriter, req *http.Request) 
 		httpx.WriteError(resp, req, handler.logger, refusal)
 		return
 	}
-	view, err := handler.svc.Save(req.Context(), actor, structureID, body.BaseVersion, draft)
+	view, err := handler.svc.Save(req.Context(), actor, structureID, body.BaseVersion, draft, body.ApplyNow)
 	handler.answer(resp, req, http.StatusCreated, view, err)
 }
 
@@ -111,6 +111,6 @@ func (handler *Handler) handleValidate(resp http.ResponseWriter, req *http.Reque
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	view, err := handler.svc.Validate(req.Context(), actor, structureID, number, body.ValidatedVersion)
+	view, err := handler.svc.Validate(req.Context(), actor, structureID, number, body.ValidatedVersion, body.decision())
 	handler.answer(resp, req, http.StatusOK, view, err)
 }

@@ -1044,6 +1044,21 @@ cas('for-you-frieze.css lets a phone card take a left swipe: pan-y touch-action 
   }
 });
 
+cas('on a phone card the text gives way before the answer block, so that "Send" stays whole', () => {
+  const phoneCard = 546;
+  const answerBlock = 262;
+  const roomLeft = phoneCard - 91 - 52 - answerBlock;
+  const frieze = CSS_SOURCES['css/for-you-frieze.css'];
+  const textFloor = Number(/\.p2-card > \.p2-scroll-body \{[^}]*min-height: (\d+)px/.exec(frieze)?.[1]);
+  assert.ok(textFloor > 0 && textFloor <= roomLeft, `text floor ${textFloor}px, room ${roomLeft}px`);
+  assert.match(frieze, /\.p2-card > \.p2-scroll-body \{[^}]*flex: 1 1000 auto;/, 'the text shrinks long before the answer block');
+  const shares = [
+    /\.pt-oc-side \{ order: 2;[^}]*var\(--p2-card-h, 520px\) \* ([\d.]+)/.exec(frieze)?.[1],
+    /\.pt-fr-sys \.pt-oc-side \{[^}]*var\(--p2-card-h, 520px\) \* ([\d.]+)/.exec(CSS_SOURCES['css/for-you-system.css'])?.[1],
+  ];
+  for (const share of shares) assert.ok(Number(share) * phoneCard >= answerBlock, `answer block capped at ${share} of the card`);
+});
+
 cas('for-you-frieze.css keeps the Remind me menu on screen under 760px', () => {
   assert.match(CSS_SOURCES['css/for-you-frieze.css'], /@media \(max-width: 760px\) \{ \.pt-p2 \.p2-card \.pt-remind-menu \{ left: 0; transform: none; \} \}/);
 });

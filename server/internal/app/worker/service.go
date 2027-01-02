@@ -34,9 +34,14 @@ const (
 	lockKeyUpdateCheck       int64 = 0x61676f726100000f
 	lockKeyContentEncryption int64 = 0x61676f7261000010
 	lockKeyQuestionExpiry    int64 = 0x61676f7261000011
+	lockKeyCrewChanges       int64 = 0x61676f7261000012
+	lockKeySeatWaits         int64 = 0x61676f7261000013
+	lockKeyHandoffEnds       int64 = 0x61676f7261000014
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
 	questionExpiryInterval          = 5 * time.Second
+	crewChangesInterval             = 5 * time.Second
+	handoffEndsInterval             = 15 * time.Second
 
 	creditAlertTTL = 90 * 24 * time.Hour
 	creditAlertCap = 4096
@@ -101,7 +106,7 @@ func DefaultConfig() Config {
 		SessionExpireAfter:       720 * time.Hour,
 		OrphanRequestedTimeout:   10 * time.Minute,
 		OrphanInProgressTimeout:  15 * time.Minute,
-		HandoffGentleEndMaxWait:  5 * time.Minute,
+		HandoffGentleEndMaxWait:  domain.HandoffSoftEndMax,
 		ActivityRetentionDays:    7,
 		AuthRetentionDays:        90,
 		LoadRetentionDays:        int(apiv3.MachineLoadRetention / (24 * time.Hour)),
@@ -182,8 +187,9 @@ func (c Config) withDefaults() Config {
 }
 
 type pendingThreadEvent struct {
-	ThreadID int64
-	Event    domain.LiveEvent
+	ThreadID     int64
+	Event        domain.LiveEvent
+	SkipMachines bool
 }
 
 type pendingMachineEvent struct {
@@ -212,6 +218,7 @@ type Stores struct {
 	WarmHibernate      workerports.WarmHibernateRepository
 	ThreadFreshness    workerports.ThreadFreshnessRepository
 	AgentlessThreads   workerports.AgentlessThreadRepository
+	ThreadEndings      workerports.ThreadEndingRepository
 	SessionExpiry      workerports.SessionExpiryRepository
 	HandoffSweep       workerports.HandoffSweepRepository
 	HandoffActionSweep workerports.HandoffActionSweepRepository
@@ -231,6 +238,7 @@ type WarmHibernateOrchestrator interface {
 	WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error)
 	WakeHibernatedHandoffsForMessage(ctx context.Context, threadID int64, excludeSessionID *int64, msg domain.Message, replyParentSession *int64, humanAuthor bool) (int, []domain.SleepingSession, error)
 	WakeHibernatedLineOfSession(ctx context.Context, threadID, sessionID int64) (int, error)
+	RetryWaitingHibernatedHandoffs(ctx context.Context) (int, error)
 }
 
 type deliveryStateSide interface {
@@ -264,6 +272,7 @@ type Service struct {
 	logger               *slog.Logger
 	cfg                  Config
 	stuck                *StuckSessionDetector
+	gestures             shared.GestureRule
 	warmHibernate        WarmHibernateOrchestrator
 	launches             launchSide
 	deliveryStates       deliveryStateSide
@@ -272,6 +281,8 @@ type Service struct {
 	subscriptionRequests subscriptionRequestExpirer
 	autoHandoffDrainer   AutoHandoffQueueDrainer
 	contentEncryption    ContentEncryptionRunner
+	crewChanges          CrewChangeRunner
+	seatWaits            SeatWaitFollower
 	updateCheck          *UpdateChecker
 	ticks                workerports.TickMetrics
 
@@ -389,6 +400,9 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "silent_launch", interval: s.cfg.FastInterval, fn: s.RunSilentLaunchTick},
 		{name: "request_followup", interval: s.cfg.FastInterval, fn: s.RunRequestFollowupTick},
 		{name: "question_expiry", interval: questionExpiryInterval, fn: s.RunQuestionExpiryTick},
+		{name: "crew_changes", interval: crewChangesInterval, fn: s.RunCrewChangesTick},
+		{name: "handoff_ends", interval: min(handoffEndsInterval, s.cfg.FastInterval), fn: s.RunHandoffEndsTick},
+		{name: "seat_waits", interval: s.cfg.FastInterval, fn: s.RunSeatWaitsTick},
 		{name: "gateways", interval: s.cfg.FastInterval, fn: s.RunGatewaysTick},
 		{name: "credit_failover", interval: s.cfg.FastInterval, fn: s.RunCreditFailoverTick},
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},

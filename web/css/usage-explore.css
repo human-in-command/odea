@@ -281,6 +281,7 @@
 .ue-min-head,
 .ue-min-row { display: grid; grid-template-columns: 58px repeat(6, minmax(64px, 1fr)) minmax(110px, 1.4fr); gap: 8px; padding: 5px 4px; border-bottom: 1px solid var(--line); font-size: 12px; }
 .ue-min-head { font: 600 10px/1.2 var(--mono); text-transform: uppercase; color: var(--faint); }
+.ue-sessions-omitted { margin-top: 8px; }
 .ue-sessions-more {
   display: flex;
   flex-wrap: wrap;

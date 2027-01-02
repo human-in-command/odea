@@ -67,6 +67,9 @@ func (situation CrewSituation) openingOf(gesture StructureGesture) (SeatKey, Pla
 func isSeatMember(member CrewMember) bool { return member.Party == PlanPartySeat }
 
 func (plan StructurePlan) templateFor(seat Seat, party PlanParty) PlanThreadKey {
+	if seat.OpensThreads == nil {
+		return ""
+	}
 	for _, entry := range seat.OpensThreads.Templates {
 		if findPlanThread(plan.Templates, entry.Template).hasParty(party) {
 			return entry.Template

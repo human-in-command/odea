@@ -227,7 +227,7 @@ export function renderEffortUi(ctx: PickerContext, onModelEffortChange: () => vo
           text: opt.txt,
           onclick: () => {
             draft.effort = opt.id; draft.level = ''; draft.touched = true;
-            renderEffortUi(ctx, onModelEffortChange); ctx.updateArbitrationUi();
+            renderEffortUi(ctx, onModelEffortChange); ctx.updateArbitrationUi(); ctx.updateSentenceAndFooter();
           },
         }))),
     );
@@ -256,7 +256,7 @@ export function renderNote(ctx: PickerContext, draftNeedsApproval: () => boolean
     .find((x) => x.noModel && (!draft.machine || x.machine === draft.machine));
   if (blocked) { note.textContent = blocked.reason ?? null; return; }
   if (!draft.repo && !draft.folder) {
-    note.textContent = created ? tp('cp.click_project') : tp('cp.pick_project');
+    note.textContent = created && !ctx.opts.seat ? tp('cp.click_project') : tp('cp.pick_project');
     return;
   }
   const o = ctx.offerOf(draft);

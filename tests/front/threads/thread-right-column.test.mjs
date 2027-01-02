@@ -72,6 +72,13 @@ describe('subtle system pill for feedback sent to the thread', () => {
 });
 
 describe('participants layout signature skips full card rebuild on metrics-only updates', () => {
+  it('changes both participant signatures when a seat is renamed', () => {
+    const line = (name) => ({ participants: [{ session_id: 1, structure_seat: { key: 'tech', name } }], pending_invites: [] });
+    for (const sig of [threadParticipantsSig, threadParticipantsLayoutSig]) {
+      assert.notEqual(sig(line('Technical'), new Map()), sig(line('Support'), new Map()));
+    }
+  });
+
   it('keeps threadParticipantsLayoutSig stable when only metrics change', () => {
     const codes = codesSessions([]);
     const p1 = {

@@ -72,14 +72,16 @@ func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff)
 				session_id, agent_id, state, requester_kind, requester_agent_id,
 				requester_session_id, requester_handle, requester_name, owner_user_id,
 				parameters, credit_switch, handoff_note, action_id, reason, requested_at, due_at,
-				deposited_at, trigger_kind, trigger_context, trigger_threshold, content_key_id
+				deposited_at, trigger_kind, trigger_context, trigger_threshold, content_key_id,
+				wait_cause, waiting_since
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $20, $11, $12, $13, $14, $15, $16, $17, $18, $19, $21)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $20, $11, $12, $13, $14, $15, $16, $17, $18, $19, $21, $22, $23)
 			RETURNING `+handoffSelectColumns("")+`
 		`, h.SessionID, h.AgentID, state, h.RequesterKind, h.RequesterAgentID,
 			h.RequesterSessionID, h.RequesterHandle, nullableText(h.RequesterName), h.OwnerUserID,
 			nullableJSON(sealed.parameters), sealed.handoffNote, h.ActionID, sealed.reason,
-			h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold, creditSwitch, sealed.keyID))
+			h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold, creditSwitch, sealed.keyID,
+			nonEmptyStringPtr(string(h.WaitCause)), h.WaitingSince))
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -211,7 +213,9 @@ func (r *OrchestrationRepo) UpdateHandoffNoteAndLaunch(ctx context.Context, hand
 			    action_id = $6,
 			    requested_at = CASE WHEN trigger_kind = 'auto' AND deposited_at IS NOT NULL THEN $7 ELSE requested_at END,
 			    deposited_at = COALESCE(deposited_at, $7),
-			    due_at = $8
+			    due_at = $8,
+			    wait_cause = NULL,
+			    waiting_since = NULL
 			WHERE id = $1
 			RETURNING `+handoffSelectColumns("")+`
 		`, handoffID, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, actionID, depositedAt, newDueAt))
@@ -330,6 +334,12 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		}
 		return domain.AutoHandoffGuard{}, fmt.Errorf("get auto handoff guard for session %d: %w", sessionID, err)
 	}
+	replaced, err := replacedSessions(ctx, q, r.crypto, []int64{sessionID})
+	if err != nil {
+		return domain.AutoHandoffGuard{}, err
+	}
+	out.Replaced = replaced[sessionID]
+	out.AlreadyRelayed = out.AlreadyRelayed || out.Replaced
 	return out, nil
 }
 

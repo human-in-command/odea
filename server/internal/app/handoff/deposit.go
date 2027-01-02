@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/app/shared"
@@ -150,6 +151,10 @@ func (s *Service) AfterHandoffAttached(ctx context.Context, handoffID int64, suc
 	if err != nil {
 		return
 	}
+	if oldSess.EndedAt != nil {
+		_ = s.stores.Handoffs.SetHandoffEnd(ctx, handoff.ID, domain.HandoffEndClosed, nil)
+		return
+	}
 	var fallbackCredit, creditSwitch bool
 	if len(handoff.Parameters) > 0 {
 		p := readHandoffParameters(handoff.Parameters)
@@ -227,6 +232,9 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 	}
 	handoffParams := readHandoffParameters(handoff.Parameters)
 	prep, err := s.prepareHandoffDepositLaunch(ctx, actor, sess, handoff, handoffParams)
+	if errors.Is(err, domain.ErrOutsideLevels) {
+		return s.depositWaitingNote(ctx, sess, handoff, trimmed, domain.HandoffWaitCauseOf(err), now)
+	}
 	if err != nil {
 		return domain.Handoff{}, domain.Action{}, err
 	}
@@ -265,9 +273,8 @@ func (s *Service) validateHandoffDepositSession(ctx context.Context, actor domai
 		)
 	}
 	trimmed := strings.TrimSpace(note)
-	if trimmed == "" || len(trimmed) > domain.HandoffNoteMaxBase {
-		return domain.SessionDetail{}, "", domain.InvalidInput(
-			apiv3.CodeEmptyHandoffNote,
+	if trimmed == "" || utf8.RuneCountInString(trimmed) > domain.HandoffNoteMaxBase {
+		return domain.SessionDetail{}, "", domain.InvalidInput(apiv3.CodeEmptyHandoffNote,
 			"Handoff note must be between 1 and 200000 characters.",
 			"Provide a non-empty handoff note.",
 			apiv3.FieldProblem{Name: "note", Problem: "must be non-empty and <= 200000 characters"},
@@ -354,7 +361,7 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
+	prep, isRechosen, prepErr := s.replayHandoffLaunch(ctx, sess, handoffParams, RequestHandoffInput{
 		ToolAccountID:  storedAccountID,
 		Tool:           storedTool,
 		Model:          storedModel,
@@ -363,9 +370,9 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
 		Reason:         handoff.Reason,
 		TriggerKind:    handoff.TriggerKind,
-		SetupByOdea:    !handoffParams.RequesterNamed,
+		SetupByOdea:    !handoffParams.RequesterNamed, OwnerChose: handoffParams.ownerChose(handoff),
 	})
-	if errors.Is(prepErr, domain.ErrUnavailable) {
+	if stopsPreparation(prepErr) {
 		return preparedHandoff{}, prepErr
 	}
 	if prepErr != nil {
@@ -389,6 +396,9 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 			return preparedHandoff{}, err
 		}
 		prep.Project = project
+		if prep, err = s.boundedKeptSetup(ctx, sess, handoff, handoffParams, prep); err != nil {
+			return preparedHandoff{}, err
+		}
 	}
 	if storedFallback {
 		prep.FallbackCredit = true
@@ -405,9 +415,13 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	if err != nil {
 		return preparedHandoff{}, err
 	}
-	if !rearbitrated {
+	isLowered, err := s.departBelowMax(ctx, sess, handoff, handoffParams, &prep)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	if !rearbitrated && !isLowered {
 		// The level was arbitrated at the request: what it said then still holds.
-		prep.LevelFallback = handoffParams.levelFallback()
+		prep.keepStoredFallback(handoffParams, isRechosen)
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}
@@ -540,49 +554,6 @@ func (s *Service) launchHandoffDeposit(ctx context.Context, actor domain.Actor, 
 		return domain.Handoff{}, domain.Action{}, nil, err
 	}
 	return updatedHandoff, launchAction, stageLines, nil
-}
-
-// rearbitrateSetAsideChoice replaces the stored setup of a handoff by a fresh
-// arbitration at the same level when the arbitration chose it and its
-// subscription is set aside now. It reports whether it did. When nothing else
-// serves the level, the stored setup stays and the suspension check that follows
-// refuses it as before.
-func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.SessionDetail, handoff domain.Handoff, prep *preparedHandoff, stored handoffParameters, level string) (bool, error) {
-	if prep.LaunchChoice != domain.ChoiceOdea || sess.OwnerUserID <= 0 {
-		return false, nil
-	}
-	_, targetAccountID, provider, accounts, err := s.handoffSpawnActionTarget(ctx, sess, *prep)
-	if err != nil {
-		return false, err
-	}
-	checkAccountID := targetAccountID
-	if stored.ToolAccountID > 0 {
-		id := stored.ToolAccountID
-		checkAccountID = &id
-	}
-	if !domain.StoredChoiceNeedsArbitration(prep.LaunchChoice, checkAccountID, provider, prep.Tool, prep.Model, accounts, s.clock.Now().UTC()) {
-		return false, nil
-	}
-	alt, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Level:       level,
-		Reason:      handoff.Reason,
-		TriggerKind: handoff.TriggerKind,
-		UnknownRank: domain.StandardRank,
-		SetupByOdea: !stored.RequesterNamed,
-	})
-	if errors.Is(err, domain.ErrUnavailable) {
-		return false, err
-	}
-	if err != nil || strings.TrimSpace(alt.Tool) == "" {
-		return false, nil
-	}
-	alt.LaunchChoice = domain.ChoiceOdea
-	alt.FallbackCredit = alt.FallbackCredit || prep.FallbackCredit
-	if alt.Isolation == "" {
-		alt.Isolation = prep.Isolation
-	}
-	*prep = alt
-	return true, nil
 }
 
 func (s *Service) predecessorEnded(txCtx context.Context, handoff domain.Handoff) bool {

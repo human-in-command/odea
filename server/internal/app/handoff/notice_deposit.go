@@ -51,7 +51,7 @@ func (s *Service) depositInTurnNoticeHandoffNote(
 		if pErr != nil {
 			return pErr
 		}
-		if !paceWaits && !queuedAhead {
+		if !paceWaits && !queuedAhead && !prepData.prep.WaitsForLevels {
 			launched = true
 			var lErr error
 			outHandoff, outAction, stageLines, lErr = s.launchInTurnNoticeImmediateTx(lockCtx, actor, sess, notice, prepData, trimmed, now)
@@ -84,6 +84,7 @@ func (s *Service) depositInTurnNoticeHandoffNote(
 			return domain.Handoff{}, domain.Action{}, err
 		}
 	}
+	outHandoff.WaitsForLevels = prepData.prep.WaitsForLevels
 	s.publishHandoffStageLines(ctx, outHandoff.ID, stageLines, now)
 	if launched {
 		if s.ephemeral != nil {
@@ -113,6 +114,9 @@ func (s *Service) prepareInTurnNoticeDeposit(
 		TriggerKind: domain.HandoffTriggerAuto,
 		ActorKind:   actor.Kind,
 	})
+	if errors.Is(err, domain.ErrOutsideLevels) {
+		prep.WaitsForLevels, prep.WaitCause, err = true, domain.HandoffWaitCauseOf(err), nil
+	}
 	if err != nil {
 		return inTurnNoticeDepositPrep{}, err
 	}
@@ -218,6 +222,11 @@ func (s *Service) createInTurnNoticeHandoffTx(
 	ctxUsed := notice.ContextUsed
 	thresh := notice.EffectiveThreshold
 	ownerID := sess.OwnerUserID
+	var waitingSince *time.Time
+	if prepData.prep.WaitsForLevels && prepData.prep.WaitCause.Valid() {
+		ws := now
+		waitingSince = &ws
+	}
 	created, err := s.stores.HandoffCore.CreateHandoff(txCtx, domain.Handoff{
 		SessionID:          sess.ID,
 		AgentID:            sess.AgentID,
@@ -236,6 +245,8 @@ func (s *Service) createInTurnNoticeHandoffTx(
 		TriggerKind:        domain.HandoffTriggerAuto,
 		TriggerContext:     &ctxUsed,
 		TriggerThreshold:   &thresh,
+		WaitCause:          prepData.prep.WaitCause,
+		WaitingSince:       waitingSince,
 	})
 	if err != nil {
 		var ref *domain.Refusal

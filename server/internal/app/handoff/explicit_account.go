@@ -57,6 +57,13 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list quotas for owner %d: %w", sess.OwnerUserID, err))
 	}
 	if ref := domain.CheckExplicitAccountLaunch(acc, sess.MachineName, tool, model, quotas, s.clock.Now().UTC()); ref != nil {
+		if ref.Code == apiv3.CodeAccountExhausted {
+			opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
+			if appErr := s.checkHandoffRepositoryApproved(ctx, opActor, sess, tool); appErr != nil {
+				return preparedHandoff{}, true, appErr
+			}
+			return preparedHandoff{}, true, &domain.WakeWaitError{Cause: domain.WakeWaitNoCredit, Detail: ref.Why, Err: ref}
+		}
 		return preparedHandoff{}, true, fmt.Errorf("%s: %w", ref.Why, domain.ErrConflict)
 	}
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
@@ -109,4 +116,22 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 		LevelFallback:     handoffParams.levelFallback(),
 	}
 	return prep, true, nil
+}
+
+func (s *Service) boundedKeptSetup(ctx context.Context, sess domain.SessionDetail, claimed domain.Handoff, handoffParams handoffParameters, prep preparedHandoff) (preparedHandoff, error) {
+	if handoffParams.ownerChose(claimed) {
+		return prep, nil
+	}
+	model, reasoning, level, _, _, err := s.inheritedSetup(ctx, sess)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	choices, legacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	setup := handoffAsked{tool: domain.InferSessionTool(sess.Adapter, sess.AgentType), model: model, effort: reasoning, level: level, choices: choices, legacy: legacy}
+	_, bounded := s.boundHandoff(ctx, sess, false, setup)
+	prep.LevelFallback, err = bounded.check(prep.Tool, prep.Model, prep.Reasoning, setup, prep.LevelFallback)
+	return prep, err
 }

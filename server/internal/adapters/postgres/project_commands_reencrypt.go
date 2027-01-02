@@ -70,7 +70,7 @@ func reencryptProjectCommandsBatch(
 			res.Current++
 			continue
 		}
-		scope := projectCommandsScope(item.ownerUserID)
+		scope := domain.OwnerContentScope("project_command_sets", "commands", item.ownerUserID)
 		plain, openErr := crypto.readContentText(scope, item.keyID, item.commands)
 		if openErr != nil {
 			res.Unreadable++

@@ -76,7 +76,10 @@ func (r *CrewRepo) HoldSeat(ctx context.Context, ownerUserID, crewID int64, seat
 			return err
 		}
 		holdID, err = insertSeatHold(txCtx, querier, domain.SeatHold{CrewID: crewID, Seat: seat, LineageID: &lineageID, StartedAt: now})
-		return err
+		if err != nil {
+			return err
+		}
+		return takeSeat(txCtx, querier, r.crypto, sessionID, now)
 	})
 	return holdID, err
 }
@@ -85,14 +88,15 @@ func (r *CrewRepo) openSeat(ctx context.Context, querier Querier, ownerUserID, c
 	if err := lockOwnedCrew(ctx, querier, ownerUserID, crewID); err != nil {
 		return err
 	}
-	seat, planned, _, err := readCrewSeat(ctx, querier, r.crypto, ownerUserID, crewID, key)
+	observations := StructureObservationRepo{pool: r.pool, crypto: r.crypto, levels: NewOrchestrationRepo(r.pool)}
+	work, isWorking, err := observations.ReadCrewWork(ctx, crewID, domain.AskedGesture{})
 	if err != nil {
 		return err
 	}
-	if !planned {
+	if !isWorking {
 		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, domain.ErrSeatNotPlanned)
 	}
-	if err := seat.Levels.Admit(placement); err != nil {
+	if err := work.JudgePlacement(key, placement); err != nil {
 		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, err)
 	}
 	return nil
@@ -160,20 +164,24 @@ func mergeSeatHolds(ctx context.Context, querier Querier, from, into int64) erro
 }
 
 func (r *CrewRepo) EndSeatHold(ctx context.Context, ownerUserID, holdID int64, end domain.SeatHoldEnd, now time.Time) error {
-	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
-		UPDATE seat_holds h
-		SET ended_at = $3, end_reason = $4
-		FROM crews c
-		JOIN structures st ON st.id = c.structure_id
-		WHERE h.id = $1 AND c.id = h.crew_id AND st.owner_user_id = $2 AND h.ended_at IS NULL
-	`, holdID, ownerUserID, now, string(end))
-	if err != nil {
-		return fmt.Errorf("end seat hold %d: %w", holdID, err)
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("end seat hold %d: %w", holdID, domain.ErrNotFound)
-	}
-	return nil
+	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		var crewID int64
+		err := QuerierFromContext(txCtx, r.pool).QueryRow(txCtx, `
+			UPDATE seat_holds h
+			SET ended_at = $3, end_reason = $4
+			FROM crews c
+			JOIN structures st ON st.id = c.structure_id
+			WHERE h.id = $1 AND c.id = h.crew_id AND st.owner_user_id = $2 AND h.ended_at IS NULL
+			RETURNING h.crew_id
+		`, holdID, ownerUserID, now, string(end)).Scan(&crewID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = domain.ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("end seat hold %d: %w", holdID, err)
+		}
+		return r.SettleCrewWakes(txCtx, crewID)
+	})
 }
 
 func (r *CrewRepo) ListSeatHolds(ctx context.Context, ownerUserID, crewID int64) ([]domain.SeatHold, error) {
@@ -184,16 +192,34 @@ func (r *CrewRepo) ListSeatHolds(ctx context.Context, ownerUserID, crewID int64)
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		hold := domain.SeatHold{CrewID: crewID}
 		var seat, countsFor, end string
-		if err := rows.Scan(&hold.ID, &seat, &countsFor, &hold.LineageID, &hold.SessionID, &hold.ActionID, &hold.StartedAt, &hold.EndedAt, &end); err != nil {
+		var originCrewID, originStructureID *int64
+		var originVersion *int
+		var originObject, originKey, originConstraint string
+		if err := rows.Scan(
+			&hold.ID, &seat, &countsFor, &hold.LineageID, &hold.SessionID, &hold.ActionID, &hold.StartedAt, &hold.EndedAt, &end,
+			&originCrewID, &originStructureID, &originVersion, &originObject, &originKey, &originConstraint,
+		); err != nil {
 			return err
 		}
 		hold.Seat, hold.CountsFor, hold.End = domain.SeatKey(seat), domain.SeatKey(countsFor), domain.SeatHoldEnd(end)
+		if originCrewID != nil && originStructureID != nil && originVersion != nil {
+			hold.StructureOrigin = &domain.StructureOrigin{
+				CrewID:      *originCrewID,
+				StructureID: *originStructureID,
+				Version:     *originVersion,
+				Kind:        domain.StructureObject(originObject),
+				Key:         originKey,
+				Constraint:  originConstraint,
+			}
+		}
 		holds = append(holds, hold)
 		return nil
 	}, `
-		SELECT h.id, COALESCE(h.seat_key, ''), COALESCE(h.counts_for_key, ''), h.lineage_id, l.current_session_id, h.action_id, h.started_at, h.ended_at, COALESCE(h.end_reason, '')
+		SELECT h.id, COALESCE(h.seat_key, ''), COALESCE(h.counts_for_key, ''), h.lineage_id, l.current_session_id, h.action_id, h.started_at, h.ended_at, COALESCE(h.end_reason, ''),
+		       cl.crew_id, cl.structure_id, cl.version_number, COALESCE(cl.plan_object, ''), COALESCE(cl.plan_key, ''), COALESCE(cl.plan_constraint, '')
 		FROM seat_holds h
 		LEFT JOIN session_lineages l ON l.id = h.lineage_id
+		LEFT JOIN crew_launches cl ON cl.action_id = `+holdLaunchActionIDSQL("h")+`
 		WHERE h.crew_id = $1
 		ORDER BY h.started_at, h.id
 	`, crewID); err != nil {

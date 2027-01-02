@@ -40,7 +40,6 @@ export type MachineView = {
   id?: string | number;
   machine?: string;
   mine?: boolean;
-  pending_project_commands?: number;
   connector?: { alive?: boolean } | null;
   access_cut?: boolean;
   sessions?: unknown[] | null;
@@ -192,8 +191,7 @@ export function unreadPlaces(parts: readonly string[]): UnreadPlace[] {
 }
 
 export function pendingUnread(parts: readonly string[] | null | undefined): boolean {
-  return unreadAt('tools', parts) || unreadAt('projects', parts) || unreadAt('folders', parts)
-    || (parts || []).includes('project_commands');
+  return unreadAt('tools', parts) || unreadAt('projects', parts) || unreadAt('folders', parts);
 }
 
 // Another owner's machine (mine: false) never enters pending: choices are owner-only.

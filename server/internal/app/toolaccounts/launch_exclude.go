@@ -109,6 +109,7 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 	// The known installations go in unfiltered: filtering suspended ones here
 	// first would leave an empty list that no longer says whether any
 	// installation was known at all (#732).
-	b.models = shared.ResolveArbitrableModelsForAccounts(installations, accounts, b.choices, b.overrides)
+	b.levels = shared.LevelBoundsIn(ctx)
+	b.models = b.levels.Models(shared.ResolveArbitrableModelsForAccounts(installations, accounts, b.choices, b.overrides))
 	return b, nil
 }

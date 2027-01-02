@@ -1,5 +1,5 @@
 import { api, h, navigate, tag, toolName } from '../core/core.ts';
-import { toolVersionNote } from './machines-tool-version-pure.ts';
+import { toolPermissionNote, toolVersionNote } from './machines-tool-version-pure.ts';
 import { toolUpdateView } from './machines-tool-update-pure.ts';
 import { toggleReconnect } from './machine-connect.ts';
 import { canReconnect } from './machine-connect-pure.ts';
@@ -14,7 +14,6 @@ import { formatDateTime } from '../core/formats-pure.ts';
 import { mergeCandidates } from './machines-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { mcpAllowlist, mcpLine } from './machines-mcp.ts';
-import { projectCommandsBlock } from './machines-commands.ts';
 import { action, machineTools } from './machines-inventory.ts';
 import type { ToolRow } from './machines-inventory.ts';
 import { CHOICES, changeable, message, pairProvider, safeSubRow, toolConnectionNodes, toolTitle } from './machines-cells-parts.ts';
@@ -32,6 +31,11 @@ function versionNote(o: ToolRow): HTMLElement | null {
   return note.kind === 'older'
     ? tag(tp(note.labelKey), 'warn', tip)
     : h('span', { class: 'faint', text: tp(note.labelKey), title: tip });
+}
+
+function permissionLine(o: ToolRow): HTMLElement | null {
+  const note = toolPermissionNote(o.declared);
+  return note ? h('div', { class: 'ml-tool-permission', text: tp(note.key, { value: note.value }) }) : null;
 }
 
 function updateLine(c: BoardColumn, o: ToolRow, msg: HTMLElement, reload: () => unknown): HTMLElement | null {
@@ -60,8 +64,7 @@ export function createTabCells(ctx: CellsContext) {
     function detailTools(c: BoardColumn, m: ScreenModel): HTMLElement {
     const list = c.host ? machineTools(c.host).filter((o) => o.etat !== 'removed') : [];
     const allowlist = mcpAllowlist(c, ctx.reload);
-    const commands = projectCommandsBlock(c, ctx.reload, true);
-    const ordered = (body: HTMLElement) => h('div', null, body, allowlist, commands);
+    const ordered = (body: HTMLElement) => h('div', null, body, allowlist);
     if (!list.length) return ordered(h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) }));
     const byTool = new Map(m.tools.map((r) => [r.tool, r]));
     return ordered(h('div', { class: 'ml-sub-list' }, list.map((o) => {
@@ -91,6 +94,8 @@ export function createTabCells(ctx: CellsContext) {
         h('span', { class: `ml-chip-state ${st || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, rightControl), msg, mcpLine(o.mcp));
       const update = st === 'absent' ? null : updateLine(c, o, msg, ctx.reload);
       if (update) line.appendChild(update);
+      const permission = st === 'absent' ? null : permissionLine(o);
+      if (permission) line.appendChild(permission);
       const trace = formatToolDecisionTrace({ state: st, decidedBy: o.decidedBy, decidedAt: o.decidedAt });
       if (trace) line.appendChild(h('div', { class: 'ml-tool-trace', text: trace.text }));
       if (o.majorConfirmedBy && o.majorConfirmedAt) {

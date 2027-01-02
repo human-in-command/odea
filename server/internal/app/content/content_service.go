@@ -30,6 +30,8 @@ type Stores struct {
 	AttachmentArchive  contentports.AttachmentArchiveRepository
 	AttachmentShare    contentports.AttachmentShareRepository
 	Decks              contentports.DeckReadRepository
+	CrewPins           contentports.CrewPinRepository
+	ThreadItems        contentports.ThreadItemRepository
 	DeckBulk           contentports.DeckBulkReadRepository
 	DeckLifecycle      contentports.DeckLifecycleRepository
 	DeckMetadata       contentports.DeckMetadataRepository
@@ -85,6 +87,7 @@ type Service struct {
 	threadReadChecker func(ctx context.Context, actor domain.Actor, threadID int64) (bool, error)
 	pendingCodesMu    sync.RWMutex
 	pendingCodes      map[int64]string
+	gestures          shared.GestureRule
 }
 
 // SetContentEncryption configures whether new attachments are encrypted at rest (#1838).
@@ -279,6 +282,7 @@ func refuseOutsideThread(th domain.ThreadSummary, admitted bool) *domain.Refusal
 		Access:         th.Access,
 		TeamVisibility: th.TeamVisibility,
 		Admitted:       admitted,
+		IsAuthorless:   th.CreatedBy == 0,
 	}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID."))
 }
 

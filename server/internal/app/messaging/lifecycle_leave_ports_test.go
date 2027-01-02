@@ -106,6 +106,12 @@ func (r *stubLifecycleLeaveRepo) CreateWakeup(_ context.Context, w domain.Wakeup
 func (r *stubLifecycleLeaveRepo) ListWakeups(_ context.Context, threadID int64, includeAll bool) ([]domain.Wakeup, error) {
 	return r.listedWakeups, nil
 }
+func (r *stubLifecycleLeaveRepo) ResolveSessionLineageID(context.Context, int64) (int64, error) {
+	return 0, nil
+}
+func (r *stubLifecycleLeaveRepo) FindThreadCrewPlan(context.Context, int64) (domain.CrewThreadOrigin, domain.StructurePlan, bool, bool, error) {
+	return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, nil
+}
 func (r *stubLifecycleLeaveRepo) CreateMessage(_ context.Context, m domain.Message) (domain.Message, error) {
 	r.nextMsgID++
 	m.ID = r.nextMsgID

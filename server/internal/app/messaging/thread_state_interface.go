@@ -48,6 +48,7 @@ func (s *Service) CloseThreadFromInterface(ctx context.Context, actor domain.Act
 	now := s.clock.Now().UTC()
 	closed, _, notifyMach, notifyUsers, ownerID, err := s.closeThreadInTx(ctx, domain.ThreadStateFromInterface, actor, input, now)
 	if err != nil {
+		err = shared.TraceStoppedGesture(ctx, s.gestures, err)
 		var ref *domain.Refusal
 		if errors.As(err, &ref) && ref.Code == apiv3.CodePendingRequests {
 			pending, listErr := s.listPendingRequests(ctx, threadID)
@@ -111,7 +112,7 @@ func (s *Service) ReopenThreadFromInterface(ctx context.Context, actor domain.Ac
 	now := s.clock.Now().UTC()
 	reopened, _, notifyMach, notifyUsers, err := s.reopenThreadInTx(ctx, domain.ThreadStateFromInterface, actor, input, now)
 	if err != nil {
-		return domain.ThreadStateChange{}, err
+		return domain.ThreadStateChange{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	s.publishThreadEvent(ctx, reopened, notifyMach, notifyUsers, domain.LiveThreadStateChanged{ThreadID: reopened.ID, State: string(reopened.State)}, now)
 	return domain.ThreadStateChange{Thread: reopened, At: now, SystemMessageID: lastMessageID(reopened)}, nil
@@ -138,7 +139,7 @@ func (s *Service) RenameThreadFromInterface(ctx context.Context, actor domain.Ac
 		content: "Thread renamed to " + quoted(subject) + " by operator.",
 	})
 	if err != nil {
-		return domain.ThreadRenameOutcome{}, err
+		return domain.ThreadRenameOutcome{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	res.Renamed = true
 	return res, nil
@@ -181,6 +182,9 @@ func (s *Service) OpenThreadToTeam(ctx context.Context, actor domain.Actor, thre
 		if !participates {
 			return domain.NotFound(apiv3.CodeNotFound, "Thread was not found.", "Verify the thread ID.")
 		}
+	}
+	if err := s.refuseAgentWidening(ctx, actor, threadID); err != nil {
+		return err
 	}
 	if visible.Scope != domain.ThreadScopeTeam {
 		return domain.Conflict(apiv3.CodeInvalidField, "Only team-scoped threads can be opened to the team.", "Verify thread scope.")

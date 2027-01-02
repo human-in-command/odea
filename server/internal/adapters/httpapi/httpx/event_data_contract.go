@@ -42,11 +42,13 @@ type EventDataByName struct {
 	AccessChanged          domain.AccessChangedEvent          `json:"access_changed"`
 	AnswerAutomatic        domain.AnswerAutomaticEvent        `json:"answer_automatic"`
 	AnswerCorrected        domain.AnswerCorrectedEvent        `json:"answer_corrected"`
+	AnswerMissing          domain.AnswerMissingEvent          `json:"answer_missing"`
 	BlockRemark            domain.BlockRemarkEvent            `json:"block_remark"`
 	BlockStatus            domain.BlockStatusEvent            `json:"block_status"`
 	Closed                 domain.ClosedEvent                 `json:"closed"`
 	ClosedCold             domain.ClosedColdEvent             `json:"closed_cold"`
 	ClosedNoAgent          domain.ClosedNoAgentEvent          `json:"closed_no_agent"`
+	CrewPaused             domain.CrewPausedEvent             `json:"crew_paused"`
 	Document               domain.DocumentEvent               `json:"document"`
 	DocumentRemark         domain.DocumentRemarkEvent         `json:"document_remark"`
 	EndDone                domain.EndDoneEvent                `json:"end_done"`
@@ -73,6 +75,7 @@ type EventDataByName struct {
 	Removed                domain.RemovedEvent                `json:"removed"`
 	Renamed                domain.RenamedEvent                `json:"renamed"`
 	Reopened               domain.ReopenedEvent               `json:"reopened"`
+	RequestUnanswered      domain.RequestUnansweredEvent      `json:"request_unanswered"`
 	RequestWithdrawn       domain.RequestWithdrawnEvent       `json:"request_withdrawn"`
 	SecretForHuman         domain.SecretForHumanEvent         `json:"secret_for_human"`
 	StepAdded              domain.StepAddedEvent              `json:"step_added"`

@@ -10,6 +10,11 @@ func (plan StructurePlan) seat(key SeatKey) (Seat, bool) {
 	return plan.Seats[index], true
 }
 
+func (plan StructurePlan) NameOfSeat(key SeatKey) string {
+	seat, _ := plan.seat(key)
+	return seat.Name
+}
+
 func (plan StructurePlan) seatsAbove(key SeatKey) []SeatKey {
 	var above []SeatKey
 	seat, known := plan.seat(key)
@@ -54,6 +59,35 @@ func (thread PlanThread) presentSeats() []SeatKey {
 		}
 	}
 	return seats
+}
+
+func (thread PlanThread) ParticipatingSeats() []SeatKey {
+	var seats []SeatKey
+	for _, participant := range thread.Participants {
+		if participant.Party == PlanPartySeat && participant.Seat != "" && !slices.Contains(seats, participant.Seat) {
+			seats = append(seats, participant.Seat)
+		}
+	}
+	return seats
+}
+
+func (plan StructurePlan) ThreadParticipatingSeats(origin CrewThreadOrigin) []SeatKey {
+	var thread PlanThread
+	switch origin.Kind {
+	case StructureObjectThread:
+		if !origin.IsKept {
+			return nil
+		}
+		thread = findPlanThread(plan.Threads, origin.Key)
+	case StructureObjectTemplate:
+		thread = findPlanThread(plan.Templates, origin.Key)
+	default:
+		return nil
+	}
+	if thread.Key == "" {
+		return nil
+	}
+	return thread.ParticipatingSeats()
 }
 
 func (opening *SeatThreadOpening) lists(template PlanThreadKey) bool {

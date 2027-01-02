@@ -18,15 +18,12 @@ import (
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testpg"
 )
 
 func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)
@@ -443,12 +440,8 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 
 // Guards #504: the auto-pick default is on unless an account is explicitly excluded.
 func TestToolAccountAutoPickDefaultsOnUnlessExcluded(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	var userID int64
 	if err := pool.QueryRow(ctx, `
@@ -556,12 +549,8 @@ func TestToolAccountAutoPickDefaultsOnUnlessExcluded(t *testing.T) {
 }
 
 func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	txMgr := postgres.NewTxManager(pool)
 	authRepo := postgres.NewAuthRepo(pool)

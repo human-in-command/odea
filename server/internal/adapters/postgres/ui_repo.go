@@ -22,6 +22,7 @@ type UIRepo struct {
 var (
 	_ uiports.ViewsRepository           = (*UIRepo)(nil)
 	_ uiports.UIOverviewViewsRepository = (*UIRepo)(nil)
+	_ uiports.UIOverviewCrewsRepository = (*UIRepo)(nil)
 	_ ports.TeamContextRepository       = (*UIRepo)(nil)
 )
 
@@ -161,6 +162,7 @@ const uiUserSeesThreadSQL = `(
 				  AND tp.session_id IS NOT NULL
 				  AND COALESCE(mb.role, 'member') <> 'guest'
 			)
+			OR ` + crewOwnerSeesTeamThreadSQL + `
 		)
 	)
 )`

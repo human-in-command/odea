@@ -117,13 +117,9 @@ func TestPlainSearchIndexesMigrationSQL(t *testing.T) {
 }
 
 func TestPlainSearchIndexesMigration000134(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000134_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000134_")); err != nil {
-		t.Fatalf("migrate pre-000134: %v", err)
-	}
 
 	ring := mustRing(t, "v1", 0x33, nil)
 	seed := seedPlainSearchIndexesFixture(ctx, t, pool, ring)

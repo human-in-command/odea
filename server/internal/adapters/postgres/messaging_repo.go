@@ -315,6 +315,14 @@ func (r *MessagingRepo) UserHasAdmittedAgentInThread(ctx context.Context, thread
 				)
 			  )
 		)
+		OR EXISTS (
+			SELECT 1
+			FROM threads t
+			WHERE t.id = $1
+			  AND t.scope = 'team'
+			  AND t.team_id IS NOT NULL
+			  AND `+crewOwnerSeesTeamThreadParamSQL("$2")+`
+		)
 	`, threadID, userID).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("check admitted agent in thread (%d, %d): %w", threadID, userID, err)
@@ -425,28 +433,26 @@ func (r *MessagingRepo) UpsertTeamAvailability(
 	if err != nil {
 		return fmt.Errorf("upsert team availability (%d, %d): %w", agentID, teamID, err)
 	}
-	return freeSeatOfLiaison(ctx, q, liaisonSessionID, at)
+	return freeSeatOfLiaison(ctx, q, r.crypto, liaisonSessionID, at)
 }
 
-const threadColumns = `
-	id, type, subject, created_by, created_session, created_at,
+var threadColumns = `
+	id, type, subject, COALESCE(created_by, 0), created_session, created_at,
 	state, closed_at, closed_by, COALESCE(closed_reason, ''), conclusion,
 	reopened_at, archived_at, last_message_id, last_activity_at,
 	mandate_mode, mandate_holder, mandate_since, mandate_session,
 	refers_to, human_quote, goal,
 	goal_reviewed_at, COALESCE(goal_reviewed_by, ''),
-	scope, owner_user_id, team_id, team_visibility, access, creator_absent, content_key_id
-`
+	scope, owner_user_id, team_id, team_visibility, access, creator_absent, content_key_id, ` + threadReservedToSQL("threads.id")
 
-const threadColumnsPrefixed = `
-	t.id, t.type, t.subject, t.created_by, t.created_session, t.created_at,
+var threadColumnsPrefixed = `
+	t.id, t.type, t.subject, COALESCE(t.created_by, 0), t.created_session, t.created_at,
 	t.state, t.closed_at, t.closed_by, COALESCE(t.closed_reason, ''), t.conclusion,
 	t.reopened_at, t.archived_at, t.last_message_id, t.last_activity_at,
 	t.mandate_mode, t.mandate_holder, t.mandate_since, t.mandate_session,
 	t.refers_to, t.human_quote, t.goal,
 	t.goal_reviewed_at, COALESCE(t.goal_reviewed_by, ''),
-	t.scope, t.owner_user_id, t.team_id, t.team_visibility, t.access, t.creator_absent, t.content_key_id
-`
+	t.scope, t.owner_user_id, t.team_id, t.team_visibility, t.access, t.creator_absent, t.content_key_id, ` + threadReservedToSQL("t.id")
 
 func (r *MessagingRepo) scanThread(row rowScanner) (domain.Thread, error) {
 	var (
@@ -463,7 +469,7 @@ func (r *MessagingRepo) scanThread(row rowScanner) (domain.Thread, error) {
 		&t.MandateMode, &t.MandateHolder, &t.MandateSince, &t.MandateSession,
 		&t.RefersTo, &humanQuote, &goal,
 		&t.GoalReviewedAt, &t.GoalReviewedBy,
-		&t.Scope, &t.OwnerUserID, &t.TeamID, &t.TeamVisibility, &t.Access, &t.CreatorAbsent, &keyID,
+		&t.Scope, &t.OwnerUserID, &t.TeamID, &t.TeamVisibility, &t.Access, &t.CreatorAbsent, &keyID, &t.ReservedTo,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

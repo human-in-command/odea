@@ -15,6 +15,7 @@ export interface HandoffEventData {
   reasoning_set?: boolean;
   arbitration?: string;
   trigger?: string;
+  wait_cause?: string;
   context?: number;
   threshold?: number;
   relay?: number;
@@ -56,29 +57,42 @@ function handoffExtraSuffix(d: HandoffEventData, includeChanges: boolean): strin
   return parts.map((x) => tp('ev.sep') + x).join('');
 }
 
+function wakeWaitingTextKey(cause?: string): string {
+  if (cause === 'no_credit') return 'ev.handoff_wake_waiting_no_credit';
+  if (cause === 'seat_levels') return 'ev.handoff_wake_waiting_seat_levels';
+  return 'ev.handoff_wake_waiting';
+}
+
 export function renderHandoffEvent(d: HandoffEventData, readableName: (name: string) => string): HandoffEventView {
   const prev = String(d.predecessor || '');
 
-  if (d.stage === 'note_deposited') {
+  if (d.stage === 'note_deposited' || d.stage === 'wake_waiting' || d.stage === 'successor_waiting' || d.stage === 'successor_cancelled') {
     const who = readableName(prev);
     const hibernating = d.hibernated ? tp('ev.sep') + tp('ev.handoff_hibernating') : '';
-    const suffix = handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, false);
+    const text = d.stage === 'note_deposited'
+      ? tp('ev.handoff_note_deposited', { qui: who }) + hibernating + handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, false)
+      : d.stage === 'wake_waiting'
+        ? tp(wakeWaitingTextKey(d.wait_cause), { qui: who })
+        : tp('ev.handoff_' + d.stage, { qui: who });
     return {
       famille: 'fil',
       ton: null,
       qui: who,
-      texte: tp('ev.handoff_note_deposited', { qui: who }) + hibernating + suffix,
+      texte: text,
     };
   }
 
-  if (d.stage === 'launch_requested') {
-    const who = readableName(prev);
+  if (d.stage === 'launch_requested' || d.stage === 'replaced') {
+    const replaced = d.stage === 'replaced';
+    const who = readableName(replaced ? String(d.successor || '') : prev);
     const changes = handoffChangeParts(d).map((x) => tp('ev.sep') + x).join('');
     return {
       famille: 'arrivee',
       ton: null,
-      qui: null,
-      texte: tp('ev.handoff_launch_requested', { qui: who }) + changes,
+      qui: replaced ? who : null,
+      texte: replaced
+        ? tp('ev.handoff_replaced', { qui: who, predecessor: readableName(prev) })
+        : tp('ev.handoff_launch_requested', { qui: who }) + changes,
     };
   }
 

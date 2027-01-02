@@ -1,7 +1,6 @@
 package gemini
 
 import (
-	"errors"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -298,7 +297,7 @@ func (l *agentDelivery) acpStartFailed(c *conversation, err error) int {
 	}
 	a.journal("conversation %s: acp resume failed (%v)", l.key, contract.JournalCause(err.Error()))
 	// An MCP refusal names servers and files: its words say nothing of the model.
-	if !mcpconf.IsGlobalRefusal(err) && !errors.Is(err, contract.ProjectCommandsRefusal) && a.modelGone(l.key, false, err.Error()) {
+	if !mcpconf.IsGlobalRefusal(err) && a.modelGone(l.key, false, err.Error()) {
 		return turnAbandon // model gone: the batch is dropped, not requeued
 	}
 	a.TurnFailed(l.key, false, err.Error())

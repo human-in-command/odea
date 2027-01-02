@@ -11,6 +11,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { updateCaption } from './network-caption.ts';
 import { namesButton } from './network-names-hidden.ts';
+import { structureLayerControl } from './network-structure-sign.ts';
 import type { TagElement } from './network-tags.ts';
 
 let renderedSelEl: HTMLSelectElement | null = null;
@@ -68,7 +69,7 @@ function buildToolbar(applyRendered: (name: string) => void) {
     'aria-label': tp('net.style_aria'),
     'aria-pressed': 'false',
   });
-  graph.styleEl = h('div', { class: 'gstyle-pop', hidden: true }, themeGroup()) as HTMLElement;
+  graph.styleEl = h('div', { class: 'gstyle-pop', hidden: true }, themeGroup(), structureLayerControl()) as HTMLElement;
   bStyle.addEventListener('click', (ev: Event) => {
     ev.stopPropagation();
     const open = graph.styleEl.hidden;

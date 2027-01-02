@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
@@ -57,7 +58,7 @@ func (s *Service) DepositDeckFile(ctx context.Context, in DepositDeckFileInput) 
 		return txErr
 	})
 	if err != nil {
-		return DepositDeckFileResult{}, err
+		return DepositDeckFileResult{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return placed, nil
 }
@@ -93,6 +94,9 @@ func (s *Service) lockDeckForFile(ctx context.Context, actor domain.Actor, deckI
 func (s *Service) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInput, now time.Time) (DepositDeckFileResult, error) {
 	deckState, deckRound, err := s.lockDeckForFile(ctx, in.Actor, in.Deck.ID, in.ThreadID)
 	if err != nil {
+		return DepositDeckFileResult{}, err
+	}
+	if err := s.observeAskedChoice(ctx, in.Actor, in.ThreadID, in.Deck.ID, in.Choices); err != nil {
 		return DepositDeckFileResult{}, err
 	}
 	pos, err := s.computeDeckInsertPosition(ctx, in.Deck.ID, in.After)

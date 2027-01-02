@@ -130,6 +130,8 @@ type OverviewSession struct {
 	Messages          int                         `json:"messages"`
 	Recent            int                         `json:"recent"`
 	Threads           []overviewSessionThread     `json:"threads"`
+	StructureSeat     *apiv3.ThreadStructureSeat  `json:"structure_seat,omitempty"`
+	StructureOrigin   *apiv3.StructureOrigin      `json:"structure_origin,omitempty"`
 	HandedOff         int                         `json:"handed_off"`
 	Chain             string                      `json:"chain"`
 	HandoffCodes      []string                    `json:"handoff_codes"`
@@ -194,6 +196,7 @@ type overviewThread struct {
 	HumanMembers      []overviewHumanMemberRef   `json:"human_members"`
 	HumanParticipants []overviewHumanParticipant `json:"human_participants"`
 	Type              string                     `json:"type"`
+	Crew              *apiv3.ThreadCrew          `json:"crew,omitempty"`
 	LastActivityAt    string                     `json:"last_activity_at"`
 	Sharing           *overviewThreadSharing     `json:"sharing"`
 	External          []overviewExternal         `json:"external"`

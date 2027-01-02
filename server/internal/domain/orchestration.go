@@ -155,11 +155,25 @@ type Action struct {
 	Parameters           []byte
 	Result               []byte
 	ResultSessionID      *int64
+	ReplacesSessionID    *int64
+	AgreementID          *int64
+	StructureOrigin      *StructureOrigin
+	OriginAudience       CrewAudience
 	RequestedAt          time.Time
 	FinishedAt           *time.Time
 }
 
+func (action Action) WithOriginFor(actor Actor) Action {
+	if action.StructureOrigin != nil && !action.OriginAudience.Includes(actor) {
+		action.StructureOrigin = nil
+	}
+	return action
+}
+
 type Handoff struct {
+	WaitsForLevels     bool
+	WaitCause          HandoffWaitCause
+	WaitingSince       *time.Time
 	ID                 int64
 	SessionID          int64
 	AgentID            int64
@@ -191,6 +205,9 @@ type Handoff struct {
 	NoteSignalBCID     *int64
 	NoteSignalAckedAt  *time.Time
 	NoteRemindedAt     *time.Time
+	WakeWaitCause      WakeWaitCause
+	WakeWaitingSince   *time.Time
+	WakeThreadID       *int64
 }
 
 type HandoffTransferredThread struct {
@@ -203,6 +220,7 @@ type AutoHandoffGuard struct {
 	LaunchedByAgora     bool
 	HasActiveHandoff    bool
 	AlreadyRelayed      bool
+	Replaced            bool
 	HasPendingTerminate bool
 	AbandonedCount      int
 	LastAbandonedAt     *time.Time

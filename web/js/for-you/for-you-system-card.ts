@@ -1,15 +1,17 @@
 import { $, ago, api, clear, doSessionName, errorBox, h, humanAgent, navigate, sessionAddress } from '../core/core.ts';
+import { svgIcon } from '../core/core-dom.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { forYouSpaceBadge, ptState, showForYouToast } from './for-you-shared.ts';
 import { getCurrentUser, isPlatformAdmin } from '../shell/state.ts';
 import { choiceBlock } from './for-you-system-choices.ts';
-import { extraNodes, gatewayResult } from './for-you-system-parts.ts';
+import { completeContent, contentNodes, gatewayResult, keepContent } from './for-you-system-parts.ts';
 import { reconnectZone } from './for-you-system-reconnect.ts';
 import { providerName, toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
 import { noChoiceHeld, systemViews, viewSignature } from './for-you-system-pure.ts';
+import { sendAnswer } from './for-you-structure-request-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
 export type Row = import('./for-you-frieze-pure.ts').Row;
@@ -76,17 +78,30 @@ function seenParts(view: SystemView, hooks: SystemHooks): CardParts {
 }
 
 const choices: Map<string, {id: string|null, reason: string}> = new Map();
+const notes: Map<string, string> = new Map();
 
 function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
   let held = choices.get(view.key);
   if (!held) { held = noChoiceHeld(); choices.set(view.key, held); }
+  const note = h('p', { class: 'pt-structure-note', role: 'status', text: notes.get(view.key) || '' });
+  note.hidden = !notes.has(view.key);
+  const closing = view.close ? h('button', { class: 'pt-sys-close', type: 'button', text: tp('structures.req_close') }) : null;
   const block = choiceBlock(view.choices, { held, send: async (choice, reason) => {
     hooks.onFlight(true);
+    notes.delete(view.key);
+    note.hidden = true;
+    if (closing) closing.disabled = true;
+    const body = choice.reason ? { ...choice.body, [choice.reason.field]: reason || null } : choice.body;
     let answer;
     try {
-      answer = await api('POST', choice.path, choice.reason ? { ...choice.body, [choice.reason.field]: reason || null } : choice.body);
+      if (view.kind !== 'structure') answer = await api('POST', choice.path, body);
+      else {
+        const outcome = await sendAnswer((sent) => api('POST', choice.path, sent), body);
+        if (outcome !== 'done') showForYouToast(tp(`structures.req_${outcome}`));
+      }
     } finally {
       hooks.onFlight(false);
+      if (closing) closing.disabled = false;
     }
     choices.delete(view.key);
     if (choice.toast) showForYouToast(choice.toast);
@@ -99,7 +114,34 @@ function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
     if (!choice.stays) hooks.onSent();
     hooks.onRefresh();
   } });
+  const { close } = view;
+  if (close && closing) {
+    closing.addEventListener('click', async () => {
+      closing.disabled = true;
+      hooks.onFlight(true);
+      $('.pt-structure-close-error', block.side)?.remove();
+      try {
+        await api('POST', close.path);
+        hooks.onSent();
+      } catch (e) {
+        closing.disabled = false;
+        if (errorStatus(e) !== 401) block.side.appendChild(h('div', { class: 'pt-structure-close-error' }, errorBox(e)));
+      } finally {
+        hooks.onFlight(false);
+      }
+      hooks.onRefresh();
+    });
+    block.side.prepend(h('div', { class: 'pt-qhead' }, closing));
+  }
+  if (view.kind === 'structure') block.side.appendChild(note);
   return { end: null, body: [], answers: block.answers, side: block.side, chosen: block.chosen };
+}
+
+function structureBadge() {
+  const label = tp('structures.req_badge');
+  return h('span', { class: 'pt-structure-badge', title: label, role: 'img', 'aria-label': label },
+    svgIcon(['M9 3h6v5H9z', 'M3 16h6v5H3z', 'M15 16h6v5h-6z', 'M12 8v4', 'M6 16v-4h12v4'], { viewBox: '0 0 24 24', strokeWidth: 2 }),
+    h('span', { class: 'pt-structure-badge-text', text: label }));
 }
 
 function detailsNode(view: SystemView) {
@@ -113,17 +155,20 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
   const parts = permission && !view.seen ? permissionParts(permission, hooks)
     : view.kind === 'disconnection' ? { ...seenParts(view, hooks), side: reconnectZone(view.item, () => { hooks.onSent(); hooks.onRefresh(); }) }
       : view.choices.length ? choiceParts(view, hooks) : seenParts(view, hooks);
-  const card = h('article', { class: 'pt-card pt-fr-sys' + (permission ? ' pt-fr-perm' : ''),
+  const content = contentNodes(view);
+  const card = h('article', { class: 'pt-card pt-fr-sys' + (permission ? ' pt-fr-perm' : '')
+    + (view.kind === 'structure' ? ' pt-fr-structure' : ''),
     'aria-label': view.title },
   h('div', { class: 'pt-cwho', title: permission ? sessionAddress(permission) : view.who },
     h('span', { class: 'pt-cfil', text: view.who }),
     view.project && view.project !== view.who ? h('b', { class: 'pt-cname', text: view.project }) : null,
+    view.kind === 'structure' ? structureBadge() : null,
     view.at ? h('span', { class: 'pt-cage', dataset: { at: view.at }, text: ago(view.at) }) : null,
     view.until ? h('span', { class: 'pt-cage pt-cuntil', text: view.until }) : null,
     forYouSpaceBadge(view.item),
     screenLink(view)),
   h('h2', { class: 'pt-ctitle', text: view.title }),
-  h('div', { class: 'pt-cbody pt-qtext deplie' }, view.lines.map((text) => h('p', { text })), extraNodes(view), parts.body,
+  h('div', { class: 'pt-cbody pt-qtext deplie' }, content, parts.body,
     detailsNode(view)),
   parts.answers,
   parts.side);
@@ -131,6 +176,8 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
   if (parts.end) ends.set(card, parts.end);
   card.dataset.key = view.key;
   card.dataset.sig = viewSignature(view);
+  if (view.partial) card.dataset.partial = '1';
+  keepContent(card, content);
   card.addEventListener('keydown', (ev: KeyboardEvent) => {
     const chosen = parts.chosen();
     if (ev.key !== 'Escape' || !chosen) return;
@@ -145,7 +192,7 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
 function markOver(card: HTMLElement, view: SystemView) {
   if ($('.pt-perm-over', card)) return;
   ends.get(card)?.();
-  for (const el of (card.querySelectorAll('.pt-copt, .pt-free input, .pt-free button, .pt-sys-seen button') as NodeListOf<HTMLButtonElement|HTMLInputElement>)) {
+  for (const el of (card.querySelectorAll('.pt-copt, .pt-free input, .pt-free button, .pt-sys-close, .pt-sys-seen button') as NodeListOf<HTMLButtonElement|HTMLInputElement>)) {
     el.disabled = true;
   }
   const side = $('.pt-free', card) || $('.pt-sys-seen', card) || card;
@@ -215,6 +262,18 @@ export function systemPane(list: PaneHooks) {
     else list.update();
   }
 
+  function resized(main: HTMLElement) {
+    const card = $('.pt-fr-sys', main);
+    if (card) { delete card.dataset.holds; delete card.dataset.frozen; }
+    list.resized();
+  }
+
+  function complete(card: HTMLElement, view: SystemView, main: HTMLElement) {
+    completeContent(card, view, () => resized(main));
+    delete card.dataset.partial;
+    card.dataset.sig = viewSignature(view);
+  }
+
   const build = (view: SystemView, main: HTMLElement) => systemCard(view, {
     onFlight: (on) => { if (on) ptState.sends.add(view.key); else ptState.sends.delete(view.key); },
     onSent: () => sent(view.key),
@@ -224,7 +283,7 @@ export function systemPane(list: PaneHooks) {
     },
     onKeep: () => { const row = list.open(); if (row?.key === view.key) held = row; },
     onRefresh: () => { ptState.callbacks.refreshForYou?.('geste'); },
-    onResize: () => { const card = $('.pt-fr-sys', main); if (card) delete card.dataset.holds; list.resized(); },
+    onResize: () => resized(main),
   });
 
   return {
@@ -240,6 +299,7 @@ export function systemPane(list: PaneHooks) {
       const view = wanted && shown?.key === wanted ? shown : null;
       let card = $('.pt-fr-sys', main);
       if (held && held.key !== wanted) held = null;
+      if (card && view && card.dataset.key === wanted && card.dataset.partial && !view.partial) complete(card, view, main);
       if (card && (!view || card.dataset.key !== wanted || (held?.key !== wanted && card.dataset.sig !== viewSignature(view)))) { card.remove(); card = null; }
       if (!view || !wanted) return false;
       if (!card) {

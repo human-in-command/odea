@@ -23,8 +23,10 @@ const LABELS = Object.freeze({
   awaiting_human: 'unread.awaiting',
   human_wakeup: 'unread.wakeups',
   thread_sheet: 'unread.thread_sheet',
+  structure_requests: 'unread.structure_requests',
   successor_presence: 'unread.presence',
   auto_handoff_count: 'unread.auto_handoff',
+  structure_crews: 'unread.structure_crews',
 } as Record<string, string>);
 
 export function unreadSentence(parts: readonly string[] | null | undefined, lang: string | null | undefined = undefined): string | null {

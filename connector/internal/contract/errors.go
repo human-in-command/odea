@@ -73,16 +73,3 @@ var SessionEndedRefusal = &Refusal{Kind: "session_ended"}
 func NewSessionEndedRefusal(reason string) error {
 	return &Refusal{Reason: reason, Kind: "session_ended"}
 }
-
-var ProjectCommandsRefusal = &Refusal{Kind: "project_commands_not_approved"}
-
-func NewProjectCommandsRefusal(reason string) error {
-	return &Refusal{Reason: reason, Kind: ProjectCommandsRefusal.Kind, Code: apiv3.CodeProjectCommandsNotApproved}
-}
-
-func ProjectMCPFailure(folder string, err error) error {
-	if errors.Is(err, ProjectCommandsRefusal) {
-		return err
-	}
-	return NewRefusal("project MCP in %s: %v", folder, err)
-}

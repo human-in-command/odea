@@ -6,6 +6,7 @@ type StructureGesture struct {
 	Kind     StructureGestureKind
 	By       CrewMember
 	Target   CrewMember
+	Self     bool
 	Thread   CrewThread
 	Template PlanThreadKey
 	Named    []CrewMember
@@ -20,6 +21,9 @@ func (gesture StructureGesture) subject() CrewMember {
 }
 
 func (gesture StructureGesture) wakesOnlyItself() bool {
+	if gesture.Self {
+		return true
+	}
 	if gesture.Target != (CrewMember{}) {
 		return gesture.By.isSame(gesture.Target)
 	}

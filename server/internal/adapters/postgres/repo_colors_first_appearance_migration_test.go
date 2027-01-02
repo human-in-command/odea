@@ -8,16 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000090_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000090_")); err != nil {
-		t.Fatalf("migrate pre-000090: %v", err)
-	}
 
 	var ownerID, otherOwnerID int64
 	if err := pool.QueryRow(ctx, `
@@ -70,7 +67,7 @@ func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
 		t.Fatalf("seed leftover color: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000090_")); err != nil {
 		t.Fatalf("migrate 000090: %v", err)
 	}
 

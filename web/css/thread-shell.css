@@ -277,6 +277,31 @@
   #thread-main .ligne > summary { min-height: 44px; }
   #thread-main .th-under .rail-jump { min-height: 36px; }
 }
+.th-structure { margin-top: 6px; }
+.st-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 24px; padding: 2px 10px;
+  border: 1px solid var(--accent-2); border-radius: var(--da-radius); background: none; color: var(--accent-2);
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.st-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-chip svg, .st-sign svg { flex: none; }
+.st-sign { position: relative; display: inline-flex; align-items: center; gap: 5px; vertical-align: middle;
+  color: var(--accent-2); }
+.st-sign-label { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.st-sign:focus::after { content: attr(data-tip); position: absolute; z-index: 30; top: calc(100% + 4px); right: 0;
+  padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--text);
+  font-size: 12px; font-weight: 400; white-space: nowrap; }
+.msg-who .st-sign:focus::after { right: auto; left: 0; }
+.ppl-l1 > .st-sign { margin-left: auto; }
+#thread-main .thread-people .ppl.agent .ppl-l1 > .st-sign + .gs-more { margin-left: 0; }
+.wakeup-compact > .st-sign, .reveil.finished .wakeup-head > .st-sign { display: flex; justify-content: flex-end; }
+.doc-l-m > .st-sign { margin-left: auto; }
+@media (max-width: 640px) { #thread-main .th-structure { margin-left: 46px; } }
+@media (max-width: 640px) {
+  .msg-head.st-seated > .msg-who { display: contents; }
+  .st-seated .msg-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-seated .st-sign { order: 1; flex: 0 0 100%; box-sizing: border-box; padding-left: 20px; }
+  .st-seated .st-sign-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+}
+
 #thread-main .th-line .th-team-slot { display: contents; }
 @media (max-width: 640px) {
   #thread-main .thread-head { padding: calc(5px + env(safe-area-inset-top)) 8px 5px; }

@@ -45,6 +45,13 @@ func (s *Service) GetSession(ctx context.Context, actor domain.Actor, sessionID 
 			"Use a credential for the owning machine or an operator account.",
 		)
 	}
+	if s.launchOrigins != nil {
+		if origins, origErr := s.launchOrigins.ListSessionLaunchOrigins(ctx, []int64{detail.ID}, actor.SessionID); origErr != nil {
+			return domain.SessionDetail{}, origErr
+		} else if reading, ok := origins[detail.ID]; ok {
+			detail.StructureOrigin = reading.ShownTo(actor)
+		}
+	}
 	return detail, nil
 }
 
@@ -72,7 +79,24 @@ func (s *Service) ListSessions(ctx context.Context, actor domain.Actor) ([]domai
 	if actor.UserID <= 0 {
 		return []domain.SessionDetail{}, nil
 	}
-	return s.stores.Queries.ListActiveSessions(ctx, domain.SessionFilter{
+	list, err := s.stores.Queries.ListActiveSessions(ctx, domain.SessionFilter{
 		OwnerUserID: actor.UserID,
 	})
+	if err != nil || s.launchOrigins == nil || len(list) == 0 {
+		return list, err
+	}
+	ids := make([]int64, len(list))
+	for index := range list {
+		ids[index] = list[index].ID
+	}
+	origins, origErr := s.launchOrigins.ListSessionLaunchOrigins(ctx, ids, actor.SessionID)
+	if origErr != nil {
+		return nil, origErr
+	}
+	for index := range list {
+		if reading, ok := origins[list[index].ID]; ok {
+			list[index].StructureOrigin = reading.ShownTo(actor)
+		}
+	}
+	return list, nil
 }

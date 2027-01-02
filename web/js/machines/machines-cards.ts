@@ -7,7 +7,6 @@ import { APPROVE_ALL_FROM, cardWeight, toggledRight, elsewhereRight, emphasisPar
   openedPath,
   orderedTools, SESSION_ROWS, splitColumns, updateOf, workOf } from './machines-cards-pure.ts';
 import type { ActivityMark, Bar, CardHost, ProjectRow, Right, SessionRow, Work } from './machines-cards-pure.ts';
-import { commandDecisions } from './machines-commands.ts';
 import { launchesElsewhere, toolStates, unreadAt } from './machines-view-pure.ts';
 import { toolsInOrder } from './machines-pure.ts';
 import { toolIcon } from './tool-icons.ts';
@@ -26,13 +25,11 @@ export type CardsContext = CellsContext & { marks: () => ReadonlyMap<number, Act
 const NO_PROJECT = (): string => tp('machines.card_no_project');
 const TOOL_MARKS = 4;
 
-export function cardsOf(columns: BoardColumn[], m: ScreenModel, items: PendingDecisionItem[]): Card[] {
+export function cardsOf(columns: BoardColumn[], items: PendingDecisionItem[]): Card[] {
   return columns.map((column) => {
     const own = items.filter((item) => item.kind !== 'enrollment' && String(item.machineId) === String(column.id));
     const consents = column.mine ? installs(column.host).filter(asksConsent) : [];
-    const directory = (m.machines || []).find((machine) => String(machine.id) === String(column.id));
-    const commands = (directory && (directory as { pending_project_commands?: number }).pending_project_commands) || 0;
-    return { column, items: own, consents, decisions: own.length + consents.length + commands };
+    return { column, items: own, consents, decisions: own.length + consents.length };
   });
 }
 
@@ -123,8 +120,6 @@ export function createCardCells(ctx: CardsContext) {
         text: tp('machines.approve_all_n', { n: group.safeItems.length }),
         'aria-label': tp('machines.approve_all_aria', { n: group.safeItems.length, machine: column.name }),
         dataset: { key: `pending-bulk|${group.key}` }, onclick: () => runBulkApprove(group, box, msg) })) : null;
-    const waiting = (m.machines || []).some((machine) => String(machine.id) === String(column.id)
-      && ((machine as { pending_project_commands?: number }).pending_project_commands || 0) > 0);
     box.append(...[
       kept,
       all,
@@ -135,7 +130,6 @@ export function createCardCells(ctx: CardsContext) {
         h('b', { text: toolName(String(tool.tool)) }),
         launchConsentBlock({ machineId: column.id, machine: column.name || '', toolId: String(tool.tool), tool: toolName(String(tool.tool)),
           kind: tool.launch_consent?.kind || '', request: tool.consent_request, mine: column.mine }, ctx.reload))),
-      waiting ? commandDecisions({ id: column.id, name: column.name }, ctx.reload) : null,
     ].filter((node): node is HTMLElement => !!node));
     return box;
   }

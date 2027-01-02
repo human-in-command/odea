@@ -8,19 +8,24 @@ import "strings"
 type RefusalCode string
 
 const (
-	CodeInternalError          RefusalCode = "internal_error"
-	CodeHTTPError              RefusalCode = "http_error"
-	CodeServiceUnavailable     RefusalCode = "service_unavailable"
-	CodeNotFound               RefusalCode = "not_found"
-	CodeMethodNotAllowed       RefusalCode = "method_not_allowed"
-	CodeUnsupportedContentType RefusalCode = "unsupported_content_type"
-	CodeHTTPSRequired          RefusalCode = "https_required"
-	CodeTooManyRequests        RefusalCode = "too_many_requests"
-	CodeLocked                 RefusalCode = "locked"
-	CodeExpired                RefusalCode = "expired"
-	CodeStaleVersion           RefusalCode = "stale_version"
-	CodeStructureUnchanged     RefusalCode = "structure_unchanged"
-	CodeRollback               RefusalCode = "rollback"
+	CodeInternalError           RefusalCode = "internal_error"
+	CodeHTTPError               RefusalCode = "http_error"
+	CodeServiceUnavailable      RefusalCode = "service_unavailable"
+	CodeNotFound                RefusalCode = "not_found"
+	CodeMethodNotAllowed        RefusalCode = "method_not_allowed"
+	CodeUnsupportedContentType  RefusalCode = "unsupported_content_type"
+	CodeHTTPSRequired           RefusalCode = "https_required"
+	CodeTooManyRequests         RefusalCode = "too_many_requests"
+	CodeLocked                  RefusalCode = "locked"
+	CodeExpired                 RefusalCode = "expired"
+	CodeStaleVersion            RefusalCode = "stale_version"
+	CodeStructureUnchanged      RefusalCode = "structure_unchanged"
+	CodeStructureRefuses        RefusalCode = "structure_refuses"
+	CodeStructureAgreement      RefusalCode = "structure_agreement_needed"
+	CodeStructureRequestPending RefusalCode = "structure_request_pending"
+	CodeStructureArchived       RefusalCode = "structure_archived"
+	CodeStructureFollowed       RefusalCode = "structure_followed"
+	CodeRollback                RefusalCode = "rollback"
 
 	// Validation & input bounds.
 	CodeInvalidField    RefusalCode = "invalid_field"
@@ -72,6 +77,7 @@ const (
 	CodeHumanOnly               RefusalCode = "human_only"
 	CodeOperatorOutsideLAN      RefusalCode = "operator_outside_lan"
 	CodeSetupAlreadyDone        RefusalCode = "setup_already_done"
+	CodeSetupRequiresHTTPS      RefusalCode = "setup_requires_https"
 	CodePasskeyAlreadySet       RefusalCode = "passkey_already_set"
 	CodePasskeyUnavailable      RefusalCode = "passkey_unavailable"
 	CodePasskeyRejected         RefusalCode = "passkey_rejected"
@@ -161,6 +167,8 @@ const (
 	CodeNotReceived              RefusalCode = "not_received"
 	CodePendingRequests          RefusalCode = "pending_requests"
 	CodeLaunchChainRunning       RefusalCode = "launch_chain_running"
+	CodePausedSessionHoldsRole   RefusalCode = "paused_session_holds_role"
+	CodeReplacedSessionNotPaused RefusalCode = "replaced_session_not_paused"
 	CodeNoChainCandidate         RefusalCode = "no_chain_candidate"
 	CodeConfirmationRequired     RefusalCode = "confirmation_required"
 	CodeSelfContainedConfirmReq  RefusalCode = "self_contained_confirmation_required"
@@ -356,8 +364,6 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeRepositoryNeedsApproval
 	case CodeRepositoryNotApproved:
 		return CodeRepositoryNotApproved
-	case CodeProjectCommandsNotApproved:
-		return CodeProjectCommandsNotApproved
 	case CodeAccountExhausted:
 		return CodeAccountExhausted
 	case CodeUntestedMajorVersion:

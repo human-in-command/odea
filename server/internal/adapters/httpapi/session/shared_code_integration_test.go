@@ -119,21 +119,30 @@ func TestHandoffKeepsTheCodePG(t *testing.T) {
 		witness := post("/api/v3/sessions", map[string]any{"name": "witness", "agent_type": "claude-code", "repo": "agora"},
 			map[string]string{"X-Odea-Token": bench.token}, http.StatusOK)
 		invited := "witness@workstation-golden#" + witness["code"].(string)
-		for secret, want := range map[apiv3.SessionSecret]int64{formerSecret: former, currentSecret: current} {
-			headers := named(code, secret)
-			thread := post("/api/v3/threads", map[string]any{
-				"subject": fmt.Sprintf("signed by %d", want), "participants": []string{invited},
-			}, headers, http.StatusCreated)
-			message := post(fmt.Sprintf("/api/v3/threads/%d/messages", int64(thread["id"].(float64))),
-				map[string]any{"content": "signed"}, headers, http.StatusCreated)
-			messageID := int64(message["message"].(map[string]any)["id"].(float64))
-			if got := stored(`SELECT author_session FROM messages WHERE id = $1`, messageID); got != want {
-				t.Errorf("message signed by session %d, want %d", got, want)
-			}
+		formerRefused := post("/api/v3/threads", map[string]any{
+			"subject": fmt.Sprintf("signed by %d", former), "participants": []string{invited},
+		}, named(code, formerSecret), http.StatusConflict)
+		if got, _ := formerRefused["error"].(string); got != string(apiv3.CodeHandoffCompleted) {
+			t.Fatalf("former relay error = %q, want %q", got, apiv3.CodeHandoffCompleted)
 		}
-		response, raw := testhttp.RtJSON(t, bench.srv, http.MethodGet, "/api/v3/me", nil, named(code, secretOf(3)))
-		if response.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("an unknown secret: status=%d body=%s", response.StatusCode, raw)
+		currentHeaders := named(code, currentSecret)
+		thread := post("/api/v3/threads", map[string]any{
+			"subject": fmt.Sprintf("signed by %d", current), "participants": []string{invited},
+		}, currentHeaders, http.StatusCreated)
+		message := post(fmt.Sprintf("/api/v3/threads/%d/messages", int64(thread["id"].(float64))),
+			map[string]any{"content": "signed"}, currentHeaders, http.StatusCreated)
+		messageID := int64(message["message"].(map[string]any)["id"].(float64))
+		if got := stored(`SELECT author_session FROM messages WHERE id = $1`, messageID); got != current {
+			t.Errorf("message signed by session %d, want %d", got, current)
+		}
+		for label, headers := range map[string]map[string]string{
+			"shared code":     named(code, secretOf(3)),
+			"former relay ID": named(fmt.Sprint(former), secretOf(3)),
+		} {
+			response, raw := testhttp.RtJSON(t, bench.srv, http.MethodGet, "/api/v3/me", nil, headers)
+			if response.StatusCode != http.StatusUnauthorized {
+				t.Fatalf("an unknown secret (%s): status=%d body=%s", label, response.StatusCode, raw)
+			}
 		}
 	})
 }

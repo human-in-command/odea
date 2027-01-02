@@ -31,7 +31,7 @@
   "connector/internal/tools": 10,
   "connector/internal/tools/claude": 465,
   "connector/internal/tools/codex": 155,
-  "connector/internal/tools/cursor": 185,
+  "connector/internal/tools/cursor": 184,
   "connector/internal/tools/dsh": 127,
   "connector/internal/tools/gemini": 176,
   "connector/internal/tools/grok": 162,

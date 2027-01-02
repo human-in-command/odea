@@ -318,7 +318,7 @@ func deleteLists(root string, files []string) []string {
 			continue
 		}
 		n++
-		for d := filepath.Dir(f); d != "/" && d != "."; d = filepath.Dir(d) {
+		for d := filepath.Dir(f); d != filepath.Dir(d); d = filepath.Dir(d) {
 			folders[d] = true
 		}
 	}

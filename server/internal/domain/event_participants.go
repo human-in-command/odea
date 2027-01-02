@@ -99,6 +99,7 @@ type HandoffDetail struct {
 	Threshold            *int                 `json:"threshold,omitempty"`
 	Tool                 string               `json:"tool,omitempty"`
 	Trigger              string               `json:"trigger,omitempty"`
+	WaitCause            WakeWaitCause        `json:"wait_cause,omitempty"`
 }
 
 type ChainRefusal struct {
@@ -163,7 +164,8 @@ func (e InvitedEvent) Required() error {
 		}
 		if strings.TrimSpace(e.Handoff.Successor) == "" &&
 			e.Handoff.Stage != HandoffLineStageNoteDeposited &&
-			e.Handoff.Stage != HandoffLineStageLaunchRequested {
+			e.Handoff.Stage != HandoffLineStageLaunchRequested &&
+			!IsAddedHandoffLine(e.Handoff.Stage) {
 			return ErrIncompleteEvent
 		}
 		return nil

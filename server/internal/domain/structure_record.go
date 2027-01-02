@@ -10,7 +10,10 @@ type StructureRecord struct {
 	Layout        StructureLayout
 	LastVersion   int
 	LastValidated int
+	LastOpen      int
+	IsHeldBack    bool
 	CreatedAt     time.Time
+	ArchivedAt    *time.Time
 }
 
 func (record StructureRecord) State() StructureVersionState {
@@ -18,4 +21,11 @@ func (record StructureRecord) State() StructureVersionState {
 		return StructureVersionValidated
 	}
 	return StructureVersionDraft
+}
+
+func (record StructureRecord) FollowedVersion() int {
+	if record.LastValidated > 0 {
+		return record.LastValidated
+	}
+	return record.LastOpen
 }

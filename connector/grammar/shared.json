@@ -87,6 +87,44 @@
         "Attachments (odea attach, odea block add --file): displayed are the image (PNG, JPEG, GIF, WebP), the PDF (page by page), the video (MP4, WebM) and the audio (MP3, WAV, M4A, OGG, FLAC) in a player, the ZIP or Office archive (list of its files), the text (a .md rendered as above, the rest as is; an SVG is text).",
         "Any other file is only downloaded."
       ]
+    },
+    {
+      "name": "structure-text",
+      "summary": "how to write the text of a structure (odea structure new, odea structure edit)",
+      "lines": [
+        "The text is one JSON object: name, purpose (what the structure is for, one line: agents read it to know whom to ask) and plan. odea structure <n> --json prints it, ready to be changed and sent back with edit; an unknown field is refused.",
+        "A draft may be incomplete: the answer says what is missing before it can be put to work.",
+        "plan.seats, one object per seat:",
+        "  key: lowercase letters, digits and hyphens, 40 at most; a key never changes, a name may",
+        "  name: one line",
+        "  above: the key of the seat above; exactly one seat has none, and it is under the owner",
+        "  brief: what the seat does, 1500 characters at most; {name} becomes the name of the crew. A brief guides the agent and forbids nothing: what must never happen is blocked by removing the right in the tool, not here.",
+        "  levels: {\"lowest\": …, \"highest\": …} among basic, standard, advanced, expert, max (lowest may be left out)",
+        "  held_by: how many sessions may hold it, a number or \"unlimited\"",
+        "  reinforce_at: open requests per session past which the seat is reinforced, on a seat several sessions may hold (may be left out)",
+        "  sessions_under: how many sessions all the seats under it may have, 0 for never (left out: no total)",
+        "  opens_threads: {\"total\": a number, 0 for never, or \"unlimited\", \"templates\": [{\"template\": key, \"at_most\": n}], \"on_request_of\": [\"owner_agents\", \"outside\"]} (left out: nothing is planned, so each opening needs an agreement; total 0 for never)",
+        "  questions_owner: true when it may ask the owner questions",
+        "  answer_within: the delay to answer, in whole minutes: 30m, 2h, 1d (2h when left out)",
+        "  sessions_end: when_stopped or when_delivered",
+        "plan.threads (standing threads, which never end) and plan.templates (threads opened when needed), one object per thread:",
+        "  key, name, goal (a template may leave the goal to whoever opens it)",
+        "  participants: [{\"party\": seat, owner, owner_agents or outside, \"seat\": its key when the party is a seat, \"entry\": present or may_enter, \"woken_by_all\": true when every message wakes it}]",
+        "  wakeups: [{\"seats\": [keys], \"text\": …, and one of \"every\": \"2h\", \"days\": [\"mon\", \"fri\"] with \"at\": \"09:00\" (standing threads), \"after\": \"1d\" (templates)}]",
+        "  documents: the keys of its pinned documents; the owner chooses the document behind a key. A text you write cannot pin a document you cannot read; a pin that was already there may stay, as long as you let nobody else into its thread.",
+        "  end: {\"kind\": \"never\"} for a standing thread; {\"kind\": \"freely\"} or {\"kind\": \"after_answer\", \"seats\": [keys], \"owner\": true} for a template. After an answer, Odea checks that an answer was given, not that it says yes.",
+        "Every seat shares a standing thread with the seat above it, and the top seat with the owner, both present from the start.",
+        "Example:",
+        "  {\"name\": \"Support\", \"purpose\": \"Answers the customers of a shop.\", \"plan\": {",
+        "    \"seats\": [",
+        "      {\"key\": \"desk\", \"name\": \"Front desk\", \"brief\": \"Sort the requests of {name}.\", \"levels\": {\"highest\": \"advanced\"}, \"held_by\": 1, \"questions_owner\": true, \"sessions_end\": \"when_stopped\"},",
+        "      {\"key\": \"billing\", \"name\": \"Billing\", \"above\": \"desk\", \"levels\": {\"highest\": \"standard\"}, \"held_by\": 2, \"questions_owner\": false, \"sessions_end\": \"when_stopped\"}],",
+        "    \"threads\": [",
+        "      {\"key\": \"owner\", \"name\": \"With the owner\", \"goal\": \"Report and decide.\", \"end\": {\"kind\": \"never\"}, \"participants\": [",
+        "        {\"party\": \"owner\", \"entry\": \"present\", \"woken_by_all\": true}, {\"party\": \"seat\", \"seat\": \"desk\", \"entry\": \"present\", \"woken_by_all\": true}]},",
+        "      {\"key\": \"daily\", \"name\": \"Day to day\", \"goal\": \"Follow the work.\", \"end\": {\"kind\": \"never\"}, \"participants\": [",
+        "        {\"party\": \"seat\", \"seat\": \"desk\", \"entry\": \"present\", \"woken_by_all\": true}, {\"party\": \"seat\", \"seat\": \"billing\", \"entry\": \"present\", \"woken_by_all\": true}]}]}}"
+      ]
     }
   ]
 }

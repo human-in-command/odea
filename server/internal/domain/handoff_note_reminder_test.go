@@ -147,8 +147,8 @@ func TestBuildHandoffNoteReminderLine(t *testing.T) {
 		"":          "Handoff reminder:",
 		"unknown":   "Handoff reminder:",
 	} {
-		line := BuildHandoffNoteReminderLine(trigger, due)
-		if !strings.HasPrefix(line, prefix) {
+		line := BuildHandoffNoteReminderLine("code", "role", trigger, due)
+		if !strings.Contains(line, prefix) {
 			t.Errorf("trigger %q: line %q lacks prefix %q", trigger, line, prefix)
 		}
 		if !strings.Contains(line, "odea handoff-note") {
@@ -161,8 +161,17 @@ func TestBuildHandoffNoteReminderLine(t *testing.T) {
 			t.Errorf("trigger %q: line exceeds breadcrumb max: %d runes", trigger, utf8.RuneCountInString(line))
 		}
 	}
-	zeroLine := BuildHandoffNoteReminderLine("manual", time.Time{})
+	zeroLine := BuildHandoffNoteReminderLine("code", "role", "manual", time.Time{})
 	if strings.Contains(zeroLine, "before") || !strings.HasSuffix(zeroLine, ".") {
 		t.Fatalf("zero due line = %q, want no deadline clause", zeroLine)
+	}
+	if got := BuildHandoffNoteReminderLine("", "", "manual", due); !strings.HasPrefix(got, "Handoff reminder:") {
+		t.Fatalf("empty code+role reminder = %q, want prefix %q", got, "Handoff reminder:")
+	}
+	if got := BuildHandoffNoteReminderLine("code", "", "manual", due); !strings.HasPrefix(got, "code: handoff note requested, you write it. Handoff reminder:") {
+		t.Fatalf("empty role reminder = %q", got)
+	}
+	if got := BuildHandoffNoteReminderLine("", "role", "manual", due); !strings.HasPrefix(got, "role: handoff note requested, you write it. Handoff reminder:") {
+		t.Fatalf("empty code reminder = %q", got)
 	}
 }

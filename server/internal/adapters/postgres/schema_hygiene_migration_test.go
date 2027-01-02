@@ -7,17 +7,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestSchemaHygieneMigration000115(t *testing.T) {
 	t.Run("clean_upgrade_and_idempotency", func(t *testing.T) {
-		pool, _ := startTestPostgres(t)
+		pool := testpg.NewDatabaseBeforeMigration(t, "000115_")
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
-
-		if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000115_")); err != nil {
-			t.Fatalf("migrate pre-000115: %v", err)
-		}
 
 		var userID, machID, agentID, sessID, threadID, bcID int64
 		if err := pool.QueryRow(ctx, `
@@ -94,7 +91,7 @@ func TestSchemaHygieneMigration000115(t *testing.T) {
 			t.Fatalf("seed handoffs: %v", err)
 		}
 
-		if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+		if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000115_")); err != nil {
 			t.Fatalf("migrate 000115: %v", err)
 		}
 		sqlBytes, err := migrations.FS.ReadFile("000115_schema_hygiene.sql")
@@ -172,13 +169,9 @@ func TestSchemaHygieneMigration000115(t *testing.T) {
 	})
 
 	t.Run("orphan_preserved_and_fk_kept_not_valid", func(t *testing.T) {
-		pool, _ := startTestPostgres(t)
+		pool := testpg.NewDatabaseBeforeMigration(t, "000115_")
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
-
-		if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000115_")); err != nil {
-			t.Fatalf("migrate pre-000115: %v", err)
-		}
 
 		const orphanUserID int64 = 999999999
 		if _, err := pool.Exec(ctx, `
@@ -188,7 +181,7 @@ func TestSchemaHygieneMigration000115(t *testing.T) {
 			t.Fatalf("seed orphan user_level_overrides: %v", err)
 		}
 
-		if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+		if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000115_")); err != nil {
 			t.Fatalf("migrate 000115 with orphan: %v", err)
 		}
 

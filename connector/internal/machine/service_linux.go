@@ -121,6 +121,11 @@ func (systemdService) Text(binary string) (string, error) {
 }
 
 func (s systemdService) Install(binary, backups string, restart bool) (string, error) {
+	if !WithoutActivation() {
+		if _, err := exec.LookPath("systemctl"); err != nil {
+			return "", ErrNoServiceManager
+		}
+	}
 	text, err := s.Text(binary)
 	if err != nil {
 		return "", err
