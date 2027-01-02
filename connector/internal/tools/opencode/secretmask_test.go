@@ -254,7 +254,7 @@ func TestFinishNeverTreatsTruncationAsNotSeen(t *testing.T) {
 	if strings.Contains(string(b), `odea_entered_done`) || *calls != 3 {
 		t.Fatalf("calls %d (200, 800, 3200 once): %s", *calls, b)
 	}
-	if _, err := fetchSince(o.hc, "http://127.0.0.1:1", "pw", "ses", "msg_00001"); !errors.Is(err, errTruncated) {
+	if _, err := fetchSince(o.hc, driverByMajor("1"), "http://127.0.0.1:1", "pw", "ses", "msg_00001"); !errors.Is(err, errTruncated) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -262,10 +262,10 @@ func TestFinishNeverTreatsTruncationAsNotSeen(t *testing.T) {
 func TestFetchSinceStopsAtTheFloor(t *testing.T) {
 	t.Parallel()
 	o, calls, _ := finishFixture(t, "", longSession(450))
-	if msgs, err := fetchSince(o.hc, "http://127.0.0.1:1", "pw", "ses", "msg_00250"); err != nil || len(msgs) != 200 || *calls != 1 {
+	if msgs, err := fetchSince(o.hc, driverByMajor("1"), "http://127.0.0.1:1", "pw", "ses", "msg_00250"); err != nil || len(msgs) != 200 || *calls != 1 {
 		t.Fatalf("%d %v calls %d", len(msgs), err, *calls)
 	}
-	if msgs, err := fetchSince(o.hc, "http://127.0.0.1:1", "pw", "ses", "msg_00249"); err != nil || len(msgs) != 450 || *calls != 3 {
+	if msgs, err := fetchSince(o.hc, driverByMajor("1"), "http://127.0.0.1:1", "pw", "ses", "msg_00249"); err != nil || len(msgs) != 450 || *calls != 3 {
 		t.Fatalf("%d %v calls %d", len(msgs), err, *calls)
 	}
 }

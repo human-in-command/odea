@@ -90,6 +90,10 @@ type ZCode struct {
 	// One login at a time.
 	vault string
 	guard loginpilot.Guard
+
+	vmu            sync.Mutex
+	version        machine.VersionCache
+	readVersionCLI func(binary string) string
 }
 
 func (z *ZCode) WireTimeZone(loc func() *time.Location) {
@@ -270,6 +274,9 @@ func (z *ZCode) read(query string, args ...any) []any {
 func (z *ZCode) DetectInstallation() (*contract.Installation, error) {
 	b := z.Binary()
 	if b == "" {
+		z.vmu.Lock()
+		z.version.Reset()
+		z.vmu.Unlock()
 		return nil, nil
 	}
 	r := z.read("SELECT version FROM session WHERE version IS NOT NULL ORDER BY time_updated DESC LIMIT 1")
@@ -279,7 +286,14 @@ func (z *ZCode) DetectInstallation() (*contract.Installation, error) {
 				SourceVersion: "local ZCode database (last session)"}, nil
 		}
 	}
-	if v := z.versionCLI(b); v != "" {
+	read := z.readVersionCLI
+	if read == nil {
+		read = z.versionCLI
+	}
+	z.vmu.Lock()
+	v := z.version.Read(b, func() string { return read(b) })
+	z.vmu.Unlock()
+	if v != "" {
 		return &contract.Installation{Tool: Tool, Binary: b, Version: v, SourceVersion: "zcode --version"}, nil
 	}
 	return &contract.Installation{Tool: Tool, Binary: b}, nil

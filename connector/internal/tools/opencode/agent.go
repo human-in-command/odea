@@ -15,6 +15,7 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/opencode/driver"
 	"odea/connector/internal/tools/toolupdate"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
@@ -26,6 +27,7 @@ import (
 type conversation struct {
 	turnspine.Record
 	Conversation string   `json:"conversation,omitempty"`
+	Major        string   `json:"major,omitempty"`
 	Variant      string   `json:"variant,omitempty"`
 	Tokens       *tokens  `json:"tokens,omitempty"`
 	Counted      *counted `json:"counted,omitempty"`
@@ -43,21 +45,23 @@ type Agent struct {
 
 	updates updater
 
-	vmu     sync.Mutex
-	version versionCache
+	vmu         sync.Mutex
+	version     machine.VersionCache
+	readVersion func(binary string) string
 
-	readModels          func(bin, provider string) (string, error)
-	readModelsWithEnv   func(bin, provider string, env []string) (string, error)
-	resolveSecret       func(provider, accountKey string) (contract.AccountSecret, error)
-	hasAPIAccounts      func(provider string) bool
-	mmu                 sync.Mutex
-	modelsRead          []contract.CatalogModel
-	modelsByProvider    map[string]*providerCatalogCache
-	apiModelsByProvider map[string]*providerCatalogCache
-	binaryModels        string
-	modelsModTime       time.Time
-	modelsTriedAt       time.Time
-	modelsProvider      string
+	readModels           func(bin, provider string) (string, error)
+	readModelsWithEnv    func(bin, provider string, env []string) (string, error)
+	readModelsWithDriver func(bin, provider string, env []string, drv driver.Driver) (string, error)
+	resolveSecret        func(provider, accountKey string) (contract.AccountSecret, error)
+	hasAPIAccounts       func(provider string) bool
+	mmu                  sync.Mutex
+	modelsRead           []contract.CatalogModel
+	modelsByProvider     map[string]*providerCatalogCache
+	apiModelsByProvider  map[string]*providerCatalogCache
+	binaryModels         string
+	modelsModTime        time.Time
+	modelsTriedAt        time.Time
+	modelsProvider       string
 
 	mcpconf.GlobalAllowlist
 
@@ -76,8 +80,8 @@ type Agent struct {
 
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	a := &Agent{
-		Core:              turnspine.NewCore[*conversation](Tool, m, conf, journal),
-		readModelsWithEnv: readCLIModelsWithEnv,
+		Core:                 turnspine.NewCore[*conversation](Tool, m, conf, journal),
+		readModelsWithDriver: readCLIModelsForDriver,
 	}
 	st := state.StateDir()
 	a.Home = machine.PersonalFolder()
@@ -90,6 +94,9 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Age
 	a.Candidates = func() []string {
 		c := agentCandidates(a.Goos, a.Home)
 		if p := machine.FindExecutable("opencode"); p != "" {
+			c = append(c, p)
+		}
+		if p := machine.FindExecutable("opencode2"); p != "" {
 			c = append(c, p)
 		}
 		return c
@@ -158,11 +165,18 @@ func (a *Agent) binary(conf string) string {
 	return turnspine.Binary(&a.Core, conf)
 }
 
-func (a *Agent) modernCLI(bin string) bool {
+func (a *Agent) binaryVersion(bin string) string {
+	read := a.readVersion
+	if read == nil {
+		read = versionOf
+	}
 	a.vmu.Lock()
-	v := a.version.read(bin, func() string { return versionOf(bin) })
-	a.vmu.Unlock()
-	return ModernCLI(v)
+	defer a.vmu.Unlock()
+	return a.version.Read(bin, func() string { return read(bin) })
+}
+
+func (a *Agent) driverForBinary(bin string) driver.Driver {
+	return driverFor(a.binaryVersion(bin))
 }
 
 func (a *Agent) DetectInstallation() (*contract.Installation, error) {
@@ -171,10 +185,7 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 		return nil, nil
 	}
 	inst := &contract.Installation{Tool: Tool, Binary: b}
-	a.vmu.Lock()
-	v := a.version.read(b, func() string { return versionOf(b) })
-	a.vmu.Unlock()
-	if v != "" {
+	if v := a.binaryVersion(b); v != "" {
 		inst.Version, inst.SourceVersion = v, "opencode --version"
 	}
 	return inst, nil
@@ -313,28 +324,9 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 			return nil, contract.NewCodedRefusal(apiv3.CodeAccountCredentialUnavailable, "%v", err)
 		}
 	}
-	if model == "" {
-		if l.Access().OdeaManaged() {
-			model = defaultModelFrom(a.CatalogModelsForAccount(contract.AccountCatalogSpec{
-				ToolAccountID: l.ToolAccountID, Provider: provider, AccountKey: l.AccountKey, AccountType: l.AccountType,
-				AccessMode: l.AccessMode, Payer: l.Payer, CredentialCustody: l.CredentialCustody,
-			}))
-		} else if isAPIAccountType(l.AccountType) {
-			model = defaultModelFrom(a.CatalogModelsForAccount(contract.AccountCatalogSpec{
-				ToolAccountID: l.ToolAccountID, Provider: provider, AccountKey: l.AccountKey,
-				AccountType: l.AccountType, Payer: apiv3.AllowancePayerPaid,
-			}))
-		} else {
-			model = a.defaultModelFor(provider)
-		}
-		if model == "" {
-			provLabel := provider
-			if provLabel == "" {
-				provLabel = a.catalogProvider()
-			}
-			return nil, contract.NewCodedRefusal(apiv3.CodeNoUsableModel, "no model known for opencode (opencode models %s --verbose "+
-				"returned none): spawn refused rather than falling back to an unintended model", provLabel)
-		}
+	model, err = a.resolveLaunchModel(l, provider, model)
+	if err != nil {
+		return nil, err
 	}
 	if provider == "" {
 		if p, _, ok := strings.Cut(model, "/"); ok {
@@ -362,7 +354,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	resend := resendBrief(l.Thread, l.BriefMsg)
 	instruction, _ := firstPrompt("", nil, l.Instruction, resend, a.Goos)
 	args := append(a.confArgs(), l.Args...)
-	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Modern: a.modernCLI(bin), PaidKey: !l.Access().FreeOnly()}
+	drv := a.driverForBinary(bin)
+	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Major: drv.Major(), PaidKey: !l.Access().FreeOnly()}
 	if _, err := OpenCodeCommand(a.Goos, bin, turn); err != nil {
 		return nil, contract.NewRefusal("%v", err)
 	}
@@ -370,13 +363,17 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err != nil {
 		return nil, contract.NewFailure("session not declared to Odea, opencode not started: %v", err)
 	}
+	a.Mu.Lock()
+	c.Major = drv.Major()
+	a.Mu.Unlock()
+	a.persist()
 	prompt, note := firstPrompt(d.Welcome, func() string { return a.shortSheet(c.SpineSID()) }, l.Instruction, resend, a.Goos)
 	if note != "" {
 		a.journal("launch %s: %s (session %d)", job, note, c.SpineSID())
 	}
 	turn.Invite = prompt
 	argv, _ := OpenCodeCommand(a.Goos, bin, turn)
-	argv = a.withServer(argv, turn.Modern)
+	argv = a.withServer(argv, drv)
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_OPENCODE_JOB", job})
 	turnspine.KeepCredential(&a.Core, c, lease)
 	launchEnv, err := a.accessEnv(root, env, l.Role, c.SpineAccess(), lease, sup...)
@@ -397,6 +394,34 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		a.journal("spawn %s: turn started in %s (session %d, model %s)", job, root, c.SpineSID(), model)
 	}
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "opencode run", SessionKey: job}, nil
+}
+
+func (a *Agent) resolveLaunchModel(launch contract.Launch, provider, model string) (string, error) {
+	if model != "" {
+		return model, nil
+	}
+	if launch.Access().OdeaManaged() {
+		model = defaultModelFrom(a.CatalogModelsForAccount(contract.AccountCatalogSpec{
+			ToolAccountID: launch.ToolAccountID, Provider: provider, AccountKey: launch.AccountKey, AccountType: launch.AccountType,
+			AccessMode: launch.AccessMode, Payer: launch.Payer, CredentialCustody: launch.CredentialCustody,
+		}))
+	} else if isAPIAccountType(launch.AccountType) {
+		model = defaultModelFrom(a.CatalogModelsForAccount(contract.AccountCatalogSpec{
+			ToolAccountID: launch.ToolAccountID, Provider: provider, AccountKey: launch.AccountKey,
+			AccountType: launch.AccountType, Payer: apiv3.AllowancePayerPaid,
+		}))
+	} else {
+		model = a.defaultModelFor(provider)
+	}
+	if model == "" {
+		provLabel := provider
+		if provLabel == "" {
+			provLabel = a.catalogProvider()
+		}
+		return "", contract.NewCodedRefusal(apiv3.CodeNoUsableModel, "no model known for opencode (opencode models %s --verbose "+
+			"returned none): spawn refused rather than falling back to an unintended model", provLabel)
+	}
+	return model, nil
 }
 
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
@@ -426,6 +451,7 @@ func (a *Agent) attach(c *conversation, conv, source string) {
 func (a *Agent) conversationOf(c *conversation) string {
 	a.Mu.Lock()
 	conv := c.Conversation
+	major := c.Major
 	var out string
 	if c.SpinePersisted() != nil {
 		out = c.SpinePersisted().Output
@@ -435,7 +461,7 @@ func (a *Agent) conversationOf(c *conversation) string {
 		return conv
 	}
 	if out != "" {
-		if r := ParseOutput(readHead(out, 64<<10)); r.Session != "" {
+		if r := ParseOutputWith(driverByMajor(major), readHead(out, 64<<10)); r.Session != "" {
 			a.attach(c, r.Session, "first turn output header")
 			return r.Session
 		}

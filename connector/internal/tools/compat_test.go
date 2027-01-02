@@ -85,9 +85,9 @@ func TestAdaptersTestedRanges(t *testing.T) {
 		},
 		{
 			tool:      "opencode",
-			supported: []string{"1.17.12", "1.19.6"},
+			supported: []string{"1.17.12", "1.19.6", "2.0.0", "2.7.0"},
 			belowMin:  "1.17.11",
-			aboveMax:  "2.0.0",
+			aboveMax:  "3.0.0",
 			unknown:   []string{"", "git-main"},
 		},
 		{

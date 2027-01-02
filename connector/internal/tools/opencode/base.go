@@ -44,8 +44,15 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	return c
 }
 
+func convMajor(c *conversation) string {
+	if c == nil {
+		return ""
+	}
+	return c.Major
+}
+
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
-	r := ParseOutput(output)
+	r := ParseOutputWith(driverByMajor(convMajor(c)), output)
 	a.noteResult(c, r, output)
 	errMessage := a.maskConvSecrets(c, r.ErrMessage)
 	text := a.maskConvSecrets(c, r.Text)
@@ -126,14 +133,17 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		parts = append(parts, e.Text)
 	}
 	invite := strings.Join(parts, "\n\n")
-	modern := a.modernCLI(bin)
+	drv := driverByMajor(id.Major)
+	if id.Major == "" {
+		drv = a.driverForBinary(bin)
+	}
 	argv, err := OpenCodeCommand(a.Goos, bin, Turn{Invite: invite, Folder: folder,
-		Resumption: resumed, Args: a.confArgs(), Model: id.Model, Variant: id.Variant, Modern: modern,
+		Resumption: resumed, Args: a.confArgs(), Model: id.Model, Variant: id.Variant, Major: drv.Major(),
 		PaidKey: !id.SpineAccess().FreeOnly()})
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	argv = a.withServer(argv, modern)
+	argv = a.withServer(argv, drv)
 	lease, err := turnspine.WakeCredential(&a.Core, c)
 	if err != nil {
 		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
@@ -158,7 +168,7 @@ func (a *Agent) firstRetry(c *conversation, output, _ string, attempt int, start
 	if c == nil {
 		return 0
 	}
-	r := ParseOutput(output)
+	r := ParseOutputWith(driverByMajor(convMajor(c)), output)
 	if r.ShortWait() {
 		return r.AnnouncedDelay()
 	}

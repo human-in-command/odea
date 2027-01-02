@@ -69,11 +69,8 @@ type Codex struct {
 
 	deliveries deliveries.Deliveries
 
-	vmu         sync.Mutex
-	vBin        string
-	vModif      time.Time
-	readVersion time.Time
-	version     string
+	vmu     sync.Mutex
+	version machine.VersionCache
 }
 
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Codex {
@@ -162,17 +159,9 @@ func (c *Codex) DetectInstallation() (*contract.Installation, error) {
 }
 
 func (c *Codex) versionOf(b string) string {
-	st, err := os.Stat(b)
-	if err != nil {
-		return ""
-	}
 	c.vmu.Lock()
 	defer c.vmu.Unlock()
-	if c.vBin == b && c.vModif.Equal(st.ModTime()) && time.Since(c.readVersion) < time.Hour {
-		return c.version
-	}
-	c.vBin, c.vModif, c.readVersion, c.version = b, st.ModTime(), time.Now(), ReadVersion(b)
-	return c.version
+	return c.version.Read(b, func() string { return ReadVersion(b) })
 }
 
 func ReadVersion(b string) string {
