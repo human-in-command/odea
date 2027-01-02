@@ -3,6 +3,8 @@ package messaging
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 type AnnouncementRow struct {
@@ -36,7 +38,7 @@ type RawThreadWakeup struct {
 	SetByOwnerName     string
 	SetBySess          string
 	FirstAt            time.Time
-	EndsAt             time.Time
+	EndsAt             *time.Time
 	SetAt              time.Time
 	IntervalSec        *int
 	LastDeliveredCount *int
@@ -45,6 +47,8 @@ type RawThreadWakeup struct {
 	FinishedAt         *time.Time
 	FireCount          int
 	EndReason          *string
+	TargetSeats        []domain.SeatKey
+	TargetSelf         bool
 }
 
 type ThreadViewRepository interface {

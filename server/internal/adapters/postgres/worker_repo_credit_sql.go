@@ -1,6 +1,15 @@
 package postgres
 
-import "odea/shared/apiv3"
+import (
+	"context"
+	"fmt"
+	"slices"
+	"time"
+
+	"odea/server/internal/domain"
+	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
+)
 
 // Kept apart so worker_repo_credit.go stays under the architecture gate's line cap.
 
@@ -24,7 +33,7 @@ var listOpenCreditSessionsSQL = `
 		       s.code, COALESCE(s.role, ''), s.adapter, s.tool_account_id, s.installation_id, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
 		       COALESCE(a.repo, ''), COALESCE(s.cwd, ''), COALESCE(s.session_key, ''),
 		       s.started_at,
-		       own.at, waiting.since, waiting.thread_ids,
+		       own.at, COALESCE(s.lineage_id, 0),
 		       h.id, COALESCE(h.state, ''),
 		       EXISTS (
 		           SELECT 1 FROM handoffs hd
@@ -139,20 +148,6 @@ var listOpenCreditSessionsSQL = `
 		      AND msg.deleted_at IS NULL
 		      AND msg.kind <> 'system'
 		) own ON TRUE
-		LEFT JOIN LATERAL (
-		    SELECT MAX(msg.created_at) AS since,
-		           ARRAY_AGG(DISTINCT msg.thread_id) FILTER (WHERE tp.session_id = s.id) AS thread_ids
-		    FROM thread_participants tp
-		    JOIN threads t ON t.id = tp.thread_id
-		    JOIN messages msg ON msg.thread_id = t.id
-		    WHERE tp.agent_id = a.id
-		      AND (tp.session_id IS NULL OR tp.session_id = s.id)
-		      AND t.state = 'open'
-		      AND msg.created_at > COALESCE(own.at, s.started_at)
-		      AND msg.deleted_at IS NULL
-		      AND (msg.kind <> 'system' OR msg.event = 'wake')
-		      AND (msg.author_session IS NULL OR msg.author_session <> s.id)
-		) waiting ON TRUE
 		WHERE m.owner_user_id = $1
 		  AND m.retired_at IS NULL
 		  AND a.agent_type <> 'human'
@@ -160,3 +155,80 @@ var listOpenCreditSessionsSQL = `
 		ORDER BY s.id DESC
 	
 `
+
+func (r *WorkerRepo) fillCreditWaitingMessages(ctx context.Context, querier Querier, sessions []workerports.CreditSession, sessionLineage map[int64]int64) error {
+	if len(sessions) == 0 {
+		return nil
+	}
+	ids := make([]int64, len(sessions))
+	cutoffs := make([]time.Time, len(sessions))
+	byID := make(map[int64]*workerports.CreditSession, len(sessions))
+	for i := range sessions {
+		ids[i] = sessions[i].SessionID
+		cutoffs[i] = sessions[i].StartedAt
+		if sessions[i].LastOwnMessageAt != nil {
+			cutoffs[i] = *sessions[i].LastOwnMessageAt
+		}
+		byID[sessions[i].SessionID] = &sessions[i]
+	}
+	rows, err := querier.Query(ctx, `
+		SELECT s.id, msg.thread_id, COALESCE(tp.session_id = s.id, FALSE), msg.created_at,
+		       COALESCE(msg.event, ''),
+		       CASE WHEN msg.event = 'wake' THEN msg.event_data END,
+		       CASE WHEN msg.event = 'wake' THEN msg.content_key_id END
+		FROM unnest($1::bigint[], $2::timestamptz[]) AS target(session_id, cutoff)
+		JOIN sessions s ON s.id = target.session_id
+		JOIN thread_participants tp ON tp.agent_id = s.agent_id
+		     AND (tp.session_id IS NULL OR tp.session_id = s.id)
+		JOIN threads t ON t.id = tp.thread_id AND t.state = 'open'
+		JOIN messages msg ON msg.thread_id = t.id
+		     AND msg.created_at > target.cutoff
+		     AND msg.deleted_at IS NULL
+		     AND (msg.kind <> 'system' OR msg.event = 'wake')
+		     AND COALESCE(msg.author_session, 0) <> s.id
+	`, ids, cutoffs)
+	if err != nil {
+		return fmt.Errorf("list credit waiting messages: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			sessID, threadID int64
+			direct           bool
+			createdAt        time.Time
+			event            string
+			eventData        []byte
+			keyID            *string
+		)
+		if err := rows.Scan(&sessID, &threadID, &direct, &createdAt, &event, &eventData, &keyID); err != nil {
+			return fmt.Errorf("scan credit waiting message: %w", err)
+		}
+		reaches, err := r.wakeMessageReaches(threadID, event, keyID, eventData, sessionLineage[sessID])
+		if err != nil {
+			return err
+		}
+		if !reaches {
+			continue
+		}
+		session := byID[sessID]
+		if session.WaitingSince == nil || createdAt.After(*session.WaitingSince) {
+			ts := createdAt
+			session.WaitingSince = &ts
+		}
+		if direct && !slices.Contains(session.WaitingThreadIDs, threadID) {
+			session.WaitingThreadIDs = append(session.WaitingThreadIDs, threadID)
+		}
+	}
+	return rows.Err()
+}
+
+func (r *WorkerRepo) wakeMessageReaches(threadID int64, event string, keyID *string, eventData []byte, lineageID int64) (bool, error) {
+	if event != string(domain.EventKindWake) {
+		return true, nil
+	}
+	plain, err := r.crypto.openMessageEventData(threadID, keyID, eventData)
+	if err != nil {
+		return false, err
+	}
+	return domain.WakeReaches(event, plain, lineageID), nil
+}

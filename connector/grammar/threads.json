@@ -817,7 +817,7 @@
       "name": "wake",
       "former": "reveil",
       "family": "Threads",
-      "summary": "schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included)",
+      "summary": "schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included, unless --seat or --self)",
       "args": [
         {
           "name": "thread",
@@ -925,6 +925,25 @@
           "type": "int",
           "value": "n",
           "help": "the end of a recurring wake-up by number of occurrences, 1 to 10000 (instead of --until)"
+        },
+        {
+          "name": "seat",
+          "flags": [
+            "--seat"
+          ],
+          "type": "string",
+          "value": "key",
+          "help": "wake only holders of this seat in a crew (repeatable, 40 characters at most; cannot be combined with --self)",
+          "multiple": true,
+          "max": 40
+        },
+        {
+          "name": "self",
+          "flags": [
+            "--self"
+          ],
+          "type": "flag",
+          "help": "wake only this session, or the one that takes over from it (cannot be combined with --seat)"
         }
       ],
       "text_name": "text",

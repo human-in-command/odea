@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -79,5 +80,113 @@ func TestACrewNamesAnotherDocument(t *testing.T) {
 	wantRefusal(t, "a key that the plan does not have", err, apiv3.CodeInvalidField)
 	if _, err := service.NameDocuments(ctx, alice, 1, nil); err != nil || store.opened[0].pins[0].DocumentID != 7 || store.records[0].LastVersion != 1 {
 		t.Errorf("back to the default document = %+v, %v", store.opened[0].pins, err)
+	}
+}
+
+func TestWithdrawnPlanWakeupStaysWithdrawnUntilVersionChangesIt(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	store.titles[8] = "Other rules"
+	draft := supportDraft()
+	draft.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(2 * time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Check {name} queue"},
+	}
+	structure := created(t, service, alice, draft)
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	if len(store.wakeups) != 1 || store.wakeups[0].State != string(domain.WakeupStateActive) || store.wakeups[0].Body != "Check Shop queue" {
+		t.Fatalf("initial wakeups = %+v", store.wakeups)
+	}
+	store.wakeups[0].State = string(domain.WakeupStateWithdrawn)
+
+	if _, err := service.NameDocuments(ctx, alice, 1, map[domain.PlanDocumentKey]int64{"rules": 8}); err != nil {
+		t.Fatalf("NameDocuments: %v", err)
+	}
+	if len(store.wakeups) != 1 {
+		t.Fatalf("NameDocuments recreated withdrawn wakeup: %+v", store.wakeups)
+	}
+
+	versionTwo := draft
+	versionTwo.Plan.Seats = slices.Clone(draft.Plan.Seats)
+	versionTwo.Plan.Seats[0].Brief = "Greet nicely."
+	if _, err := service.Save(ctx, alice, structure, 1, versionTwo, false); err != nil {
+		t.Fatalf("Save v2: %v", err)
+	}
+	if len(store.wakeups) != 1 {
+		t.Fatalf("unchanged wakeup recreated in v2: %+v", store.wakeups)
+	}
+
+	versionThree := versionTwo
+	versionThree.Plan.Threads = slices.Clone(versionTwo.Plan.Threads)
+	versionThree.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Check queue"},
+	}
+	if _, err := service.Save(ctx, alice, structure, 2, versionThree, false); err != nil {
+		t.Fatalf("Save v3: %v", err)
+	}
+	if len(store.wakeups) != 2 || store.wakeups[1].State != string(domain.WakeupStateActive) {
+		t.Fatalf("changed wakeup not created in v3: %+v", store.wakeups)
+	}
+}
+
+func TestClosedStandingThreadCreatesNoPlanWakeups(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	draft := supportDraft()
+	structure := created(t, service, alice, draft)
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	store.opened[0].isClosed = true
+
+	next := draft
+	next.Plan.Threads = slices.Clone(draft.Plan.Threads)
+	next.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Ping"},
+	}
+	if _, err := service.Save(ctx, alice, structure, 1, next, false); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if len(store.wakeups) != 0 {
+		t.Fatalf("closed standing thread created wakeups: %+v", store.wakeups)
+	}
+}
+
+func TestRemovingCrewStopsStandingAndTemplatePlanWakeups(t *testing.T) {
+	service, store := newBench()
+	ctx := context.Background()
+	draft := supportDraft()
+	draft.Plan.Threads[0].Wakeups = []domain.PlanWakeup{
+		{Every: domain.PlanDuration(time.Hour), Seats: []domain.SeatKey{"desk"}, Text: "Standing ping"},
+	}
+	structure := created(t, service, alice, draft)
+	if _, err := service.Install(ctx, alice, CrewSetup{StructureID: structure, Version: 1, Name: "Shop", Mode: domain.CrewObserves}); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	templateOrigin := domain.CrewThreadOrigin{ThreadID: 99, CrewID: 1, StructureID: structure, Version: 1, Kind: domain.StructureObjectTemplate, Key: "incident"}
+	if err := store.CreatePlanWakeups(ctx, templateOrigin, []domain.Wakeup{
+		{ThreadID: 99, Body: "Template ping", TargetSeats: []domain.SeatKey{"desk"}},
+	}); err != nil {
+		t.Fatalf("create template wakeup: %v", err)
+	}
+	otherCrewOrigin := domain.CrewThreadOrigin{ThreadID: 100, CrewID: 2, StructureID: structure, Version: 1, Kind: domain.StructureObjectTemplate, Key: "incident"}
+	if err := store.CreatePlanWakeups(ctx, otherCrewOrigin, []domain.Wakeup{
+		{ThreadID: 100, Body: "Other crew ping", TargetSeats: []domain.SeatKey{"desk"}},
+	}); err != nil {
+		t.Fatalf("create other crew wakeup: %v", err)
+	}
+
+	if _, err := service.Remove(ctx, alice, 1, Decision{IsAppliedNow: true}); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if store.wakeups[0].State != string(domain.WakeupStateStopped) {
+		t.Errorf("standing wakeup state = %q, want stopped", store.wakeups[0].State)
+	}
+	if store.wakeups[1].State != string(domain.WakeupStateStopped) {
+		t.Errorf("template wakeup state = %q, want stopped", store.wakeups[1].State)
+	}
+	if store.wakeups[2].State != string(domain.WakeupStateActive) {
+		t.Errorf("other crew wakeup state = %q, want active", store.wakeups[2].State)
 	}
 }

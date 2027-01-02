@@ -91,7 +91,10 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		return threadDetailResponse{}, err
 	}
 	guests := h.loadThreadGuests(ctx, th.ID, now)
-	activeWakeups, endedWakeups := h.loadThreadWakeups(ctx, actor, th.ID, agentsMap)
+	activeWakeups, endedWakeups, err := h.loadThreadWakeups(ctx, actor, th.ID, agentsMap)
+	if err != nil {
+		return threadDetailResponse{}, err
+	}
 
 	sortedParts := sortedThreadParticipants(th.Participants, agentsMap)
 	partOwnerIDs := participantOwnerIDs(sortedParts, agentsMap)

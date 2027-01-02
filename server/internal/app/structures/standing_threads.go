@@ -18,9 +18,26 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err != nil {
 		return err
 	}
+	closed := make(map[int64]bool, len(known))
+	for _, origin := range known {
+		if origin.IsClosed {
+			closed[origin.ThreadID] = true
+		}
+	}
 	change := plan.SettleStandingThreads(known)
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return err
+	}
+	if s.planWakeups != nil {
+		if crew.RemovedAt != nil {
+			if err := s.planWakeups.StopCrewWakeups(ctx, crew.ID, "crew_removed", now); err != nil {
+				return err
+			}
+		} else if len(change.Left) > 0 {
+			if err := s.planWakeups.StopCrewThreadWakeups(ctx, change.Left, "plan_changed", now); err != nil {
+				return err
+			}
+		}
 	}
 	if crew.RemovedAt == nil && len(change.Left) > 0 {
 		if err := s.threadChanges.CloseStandingThreads(ctx, change.Left, now); err != nil {
@@ -65,8 +82,14 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 		return err
 	}
 	for _, thread := range plan.Threads {
-		if err := s.threads.PinThreadDocuments(ctx, change.Kept[thread.Key], version.PinsOf(thread, chosen), now); err != nil {
+		threadID := change.Kept[thread.Key]
+		if err := s.threads.PinThreadDocuments(ctx, threadID, version.PinsOf(thread, chosen), now); err != nil {
 			return err
+		}
+		if !closed[threadID] {
+			if err := s.settleStandingThreadWakeups(ctx, crew, former, version, threadID, thread, now); err != nil {
+				return err
+			}
 		}
 	}
 	return s.threadEntries.SettleCrewWakes(ctx, crew.ID)
@@ -93,6 +116,27 @@ func (s *Service) updateKeptThread(ctx context.Context, ownerUserID int64, crew 
 		}
 	}
 	return s.enterSeats(ctx, threadID, entrants.Seats, seated, now)
+}
+
+func (s *Service) settleStandingThreadWakeups(ctx context.Context, crew domain.Crew, former domain.StructurePlan, version domain.StructureVersion,
+	threadID int64, thread domain.PlanThread, now time.Time,
+) error {
+	if s.planWakeups == nil || threadID <= 0 {
+		return nil
+	}
+	existing, err := s.planWakeups.ListPlanWakeups(ctx, threadID)
+	if err != nil {
+		return err
+	}
+	change := domain.SettlePlanWakeups(crew.ID, threadID, crew.Name, existing, former.ThreadWakeups(thread.Key), thread.Wakeups, now, s.location)
+	if err := s.planWakeups.StopPlanWakeups(ctx, change.StopIDs, "plan_changed", now); err != nil {
+		return err
+	}
+	origin := domain.CrewThreadOrigin{
+		ThreadID: threadID, CrewID: crew.ID, StructureID: version.StructureID, Version: version.Number,
+		Kind: domain.StructureObjectThread, Key: thread.Key,
+	}
+	return s.planWakeups.CreatePlanWakeups(ctx, origin, change.Create)
 }
 
 func (s *Service) enterSeats(ctx context.Context, threadID int64, seats []domain.SeatKey, seated map[domain.SeatKey][]int64, now time.Time) error {

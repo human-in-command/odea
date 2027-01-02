@@ -32,3 +32,28 @@ for (const [lang, cadences, stops] of [
     setAppLanguage('fr');
   });
 }
+
+test('empty-seat wake-up occurrence names seats only when visible and delivered_to is zero', () => {
+  setAppLanguage('fr');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 0, seats: ['desk'] }),
+    'Réveil 3 : go (poste vide : desk)');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 0, seats: ['desk', 'billing'] }),
+    'Réveil 3 : go (postes vides : desk, billing)');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 1, seats: ['desk'] }),
+    'Réveil 3 : go');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 1, seats: ['desk', 'billing'], empty_seats: ['billing'] }),
+    'Réveil 3 : go (poste vide : billing)');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 0 }),
+    'Réveil 3 : go');
+
+  setAppLanguage('en');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 0, seats: ['desk'] }),
+    'Wake-up #3: go (no one on seat: desk)');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 0, seats: ['desk', 'billing'] }),
+    'Wake-up #3: go (no one on seats: desk, billing)');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 1, seats: ['desk', 'billing'], empty_seats: ['billing'] }),
+    'Wake-up #3: go (no one on seat: billing)');
+  assert.equal(line({ what: 'occurrence', number: 3, text: 'go', delivered_to: 0 }),
+    'Wake-up #3: go');
+  setAppLanguage('fr');
+});
