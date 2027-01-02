@@ -14,21 +14,18 @@ func TestSeatTakesTheSessionsOfTheSeatAbove(t *testing.T) {
 	for name, tc := range map[string]struct {
 		seat     domain.Seat
 		launcher domain.SeatKey
-		level    domain.CognitiveLevel
 		want     bool
 		refused  error
 	}{
-		"the seat above":              {desk, "lead", domain.CognitiveLevelBasic, true, nil},
-		"a colleague":                 {desk, "desk", domain.CognitiveLevelBasic, true, nil},
-		"a level above the highest":   {desk, "lead", domain.CognitiveLevelMax, true, nil},
-		"an unknown level":            {desk, "lead", "", false, domain.ErrSeatLevelUnknown},
-		"another seat":                {desk, "billing", domain.CognitiveLevelMax, false, nil},
-		"the seat below":              {top, "desk", domain.CognitiveLevelBasic, false, nil},
-		"a launcher without a seat":   {top, "", domain.CognitiveLevelBasic, false, nil},
-		"a seat that is not planned":  {domain.Seat{}, "lead", domain.CognitiveLevelBasic, false, domain.ErrSeatNotPlanned},
-		"nobody and no seat, at once": {domain.Seat{}, "", domain.CognitiveLevelBasic, false, domain.ErrSeatNotPlanned},
+		"the seat above":              {desk, "lead", true, nil},
+		"a colleague":                 {desk, "desk", true, nil},
+		"another seat":                {desk, "billing", false, nil},
+		"the seat below":              {top, "desk", false, nil},
+		"a launcher without a seat":   {top, "", false, nil},
+		"a seat that is not planned":  {domain.Seat{}, "lead", false, domain.ErrSeatNotPlanned},
+		"nobody and no seat, at once": {domain.Seat{}, "", false, domain.ErrSeatNotPlanned},
 	} {
-		if got, err := tc.seat.TakesLaunch(tc.launcher, tc.level); got != tc.want || !errors.Is(err, tc.refused) {
+		if got, err := tc.seat.TakesLaunch(tc.launcher); got != tc.want || !errors.Is(err, tc.refused) {
 			t.Errorf("%s: %v, %v, want %v, %v", name, got, err, tc.want, tc.refused)
 		}
 	}

@@ -88,14 +88,15 @@ func (r *CrewRepo) openSeat(ctx context.Context, querier Querier, ownerUserID, c
 	if err := lockOwnedCrew(ctx, querier, ownerUserID, crewID); err != nil {
 		return err
 	}
-	seat, planned, _, err := readCrewSeat(ctx, querier, r.crypto, ownerUserID, crewID, key)
+	observations := StructureObservationRepo{pool: r.pool, crypto: r.crypto, levels: NewOrchestrationRepo(r.pool)}
+	work, isWorking, err := observations.ReadCrewWork(ctx, crewID, domain.AskedGesture{})
 	if err != nil {
 		return err
 	}
-	if !planned {
+	if !isWorking {
 		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, domain.ErrSeatNotPlanned)
 	}
-	if err := seat.Levels.Admit(placement); err != nil {
+	if err := work.JudgePlacement(key, placement); err != nil {
 		return fmt.Errorf("seat %s of crew %d: %w", key, crewID, err)
 	}
 	return nil

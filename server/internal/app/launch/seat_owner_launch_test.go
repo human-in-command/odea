@@ -20,7 +20,7 @@ func TestTheOwnerLaunchesIntoASeat(t *testing.T) {
 		t.Fatalf("check: %v", err)
 	}
 	hold, err := service.reserveLaunchedSeatInTx(context.Background(), launchCreationInput{actor: seatOwner, in: asked, level: domain.CognitiveLevelBasic}, 9)
-	want := domain.SeatLaunch{ActionID: 9, OwnerUserID: 3, CrewID: 4, Seat: "desk", Level: domain.CognitiveLevelBasic}
+	want := domain.SeatLaunch{ActionID: 9, OwnerUserID: 3, CrewID: 4, Seat: "desk"}
 	if err != nil || hold == nil || len(seats.launches) != 1 || seats.launches[0] != want {
 		t.Errorf("hold %+v, %v, asked %+v", hold, err, seats.launches)
 	}

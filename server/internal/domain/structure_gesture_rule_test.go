@@ -658,3 +658,29 @@ func TestASessionLaunchedSecondAsksToJoinItsColleague(t *testing.T) {
 		t.Errorf("got %+v, want the agreement of the seat above both", answer)
 	}
 }
+
+func TestLimitsLoweredBelowExistingAllowNothingNewUntilBelow(t *testing.T) {
+	launchLow := StructureGesture{Kind: StructureGestureLaunchSession, By: leftMember, Target: seatMember("low", 0), Level: CognitiveLevelBasic}
+	openTask := StructureGesture{Kind: StructureGestureOpenThread, By: leftMember, Template: "task"}
+	two := 2
+	one := 1
+	checkGestures(t, StructureGestureLaunchSession, []judgedGesture{
+		{"held_by lowered below existing", func(crew *CrewSituation) {
+			crew.Sessions = append(crew.Sessions, CrewSession{Lineage: 99, Seat: "low", Level: CognitiveLevelStandard, CanAnswer: true})
+			crew.Plan.Seats[3].HeldBy = PlanCount{AtMost: 1}
+		}, launchLow, sayNo, StructureReasonLimitReached, "held by 2 of 1"},
+		{"sessions_under lowered below existing", func(crew *CrewSituation) {
+			crew.Plan.Seats[0].SessionsUnder = &two
+		}, launchLow, sayNo, StructureReasonLimitReached, "4 sessions under"},
+	})
+	checkGestures(t, StructureGestureOpenThread, []judgedGesture{
+		{"total threads lowered below existing", func(crew *CrewSituation) {
+			crew.Threads = append(crew.Threads, openedThread("visit"), openedThread("visit"), openedThread("visit"))
+			crew.Plan.Seats[1].OpensThreads.Total = &PlanCount{AtMost: 2}
+		}, openTask, sayNo, StructureReasonLimitReached, "3 threads open, for 2 at most"},
+		{"template limit lowered below existing", func(crew *CrewSituation) {
+			crew.Threads = append(crew.Threads, openedThread("task"), openedThread("task"))
+			crew.Plan.Seats[1].OpensThreads.Templates[0].AtMost = &one
+		}, openTask, sayNo, StructureReasonLimitReached, "2 threads open from template"},
+	})
+}
