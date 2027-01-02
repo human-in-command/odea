@@ -10,6 +10,7 @@ import { t } from '../i18n/i18n.ts';
 import { deckEntries } from './for-you-deck-pure.ts';
 import { currentSpaces } from '../core/context-filter.ts';
 import { spaceBadgeView } from '../core/context-filter-pure.ts';
+import { structureRequestsHeroKey } from './for-you-structure-request-pure.ts';
 
 export const PT_STORE = 'odea.pt.';
 export const PHONE = {
@@ -303,7 +304,11 @@ export function heroSentence(nq: number, nc: number, not: number, notAvailable: 
   if (nur) return unapprovedRepositoriesHero();
   if (nq) return forYouContext();
   if (nag) return t('ag.hero');
-  if (nsr) return t('structures.req_hero');
+  if (nsr) {
+    const list = ptState.data?.structure_requests || [];
+    const pending = list.filter((card) => !ptState.sysSettled.has(`sys-structure-${card.id}`));
+    return tp(structureRequestsHeroKey(pending.length ? pending : list));
+  }
   if (nke) return t('ke.hero');
   if (nsa) return t('sa.hero');
   if (nse) return t('se.hero');

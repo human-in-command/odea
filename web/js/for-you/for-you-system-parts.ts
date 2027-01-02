@@ -5,10 +5,53 @@ import { formatDiffValue, formatPreflightField } from '../projects/repositories-
 import { invitationMessage } from '../threads/gateway-pure.ts';
 import { formatShortDateTime } from '../core/formats-pure.ts';
 import { gatewayProposalView } from './for-you-sections-pure.ts';
-import { plansMissing, requestRows } from './for-you-structure-request-pure.ts';
-import type { StructureRequestCard } from './for-you-structure-request-pure.ts';
+import { isFirstValidation, plansMissing, requestRows, structureOverview } from './for-you-structure-request-pure.ts';
+import type { OverviewSeat, StructureRequestCard } from './for-you-structure-request-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
+
+const MAX_SEAT_DEPTH = 5;
+
+function overviewRow(label: string, value: Node | string): HTMLElement {
+  return h('div', { class: 'pt-structure-ov-row' },
+    h('dt', { text: label }),
+    h('dd', {}, value));
+}
+
+function overviewSeatNode(seat: OverviewSeat): HTMLElement {
+  const meta = [seat.levels, ...seat.limits].filter(Boolean).join(' · ');
+  const item = h('li', { class: 'pt-structure-seat', dataset: { depth: String(seat.depth) } },
+    h('span', { class: 'pt-structure-seat-name', text: seat.name }),
+    meta ? h('span', { class: 'pt-structure-seat-meta', text: meta }) : null);
+  if (seat.depth > 0) item.style?.setProperty('--seat-depth', String(Math.min(seat.depth, MAX_SEAT_DEPTH)));
+  return item;
+}
+
+function overviewNamesNode(names: readonly string[]): HTMLElement {
+  return h('ul', { class: 'pt-structure-names' }, ...names.map((name) => h('li', { text: name })));
+}
+
+function overviewNode(card: StructureRequestCard): Node | null {
+  if (!isFirstValidation(card)) return null;
+  const overview = structureOverview(card);
+  if (!overview) {
+    return card.plans && plansMissing(card)
+      ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') })
+      : null;
+  }
+  const rows: HTMLElement[] = [];
+  if (overview.purpose) rows.push(overviewRow(tp('structures.goal'), overview.purpose));
+  rows.push(overviewRow(tp('structures.req_overview_agents'), overview.maxAgents));
+  if (overview.seats.length) {
+    rows.push(overviewRow(
+      tp('structures.req_overview_seats'),
+      h('ul', { class: 'pt-structure-seats' }, ...overview.seats.map(overviewSeatNode)),
+    ));
+  }
+  if (overview.threads.length) rows.push(overviewRow(tp('structures.req_overview_threads'), overviewNamesNode(overview.threads)));
+  if (overview.templates.length) rows.push(overviewRow(tp('structures.temporary_threads_title'), overviewNamesNode(overview.templates)));
+  return h('dl', { class: 'pt-structure-overview' }, ...rows);
+}
 
 function changeDetail(card: StructureRequestCard): Node | null {
   const rows = requestRows(card);
@@ -24,6 +67,7 @@ function changeDetail(card: StructureRequestCard): Node | null {
 function changeNodes(card: StructureRequestCard): Node {
   return h('div', { class: 'pt-structure' },
     h('p', { class: 'pt-structure-why' }, h('b', { text: tp('structures.req_why') }), h('span', { text: card.reason })),
+    overviewNode(card),
     changeDetail(card));
 }
 
