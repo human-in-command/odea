@@ -256,3 +256,73 @@ func TestMessagesPageFiltersWakeEventSeatsByCrewAudience(t *testing.T) {
 		}
 	}
 }
+
+func TestMessagesPageEnrichesEmptySeatWakeContentByCrewAudience(t *testing.T) {
+	t.Parallel()
+	h := newSeatVisibilityHandler()
+	zero := 0
+	one := 1
+	_, emptyRaw, err := domain.EncodeEventFields(domain.WakeEvent{
+		Actor:       domain.SystemEventActor(),
+		DeliveredTo: &zero,
+		HasNumber:   true,
+		Number:      1,
+		Seats:       []domain.SeatKey{"desk", "billing"},
+		Text:        "check",
+		What:        domain.WakeWhatOccurrence,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, deliveredRaw, err := domain.EncodeEventFields(domain.WakeEvent{
+		Actor:       domain.SystemEventActor(),
+		DeliveredTo: &one,
+		HasNumber:   true,
+		Number:      2,
+		Seats:       []domain.SeatKey{"desk"},
+		Text:        "check",
+		What:        domain.WakeWhatOccurrence,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := messagingapp.MessagePage{
+		Items: []domain.Message{
+			{
+				ID:        42,
+				ThreadID:  10,
+				Kind:      domain.MessageKindSystem,
+				Content:   "Wake-up #1: check",
+				Event:     string(domain.EventKindWake),
+				EventData: emptyRaw,
+				CreatedAt: time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC),
+			},
+			{
+				ID:        43,
+				ThreadID:  10,
+				Kind:      domain.MessageKindSystem,
+				Content:   "Wake-up #2: check",
+				Event:     string(domain.EventKindWake),
+				EventData: deliveredRaw,
+				CreatedAt: time.Date(2026, 12, 24, 12, 1, 0, 0, time.UTC),
+			},
+		},
+		Total: 2,
+	}
+	for _, tc := range seatVisibilityActors() {
+		resp, err := h.buildMessagesPageJSON(t.Context(), tc.actor, 10, page)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		wantEmpty := "Wake-up #1: check"
+		if tc.want {
+			wantEmpty = "Wake-up #1: check (no one on seats: desk, billing)"
+		}
+		if resp.Items[0].Content != wantEmpty {
+			t.Errorf("%s: empty seat content=%q, want %q", tc.name, resp.Items[0].Content, wantEmpty)
+		}
+		if resp.Items[1].Content != "Wake-up #2: check" {
+			t.Errorf("%s: delivered seat content=%q, want unchanged", tc.name, resp.Items[1].Content)
+		}
+	}
+}

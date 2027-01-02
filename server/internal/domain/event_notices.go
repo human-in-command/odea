@@ -160,6 +160,21 @@ func WakeReaches(event string, eventData []byte, lineageID int64) bool {
 	return e.reachesLineage(lineageID)
 }
 
+func FormatWakeEmptySeatsNote(content string, seats []SeatKey) string {
+	if len(seats) == 0 {
+		return content
+	}
+	names := make([]string, len(seats))
+	for i, s := range seats {
+		names[i] = string(s)
+	}
+	label := "seat"
+	if len(names) > 1 {
+		label = "seats"
+	}
+	return fmt.Sprintf("%s (no one on %s: %s)", content, label, strings.Join(names, ", "))
+}
+
 func (e WakeEvent) Required() error {
 	if !e.HasNumber && strings.TrimSpace(e.Cause) == "" {
 		return ErrIncompleteEvent

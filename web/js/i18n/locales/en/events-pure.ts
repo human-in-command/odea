@@ -132,6 +132,8 @@ export const TEXTS: Record<string, string> = {
   'ev.wakeup_every_h': 'every {n}h',
   'ev.wakeup_every_m': 'every {n}m',
   'ev.wakeup': 'Wake-up #{n}: {texte}',
+  'ev.wakeup_empty_seat_one': '{base} (no one on seat: {seats})',
+  'ev.wakeup_empty_seat_many': '{base} (no one on seats: {seats})',
   'ev.wakeup_scheduled': 'Wake-up #{n} scheduled for {quand}',
   'ev.closed_question': '{qui} closed the question',
   'ev.question_expired': 'The question expired with no answer: its author decides the fallback',
