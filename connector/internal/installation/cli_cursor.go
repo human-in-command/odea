@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"path"
 	"runtime"
 	"strings"
 
@@ -32,7 +32,7 @@ func CLIConfigPath(home, goos string) string {
 	if goos == "windows" {
 		return strings.TrimRight(home, `\`) + `\.cursor\cli-config.json`
 	}
-	return filepath.Join(home, ".cursor", "cli-config.json")
+	return path.Join(home, ".cursor", "cli-config.json")
 }
 
 func machineCLIConfigPath() (string, error) {

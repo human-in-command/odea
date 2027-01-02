@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -316,15 +317,15 @@ func (c *Connector) RepositoryAllowed(tool, repo, cwd string) (allowed, known bo
 	if cwd == "" {
 		return true, true
 	}
-	a, b := filepath.Clean(ch), filepath.Clean(cwd)
-	if r, err := filepath.EvalSymlinks(a); err == nil {
-		a = r
-	}
-	if r, err := filepath.EvalSymlinks(b); err == nil {
-		b = r
-	}
+	a, b := machine.RealPath(ch), machine.RealPath(cwd)
 	if a == b || strings.HasPrefix(b, a+string(filepath.Separator)) {
 		return true, true
+	}
+	if runtime.GOOS == "windows" {
+		la, lb := strings.ToLower(a), strings.ToLower(b)
+		if la == lb || strings.HasPrefix(lb, la+string(filepath.Separator)) {
+			return true, true
+		}
 	}
 	return c.UnderConfirmedRoot(b) && machine.IsWorktreeOf(b, a, GitRepositoryS), true
 }

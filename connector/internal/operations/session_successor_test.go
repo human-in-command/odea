@@ -110,3 +110,20 @@ func TestEndedPredecessorIsNotTakenForItsSuccessor(t *testing.T) {
 		t.Fatalf("-s by code: got %+v, %v, want session 3", got, err)
 	}
 }
+
+func TestSessionsZeroFreshListAlwaysRefetches(t *testing.T) {
+	calls := 0
+	service := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
+		calls++
+		return pyjson.O("sessions", []any{}), nil
+	})}
+	if _, err := service.Sessions(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Sessions(0); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("Sessions(0) made %d API calls, want 2", calls)
+	}
+}

@@ -141,7 +141,7 @@ func (sv *Service) journal(m string) {
 
 func (sv *Service) Sessions(freshList time.Duration) ([]local.SessionEntry, error) {
 	sv.mu.Lock()
-	if !sv.sessionsAt.IsZero() && time.Since(sv.sessionsAt) <= freshList {
+	if freshList > 0 && !sv.sessionsAt.IsZero() && time.Since(sv.sessionsAt) <= freshList {
 		s := sv.sessions
 		sv.mu.Unlock()
 		return s, nil
