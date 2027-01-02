@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -74,6 +75,10 @@ func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind d
 			// subscriptions not yet tried — no candidate left, refuse at once
 			// instead of falling through to the first installation.
 			ref := domain.NoChainCandidateLeft(in.Role)
+			s.notifyLaunchRefusal(ctx, rc, sel, ref)
+			return rank, sel, ref
+		} else if shared.LevelBoundsIn(ctx).IsBounded() {
+			ref := outsideSeatLevelsRefusal()
 			s.notifyLaunchRefusal(ctx, rc, sel, ref)
 			return rank, sel, ref
 		}

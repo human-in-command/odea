@@ -262,14 +262,16 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		return launchFinalized{}, errRef
 	}
 	return launchFinalized{
-		sel:           sel,
-		levelFallback: levelFallback,
-		approvedBy:    approvedBy,
-		warning:       warning,
-		resolvedRepo:  resolvedRepo,
-		resolvedCWD:   resolvedCWD,
-		level:         domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
-		confirmMajor:  confirmMajor,
+		sel:            sel,
+		levelFallback:  levelFallback,
+		approvedBy:     approvedBy,
+		warning:        warning,
+		resolvedRepo:   resolvedRepo,
+		resolvedCWD:    resolvedCWD,
+		level:          domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
+		finalModelRank: finalModelRank,
+		unknownModel:   unknownModel,
+		confirmMajor:   confirmMajor,
 	}, nil
 }
 
@@ -297,6 +299,7 @@ type launchCreationInput struct {
 	ownerAccounts            []domain.ToolAccount
 	now                      time.Time
 	level                    domain.CognitiveLevel
+	reinforcement            *domain.ReinforcementLaunch
 }
 
 func launchCreationInputFor(ownerUserID int64, actor domain.Actor, in LaunchSessionInput, mach domain.Machine, threadID int64, inTeamThread, docsAttachedDuringCreate bool, attachedDocs []domain.AttachedDocSummary, sel launchSelection, rank int, levelFallback *domain.LevelFallback, warning, resolvedRepo, resolvedCWD string, originThreadID, approvedBy int64, taskContract *domain.TaskContract, newThreadSubject string, ownerAccounts []domain.ToolAccount, now time.Time) launchCreationInput {
@@ -374,18 +377,26 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	if err != nil {
 		return launchCreationResult{}, err
 	}
-	originThread, reqAgentID, reqSessionID, handle := launchActionRequesters(input)
-	if err := s.recordMajorConfirmationInTx(txCtx, input, handle); err != nil {
-		return launchCreationResult{}, err
-	}
-	if err := s.observeLaunch(txCtx, input, originThread); err != nil {
-		return launchCreationResult{}, err
+	var originThread, reqAgentID, reqSessionID *int64
+	var handle string
+	requesterKind := RequesterKindOf(input.actor)
+	if input.reinforcement != nil {
+		requesterKind = domain.RequesterKindOperator
+		handle = domain.SystemEventActorName
+	} else {
+		originThread, reqAgentID, reqSessionID, handle = launchActionRequesters(input)
+		if err := s.recordMajorConfirmationInTx(txCtx, input, handle); err != nil {
+			return launchCreationResult{}, err
+		}
+		if err := s.observeLaunch(txCtx, input, originThread); err != nil {
+			return launchCreationResult{}, err
+		}
 	}
 	createdAction, err := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetInstallationID: input.sel.InstallationID,
 		TargetToolAccountID:  input.sel.AccountID,
-		RequesterKind:        RequesterKindOf(input.actor),
+		RequesterKind:        requesterKind,
 		RequesterAgentID:     reqAgentID,
 		RequesterSessionID:   reqSessionID,
 		RequesterHandle:      handle,
@@ -410,6 +421,10 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	seat, err := s.reserveLaunchedSeatInTx(txCtx, input, actionID)
 	if err != nil {
 		return launchCreationResult{}, err
+	}
+	if seat != nil && seat.StructureOrigin != nil {
+		createdAction.StructureOrigin = seat.StructureOrigin
+		createdAction.OriginAudience = domain.CrewAudience{OwnerUserID: input.ownerUserID}
 	}
 	return launchCreationResult{action: createdAction, briefMsgIDPtr: briefMsgIDPtr, attachedDocs: attachedDocs, seat: seat}, nil
 }

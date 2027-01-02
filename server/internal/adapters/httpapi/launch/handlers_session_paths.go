@@ -222,7 +222,7 @@ func (h *Handler) LaunchInstruction(ctx context.Context, l LaunchActionInput) st
 // protocol: resolves repository/folder mutual exclusion, wraps spawn briefs in
 // the standard instruction envelope, and assigns a slugified tool session name.
 func (h *Handler) ConnectorActionToJSON(ctx context.Context, a domain.Action) apiv3.Action {
-	out := httpx.ActionToJSON(a)
+	out := httpx.ActionToJSONFor(domain.Actor{Kind: domain.ActorMachine}, a)
 	if a.Type != domain.ActionTypeSessionSpawn {
 		return out
 	}

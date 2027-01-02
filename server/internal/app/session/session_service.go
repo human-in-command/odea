@@ -95,6 +95,7 @@ type Service struct {
 	clock         ports.Clock
 	version       string
 	spawnAttacher SpawnAttacher
+	launchOrigins sessionports.SessionOriginRepository
 	gestures      shared.GestureRule
 	location      *time.Location
 }
@@ -107,6 +108,10 @@ func (s *Service) SetLocation(loc *time.Location) {
 
 func (s *Service) SetSpawnAttacher(attacher SpawnAttacher) {
 	s.spawnAttacher = attacher
+}
+
+func (s *Service) SetLaunchOrigins(origins sessionports.SessionOriginRepository) {
+	s.launchOrigins = origins
 }
 
 func NewService(

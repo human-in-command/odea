@@ -273,6 +273,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr sessionports.UISessionLis
 		HotEffort:       supportsHotEffort(sr.InstCaps, sr.Caps),
 		RequestedEffort: reqEffortVal,
 		Origin:          uiSessionOrigin{Agora: isSpawned},
+		StructureOrigin: bCtx.snap.StructureOrigins[sr.ID],
 		Threads: uiSessionThreads{
 			Open:   openThreads,
 			Closed: closedThreads,
