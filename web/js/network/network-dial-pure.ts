@@ -8,6 +8,7 @@ const TAU = Math.PI * 2;
 const TOP = -Math.PI / 2;
 const OPEN_SEAM = 0.18;
 const NARROW_WIDTH = 680;
+const MAX_NARROW_DIAL_H = 460;
 const MAX_RINGS = 18;
 const LEVELS = [0.15, 0.5];
 const LEVEL_RATIOS = [0.38, 0.68, 1];
@@ -53,7 +54,7 @@ export function dialFrameOf(width: number, height: number): DialFrame {
   const marginY = narrow ? 28 : 30;
   const maxRByW = dialW / 2 - marginX;
   const dialH = narrow
-    ? Math.max(220, Math.min(Math.round(height * 0.85), Math.round(2 * (Math.max(72, maxRByW) + marginY))))
+    ? Math.max(220, Math.min(MAX_NARROW_DIAL_H, Math.round(2 * (Math.max(72, maxRByW) + marginY))))
     : Math.max(260, height);
   const outerR = Math.max(72, r1(Math.min(maxRByW, dialH / 2 - marginY)));
   const tickLabelR = r1(outerR + (narrow ? 9 : 10));

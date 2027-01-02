@@ -141,11 +141,36 @@ test('dial updates labels on language switch, handles hover and pin, and adapts 
   assert.equal($('.partition').classList.contains('narrow'), true);
   assert.equal($$('.dl-ring').length, 2);
 
+  const observer = env.resizeObservers.find((o) => o.targets.includes(scroll));
+  assert.ok(observer, 'scroll ResizeObserver registered');
+  const svgHeightBefore = $('.pt-picture').getAttribute('height');
+  scroll.clientHeight = 820;
+  observer.trigger();
+  assert.equal(frames.length, 0, 'height-only growth in narrow dial mode does not re-trigger redraw');
+  assert.equal($('.pt-picture').getAttribute('height'), svgHeightBefore);
+
+  scroll.clientWidth = 340;
+  observer.trigger();
+  assert.equal(frames.length, 1, 'width change in narrow dial mode schedules redraw');
+  await settled();
+  assert.equal($('.pt-picture').getAttribute('width'), '340');
+  scroll.clientWidth = 358;
+  observer.trigger();
+  await settled();
+
+  const root = $('.partition');
+  const origRect = root.getBoundingClientRect.bind(root);
+  root.getBoundingClientRect = () => ({ left: 14, top: -120, right: 374, bottom: 620, width: 360, height: 740 });
   $('.pt-stage').dispatchEvent({ type: 'pointermove', pointerType: 'mouse', target: $('.pt-picture'), clientX: 240, clientY: 180 });
   assert.equal($('.pt-tip').hidden, false);
+  const tipLeft = Number.parseFloat($('.pt-tip').style.left);
+  const tipTop = Number.parseFloat($('.pt-tip').style.top);
+  assert.ok(tipLeft >= 8 && tipLeft + $('.pt-tip').offsetWidth <= 360 - 8, `tip left ${tipLeft} stays inside card`);
+  assert.equal(tipTop, 314, 'tip top tracks scrolled position inside relative .partition.dial');
   assert.ok($$('.dl-cursor-line').length === 1);
   $('.pt-stage').dispatchEvent({ type: 'pointerleave', target: $('.pt-stage') });
   assert.equal($('.pt-tip').hidden, true);
+  root.getBoundingClientRect = origRect;
 
   $('.pt-stage').dispatchEvent({ type: 'click', target: $('.dl-ring'), clientX: 200, clientY: 180 });
   await settled();

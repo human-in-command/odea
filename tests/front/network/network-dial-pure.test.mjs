@@ -57,7 +57,7 @@ test('temporal mode normalizes to the closed partition or dial list', () => {
 });
 
 test('dial frame preserves nested concentric zones on desktop and phone', () => {
-  for (const frame of [desk, dialFrameOf(700, 520), dialFrameOf(374, 480), phone, dialFrameOf(320, 360)]) {
+  for (const frame of [desk, dialFrameOf(700, 520), dialFrameOf(620, 480), dialFrameOf(374, 480), phone, dialFrameOf(320, 360)]) {
     assert.ok(frame.hubR < frame.bandInnerR, `${frame.width}: hub < bandInner`);
     assert.ok(frame.bandInnerR < frame.bandOuterR, `${frame.width}: bandInner < bandOuter`);
     assert.ok(frame.bandOuterR < frame.crownR, `${frame.width}: bandOuter < crown`);
@@ -71,6 +71,23 @@ test('dial frame preserves nested concentric zones on desktop and phone', () => 
   }
   assert.equal(desk.narrow, false);
   assert.equal(phone.narrow, true);
+  assert.ok(dialFrameOf(620, 900).svgHeight <= 460);
+});
+
+test('narrow dial frame stays invariant when container height grows with the list below', () => {
+  for (const w of [320, 358, 374, 620]) {
+    const base = dialFrameOf(w, 240);
+    for (const h of [420, 780, 1400]) {
+      const grown = dialFrameOf(w, h);
+      assert.equal(grown.narrow, true);
+      assert.equal(grown.svgWidth, base.svgWidth, `${w}x${h} svgWidth`);
+      assert.equal(grown.svgHeight, base.svgHeight, `${w}x${h} svgHeight`);
+      assert.equal(grown.cx, base.cx, `${w}x${h} cx`);
+      assert.equal(grown.cy, base.cy, `${w}x${h} cy`);
+      assert.equal(grown.outerR, base.outerR, `${w}x${h} outerR`);
+      assert.equal(grown.hubR, base.hubR, `${w}x${h} hubR`);
+    }
+  }
 });
 
 test('dial labels anchor hemispherically and stay clear of outer circle, ticks, and SVG edges', () => {

@@ -117,7 +117,13 @@ function bindParts(p: Parts) {
     ev.stopPropagation();
     if (pinnedMs !== null) { pinnedMs = null; showInstant(null, null); } else chooseProject(null);
   });
-  new ResizeObserver(askDraw).observe(p.scroll);
+  new ResizeObserver(() => {
+    if (mode === 'dial' && drawn?.mode === 'dial' && drawn.dialFrame) {
+      const w = p.scroll.clientWidth, h = p.scroll.clientHeight;
+      if (w === drawn.dialFrame.width && (drawn.dialFrame.narrow || h === drawn.dialFrame.height)) return;
+    }
+    askDraw();
+  }).observe(p.scroll);
 }
 
 function onStageClick(ev: MouseEvent) {
@@ -528,7 +534,8 @@ function threadsOf(exchanges: Exchange[]): [number, number][] {
 function placeTip(p: Parts, ev: MouseEvent) {
   const box = p.root.getBoundingClientRect(), wide = p.tip.offsetWidth, tall = p.tip.offsetHeight;
   const x = ev.clientX - box.left, y = ev.clientY - box.top;
-  p.tip.style.setProperty('left', `${Math.max(8, x + 16 + wide > box.width ? x - 16 - wide : x + 16)}px`);
+  const left = x + 16 + wide + 8 > box.width ? x - 16 - wide : x + 16;
+  p.tip.style.setProperty('left', `${Math.max(8, Math.min(left, box.width - wide - 8))}px`);
   p.tip.style.setProperty('top', `${Math.max(8, Math.min(y + 14, box.height - tall - 8))}px`);
 }
 
