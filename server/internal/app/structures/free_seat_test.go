@@ -118,6 +118,20 @@ func TestTheFreedSessionStaysWhereItWasInvitedOrStillHasToAnswer(t *testing.T) {
 	}
 }
 
+func TestTheFreedSessionStaysWhereItWasBeforeTheLink(t *testing.T) {
+	service, store := seatedDesk(t)
+	store.standing[0].WasThereBeforeLink = true
+	if _, err := service.Free(context.Background(), alice, 1, "desk", 51); err != nil {
+		t.Fatalf("free: %v", err)
+	}
+	if store.opened[0].left != nil || !slices.Equal(store.opened[1].left, []int64{51}) {
+		t.Errorf("left = %v, %v", store.opened[0].left, store.opened[1].left)
+	}
+	if want := `You left 2 threads (#2 "Orders", #3 "Returns").`; !strings.Contains(store.told[51], want) {
+		t.Errorf("not told %q: %s", want, store.told[51])
+	}
+}
+
 func TestFreeingASeatIsRefused(t *testing.T) {
 	for name, tc := range map[string]struct {
 		actor   domain.Actor

@@ -86,7 +86,7 @@ func (r *CrewRepo) ListSeatStandingThreads(ctx context.Context, crewID, sessionI
 		var thread domain.SeatStandingThread
 		var subject string
 		var keyID *string
-		if err := rows.Scan(&thread.ThreadID, &subject, &keyID); err != nil {
+		if err := rows.Scan(&thread.ThreadID, &subject, &keyID, &thread.WasThereBeforeLink); err != nil {
 			return err
 		}
 		var err error
@@ -94,11 +94,11 @@ func (r *CrewRepo) ListSeatStandingThreads(ctx context.Context, crewID, sessionI
 		threads = append(threads, thread)
 		return err
 	}, `
-		SELECT t.id, t.subject, t.content_key_id
+		SELECT t.id, t.subject, t.content_key_id, `+thereBeforeLinkSQL("present")+`
 		FROM crew_threads ct
 		JOIN threads t ON t.id = ct.thread_id
+		JOIN thread_participants present ON present.thread_id = t.id AND present.session_id = $2
 		WHERE ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL
-		  AND EXISTS (SELECT 1 FROM thread_participants present WHERE present.thread_id = t.id AND present.session_id = $2)
 		ORDER BY t.id
 	`, crewID, sessionID); err != nil {
 		return nil, fmt.Errorf("list the standing threads of session %d in crew %d: %w", sessionID, crewID, err)

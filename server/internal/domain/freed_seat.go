@@ -16,7 +16,7 @@ type FreedSeat struct {
 func (freed FreedSeat) Leaving(threads []SeatStandingThread) FreedSeat {
 	answering := freed.Kept.ThreadIDs()
 	freed.Left = slices.DeleteFunc(slices.Clone(threads), func(thread SeatStandingThread) bool {
-		return thread.IsInvited || slices.Contains(answering, thread.ThreadID)
+		return thread.IsInvited || thread.WasThereBeforeLink || slices.Contains(answering, thread.ThreadID)
 	})
 	return freed
 }

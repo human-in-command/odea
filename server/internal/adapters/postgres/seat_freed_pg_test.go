@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -92,6 +93,28 @@ func TestTheFreedSessionStaysOnlyWhereItWasInvitedPG(t *testing.T) {
 	bench.free(invited)
 	bench.present(bench.daily, bench.host, invited)
 	bench.present(bench.orders, bench.host)
+}
+
+func TestAFreedSessionStaysInALinkedThreadItWasAlreadyInPG(t *testing.T) {
+	ctx, links := newLinkBench(t, ownerThere, deskThere)
+	early, late := links.declare("aaaaa"), links.declare("ccccc")
+	links.join(early, time.Now().Add(-time.Minute))
+	links.hold(links.crew, "desk", early)
+	links.link()
+	links.hold(links.crew, "desk", late)
+	links.present(links.thread, early, late)
+	for session, want := range map[int64]bool{early: true, late: false} {
+		threads, err := links.crews.ListSeatStandingThreads(ctx, links.crew, session)
+		linked := slices.IndexFunc(threads, func(thread domain.SeatStandingThread) bool { return thread.ThreadID == links.thread })
+		if err != nil || linked < 0 || threads[linked].WasThereBeforeLink != want {
+			t.Errorf("session %d: threads = %+v, %v, want there before the link: %t", session, threads, err, want)
+		}
+	}
+	freed := &freedBench{structureBench: links.structureBench, crew: links.crew}
+	freed.release(links.crew, early)
+	links.present(links.thread, early, late)
+	freed.release(links.crew, late)
+	links.present(links.thread, early)
 }
 
 func TestAnInvitationFollowsTheSuccessorPG(t *testing.T) {
