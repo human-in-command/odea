@@ -9,6 +9,8 @@ type ThreadCrew struct {
 	CrewName      string
 	Plan          StructurePlan
 	HeldSeats     map[int64]SeatKey
+	Audience      CrewAudience
+	ThreadIDs     []int64
 }
 
 func (crew *ThreadCrew) Shown() *apiv3.ThreadCrew {
