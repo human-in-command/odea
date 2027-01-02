@@ -41,6 +41,7 @@ func Stores(repo *postgres.OrchestrationRepo) launchapp.Stores {
 		Relief:              repo,
 		Seats:               repo,
 		LaunchRefusals:      repo,
+		OwnerSeats:          repo,
 	}
 }
 

@@ -23,10 +23,31 @@ func ownerSeatLaunch(actor domain.Actor, asked LaunchSessionInput) domain.SeatLa
 	return domain.SeatLaunch{OwnerUserID: actor.UserID, CrewID: asked.CrewID, Seat: domain.SeatKey(strings.TrimSpace(asked.Seat))}
 }
 
+func (s *Service) resolveOwnerSeatRole(ctx context.Context, actor domain.Actor, asked LaunchSessionInput) (LaunchSessionInput, error) {
+	if strings.TrimSpace(asked.Role) != "" || asked.CrewID <= 0 || s.stores.OwnerSeats == nil {
+		return asked, nil
+	}
+	if refusal := domain.CheckSeatFilledByOwner(actor); refusal != nil {
+		return asked, refusal
+	}
+	launch := ownerSeatLaunch(actor, asked)
+	seat, err := s.stores.OwnerSeats.ReadOwnerSeat(ctx, launch)
+	if err != nil {
+		return asked, domain.ReadFailed(seatRefusalOf(launch, err))
+	}
+	asked.Role = domain.CrewFillRole(seat)
+	return asked, nil
+}
+
 func (s *Service) LaunchIntoSeat(ctx context.Context, actor domain.Actor, asked LaunchSessionInput, record RefusalRecorder) (LaunchSessionResult, error) {
-	result, err := s.LaunchSession(ctx, actor, asked)
+	resolved, err := s.resolveOwnerSeatRole(ctx, actor, asked)
 	if err != nil {
 		record(ctx, actor, asked.Machine, asked.Tool, asked.CWD, err)
+		return LaunchSessionResult{}, err
+	}
+	result, err := s.LaunchSession(ctx, actor, resolved)
+	if err != nil {
+		record(ctx, actor, resolved.Machine, resolved.Tool, resolved.CWD, err)
 	}
 	return result, err
 }

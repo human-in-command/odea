@@ -55,3 +55,53 @@ func TestALaunchIntoASeatOfACrewIsRefused(t *testing.T) {
 		t.Errorf("a plan changed meanwhile: %v", err)
 	}
 }
+
+type stubOwnerSeatReader struct {
+	seat  domain.Seat
+	err   error
+	calls int
+}
+
+func (s *stubOwnerSeatReader) ReadOwnerSeat(_ context.Context, _ domain.SeatLaunch) (domain.Seat, error) {
+	s.calls++
+	return s.seat, s.err
+}
+
+func TestResolveOwnerSeatRoleDefaultsWhenBlankAndPreservesExplicit(t *testing.T) {
+	reader := &stubOwnerSeatReader{seat: domain.Seat{Key: "desk", Name: "Front desk"}}
+	service := &Service{stores: Stores{OwnerSeats: reader}}
+
+	got, err := service.resolveOwnerSeatRole(context.Background(), seatOwner, LaunchSessionInput{CrewID: 4, Seat: "desk", Role: "   "})
+	if err != nil {
+		t.Fatalf("blank role: %v", err)
+	}
+	if got.Role != "Front desk" || reader.calls != 1 {
+		t.Errorf("blank role: got %q (calls=%d), want %q (calls=1)", got.Role, reader.calls, "Front desk")
+	}
+
+	got, err = service.resolveOwnerSeatRole(context.Background(), seatOwner, LaunchSessionInput{CrewID: 4, Seat: "desk", Role: "Custom role"})
+	if err != nil {
+		t.Fatalf("explicit role: %v", err)
+	}
+	if got.Role != "Custom role" || reader.calls != 1 {
+		t.Errorf("explicit role: got %q (calls=%d), want %q (calls=1)", got.Role, reader.calls, "Custom role")
+	}
+}
+
+func TestMachineRequiredKeepsSeat(t *testing.T) {
+	service := &Service{}
+	_, _, _, err := service.launchResolveLevelAndMachine(
+		context.Background(),
+		domain.Actor{Kind: domain.ActorSession, UserID: 3, SessionID: 5},
+		LaunchSessionInput{Role: "Dev", Seat: "desk", Level: string(domain.CognitiveLevelStandard)},
+		launchPrepared{},
+		launchRefusalContext{},
+	)
+	var refusal *domain.Refusal
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeMachineRequired {
+		t.Fatalf("got %v, want machine_required refusal", err)
+	}
+	if !strings.Contains(refusal.WhatToDo, "--seat desk") {
+		t.Errorf("what_to_do = %q, want --seat desk", refusal.WhatToDo)
+	}
+}
