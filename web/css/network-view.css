@@ -85,6 +85,7 @@
   color: var(--accent-2); font-style: normal; font-weight: 600; }
 .glabel.carte .gl-l1 .gl-structure { position: absolute; top: 0; right: 0; margin: 0; }
 .glabel.carte .gl-l1 .gl-structure svg { width: 8px; height: 8px; }
+.glabel.carte.hovered .gl-l1 .gl-structure { display: none; }
 .ov-grid .glabel.fil.held::before { content: none; }
 .glabel.fil .gl-structure { margin-right: 2px; }
 .glabel.fil { font-style: italic; color: var(--muted); font-size: 11.5px;
