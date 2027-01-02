@@ -34,17 +34,19 @@ const (
 )
 
 type sharedServer struct {
-	initOnce sync.Once
-	mu       sync.Mutex
+	initOnce    sync.Once
+	milestoneMu sync.Mutex
+	mu          sync.Mutex
 
-	containerID  string
-	external     bool
-	adminBaseURL *url.URL
-	templateName string
-	skipReason   string
-	initErr      error
-	dbSeq        atomic.Int64
-	closed       bool
+	containerID        string
+	external           bool
+	adminBaseURL       *url.URL
+	templateName       string
+	milestoneTemplates map[int]string
+	skipReason         string
+	initErr            error
+	dbSeq              atomic.Int64
+	closed             bool
 }
 
 var global sharedServer
@@ -59,6 +61,8 @@ func RunTestMain(m *testing.M) {
 // drops the temporary template database when running against an external
 // ODEA_TEST_POSTGRES_DSN server. It is safe to call multiple times.
 func Close() {
+	global.milestoneMu.Lock()
+	defer global.milestoneMu.Unlock()
 	global.mu.Lock()
 	defer global.mu.Unlock()
 	if global.closed {
@@ -72,12 +76,21 @@ func Close() {
 		return
 	}
 
-	if global.external && global.adminBaseURL != nil && global.templateName != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	if global.external && global.adminBaseURL != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if conn, err := pgx.Connect(ctx, global.dsnForDB(defaultAdminDB)); err == nil {
-			_, _ = conn.Exec(ctx, fmt.Sprintf(`ALTER DATABASE %q WITH IS_TEMPLATE false`, global.templateName))
-			_, _ = conn.Exec(ctx, fmt.Sprintf(`DROP DATABASE IF EXISTS %q WITH (FORCE)`, global.templateName))
+			dropTemplate := func(name string) {
+				if name == "" {
+					return
+				}
+				_, _ = conn.Exec(ctx, fmt.Sprintf(`ALTER DATABASE %q WITH IS_TEMPLATE false`, name))
+				_, _ = conn.Exec(ctx, fmt.Sprintf(`DROP DATABASE IF EXISTS %q WITH (FORCE)`, name))
+			}
+			for _, idx := range sortedMilestoneKeysDesc(global.milestoneTemplates) {
+				dropTemplate(global.milestoneTemplates[idx])
+			}
+			dropTemplate(global.templateName)
 			_ = conn.Close(ctx)
 		}
 	}
@@ -329,21 +342,29 @@ func (s *sharedServer) prepareTemplate() error {
 }
 
 func (s *sharedServer) createDatabase(dbName string, migrated bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	sourceTemplate := ""
+	if migrated {
+		sourceTemplate = s.templateName
+	}
+	return s.createDatabaseFromTemplate(dbName, sourceTemplate)
+}
+
+func (srv *sharedServer) createDatabaseFromTemplate(dbName, sourceTemplate string) error {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	conn, err := pgx.Connect(ctx, s.dsnForDB(defaultAdminDB))
+	conn, err := pgx.Connect(ctx, srv.dsnForDB(defaultAdminDB))
 	if err != nil {
 		return fmt.Errorf("connect admin db: %w", err)
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
 	var stmt string
-	if migrated {
-		stmt = fmt.Sprintf(`CREATE DATABASE %q TEMPLATE %q`, dbName, s.templateName)
+	if sourceTemplate != "" {
+		stmt = fmt.Sprintf(`CREATE DATABASE %q TEMPLATE %q`, dbName, sourceTemplate)
 	} else {
 		stmt = fmt.Sprintf(`CREATE DATABASE %q`, dbName)
 	}
