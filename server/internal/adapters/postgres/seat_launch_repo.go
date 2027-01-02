@@ -35,6 +35,11 @@ func (r *OrchestrationRepo) ReserveLaunchedSeat(ctx context.Context, launch doma
 	var reserved *domain.LaunchedSeat
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
+		if launch.Reinforcement != nil {
+			owned, err := r.reserveReinforcementSeat(txCtx, querier, launch, now)
+			reserved = owned
+			return err
+		}
 		if launch.CrewID > 0 {
 			owned, err := r.reserveSeatForOwner(txCtx, querier, launch, now)
 			reserved = owned

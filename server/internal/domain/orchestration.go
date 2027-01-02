@@ -157,6 +157,7 @@ type Action struct {
 	ResultSessionID      *int64
 	ReplacesSessionID    *int64
 	AgreementID          *int64
+	StructureOrigin      *StructureOrigin
 	RequestedAt          time.Time
 	FinishedAt           *time.Time
 }

@@ -17,13 +17,18 @@ type agreementFollower interface {
 }
 
 type SeatFollower struct {
-	waits      structuresports.SeatWaitRepository
-	works      structuresports.CrewWorkRepository
-	agreements agreementFollower
-	bus        ports.EventBus
-	clock      ports.Clock
-	wakes      structuresports.SeatWakeRepository
-	waker      structuresports.SleeperWaker
+	waits          structuresports.SeatWaitRepository
+	works          structuresports.CrewWorkRepository
+	agreements     agreementFollower
+	bus            ports.EventBus
+	clock          ports.Clock
+	wakes          structuresports.SeatWakeRepository
+	waker          structuresports.SleeperWaker
+	reinforcements structuresports.SeatReinforcementRepository
+	idle           structuresports.ReinforcementIdleRepository
+	relays         structuresports.RelayRepository
+	launcher       structuresports.SeatReinforcementLauncher
+	stopper        structuresports.SessionStopper
 }
 
 func NewSeatFollower(waits structuresports.SeatWaitRepository, works structuresports.CrewWorkRepository, agreements agreementFollower, bus ports.EventBus, clock ports.Clock) *SeatFollower {
@@ -88,7 +93,9 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crew domain.Follow
 	if agreements > 0 {
 		shared.PublishUserEvent(ctx, follower.bus, follower.clock, work.Situation.Owner, domain.LiveStructuresChanged{})
 	}
-	return requests + agreements, errors.Join(requestErr, agreementErr)
+	reinforced, reinforceErr := follower.followReinforcements(ctx, work)
+	stopped, idleErr := follower.followReinforcementIdle(ctx, work)
+	return requests + agreements + reinforced + stopped, errors.Join(requestErr, agreementErr, reinforceErr, idleErr)
 }
 
 func (follower *SeatFollower) followRequests(ctx context.Context, work domain.CrewWork) (int, error) {

@@ -1,0 +1,157 @@
+package launch
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"odea/server/internal/app/shared"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	launchports "odea/server/internal/ports/launch"
+)
+
+type reinforcementLaunchActionStore struct {
+	launchports.LaunchRepository
+	created []domain.Action
+}
+
+func (store *reinforcementLaunchActionStore) CreateAction(_ context.Context, act domain.Action) (domain.Action, error) {
+	act.ID = int64(len(store.created) + 700)
+	store.created = append(store.created, act)
+	return act, nil
+}
+
+func TestBoundedLaunchRefusesWhenNoModelWithinSeatLevels(t *testing.T) {
+	service, _, _ := reliefEnv(t, reliefParams, nil)
+	ctx := shared.WithLevelBounds(context.Background(), domain.SeatLevels{
+		Lowest:  domain.CognitiveLevelExpert,
+		Highest: domain.CognitiveLevelMax,
+	})
+	inst := domain.Installation{
+		ID:           1,
+		MachineID:    10,
+		Tool:         "opencode",
+		Capabilities: []byte(`{"models":["opencode/muse-ember-1.1-free"]}`),
+		Accounts:     []domain.InstallationAccount{{ToolAccountID: 8, Models: []byte(`["opencode/muse-ember-1.1-free"]`)}},
+	}
+	snap := launchMachineSnapshot{
+		available: []domain.Installation{inst},
+		declared:  []domain.Installation{inst},
+	}
+	_, _, err := service.launchArbitrateUnsetToolModel(
+		ctx,
+		domain.ActorOperator,
+		LaunchSessionInput{Role: "Technical"},
+		launchRefusalContext{role: "Technical", machineName: "box"},
+		"box",
+		1,
+		domain.ProjectMarks{},
+		snap,
+		snap.available,
+		domain.RankOfCognitiveLevel(domain.CognitiveLevelExpert),
+		launchSelection{},
+		nil,
+	)
+	if !errors.Is(err, domain.ErrOutsideLevels) {
+		t.Fatalf("bounded arbitration with nil choice: err = %v, want ErrOutsideLevels", err)
+	}
+}
+
+func TestReinforcementActionUsesOdeaAuthorAndPassesSentinelErrors(t *testing.T) {
+	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	callingID := int64(42)
+	origin := domain.StructureOrigin{
+		CrewID: 7, StructureID: 3, Version: 2,
+		Kind: domain.StructureObjectSeat, Key: "desk", Constraint: string(domain.SeatConstraintReinforcement),
+	}
+	rule := &recordedOpeningRule{}
+	seats := &askedSeats{}
+	actions := &reinforcementLaunchActionStore{}
+	service := &Service{
+		tx:       spawnCatalogTestTx{},
+		clock:    ports.NewFakeClock(now),
+		gestures: rule,
+		stores: Stores{
+			Launches: actions,
+			Seats:    seats,
+		},
+	}
+	input := launchCreationInput{
+		ownerUserID: 1,
+		actor:       domain.Actor{Kind: domain.ActorOperator, UserID: 1},
+		in: LaunchSessionInput{
+			CrewID: 7,
+			Seat:   "desk",
+			Role:   "Technical",
+			Brief:  "Reinforcement for seat \"Technical\": handle request #42 in thread 5.",
+			Level:  string(domain.CognitiveLevelStandard),
+		},
+		mach: domain.Machine{ID: 3, Name: "box"},
+		sel: launchSelection{
+			LaunchTarget: domain.LaunchTarget{Tool: "claude-code", Model: "claude-sonnet-4-6"},
+		},
+		rank:  domain.StandardRank,
+		level: domain.CognitiveLevelStandard,
+		now:   now,
+		reinforcement: &domain.ReinforcementLaunch{
+			Origin:           origin,
+			CallingRequestID: &callingID,
+		},
+	}
+	res, err := service.createLaunchActionInTx(context.Background(), input)
+	if err != nil {
+		t.Fatalf("createLaunchActionInTx: %v", err)
+	}
+	if len(rule.asked) != 0 {
+		t.Errorf("reinforcement launch must not observe agent gesture, got %+v", rule.asked)
+	}
+	if len(actions.created) != 1 {
+		t.Fatalf("created %d actions, want 1", len(actions.created))
+	}
+	act := actions.created[0]
+	if act.RequesterKind != domain.RequesterKindOperator || act.RequesterHandle != domain.SystemEventActorName ||
+		act.RequesterAgentID != nil || act.RequesterSessionID != nil || act.OriginThreadID != nil {
+		t.Errorf("unexpected action requester fields: %+v", act)
+	}
+	if len(seats.launches) != 1 || seats.launches[0].Reinforcement == nil || seats.launches[0].ActionID != res.action.ID {
+		t.Errorf("seat reservation = %+v", seats.launches)
+	}
+
+	for _, sentinel := range []error{domain.ErrReinforcementNotNeeded, domain.ErrReinforcementNoPlace} {
+		seats.refusal = sentinel
+		if _, err := service.reserveLaunchedSeatInTx(context.Background(), input, 99); !errors.Is(err, sentinel) {
+			t.Errorf("reserveLaunchedSeatInTx sentinel = %v, want %v", err, sentinel)
+		}
+	}
+}
+
+func TestStopSeatSessionUsesCustomReason(t *testing.T) {
+	now := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
+	sessions := &endWritersSessionStub{detail: domain.SessionDetail{
+		Session:     domain.Session{ID: 101, Code: "c101", Adapter: "gemini", LastSeenAt: now},
+		MachineID:   5,
+		OwnerUserID: 1,
+	}}
+	actions := &endWritersOrchStub{abandonMoved: true}
+	err := newEndWritersTestService(actions, sessions, now).StopSeatSession(context.Background(), domain.StoppingSession{
+		SessionID:   101,
+		CrewID:      4,
+		OwnerUserID: 1,
+		Reason:      domain.ReinforcementStopReason,
+	})
+	if err != nil || len(actions.created) != 1 {
+		t.Fatalf("StopSeatSession: %v, %d actions", err, len(actions.created))
+	}
+	var params struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(actions.created[0].Parameters, &params); err != nil {
+		t.Fatalf("unmarshal parameters: %v", err)
+	}
+	if params.Reason != domain.ReinforcementStopReason {
+		t.Errorf("terminate reason = %q, want %q", params.Reason, domain.ReinforcementStopReason)
+	}
+}

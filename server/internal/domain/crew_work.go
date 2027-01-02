@@ -11,6 +11,7 @@ type CrewWork struct {
 	StructureID  int64
 	Version      int
 	Mode         CrewMode
+	IsValidated  bool
 	Situation    CrewSituation
 	Choices      []LevelModelChoice
 	RepeatedSeat SeatKey
