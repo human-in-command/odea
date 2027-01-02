@@ -712,10 +712,10 @@ def main():
     ctx["phase"] = "Case 5. v1->v2->v3 evolution (ready/ApplyWaiting/CancelWaiting) & linked_at"
 
     def case5_evolution_and_linked_at():
-        rules_doc_id = call("POST", f"/api/v3/threads/{st1['owner']}/documents", {
-            "title": "Harbor Rules",
-            "content": "# Harbor Rules\n\nFollow harbor protocol.\n",
-        }, session=lead["sid"])["id"]
+        rules_doc_id = odea_cli(
+            lead, "doc", "new", str(st1["owner"]), "Harbor Rules", "--ready",
+            stdin="# Harbor Rules\n\nFollow harbor protocol.\n", as_json=True,
+        )["id"]
         ext_tid = owner("POST", "/api/v3/threads", {
             "subject": "Pre-existing Harbor Log",
             "participants": ["#" + outsider["code"], "#" + watch["code"]],
@@ -778,9 +778,10 @@ def main():
         v3_draft["base_version"] = 2
         v3_draft["apply_now"] = False
         owner("POST", f"/api/v3/ui/structures/{hw_id}/versions", v3_draft)
-        call("POST", f"/api/v3/structures/{hw_id}/versions/3/validate", {
-            "reason": "Propose v3 dropping archive-log, closed-log, and shift-notes",
-        }, session=lead["sid"])
+        odea_cli(
+            lead, "structure", "validate", str(hw_id), "--version", "3",
+            "--reason", "Propose v3 dropping archive-log, closed-log, and shift-notes",
+        )
 
         for_you = call("GET", "/api/v3/ui/for-you?context=all")
         req_card = next((
@@ -838,19 +839,15 @@ def main():
         assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "open"
 
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        call("POST", f"/api/v3/threads/{ext_tid}/mandate", {
-            "human_spoke_at": now_iso, "line": "Watch manages detached linked thread",
-        }, session=watch["sid"])
-        call("POST", f"/api/v3/threads/{shift_tid}/mandate", {
-            "human_spoke_at": now_iso, "line": "Watch manages reopened dropped crew thread",
-        }, session=watch["sid"])
+        odea_cli(watch, "mandate", str(ext_tid), "Watch manages detached linked thread", "--human", now_iso)
+        odea_cli(watch, "mandate", str(shift_tid), "Watch manages reopened dropped crew thread", "--human", now_iso)
 
-        ren_ext_blk = call("PATCH", f"/api/v3/threads/{ext_tid}", {"subject": "Detached Linked Block"}, session=watch["sid"])
+        ren_ext_blk = odea_cli(watch, "rename", str(ext_tid), "Detached Linked Block", as_json=True)
         assert ren_ext_blk.get("subject") == "Detached Linked Block", ren_ext_blk
         odea_cli(watch, "close", str(ext_tid), "Close detached linked in block", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
 
-        ren_shift_blk = call("PATCH", f"/api/v3/threads/{shift_tid}", {"subject": "Detached Crew Block"}, session=watch["sid"])
+        ren_shift_blk = odea_cli(watch, "rename", str(shift_tid), "Detached Crew Block", as_json=True)
         assert ren_shift_blk.get("subject") == "Detached Crew Block", ren_shift_blk
         odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in block", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
@@ -860,12 +857,12 @@ def main():
         owner("POST", f"/api/v3/ui/crews/{crew1}/mode", {"mode": "observe", "reason": "Verify 0 false gap on detached threads"})
 
         obs_before = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew1} AND thread_id IN ({ext_tid}, {shift_tid})"))
-        ren_ext_obs = call("PATCH", f"/api/v3/threads/{ext_tid}", {"subject": "Detached Linked Observe"}, session=watch["sid"])
+        ren_ext_obs = odea_cli(watch, "rename", str(ext_tid), "Detached Linked Observe", as_json=True)
         assert ren_ext_obs.get("subject") == "Detached Linked Observe", ren_ext_obs
         odea_cli(watch, "close", str(ext_tid), "Close detached linked in observe", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
 
-        ren_shift_obs = call("PATCH", f"/api/v3/threads/{shift_tid}", {"subject": "Detached Crew Observe"}, session=watch["sid"])
+        ren_shift_obs = odea_cli(watch, "rename", str(shift_tid), "Detached Crew Observe", as_json=True)
         assert ren_shift_obs.get("subject") == "Detached Crew Observe", ren_shift_obs
         odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in observe", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
