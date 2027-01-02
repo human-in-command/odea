@@ -14,15 +14,17 @@ const unreadableRequest = 901
 type waitKey struct{ change, crew int64 }
 
 type waitStore struct {
-	seatPlaces map[int64][]domain.SeatPlaceLoad
-	asked      map[waitKey][]domain.SeatReadiness
-	work       domain.SeatWork
-	passed     map[int64][]int64
-	readers    map[int64][]int64
-	stopping   []domain.StoppingSession
-	stopped    []int64
-	readyWaits map[domain.SeatKey]domain.ReadyWait
-	ownerWaits map[int64]domain.OwnerPause
+	seatPlaces  map[int64][]domain.SeatPlaceLoad
+	asked       map[waitKey][]domain.SeatReadiness
+	work        domain.SeatWork
+	passed      map[int64][]int64
+	readers     map[int64][]int64
+	stopping    []domain.StoppingSession
+	stopped     []int64
+	launched    map[int64]bool
+	readyWaits  map[domain.SeatKey]domain.ReadyWait
+	ownerWaits  map[int64]domain.OwnerPause
+	removalFact domain.CrewRemovalFacts
 }
 
 func (store *memoryStore) seat(crewID int64, seat domain.SeatKey, sessions ...int64) {
@@ -85,6 +87,11 @@ func (store *memoryStore) SettleCrewChange(_ context.Context, changeID, crewID i
 	return domain.ErrConflict
 }
 
+func (store *memoryStore) CancelWaitingRemoval(_ context.Context, changeID, crewID int64, now time.Time) error {
+	delete(store.asked, waitKey{changeID, crewID})
+	return store.SettleCrewChange(context.Background(), changeID, crewID, domain.CrewChangeReplaced, now)
+}
+
 func (store *memoryStore) SaveReadiness(_ context.Context, changeID, crewID int64, asked []domain.SeatReadiness) error {
 	if store.asked == nil {
 		store.asked = map[waitKey][]domain.SeatReadiness{}
@@ -119,6 +126,28 @@ func (store *memoryStore) StopSeat(_ context.Context, crewID int64, seat, _ doma
 	return nil
 }
 
+func (store *memoryStore) StopCrewLaunchedHolds(_ context.Context, crewID int64, _ time.Time) (map[domain.SeatKey][]int64, error) {
+	stopped := map[domain.SeatKey][]int64{}
+	var kept []domain.SeatPlaceLoad
+	for _, load := range store.seatPlaces[crewID] {
+		if store.launched[load.SessionID] {
+			store.stopping = append(store.stopping, domain.StoppingSession{SessionID: load.SessionID, CrewID: crewID, OwnerUserID: 1})
+			stopped[load.Seat] = append(stopped[load.Seat], load.SessionID)
+			store.seated[load.Seat] = slices.DeleteFunc(slices.Clone(store.seated[load.Seat]), func(id int64) bool { return id == load.SessionID })
+			continue
+		}
+		kept = append(kept, load)
+	}
+	if store.seatPlaces != nil {
+		store.seatPlaces[crewID] = kept
+	}
+	return stopped, nil
+}
+
+func (store *memoryStore) ReadCrewRemovalFacts(_ context.Context, _, _, _ int64, _ time.Time) (domain.CrewRemovalFacts, error) {
+	return store.removalFact, nil
+}
+
 func (store *memoryStore) ListStoppingSessions(context.Context, time.Time) ([]domain.StoppingSession, error) {
 	return store.stopping, nil
 }
@@ -151,9 +180,10 @@ func (store *memoryStore) PassRequests(_ context.Context, pass domain.SeatReques
 	return passed, nil
 }
 
-func (store *threadStore) CloseStandingThreads(_ context.Context, threadIDs []int64, _ time.Time) error {
+func (store *threadStore) CloseStandingThreads(_ context.Context, threadIDs []int64, line string, _ time.Time) error {
 	for _, threadID := range threadIDs {
 		store.opened[threadID-1].isClosed = true
+		store.opened[threadID-1].closedLine = line
 	}
 	return nil
 }

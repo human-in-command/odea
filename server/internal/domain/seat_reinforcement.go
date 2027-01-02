@@ -37,7 +37,7 @@ func (levels SeatLevels) WithoutMax() (SeatLevels, bool) {
 }
 
 func (work CrewWork) SeatReinforcements(awaited []AwaitedRequest, claimed map[int64]bool) []SeatReinforcement {
-	if work.IsRemoved || !work.IsValidated || work.Situation.IsPaused() {
+	if work.IsRemoved || work.WaitingRemoval || !work.IsValidated || work.Situation.IsPaused() {
 		return nil
 	}
 	if work.Mode != CrewBlocks && work.Mode != CrewObserves {

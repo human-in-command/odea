@@ -5514,7 +5514,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArchiveStructureBody'
+              $ref: '#/components/schemas/AgentArchiveStructureBody'
       responses:
         '201':
           description: Successful response
@@ -10402,6 +10402,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/removal-preview:
+    get:
+      operationId: get_ui_crews_crew_id_removal_preview
+      summary: Read a factual preview of what dissolving a crew will stop, close, free, and detach (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrewRemovalPreviewJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/crews/{crew_id}/remove:
     post:
       operationId: post_ui_crews_crew_id_remove
@@ -10677,6 +10704,33 @@ paths:
               $ref: '#/components/schemas/LinkThreadBody'
       responses:
         '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/waiting:
+    delete:
+      operationId: delete_ui_crews_crew_id_waiting
+      summary: Cancel a waiting crew dissolution (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
           description: Successful response
           content:
             application/json:
@@ -27083,6 +27137,9 @@ components:
           type: string
           maxLength: 500
           title: Reason
+        dissolve_only_crew:
+          type: boolean
+          title: Dissolve Only Crew
       additionalProperties: false
       type: object
       title: ArchiveStructureBody
@@ -27285,6 +27342,15 @@ components:
       additionalProperties: false
       type: object
       title: ThreadReader
+    AgentArchiveStructureBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          title: Reason
+      additionalProperties: false
+      type: object
+      title: AgentArchiveStructureBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -45473,6 +45539,128 @@ components:
           enum:
             - every
             - one
+    CrewRemovalPreviewJSON:
+      type: object
+      required:
+        - active_crew_count
+        - closing_threads
+        - crew_id
+        - crew_name
+        - detached_threads
+        - freed_sessions
+        - offline_machines
+        - open_requests
+        - pending_agreements
+        - scheduled_wakeups
+        - stopping_sessions
+        - structure_id
+        - structure_name
+        - waiting_removal
+      properties:
+        active_crew_count:
+          type: integer
+        closing_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CrewRemovalThreadJSON'
+        crew_id:
+          type: integer
+        crew_name:
+          type: string
+        detached_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CrewRemovalThreadJSON'
+        freed_sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CrewRemovalSessionJSON'
+        offline_machines:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        open_requests:
+          type: integer
+        pending_agreements:
+          type: integer
+        scheduled_wakeups:
+          type: integer
+        stopping_sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CrewRemovalSessionJSON'
+        structure_id:
+          type: integer
+        structure_name:
+          type: string
+        waiting_removal:
+          type: boolean
+    CrewRemovalSessionJSON:
+      type: object
+      required:
+        - state
+      properties:
+        action_id:
+          type: integer
+        counts_for:
+          type: string
+        counts_for_name:
+          type: string
+        handle:
+          type: string
+        machine_name:
+          type: string
+        machine_offline:
+          type: boolean
+        open_requests:
+          type: integer
+        role:
+          type: string
+        seat:
+          type: string
+        seat_name:
+          type: string
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - active
+            - asleep
+            - launching
+    CrewRemovalThreadJSON:
+      type: object
+      required:
+        - plan_key
+        - plan_object
+        - subject
+        - thread_id
+      properties:
+        has_external_participants:
+          type: boolean
+        open_requests:
+          type: integer
+        plan_key:
+          type: string
+        plan_object:
+          type: string
+          enum:
+            - template
+            - thread
+        subject:
+          type: string
+        thread_id:
+          type: integer
     CrewWaitingChangeJSON:
       type: object
       required:
@@ -48205,6 +48393,8 @@ components:
             $ref: '#/components/schemas/StructureOpenThreadJSON'
         reason:
           type: string
+        removal_preview:
+          $ref: '#/components/schemas/CrewRemovalPreviewJSON'
         sessions_after:
           oneOf:
             - type: number

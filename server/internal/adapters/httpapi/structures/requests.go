@@ -77,7 +77,7 @@ func (handler *Handler) LoadForYouStructureRequests(ctx context.Context, ownerUs
 }
 
 func requestCardToJSON(card structuresapp.RequestCard) httpx.ForYouStructureRequestJSON {
-	return httpx.ForYouStructureRequestJSON{
+	out := httpx.ForYouStructureRequestJSON{
 		ID: card.Request.ID, Gesture: card.Request.Gesture, StructureID: card.Request.StructureID, StructureName: card.StructureName,
 		Reason: card.Request.Reason, CreatedAt: card.Request.CreatedAt.UTC(), Author: httpx.StructureAuthorOf(card.Request.Author),
 		Setup: httpx.StructureCrewSetupOf(card.Request.Setup), Before: versionRefToJSON(card.Before), After: versionRefToJSON(card.After),
@@ -86,6 +86,11 @@ func requestCardToJSON(card structuresapp.RequestCard) httpx.ForYouStructureRequ
 		Crews: httpx.StructureCrewsOf(card.Crews, card.DocumentTitles), HeldSeats: card.HeldSeats,
 		OpenThreads: httpx.StructureOpenThreadsOf(card.OpenThreads, card.Documents, card.DocumentTitles),
 	}
+	if card.RemovalPreview != nil {
+		preview := httpx.CrewRemovalPreviewOf(*card.RemovalPreview)
+		out.RemovalPreview = &preview
+	}
+	return out
 }
 
 func versionRefToJSON(version *structuresapp.VersionRef) *httpx.StructureVersionRefJSON {

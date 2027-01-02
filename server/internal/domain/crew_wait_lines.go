@@ -19,7 +19,7 @@ func (wait CrewWait) whatGoes(key SeatKey, hasPastRequests bool) string {
 	seat, _ := before.seat(key)
 	switch {
 	case wait.Move.IsRemoval:
-		return "The crew is removed: you go on with your task, without its brief and its limits, and its threads stay open."
+		return "The crew is being dissolved: sessions launched for the crew will be stopped, threads created by it will be closed, and pre-existing sessions and linked threads will be spared."
 	case wait.Move.takesSeat(key) && wait.hasReceiver(key):
 		line := fmt.Sprintf("Your seat %q is removed: once the change applies, your session is stopped, and your open requests go to a seat above.", seat.Name)
 		if hasPastRequests {
@@ -75,4 +75,8 @@ func (wait CrewWait) LineToTellAgain(place SeatPlace, hasPastRequests bool) stri
 
 func (wait CrewWait) LineToUnask() string {
 	return fmt.Sprintf("The change that waited for you in the crew %q was replaced, and takes nothing from your seat: you no longer have to say that you are ready.", wait.Move.Crew.Name)
+}
+
+func (wait CrewWait) LineToCancelRemoval() string {
+	return fmt.Sprintf("The dissolution that waited in the crew %q was cancelled: you no longer have to say that you are ready.", wait.Move.Crew.Name)
 }

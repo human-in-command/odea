@@ -255,10 +255,10 @@ func TestAnAcceptedRequestWaitsForTheHeldSeats(t *testing.T) {
 	if told := store.told[helper.SessionID]; !strings.Contains(told, "once the seats concerned are ready") {
 		t.Errorf("the author was told %q", told)
 	}
-	if !strings.Contains(store.told[52], "The crew is removed: you go on with your task") {
+	if !strings.Contains(store.told[52], "The crew is being dissolved:") {
 		t.Errorf("the seat was told %q", store.told[52])
 	}
-	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "billing", 52), 1, "", false); err != nil || store.crews[0].RemovedAt == nil || len(store.stopping) != 0 || store.opened[0].isClosed {
+	if _, err := service.ReadyForAgent(ctx, store.actAs(1, "billing", 52), 1, "", false); err != nil || store.crews[0].RemovedAt == nil || len(store.stopping) != 0 || !store.opened[0].isClosed {
 		t.Errorf("removed: %v, %+v, stopping %v", err, store.crews[0], store.stopping)
 	}
 	if waiting.agreements[0].State != domain.CrewAgreementNotMade {
