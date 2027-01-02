@@ -67,3 +67,57 @@ func TestTheSeatsOfAThreadAreShownToTheOwnerAndTheCrewPG(t *testing.T) {
 	shows("once the crew is removed, the owner", bench.owner(), thread, second, "")
 	shows("once the crew is removed, its former agent", bench.agent(seated), thread, 0, "")
 }
+
+func TestGetSessionSeatPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(supportPlan(""), nil)
+	seated, colleague, outsider := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	bench.hold(crew, "desk", seated)
+	bench.hold(crew, "desk", colleague)
+
+	check := func(name string, target int64, actor domain.Actor, want bool) {
+		t.Helper()
+		seat, err := bench.sessionRepo().GetSessionSeat(ctx, target, actor)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := seat != nil && seat.Audience.Includes(actor)
+		if got != want {
+			t.Errorf("%s: visible=%v (seat=%+v), want %v", name, got, seat, want)
+		}
+	}
+	check("owner", seated, bench.owner(), true)
+	check("living target session", seated, bench.agent(seated), true)
+	check("crew colleague", seated, bench.agent(colleague), true)
+	check("outside session", seated, bench.agent(outsider), false)
+
+	otherCrew := bench.install(supportPlan(""), nil)
+	otherSeated := bench.declare("eeeee")
+	bench.hold(otherCrew, "desk", otherSeated)
+	check("other crew seated session", seated, bench.agent(otherSeated), false)
+
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'lost' WHERE id = $1`, crew)
+	check("unreadable crew, outside session", seated, bench.agent(outsider), false)
+	check("unreadable crew, other crew session", seated, bench.agent(otherSeated), false)
+	if _, err := bench.sessionRepo().GetSessionSeat(ctx, seated, bench.owner()); err == nil {
+		t.Error("unreadable crew, owner: expected decryption error, got nil")
+	}
+	if _, err := bench.sessionRepo().GetSessionSeat(ctx, seated, bench.agent(seated)); err == nil {
+		t.Error("unreadable crew, crew member: expected decryption error, got nil")
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET content_key_id = 'v1' WHERE id = $1`, crew)
+
+	successor := bench.declare("ddddd")
+	oldLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, successor)
+	seatedLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, seated)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = $2 WHERE id = $1`, successor, seatedLineage)
+	pgExec(t, ctx, bench.pool, `DELETE FROM session_lineages WHERE id = $1`, oldLineage)
+	pgExec(t, ctx, bench.pool, `UPDATE session_lineages SET current_session_id = $2 WHERE id = $1`, seatedLineage, successor)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'handoff' WHERE id = $1`, seated, bench.now)
+
+	check("ended predecessor after handoff", seated, bench.owner(), false)
+	check("living successor after handoff", successor, bench.agent(successor), true)
+
+	bench.remove(crew)
+	check("removed crew", successor, bench.owner(), false)
+}

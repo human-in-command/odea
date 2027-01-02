@@ -999,6 +999,46 @@
       ],
       "text_name": "text",
       "writes": true
+    },
+    {
+      "name": "pause-wake",
+      "family": "Threads",
+      "summary": "pause an active wake-up in a thread without removing it",
+      "who": "the owner, or a seat strictly above the wake-up's seat or holder in the crew",
+      "args": [
+        {
+          "name": "thread",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the wake-up in the thread (odea wakes <thread>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "resume-wake",
+      "family": "Threads",
+      "summary": "resume a paused wake-up in a thread",
+      "who": "the owner, or a seat strictly above the wake-up's seat or holder in the crew",
+      "args": [
+        {
+          "name": "thread",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the wake-up in the thread (odea wakes <thread>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
     }
   ]
 }

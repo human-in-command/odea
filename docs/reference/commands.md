@@ -88,6 +88,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea wake` | `<thread> <text>…` | `--in <duration>`, `--to <HH:MM>`, `--at <date>`, `--every <duration>`, `--each <days>`, `--until <date\|duration>`, `--times <n>`, `--seat <key>`, `--self` | schedule a wake-up: Odea writes in the thread at the set time, delivered to all its participants (me included, unless --seat or --self) | `reveil` |
 | `odea wakes` | `<thread>` | `--all` | the wake-ups of a thread: next due time, end, who set it | `reveils` |
 | `odea remove-wake` | `<thread> <n>` | — | remove a wake-up from the thread (any participant can; a line says so) | `reveil-retirer` |
+| `odea pause-wake` | `<thread> <n>` | — | pause an active wake-up in a thread without removing it | — |
+| `odea resume-wake` | `<thread> <n>` | — | resume a paused wake-up in a thread | — |
 
 ## Documents
 
@@ -134,7 +136,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea signal` | `<address> <thread> <line>…` | — | signal an agent (Ariane thread) | `signe` |
 | `odea breadcrumbs` | — | `--since <n>` | my recent entries of the Ariane thread | `ariane` |
 | `odea structure` | `[<operation>] [<target>…] [+ json]` | `--version <n>`, `--reason <text>`, `--file <path>` | read the structures of your owner (seats, who holds them, threads, crews) and propose a change | — |
-| `odea crew` | `<operation> <target> [<value>…]` | `--reason <text>`, `--version <n>`, `--name <name>`, `--project <name>`, `--seat <seat>`, `--confirm` | put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), or say that your seat is ready for a change that waits | — |
+| `odea crew` | `<operation> <target> [<value>…]` | `--reason <text>`, `--version <n>`, `--name <name>`, `--project <name>`, `--seat <seat>`, `--confirm` | put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), pause or resume a crew, or say that your seat is ready for a change that waits | — |
 
 ## Machines
 

@@ -64,7 +64,7 @@
     {
       "name": "crew",
       "family": "Others",
-      "summary": "put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), or say that your seat is ready for a change that waits",
+      "summary": "put a structure to work on a crew, ask your owner to change a crew (mode, structure, removal), pause or resume a crew, or say that your seat is ready for a change that waits",
       "see": "odea help structure (read a structure, its crews and their numbers)",
       "args": [
         {
@@ -75,9 +75,11 @@
             "mode",
             "replace",
             "remove",
-            "ready"
+            "ready",
+            "pause",
+            "resume"
           ],
-          "help": "install sets up a new crew; mode, replace and remove ask the owner; ready lets a change that waits for your seat apply"
+          "help": "install sets up a new crew; mode, replace and remove ask the owner; ready lets a change that waits for your seat apply; pause and resume are for the top seat in block mode (resume only lifts a pause you placed; an owner pause or missing-level pause stays with the owner)"
         },
         {
           "name": "target",
@@ -151,7 +153,7 @@
         }
       ],
       "writes": true,
-      "example": "odea crew install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put structure 5 to work on a new crew, which observes: nothing is blocked\nodea crew mode 8 block --reason \"Two weeks without a wrong refusal\"\nodea crew replace 8 \"Night desk\" --reason \"Orders now come at night\"\nodea crew remove 8 --reason \"The shop closed\"\nAfter a replace, the crew follows the same version as the crews of the new structure: the last validated one, or the last draft when none is validated.\nmode, replace and remove are requests: nothing changes before the owner answers. The answer gives the number of the request, and the reply of the owner reaches you in your session.\nOne request waits at a time for a crew, whatever it asks: yours replaces your former one without a warning (a mode asked after a removal drops the removal), and another agent's makes yours refused.\nodea crew ready 8                                 my seat is ready: the change that waits in crew 8 applies once every seat concerned said so\nodea crew ready 8 --seat billing --confirm        answer for a seat under mine, although work is left\nA change that takes something from a held seat waits until that seat is ready; the crew keeps its rules meanwhile. If your seat is removed, your open requests go to the seat above and your session stops."
+      "example": "odea crew install 5 --version 3 --name \"Shop\" --project my-project\n                                                  put structure 5 to work on a new crew, which observes: nothing is blocked\nodea crew mode 8 block --reason \"Two weeks without a wrong refusal\"\nodea crew replace 8 \"Night desk\" --reason \"Orders now come at night\"\nodea crew remove 8 --reason \"The shop closed\"\nAfter a replace, the crew follows the same version as the crews of the new structure: the last validated one, or the last draft when none is validated.\nmode, replace and remove are requests: nothing changes before the owner answers. The answer gives the number of the request, and the reply of the owner reaches you in your session.\nOne request waits at a time for a crew, whatever it asks: yours replaces your former one without a warning (a mode asked after a removal drops the removal), and another agent's makes yours refused.\nodea crew ready 8                                 my seat is ready: the change that waits in crew 8 applies once every seat concerned said so\nodea crew ready 8 --seat billing --confirm        answer for a seat under mine, although work is left\nA change that takes something from a held seat waits until that seat is ready; the crew keeps its rules meanwhile. If your seat is removed, your open requests go to the seat above and your session stops.\nodea crew pause 8                                 pause crew 8 (top seat in block mode only)\nodea crew resume 8                                resume crew 8 (only a pause you placed; owner or missing-level pauses stay with the owner)"
     }
   ]
 }
