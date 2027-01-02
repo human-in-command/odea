@@ -188,6 +188,15 @@ func TestReinforcementRefusesMaxOnlyAndUnregisteredRepository(t *testing.T) {
 	if !hasReinforcementRepository("confirmed-repo", "", insts, nil, choices) {
 		t.Error("confirmed repository path should be accepted")
 	}
+	if hasReinforcementRepository("", "", insts, nil, choices) {
+		t.Error("empty repo and empty cwd must be rejected")
+	}
+	if !hasReinforcementRepository("", "/srv/confirmed-repo", insts, nil, choices) {
+		t.Error("empty repo with confirmed cwd should be accepted")
+	}
+	if hasReinforcementRepository("", "/srv/unknown", insts, nil, choices) {
+		t.Error("empty repo with unknown cwd must be rejected")
+	}
 }
 
 func TestActionStructureOriginHiddenFromConnector(t *testing.T) {

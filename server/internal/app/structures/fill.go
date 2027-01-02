@@ -81,6 +81,9 @@ func (s *Service) fillOneSeat(ctx context.Context, ownerUserID int64, work domai
 	}
 	targets := domain.OrderReinforcementTargets(crewRepo, holders, machines, s.clock.Now().UTC())
 	if len(targets) == 0 {
+		if !domain.HasReinforcementProject(crewRepo, holders) {
+			return failed(domain.CrewFillNoProject)
+		}
 		return failed(domain.CrewFillNoMachine)
 	}
 	request := domain.ReinforcementLaunchRequest{

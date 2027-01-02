@@ -6873,7 +6873,7 @@ export type DomainCrewChangeGesture = 'archive' | 'edit_draft' | 'install' | 're
 export type DomainCrewChangeState = 'applied' | 'replaced' | 'waiting';
 
 /** Go: odea/server/internal/domain.CrewFillReason */
-export type DomainCrewFillReason = 'launch_failed' | 'level_max' | 'no_agent' | 'no_machine' | 'no_place';
+export type DomainCrewFillReason = 'launch_failed' | 'level_max' | 'no_agent' | 'no_machine' | 'no_place' | 'no_project';
 
 /** Go: odea/server/internal/domain.CrewFillStatus */
 export type DomainCrewFillStatus = 'failed' | 'launched';

@@ -60,7 +60,7 @@ func (store *fillRouteStore) ReadCrewWork(_ context.Context, crewID int64, _ dom
 }
 
 func (store *fillRouteStore) ReadReinforcementSources(context.Context, int64, int64, domain.SeatKey) (string, []domain.ReinforcementHolder, []domain.ReinforcementMachine, error) {
-	return "", nil, store.machines, nil
+	return "shop-repo", nil, store.machines, nil
 }
 
 func (store *fillRouteStore) LaunchSeatReinforcement(_ context.Context, req domain.ReinforcementLaunchRequest) (int64, error) {
@@ -92,7 +92,7 @@ func TestCrewFillHTTPRoute(t *testing.T) {
 				crews:   []domain.CrewAtWork{{Crew: domain.Crew{ID: 8, StructureID: 5, Version: 1, Name: "Team", Mode: domain.CrewObserves}, Held: map[domain.SeatKey]int{}}},
 			},
 		},
-		machines: []domain.ReinforcementMachine{{MachineID: 1, MachineName: "nomade", ConnectorSeenAt: &now}},
+		machines: []domain.ReinforcementMachine{{MachineID: 1, MachineName: "nomade", ConnectorSeenAt: &now, DeclaredRepos: []string{"shop-repo"}}},
 	}
 	svc := structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store,
