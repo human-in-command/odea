@@ -398,7 +398,7 @@ func (s *Service) finishOldSession(
 
 	if end.spawnAct != nil {
 		if gentle {
-			if wait, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, oldSess.ID); wait {
+			if wait, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, oldSess.ID); domain.HandoffSoftEndShouldWait(wait, handoff.WaitEndsAt, now) {
 				_ = s.stores.Handoffs.SetHandoffPendingEnd(ctx, handoff.ID, now)
 				return
 			}

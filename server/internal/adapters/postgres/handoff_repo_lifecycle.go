@@ -55,12 +55,15 @@ func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Contex
 	return n, nil
 }
 
+const sessionHandedOverSQL = `EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'done' AND h.successor_session_id IS NOT NULL)`
+
 func (r *OrchestrationRepo) SetHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
 		UPDATE handoffs
 		SET end_mode = $2,
-		    end_action_id = $3
+		    end_action_id = $3,
+		    wait_ends_at = NULL
 		WHERE id = $1
 	`, handoffID, endMode, endActionID)
 	if err != nil {
@@ -73,7 +76,7 @@ func (r *OrchestrationRepo) SetHandoffPendingEnd(ctx context.Context, handoffID 
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
 		UPDATE handoffs
-		SET wait_ends_at = $2
+		SET wait_ends_at = COALESCE(wait_ends_at, $2)
 		WHERE id = $1 AND state = 'done' AND end_mode IS NULL
 	`, handoffID, since)
 	if err != nil {

@@ -290,4 +290,96 @@ func TestFinishPendingHandoffEnd_ImmediateVsGentle(t *testing.T) {
 			t.Fatalf("expected no action or completion while in_turn, got actions=%d completed=%v", len(repo.actions), repo.completedIDs)
 		}
 	})
+
+	t.Run("turn that never ends is stopped at 5 minutes via RunHandoffEndsTick", func(t *testing.T) {
+		clk := &stubClock{now: waitSince.Add(4*time.Minute + 59*time.Second)}
+		repo := &pendingEndSweepRepo{stubWorkerRepo: &stubWorkerRepo{
+			pendingEnds: []workerports.PendingHandoffEnd{{
+				ID:              3,
+				SessionID:       44,
+				AgentID:         7,
+				MachineID:       3,
+				Adapter:         "opencode",
+				Code:            "ef56g",
+				WaitEndsAt:      waitSince,
+				LaunchedByAgora: true,
+			}},
+		}}
+		stores := repo.stores()
+		stores.HandoffSweep = repo
+		stores.Actions = repo
+		svc := newTestService(stubTxManager{}, stores, &recordingEventBus{}, eph, clk, logger, cfg)
+
+		count, err := svc.RunHandoffEndsTick(context.Background())
+		if err != nil || count != 0 || len(repo.actions) != 0 {
+			t.Fatalf("at 4m59s: count=%d actions=%d err=%v, want 0/0/nil", count, len(repo.actions), err)
+		}
+
+		clk.now = waitSince.Add(5 * time.Minute)
+		count, err = svc.RunHandoffEndsTick(context.Background())
+		if err != nil || count != 1 {
+			t.Fatalf("at 5m00s: count=%d err=%v, want 1/nil", count, err)
+		}
+		if len(repo.actions) != 1 || repo.actions[0].Type != domain.ActionTypeSessionTerminate {
+			t.Fatalf("at 5m00s: expected 1 terminate action, got %+v", repo.actions)
+		}
+		if len(repo.modes) != 1 || repo.modes[0] != "terminated" {
+			t.Fatalf("completed modes = %v, want [terminated]", repo.modes)
+		}
+	})
+
+	t.Run("normal idle session ends before 5 minutes", func(t *testing.T) {
+		idleEph := &inTurnPresenceEphemeral{failoverStubEphemeral: &failoverStubEphemeral{}, inTurn: false}
+		repo := &pendingEndSweepRepo{stubWorkerRepo: &stubWorkerRepo{}}
+		stores := repo.stores()
+		stores.HandoffSweep = repo
+		stores.Actions = repo
+		svc := newTestService(stubTxManager{}, stores, &recordingEventBus{}, idleEph, &stubClock{now: now}, logger, cfg)
+
+		done, act, err := svc.finishPendingHandoffEnd(context.Background(), workerports.PendingHandoffEnd{
+			ID:              4,
+			SessionID:       45,
+			AgentID:         7,
+			MachineID:       3,
+			Adapter:         "claude-code",
+			Code:            "gh78i",
+			WaitEndsAt:      waitSince,
+			LaunchedByAgora: true,
+		}, now)
+		if err != nil || !done || act.Type != domain.ActionTypeSessionTerminate {
+			t.Fatalf("idle finishPendingHandoffEnd: done=%v act=%+v err=%v", done, act, err)
+		}
+	})
+
+	t.Run("external session not launched by Odea is marked replaced without termination", func(t *testing.T) {
+		repo := &pendingEndSweepRepo{stubWorkerRepo: &stubWorkerRepo{}}
+		stores := repo.stores()
+		stores.HandoffSweep = repo
+		stores.Actions = repo
+		svc := newTestService(stubTxManager{}, stores, &recordingEventBus{}, eph, &stubClock{now: now}, logger, cfg)
+
+		done, act, err := svc.finishPendingHandoffEnd(context.Background(), workerports.PendingHandoffEnd{
+			ID:              5,
+			SessionID:       46,
+			AgentID:         7,
+			MachineID:       3,
+			Adapter:         "claude-code",
+			Code:            "ij90k",
+			WaitEndsAt:      waitSince,
+			LaunchedByAgora: false,
+			SuccessorLabel:  "dev@host#succ",
+		}, now)
+		if err != nil || !done || act.ID != 0 {
+			t.Fatalf("external finishPendingHandoffEnd: done=%v act=%+v err=%v", done, act, err)
+		}
+		if len(repo.actions) != 0 {
+			t.Fatalf("external session must not be terminated, got %+v", repo.actions)
+		}
+		if len(repo.modes) != 1 || repo.modes[0] != "marked" {
+			t.Fatalf("completed modes = %v, want [marked]", repo.modes)
+		}
+		if len(repo.breadcrumbs) != 1 || !strings.Contains(repo.breadcrumbs[0], "dev@host#succ") {
+			t.Fatalf("expected relayed breadcrumb, got %+v", repo.breadcrumbs)
+		}
+	})
 }
