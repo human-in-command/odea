@@ -19,10 +19,11 @@ func TestPlanPausedWakeupsResumeNeverRingsMissedAndReportsSingleOnce(t *testing.
 		{ID: 2, FirstFireAt: recFirst, IntervalSeconds: &interval, EndsAt: ptrTime(now.Add(time.Hour)), NextFireAt: recFirst},
 		{ID: 3, FirstFireAt: recFirst, IntervalSeconds: &interval, EndsAt: &recEnded, NextFireAt: recFirst},
 		{ID: 4, FirstFireAt: future, EndsAt: &future, NextFireAt: future},
+		{ID: 5, FirstFireAt: recFirst, IntervalSeconds: &interval, NextFireAt: recFirst},
 	}, now, time.UTC)
 
-	if len(actions) != 3 {
-		t.Fatalf("len(actions) = %d, want 3 (future skipped)", len(actions))
+	if len(actions) != 4 {
+		t.Fatalf("len(actions) = %d, want 4 (future skipped)", len(actions))
 	}
 	if actions[0].ID != 1 || actions[0].Kind != WakeupResumeReportMissed || actions[0].NextFireAt != nil ||
 		actions[0].MissedDueAt == nil || !actions[0].MissedDueAt.Equal(singleDue) ||
@@ -35,6 +36,9 @@ func TestPlanPausedWakeupsResumeNeverRingsMissedAndReportsSingleOnce(t *testing.
 	}
 	if actions[2].ID != 3 || actions[2].Kind != WakeupResumeStop || actions[2].EndReason != WakeupEndReasonEndedDuringPause {
 		t.Fatalf("ended recurring = %+v, want stop ended_during_pause", actions[2])
+	}
+	if actions[3].ID != 5 || actions[3].Kind != WakeupResumeReschedule || actions[3].NextFireAt == nil || !actions[3].NextFireAt.Equal(wantNext) {
+		t.Fatalf("endless recurring = %+v, want reschedule to %v", actions[3], wantNext)
 	}
 }
 

@@ -46,12 +46,14 @@ func (r *MessagingRepo) ReadWakeupPauseContext(
 
 	var pausedAt *time.Time
 	var pausedBySeat string
+	var targetCrewID, targetLineageID *int64
+	var chosenSeats []string
 	err := querier.QueryRow(ctx, `
-		SELECT paused_at, COALESCE(paused_by_seat, '')
+		SELECT paused_at, COALESCE(paused_by_seat, ''), target_crew_id, target_seats, target_lineage_id
 		FROM wakeups
 		WHERE thread_id = $1 AND number = $2
 		FOR UPDATE
-	`, threadID, wakeupNumber).Scan(&pausedAt, &pausedBySeat)
+	`, threadID, wakeupNumber).Scan(&pausedAt, &pausedBySeat, &targetCrewID, &chosenSeats, &targetLineageID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return out, fmt.Errorf("read wakeup (%d, %d) pause state: %w", threadID, wakeupNumber, err)
 	}
@@ -80,6 +82,15 @@ func (r *MessagingRepo) ReadWakeupPauseContext(
 	out.OwnerUserID = match.ownerUserID
 	out.ThreadCrewID = match.crewID
 
+	if targetCrewID != nil && *targetCrewID == match.crewID {
+		slices.Sort(chosenSeats)
+		out.TargetSeats = seatKeysFromText(chosenSeats)
+		return out, nil
+	}
+	if targetLineageID != nil {
+		out.TargetSeats, err = readLineageSeats(ctx, querier, match.crewID, *targetLineageID)
+		return out, err
+	}
 	targetSeats, err := readWakeupTargetSeats(ctx, querier, threadID, match.crewID, out.Plan, match.planObject, match.planKey)
 	if err != nil {
 		return out, err
@@ -91,10 +102,10 @@ func (r *MessagingRepo) ReadWakeupPauseContext(
 func findWakeupCrewMatch(ctx context.Context, querier Querier, threadID int64, wakeupNumber int) (wakeupCrewMatch, int64, bool, bool, error) {
 	var match wakeupCrewMatch
 	err := querier.QueryRow(ctx, `
-		SELECT c.id, st.owner_user_id, v.plan, v.content_key_id, cw.plan_object, cw.plan_key
+		SELECT c.id, st.owner_user_id, v.plan, v.content_key_id, COALESCE(cw.plan_object, ''), COALESCE(cw.plan_key, '')
 		FROM wakeups w
-		JOIN crew_wakeups cw ON cw.wakeup_id = w.id
-		JOIN crews c ON c.id = cw.crew_id AND c.removed_at IS NULL
+		LEFT JOIN crew_wakeups cw ON cw.wakeup_id = w.id
+		JOIN crews c ON c.id = COALESCE(w.target_crew_id, cw.crew_id) AND c.removed_at IS NULL
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE w.thread_id = $1 AND w.number = $2
@@ -146,8 +157,7 @@ func findWakeupCrewMatch(ctx context.Context, querier Querier, threadID int64, w
 				      OR EXISTS (
 				          SELECT 1 FROM handoffs h
 				          WHERE h.session_id = s.id
-				            AND (h.state IN ('hibernated', 'launch')
-				                 OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL))
+				            AND `+handoffAwaitsSuccessorSQL("h")+`
 				      )
 				  )
 			)
@@ -175,6 +185,27 @@ func findWakeupCrewMatch(ctx context.Context, querier Querier, threadID int64, w
 		}
 	}
 	return wakeupCrewMatch{}, commonOwner, true, false, nil
+}
+
+func readLineageSeats(ctx context.Context, querier Querier, crewID, lineageID int64) ([]domain.SeatKey, error) {
+	var seats []domain.SeatKey
+	err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var seat string
+		if err := rows.Scan(&seat); err != nil {
+			return err
+		}
+		seats = append(seats, domain.SeatKey(seat))
+		return nil
+	}, `
+		SELECT DISTINCT seat_key
+		FROM seat_holds
+		WHERE crew_id = $1 AND lineage_id = $2 AND seat_key IS NOT NULL AND ended_at IS NULL
+		ORDER BY 1
+	`, crewID, lineageID)
+	if err != nil {
+		return nil, fmt.Errorf("read seats of lineage %d in crew %d: %w", lineageID, crewID, err)
+	}
+	return seats, nil
 }
 
 func readWakeupTargetSeats(
@@ -211,8 +242,7 @@ func readWakeupTargetSeats(
 		      OR EXISTS (
 		          SELECT 1 FROM handoffs h
 		          WHERE h.session_id = s.id
-		            AND (h.state IN ('hibernated', 'launch')
-		                 OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL))
+		            AND `+handoffAwaitsSuccessorSQL("h")+`
 		      )
 		  )
 		ORDER BY 1
