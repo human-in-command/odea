@@ -140,11 +140,17 @@ class ReleaseManifestTest(unittest.TestCase):
                     f"bundle-{idx}".encode("utf-8")
                 )
 
+            unpinned_pin = json.loads(PIN_PATH.read_text(encoding="utf-8"))
+            for target in postgresql_pin.TARGETS:
+                unpinned_pin["targets"][target]["sha256"] = ""
+            unpinned_pin_path = tmp / "postgresql-pin-unpinned.json"
+            unpinned_pin_path.write_text(json.dumps(unpinned_pin), encoding="utf-8")
+
             unpinned_code = release_manifest.main(
                 [
                     "build-release",
                     "--pin",
-                    str(PIN_PATH),
+                    str(unpinned_pin_path),
                     "--dist",
                     str(dist),
                     "--key",

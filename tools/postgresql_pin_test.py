@@ -29,15 +29,18 @@ def _sample_published_pin() -> dict:
 
 
 class PostgresqlPinTest(unittest.TestCase):
-    def test_repo_pin_file_is_valid_unpinned(self) -> None:
+    def test_repo_pin_file_is_valid_published(self) -> None:
         data = json.loads(PIN_PATH.read_text(encoding="utf-8"))
-        validated = postgresql_pin.validate_pin(data, require_published=False)
+        validated = postgresql_pin.validate_pin(data, require_published=True)
         self.assertEqual(validated["version"], "17.12")
         self.assertEqual(validated["release_tag"], "postgresql-17.12-1")
         self.assertEqual(set(validated["targets"].keys()), set(postgresql_pin.TARGETS))
 
     def test_require_published_rejects_empty_target_sha256(self) -> None:
         data = json.loads(PIN_PATH.read_text(encoding="utf-8"))
+        data["targets"]["linux-amd64"]["sha256"] = ""
+        validated = postgresql_pin.validate_pin(data, require_published=False)
+        self.assertEqual(validated["targets"]["linux-amd64"]["sha256"], "")
         with self.assertRaises(postgresql_pin.PinError) as ctx:
             postgresql_pin.validate_pin(data, require_published=True)
         self.assertIn("is empty", str(ctx.exception))
