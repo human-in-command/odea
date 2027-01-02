@@ -96,7 +96,14 @@ func forceKillProcess(pid int) error {
 	return windows.TerminateProcess(handle, 1)
 }
 
-func ownedByAnotherUser(_ int) bool { return false }
+func ownedByAnotherUser(pid int) bool {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil {
+		return errors.Is(err, windows.ERROR_ACCESS_DENIED)
+	}
+	_ = windows.CloseHandle(handle)
+	return false
+}
 
 func notifySupervisorStopContext(parent context.Context) (context.Context, func()) {
 	sigCtx, sigStop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)

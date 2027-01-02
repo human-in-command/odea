@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/machine"
+	"odea/connector/internal/serverenv"
 )
 
 // Atomic: tests change it while relays are alive.
@@ -149,7 +149,7 @@ func setRelay(m contract.Machine, o relayOptions, engine []string) (*relay, erro
 	r := &relay{m: m, o: o, engine: engine, lastClient: time.Now()}
 	cmd := exec.Command(engine[0], engine[1:]...)
 	newGroup(cmd)
-	cmd.Env = machine.StripServerSecrets(os.Environ())
+	cmd.Env = serverenv.StripSecrets(os.Environ())
 	cmd.Stderr = &boundedWriter{f: errF}
 	if r.stdin, err = cmd.StdinPipe(); err != nil {
 		_ = ln.Close()

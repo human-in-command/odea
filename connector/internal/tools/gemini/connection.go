@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/machine"
+	"odea/connector/internal/serverenv"
 )
 
 var (
@@ -70,7 +70,7 @@ func (a *Agent) readLoginStatus() (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), statusTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "login", "--status") // output never read
-	cmd.Env = machine.StripServerSecrets(os.Environ())
+	cmd.Env = serverenv.StripSecrets(os.Environ())
 	err := cmd.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && ctx.Err() == nil {

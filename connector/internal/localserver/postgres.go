@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"odea/connector/internal/machine"
+	"odea/connector/internal/serverenv"
 )
 
 const odeaConfIncludeLine = "include_if_exists = 'odea.conf'"
@@ -126,7 +127,7 @@ func (p PostgresController) ensureClusterInitialized(ctx context.Context, layout
 		"--locale-provider=builtin",
 		"--builtin-locale=C.UTF-8",
 	}
-	out, err := p.runner(layout).Run(ctx, initdbBin, args, machine.StripServerSecrets(os.Environ()), "")
+	out, err := p.runner(layout).Run(ctx, initdbBin, args, serverenv.StripSecrets(os.Environ()), "")
 	if err != nil {
 		return fmt.Errorf("initdb failed: %w (%s)", err, out)
 	}
@@ -167,7 +168,7 @@ func (p PostgresController) runAdminSQL(ctx context.Context, layout Layout, cfg 
 	} else {
 		args = append(args, "-h", layout.PGSocketDir)
 	}
-	env := append(machine.StripServerSecrets(os.Environ()), "PGPASSWORD="+sec.PGAdminPassword)
+	env := append(serverenv.StripSecrets(os.Environ()), "PGPASSWORD="+sec.PGAdminPassword)
 	out, err := p.runner(layout).Run(ctx, psqlBin, args, env, sqlText)
 	if err != nil {
 		return fmt.Errorf("psql %s: %w (%s)", dbName, err, redactPasswords(out, sec))
@@ -204,7 +205,7 @@ func (p PostgresController) Start(ctx context.Context, layout Layout, cfg Server
 	}
 	pgCtlBin := layout.PostgresBinary("pg_ctl")
 	args := []string{"-w", "-t", "30", "-D", layout.PGDataDir, "-l", layout.PGLogPath, "start"}
-	out, err := p.runner(layout).Run(ctx, pgCtlBin, args, machine.StripServerSecrets(os.Environ()), "")
+	out, err := p.runner(layout).Run(ctx, pgCtlBin, args, serverenv.StripSecrets(os.Environ()), "")
 	if err != nil {
 		return fmt.Errorf("pg_ctl start failed: %w (%s)", err, out)
 	}
@@ -219,27 +220,30 @@ func (p PostgresController) stopper() processStopper {
 	return processStopper{processes: p.processes(), sleep: p.sleep, now: time.Now}
 }
 
+func (p PostgresController) runStop(ctx context.Context, layout Layout, pid int, mode, seconds string) processState {
+	args := []string{"-w", "-t", seconds, "-D", layout.PGDataDir, "-m", mode, "stop"}
+	if _, err := p.runner(layout).Run(ctx, layout.PostgresBinary("pg_ctl"), args, serverenv.StripSecrets(os.Environ()), ""); err != nil {
+		return p.processes().State(pid, postgresIdentity)
+	}
+	return p.stopper().waitGone(ctx, pid, postgresIdentity, 5*time.Second)
+}
+
 func (p PostgresController) Stop(ctx context.Context, layout Layout) error {
 	pidPath := postmasterPIDPath(layout)
 	pid := readPIDFile(pidPath)
 	if pid <= 0 {
 		return nil
 	}
-	stopper := p.stopper()
 	state := p.processes().State(pid, postgresIdentity)
-	pgCtlBin := layout.PostgresBinary("pg_ctl")
-	env := machine.StripServerSecrets(os.Environ())
 	if state == processOurs {
-		_, _ = p.runner(layout).Run(ctx, pgCtlBin, []string{"-w", "-t", "20", "-D", layout.PGDataDir, "-m", "fast", "stop"}, env, "")
-		state = stopper.waitGone(ctx, pid, postgresIdentity, 5*time.Second)
+		state = p.runStop(ctx, layout, pid, "fast", "20")
 	}
 	if state == processOurs {
-		_, _ = p.runner(layout).Run(ctx, pgCtlBin, []string{"-w", "-t", "10", "-D", layout.PGDataDir, "-m", "immediate", "stop"}, env, "")
-		state = stopper.waitGone(ctx, pid, postgresIdentity, 5*time.Second)
+		state = p.runStop(ctx, layout, pid, "immediate", "10")
 	}
 	if state == processOurs {
 		_ = p.processes().ForceKill(pid)
-		state = stopper.waitGone(ctx, pid, postgresIdentity, 5*time.Second)
+		state = p.stopper().waitGone(ctx, pid, postgresIdentity, 5*time.Second)
 	}
 	if state != processGone {
 		return leftRunningError(state, pid, pidPath)
@@ -264,7 +268,7 @@ func (p PostgresController) WaitReady(ctx context.Context, layout Layout, cfg Se
 	} else {
 		args = append(args, "-h", layout.PGSocketDir)
 	}
-	env := machine.StripServerSecrets(os.Environ())
+	env := serverenv.StripSecrets(os.Environ())
 	deadline := time.Now().Add(timeout)
 	for {
 		if _, err := p.runner(layout).Run(ctx, pgIsReady, args, env, ""); err == nil {

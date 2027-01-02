@@ -20,6 +20,7 @@ const (
 	supervisorHealthyReset   = 30 * time.Second
 	supervisorPGPollInterval = 2 * time.Second
 	serverStopGracePeriod    = 15 * time.Second
+	postgresStopTimeout      = 35 * time.Second
 )
 
 type Supervisor struct {
@@ -212,7 +213,7 @@ func (s Supervisor) stopChildGracefully(serverPID int, exitCh <-chan struct{}) {
 }
 
 func (s Supervisor) shutdownPostgres(postgres PostgresController) error {
-	stopCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	stopCtx, cancel := context.WithTimeout(context.Background(), postgresStopTimeout)
 	defer cancel()
 	return postgres.Stop(stopCtx, s.Layout)
 }

@@ -3,6 +3,8 @@ package machine
 import (
 	"strings"
 	"testing"
+
+	"odea/connector/internal/serverenv"
 )
 
 func TestLaunchEnvStripsServerSecretsCaseInsensitively(t *testing.T) {
@@ -25,7 +27,7 @@ func TestLaunchEnvStripsServerSecretsCaseInsensitively(t *testing.T) {
 
 	for _, entry := range got {
 		key, _, _ := strings.Cut(entry, "=")
-		if isServerSecretEnvKey(key) {
+		if serverenv.IsSecretKey(key) {
 			t.Fatalf("server secret leaked in LaunchEnv: %q", entry)
 		}
 	}
@@ -34,22 +36,5 @@ func TestLaunchEnvStripsServerSecretsCaseInsensitively(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing expected entry %q in %q", want, joined)
 		}
-	}
-}
-
-func TestStripServerSecretsPreservesNonSecretEntries(t *testing.T) {
-	input := []string{
-		"PATH=/bin",
-		"ODEA_DATABASE_URL=postgres://x",
-		"ODEA_SECRET_KEY=abc",
-		"ODEA_SECRET_FORMER_KEYS=old",
-		"ODEA_S3_SECRET_KEY=s3sec",
-		"ODEA_S3_ACCESS_KEY=s3acc",
-		"PGPASSWORD=pw",
-		"ODEA_URL=http://127.0.0.1:7820",
-	}
-	cleaned := StripServerSecrets(input)
-	if len(cleaned) != 2 || cleaned[0] != "PATH=/bin" || cleaned[1] != "ODEA_URL=http://127.0.0.1:7820" {
-		t.Fatalf("StripServerSecrets = %v, want PATH and ODEA_URL only", cleaned)
 	}
 }

@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/machine"
+	"odea/connector/internal/serverenv"
 )
 
 var (
@@ -95,7 +95,7 @@ type loginProcess struct {
 func startLoginProcess(bin string) (loginProcess, error) {
 	cmdl := loginCommand(bin)
 	cmd := exec.Command(cmdl[0], cmdl[1:]...)
-	cmd.Env = machine.StripServerSecrets(os.Environ())
+	cmd.Env = serverenv.StripSecrets(os.Environ())
 	outReader, outWriter := io.Pipe()
 	cmd.Stdout, cmd.Stderr = outWriter, outWriter
 	entry, err := cmd.StdinPipe()

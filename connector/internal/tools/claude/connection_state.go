@@ -12,6 +12,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/serverenv"
 )
 
 var (
@@ -45,7 +46,7 @@ func (c *Claude) readAuthStatus() (*authStatus, error) {
 	if bin == "" {
 		bin = "claude"
 	}
-	env := machine.StripServerSecrets(os.Environ())
+	env := serverenv.StripSecrets(os.Environ())
 	if c.root != machine.Expand("~/.claude") {
 		env = append(env, "CLAUDE_CONFIG_DIR="+c.root)
 	}

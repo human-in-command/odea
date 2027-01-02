@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"odea/connector/internal/machine"
+	"odea/connector/internal/serverenv"
 	"odea/connector/internal/state"
 )
 
@@ -132,7 +132,7 @@ func BuildDatabaseURL(goos, socketDir string, pgPort int, dbName, appRole, appPa
 }
 
 func BuildServerEnv(baseEnv []string, layout Layout, cfg ServerConfig, sec ServerSecrets) []string {
-	cleaned := machine.StripServerSecrets(baseEnv)
+	cleaned := serverenv.StripSecrets(baseEnv)
 	env := make([]string, 0, len(cleaned))
 	for _, entry := range cleaned {
 		key, _, _ := strings.Cut(entry, "=")
