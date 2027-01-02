@@ -13,6 +13,7 @@ type sharedSeatBench struct {
 	*structureBench
 	crew, thread   int64
 	elder, younger int64
+	elderHold      int64
 	human          int64
 }
 
@@ -27,7 +28,7 @@ func newSharedSeatBench(t *testing.T, isWokenByAll bool) *sharedSeatBench {
 	bench.elder, bench.younger = bench.declare("aaaaa"), bench.declare("bbbbb")
 	pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, bench.elder, bench.now.Add(-time.Hour))
 	bench.hold(bench.crew, "desk", bench.younger)
-	bench.hold(bench.crew, "desk", bench.elder)
+	bench.elderHold = bench.hold(bench.crew, "desk", bench.elder)
 	bench.human = bench.id(`INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'alice', '', $2) RETURNING id`, bench.machine, bench.user)
 	entries := bench.id(`SELECT max(id) FROM messages`)
 	bench.receive(bench.elder, entries)
@@ -36,9 +37,13 @@ func newSharedSeatBench(t *testing.T, isWokenByAll bool) *sharedSeatBench {
 }
 
 func (bench *sharedSeatBench) write(author int64, session, replyTo *int64) int64 {
+	return bench.writeAt(author, session, replyTo, bench.now.Add(time.Minute))
+}
+
+func (bench *sharedSeatBench) writeAt(author int64, session, replyTo *int64, at time.Time) int64 {
 	bench.t.Helper()
 	return bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, reply_to, created_at)
-		VALUES ($1, $2, 'message', $3, $4, 'hello', $5, $6) RETURNING id`, bench.thread, bench.user, author, session, replyTo, bench.now.Add(time.Minute))
+		VALUES ($1, $2, 'message', $3, $4, 'hello', $5, $6) RETURNING id`, bench.thread, bench.user, author, session, replyTo, at)
 }
 
 func (bench *sharedSeatBench) asks(session int64) int64 {
@@ -141,11 +146,13 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		bench := newSharedSeatBench(t, true)
 		read := bench.write(bench.gemini, nil, nil)
 		bench.receive(bench.elder, read)
-		bench.close(bench.elder, apiv3.SessionEndStopRequested)
+		if _, err := bench.sessionRepo().CloseSession(bench.ctx, bench.elder, apiv3.SessionEndStopRequested, bench.now.Add(2*time.Minute)); err != nil {
+			t.Fatalf("close session %d: %v", bench.elder, err)
+		}
 		pgExec(t, bench.ctx, bench.pool, `UPDATE messages SET silent = TRUE WHERE kind = 'system'`)
 		pgExec(t, bench.ctx, bench.pool, `DELETE FROM breadcrumbs WHERE to_session = $1`, bench.younger)
 		bench.wakes("what the elder already had", bench.younger, read, false)
-		bench.wakes("a new message", bench.younger, bench.write(bench.gemini, nil, nil), true)
+		bench.wakes("a new message", bench.younger, bench.writeAt(bench.gemini, nil, nil, bench.now.Add(3*time.Minute)), true)
 	})
 	t.Run("the elder left the thread", func(t *testing.T) {
 		bench := newSharedSeatBench(t, true)
@@ -162,6 +169,45 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		bench.wakes("the relay", heir, message, true)
 		bench.wakes("its colleague", bench.younger, message, false)
 	})
+	t.Run("the elder reads from this very message", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		first := bench.write(bench.gemini, nil, nil)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE thread_participants SET reads_from = $2 WHERE thread_id = $1 AND session_id IN ($3, $4)`,
+			bench.thread, first, bench.elder, bench.younger)
+		bench.wakes("the elder", bench.elder, first, true)
+		bench.wakes("the younger", bench.younger, first, false)
+	})
+}
+
+func TestAFormerHolderStayingInTheThreadDoesNotSilenceTheSeatPG(t *testing.T) {
+	bench := newSharedSeatBench(t, true)
+	newest := bench.declare("ccccc")
+	pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, newest, bench.now.Add(time.Second))
+	bench.hold(bench.crew, "desk", newest)
+	entries := bench.id(`SELECT max(id) FROM messages`)
+	bench.receive(bench.elder, entries)
+	bench.receive(bench.younger, entries)
+	bench.receive(newest, entries)
+
+	if err := bench.crews.EndSeatHold(bench.ctx, bench.user, bench.elderHold, domain.SeatHoldFreedByOwner, bench.now.Add(2*time.Minute)); err != nil {
+		t.Fatalf("end seat hold: %v", err)
+	}
+	after := bench.now.Add(3 * time.Minute)
+	written := bench.writeAt(bench.claude, &bench.elder, nil, after)
+	bench.wakes("former holder writes: current elder", bench.younger, written, true)
+	bench.wakes("former holder writes: current younger", newest, written, false)
+	bench.receive(bench.younger, written)
+
+	received := bench.writeAt(bench.gemini, nil, nil, after)
+	bench.receive(bench.elder, received)
+	bench.wakes("former holder receives: current elder", bench.younger, received, true)
+	bench.wakes("former holder receives: current younger", newest, received, false)
+	bench.receive(bench.younger, received)
+
+	replied := bench.writeAt(bench.gemini, nil, &written, after)
+	bench.receive(bench.elder, replied)
+	bench.wakes("answer to former holder: current elder", bench.younger, replied, true)
+	bench.wakes("answer to former holder: current younger", newest, replied, false)
 }
 
 func TestASleepingSessionWakesOnlyInItsTurnPG(t *testing.T) {

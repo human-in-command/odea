@@ -11,6 +11,7 @@ const seatColleagueTakesSQL = `EXISTS (
 	JOIN seat_holds mine ON mine.crew_id = ct.crew_id AND mine.lineage_id = s.lineage_id
 	     AND mine.seat_key IS NOT NULL AND mine.ended_at IS NULL
 	JOIN seat_holds held ON held.crew_id = mine.crew_id AND held.seat_key = mine.seat_key AND held.lineage_id <> mine.lineage_id
+	     AND (held.ended_at IS NULL OR m.created_at <= held.ended_at)
 	CROSS JOIN LATERAL (
 	    SELECT (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = mine.lineage_id) AS since,
 	           (SELECT ` + sessionIsStoppingSQL + ` FROM session_lineages line WHERE line.id = mine.lineage_id) AS is_stopping
@@ -20,7 +21,7 @@ const seatColleagueTakesSQL = `EXISTS (
 	           ` + sessionIsStoppingSQL + ` AS is_stopping,
 	           held.ended_at IS NULL AND EXISTS (
 	               SELECT 1 FROM thread_participants there
-	               WHERE there.thread_id = m.thread_id AND there.session_id = line.current_session_id AND there.reads_from < m.id
+	               WHERE there.thread_id = m.thread_id AND there.session_id = line.current_session_id AND there.reads_from <= m.id
 	           ) AS is_there,
 	           EXISTS (
 	               SELECT 1 FROM sessions relay
