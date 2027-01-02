@@ -107,7 +107,7 @@ func (handler *Handler) handleAgentArchive(resp http.ResponseWriter, req *http.R
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	var body agentReasonBody
+	var body archiveStructureBody
 	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(resp, req, handler.logger, err)
 		return

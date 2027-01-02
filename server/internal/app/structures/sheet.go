@@ -86,9 +86,6 @@ func (s *Service) ArchiveForAgent(ctx context.Context, actor domain.Actor, struc
 	if err != nil {
 		return domain.StructureSheet{}, err
 	}
-	if refusal := domain.CheckStructureRequestReason(reason); refusal != nil {
-		return domain.StructureSheet{}, refusal
-	}
 	view, err := s.Archive(ctx, actor, structureID, reason)
 	return s.writtenSheet(ctx, actor, editor, caller, view, view.Version.Number, err)
 }

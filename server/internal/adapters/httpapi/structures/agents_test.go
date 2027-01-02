@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	structuresapp "odea/server/internal/app/structures"
@@ -28,7 +29,16 @@ func (store *oneStructure) GetOwnerHuman(context.Context, int64) (domain.Welcome
 	return domain.WelcomeAskHuman{}, nil
 }
 
+func (store *oneStructure) SetStructureArchived(_ context.Context, _, _ int64, archivedAt *time.Time) error {
+	store.record.ArchivedAt = archivedAt
+	return nil
+}
+
 func callAsAgent(store *oneStructure, method, path, body string) *httptest.ResponseRecorder {
+	return callAs(store, domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 9}, method, path, body)
+}
+
+func callAs(store *oneStructure, actor domain.Actor, method, path, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store,
@@ -37,8 +47,7 @@ func callAsAgent(store *oneStructure, method, path, body string) *httptest.Respo
 	}, nil, fixedClock{}), nil)
 	req := httptest.NewRequest(method, "/api/v3"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
-	agent := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 9}
-	mux.ServeHTTP(resp, req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, agent)))
+	mux.ServeHTTP(resp, req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor)))
 	return resp
 }
 
@@ -95,5 +104,9 @@ func TestAnAgentAsksToArchiveAStructure(t *testing.T) {
 	}
 	if store.record.ArchivedAt != nil {
 		t.Error("the structure is archived before the owner answered")
+	}
+	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	if done := callAs(store, owner, http.MethodPost, "/structures/5/archive", `{}`); done.Code != http.StatusCreated || store.record.ArchivedAt == nil {
+		t.Errorf("archived by the owner without a reason = %d %s", done.Code, done.Body)
 	}
 }
