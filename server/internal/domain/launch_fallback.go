@@ -39,7 +39,7 @@ func AppendTriedTool(tried []string, tool string) []string {
 	if norm == "" {
 		return slices.Clone(tried)
 	}
-	out := make([]string, 0, len(tried)+1)
+	var out []string
 	seen := false
 	for _, existing := range tried {
 		normalized := strings.ToLower(strings.TrimSpace(NormalizeToolAlias(existing)))
