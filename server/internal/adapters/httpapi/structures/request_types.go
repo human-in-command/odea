@@ -38,7 +38,8 @@ type validateStructureBody struct {
 }
 
 type archiveStructureBody struct {
-	Reason string `json:"reason" api:"max=500"`
+	Reason           string `json:"reason" api:"max=500"`
+	DissolveOnlyCrew bool   `json:"dissolve_only_crew"`
 }
 
 type restoreStructureBody struct {

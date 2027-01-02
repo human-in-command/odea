@@ -201,8 +201,8 @@ func TestACrewOpensItsStandingThreadPG(t *testing.T) {
 	if kept, err := bench.crews.ListStandingThreads(ctx, crew); err != nil || len(kept) != 0 {
 		t.Errorf("a removed crew keeps %+v, %v", kept, err)
 	}
-	if opened, err := bench.crews.ListOpenCrewThreads(ctx, crew); err != nil || len(opened) != 1 {
-		t.Errorf("the threads of a removed crew = %+v, %v, want its last one left open", opened, err)
+	if opened, err := bench.crews.ListOpenCrewThreads(ctx, crew); err != nil || len(opened) != 0 {
+		t.Errorf("the threads of a removed crew = %+v, %v, want created thread closed", opened, err)
 	}
 }
 
@@ -287,6 +287,7 @@ func TestAStandingThreadIsNeverClosedByItselfPG(t *testing.T) {
 			}
 		}
 		check("in the plan", true)
+		pgExec(t, ctx, bench.pool, `UPDATE crew_threads SET linked_at = $2 WHERE thread_id = $1`, thread, bench.now)
 		bench.remove(crew)
 		check("out of the plan", false)
 	}
@@ -304,6 +305,7 @@ func TestNoGuestEntersTheOwnersThreadPG(t *testing.T) {
 			t.Errorf("%s opens the thread to a guest: %v, want a refusal", name, err)
 		}
 	}
+	pgExec(t, ctx, bench.pool, `UPDATE crew_threads SET linked_at = $2 WHERE thread_id = $1`, thread, bench.now)
 	bench.remove(crew)
 	if _, err := bench.content().CreateGateway(ctx, bench.owner(), thread, contentapp.CreateGatewayInput{Name: "Visitor"}); err != nil {
 		t.Errorf("a guest in a thread out of the plan: %v", err)

@@ -24,8 +24,8 @@ func (r *SessionRepo) GetWelcomeSeat(ctx context.Context, ownerUserID, sessionID
 	err := querier.QueryRow(ctx, `
 		SELECT c.id, l.id, h.started_at, h.seat_key, c.name, c.content_key_id, v.name, v.plan, v.content_key_id
 		FROM session_lineages l
-		JOIN seat_holds h ON h.lineage_id = l.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
-		JOIN crews c ON c.id = h.crew_id
+		JOIN seat_holds h ON h.lineage_id = l.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL AND h.stops_since IS NULL
+		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE l.current_session_id = $1 AND st.owner_user_id = $2

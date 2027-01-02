@@ -22,7 +22,7 @@ func (handler *Handler) handleArchive(resp http.ResponseWriter, req *http.Reques
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	view, err := handler.svc.Archive(req.Context(), actor, structureID, body.Reason)
+	view, err := handler.svc.ArchiveWithDissolve(req.Context(), actor, structureID, body.Reason, body.DissolveOnlyCrew)
 	handler.answer(resp, req, http.StatusOK, view, err)
 }
 

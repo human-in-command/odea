@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -79,15 +81,90 @@ func (r *CrewRepo) StopSeat(ctx context.Context, crewID int64, seat, countsFor d
 	return nil
 }
 
+func (r *CrewRepo) StopCrewLaunchedHolds(ctx context.Context, crewID int64, now time.Time) (map[domain.SeatKey][]int64, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	var cancelIDs []int64
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var actionID int64
+		if err := rows.Scan(&actionID); err != nil {
+			return err
+		}
+		cancelIDs = append(cancelIDs, actionID)
+		return nil
+	}, `
+		WITH target AS (
+			SELECT a.id
+			FROM actions a
+			JOIN seat_holds h ON h.action_id = a.id
+			WHERE h.crew_id = $1 AND h.ended_at IS NULL AND h.lineage_id IS NULL AND a.state = 'requested'
+			FOR UPDATE OF a, h
+		)
+		UPDATE seat_holds h
+		SET ended_at = $2, end_reason = $3
+		FROM target
+		WHERE h.action_id = target.id AND h.ended_at IS NULL AND h.lineage_id IS NULL
+		RETURNING h.action_id
+	`, crewID, now, string(domain.SeatHoldStopped)); err != nil {
+		return nil, fmt.Errorf("end unclaimed launch reservations of crew %d: %w", crewID, err)
+	}
+	if len(cancelIDs) > 0 {
+		if err := cancelActionsWithReason(ctx, querier, r.crypto, `a.state = 'requested' AND a.id = ANY($1::bigint[])`, []any{cancelIDs}, "crew_removed", now); err != nil {
+			return nil, fmt.Errorf("cancel unclaimed launches of crew %d: %w", crewID, err)
+		}
+	}
+	seats := map[int64]domain.SeatKey{}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var seat string
+		var lineageID *int64
+		if err := rows.Scan(&seat, &lineageID); err != nil {
+			return err
+		}
+		if lineageID != nil {
+			seats[*lineageID] = domain.SeatKey(seat)
+		}
+		return nil
+	}, `
+		UPDATE seat_holds
+		SET stops_since = COALESCE(stops_since, $2)
+		WHERE crew_id = $1 AND ended_at IS NULL AND action_id IS NOT NULL
+		RETURNING COALESCE(seat_key, counts_for_key, ''), lineage_id
+	`, crewID, now); err != nil {
+		return nil, fmt.Errorf("stop launched sessions of crew %d: %w", crewID, err)
+	}
+	stopped := map[domain.SeatKey][]int64{}
+	if len(seats) == 0 {
+		return stopped, nil
+	}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var lineageID, sessionID int64
+		if err := rows.Scan(&lineageID, &sessionID); err != nil {
+			return err
+		}
+		stopped[seats[lineageID]] = append(stopped[seats[lineageID]], sessionID)
+		return nil
+	}, `
+		SELECT id, current_session_id FROM session_lineages WHERE id = ANY($1::bigint[]) ORDER BY id
+	`, slices.Collect(maps.Keys(seats))); err != nil {
+		return nil, fmt.Errorf("list stopping sessions of crew %d: %w", crewID, err)
+	}
+	return stopped, nil
+}
+
 func (r *CrewRepo) ListStoppingSessions(ctx context.Context, askedBefore time.Time) ([]domain.StoppingSession, error) {
 	var stopping []domain.StoppingSession
 	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
 		var session domain.StoppingSession
-		err := rows.Scan(&session.SessionID, &session.CrewID, &session.OwnerUserID)
+		var isCrewRemoved bool
+		if err := rows.Scan(&session.SessionID, &session.CrewID, &session.OwnerUserID, &isCrewRemoved); err != nil {
+			return err
+		}
+		if isCrewRemoved {
+			session.Reason = "its crew was dissolved"
+		}
 		stopping = append(stopping, session)
-		return err
+		return nil
 	}, `
-		SELECT l.current_session_id, h.crew_id, st.owner_user_id
+		SELECT l.current_session_id, h.crew_id, st.owner_user_id, c.removed_at IS NOT NULL
 		FROM seat_holds h
 		JOIN session_lineages l ON l.id = h.lineage_id
 		JOIN crews c ON c.id = h.crew_id

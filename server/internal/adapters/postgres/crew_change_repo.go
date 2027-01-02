@@ -122,7 +122,7 @@ func (r *CrewRepo) EndOtherSeatHolds(ctx context.Context, crewID int64, kept []d
 	}, `
 		UPDATE seat_holds SET ended_at = $3, end_reason = $4
 		WHERE crew_id = $1 AND ended_at IS NULL AND COALESCE(seat_key, counts_for_key) <> ALL($2::text[])
-		  AND (stops_since IS NULL OR cardinality($2::text[]) = 0)
+		  AND stops_since IS NULL
 		RETURNING seat_key, lineage_id
 	`, crewID, keys, now, string(domain.SeatHoldFreedByOwner)); err != nil {
 		return nil, fmt.Errorf("free the removed seats of crew %d: %w", crewID, err)
@@ -152,8 +152,8 @@ func (r *CrewRepo) GetStructureCaller(ctx context.Context, ownerUserID, sessionI
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT s.repository_id, COALESCE(s.lineage_id, -s.id),
 		       ARRAY(SELECT relay.id FROM sessions relay WHERE relay.id = s.id OR relay.lineage_id = s.lineage_id ORDER BY relay.id),
-		       COALESCE((SELECT h.crew_id FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), 0),
-		       COALESCE((SELECT h.seat_key FROM seat_holds h WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL), ''),
+		       COALESCE((SELECT h.crew_id FROM seat_holds h JOIN crews c ON c.id = h.crew_id WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL AND h.stops_since IS NULL AND c.removed_at IS NULL), 0),
+		       COALESCE((SELECT h.seat_key FROM seat_holds h JOIN crews c ON c.id = h.crew_id WHERE h.lineage_id = s.lineage_id AND h.ended_at IS NULL AND h.stops_since IS NULL AND c.removed_at IS NULL), ''),
 		       EXISTS (SELECT 1 FROM availabilities av WHERE av.liaison_session_id = s.id AND av.revoked_at IS NULL)
 		FROM sessions s
 		WHERE s.id = $1 AND s.ended_at IS NULL AND `+sessionOwnerUserIDSQL("$1")+` = $2

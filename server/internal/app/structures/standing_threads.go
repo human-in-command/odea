@@ -11,9 +11,6 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	former domain.StructurePlan, version domain.StructureVersion,
 ) error {
 	plan, now := version.Plan, s.clock.Now()
-	if crew.RemovedAt != nil {
-		plan = domain.StructurePlan{}
-	}
 	known, err := s.threads.ListStandingThreads(ctx, crew.ID)
 	if err != nil {
 		return err
@@ -28,19 +25,13 @@ func (s *Service) settleStandingThreads(ctx context.Context, ownerUserID int64, 
 	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
 		return err
 	}
-	if s.planWakeups != nil {
-		if crew.RemovedAt != nil {
-			if err := s.planWakeups.StopCrewWakeups(ctx, crew.ID, "crew_removed", now); err != nil {
-				return err
-			}
-		} else if len(change.Left) > 0 {
-			if err := s.planWakeups.StopCrewThreadWakeups(ctx, change.Left, "plan_changed", now); err != nil {
-				return err
-			}
+	if s.planWakeups != nil && len(change.Left) > 0 {
+		if err := s.planWakeups.StopCrewThreadWakeups(ctx, change.Left, "plan_changed", now); err != nil {
+			return err
 		}
 	}
-	if crew.RemovedAt == nil && len(change.Left) > 0 {
-		if err := s.threadChanges.CloseStandingThreads(ctx, change.Left, now); err != nil {
+	if len(change.Close) > 0 {
+		if err := s.threadChanges.CloseStandingThreads(ctx, change.Close, domain.StandingThreadClosedLine(false), now); err != nil {
 			return err
 		}
 	}

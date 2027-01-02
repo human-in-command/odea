@@ -215,7 +215,7 @@ func TestTheWorkerSeesTheLastAwaitedSessionGoPG(t *testing.T) {
 	if _, err := bench.crews.GetCrew(ctx, bench.user, crew); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("the removed crew: %v, want not found", err)
 	}
-	if left, err := bench.messages().GetThread(ctx, standing); err != nil || left.State != domain.ThreadStateOpen {
-		t.Errorf("the thread of a removed crew = %+v, %v", left, err)
+	if left, err := bench.messages().GetThread(ctx, standing); err != nil || left.State != domain.ThreadStateClosed {
+		t.Errorf("the thread of a removed crew = %+v, %v, want closed", left, err)
 	}
 }

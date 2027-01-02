@@ -20,6 +20,10 @@ func (r *CrewRepo) ListStandingThreads(ctx context.Context, crewID int64) ([]dom
 	return r.listCrewThreads(ctx, `ct.crew_id = $1 AND ct.plan_object = 'thread' AND ct.left_plan_at IS NULL`, crewID)
 }
 
+func (r *CrewRepo) ListOpenTemplateThreads(ctx context.Context, crewID int64) ([]domain.CrewThreadOrigin, error) {
+	return r.listCrewThreads(ctx, `ct.crew_id = $1 AND ct.plan_object = 'template' AND t.state = 'open'`, crewID)
+}
+
 func (r *CrewRepo) OpenStandingThread(ctx context.Context, origin domain.CrewThreadOrigin, thread domain.Thread, withOwner bool) (int64, error) {
 	messaging := &MessagingRepo{pool: r.pool, crypto: r.crypto}
 	opened, err := messaging.CreateThread(ctx, thread)
@@ -89,6 +93,9 @@ func (r *CrewRepo) LeaveStandingThreads(ctx context.Context, threadIDs []int64, 
 	}
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM crew_thread_readers WHERE thread_id = ANY($1::bigint[])`, threadIDs); err != nil {
 		return fmt.Errorf("end the approvals of threads %v: %w", threadIDs, err)
+	}
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM crew_thread_pins WHERE thread_id = ANY($1::bigint[])`, threadIDs); err != nil {
+		return fmt.Errorf("unpin the documents of threads %v: %w", threadIDs, err)
 	}
 	return nil
 }

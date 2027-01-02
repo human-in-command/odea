@@ -94,12 +94,20 @@ func TestPreferredAutoLevelAndMaxSafety(t *testing.T) {
 }
 
 func TestCheckCrewFillAndCheckFillSeat(t *testing.T) {
-	if CheckCrewFill(false) != nil {
+	if CheckCrewFill(false, false) != nil {
 		t.Fatal("unpaused crew should be fillable")
 	}
-	refusal := CheckCrewFill(true)
+	refusal := CheckCrewFill(true, false)
 	if refusal == nil || refusal.Code != apiv3.CodeStructureRefuses || !errors.Is(refusal, ErrCrewFillPaused) || !strings.Contains(refusal.WhatToDo, "Resume the crew before filling its empty seats.") {
 		t.Fatalf("paused refusal = %+v", refusal)
+	}
+	removing := CheckCrewFill(false, true)
+	if removing == nil || removing.Code != apiv3.CodeStructureRefuses || !errors.Is(removing, ErrCrewFillWaitingRemoval) || !strings.Contains(removing.WhatToDo, "Cancel the waiting dissolution") {
+		t.Fatalf("waiting removal refusal = %+v", removing)
+	}
+	both := CheckCrewFill(true, true)
+	if both == nil || both.Code != apiv3.CodeStructureRefuses || !errors.Is(both, ErrCrewFillWaitingRemoval) {
+		t.Fatalf("paused + waiting removal refusal = %+v, want waiting removal", both)
 	}
 
 	underOne := 1
@@ -142,6 +150,11 @@ func TestCheckCrewFillAndCheckFillSeat(t *testing.T) {
 	work.Situation.Absences = []CrewAbsence{{Seat: "lead", PauseLifted: false}}
 	if err := work.CheckFillSeat("dev"); !errors.Is(err, ErrCrewFillPaused) {
 		t.Errorf("auto-paused crew: %v", err)
+	}
+	work.Situation.Absences = nil
+	work.WaitingRemoval = true
+	if err := work.CheckFillSeat("dev"); !errors.Is(err, ErrCrewFillWaitingRemoval) {
+		t.Errorf("waiting removal crew: %v", err)
 	}
 }
 

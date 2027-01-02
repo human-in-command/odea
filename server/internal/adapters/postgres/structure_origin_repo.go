@@ -17,8 +17,10 @@ func holdsCrewSeatSQL(crewIDColumn string) string {
 		SELECT 1 FROM sessions seated
 		JOIN session_lineages relay ON relay.id = seated.lineage_id AND relay.current_session_id = seated.id
 		JOIN seat_holds held ON held.lineage_id = relay.id
+		JOIN crews c ON c.id = held.crew_id
 		WHERE seated.id = $2 AND seated.ended_at IS NULL
-		  AND held.crew_id = ` + crewIDColumn + ` AND held.seat_key IS NOT NULL AND held.ended_at IS NULL
+		  AND held.crew_id = ` + crewIDColumn + ` AND held.seat_key IS NOT NULL AND held.ended_at IS NULL AND held.stops_since IS NULL
+		  AND c.removed_at IS NULL
 	)`
 }
 

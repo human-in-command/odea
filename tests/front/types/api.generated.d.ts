@@ -6529,6 +6529,50 @@ export interface CrewAwaitedSeatJSON {
   expected: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/httpx.CrewRemovalPreviewJSON */
+export interface CrewRemovalPreviewJSON {
+  crew_id: number;
+  crew_name: string;
+  structure_id: number;
+  structure_name: string;
+  active_crew_count: number;
+  waiting_removal: boolean;
+  stopping_sessions: CrewRemovalSessionJSON[] | null;
+  freed_sessions: CrewRemovalSessionJSON[] | null;
+  closing_threads: CrewRemovalThreadJSON[] | null;
+  detached_threads: CrewRemovalThreadJSON[] | null;
+  pending_agreements: number;
+  open_requests: number;
+  scheduled_wakeups: number;
+  offline_machines: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.CrewRemovalSessionJSON */
+export interface CrewRemovalSessionJSON {
+  session_id?: number;
+  action_id?: number;
+  seat?: string;
+  seat_name?: string;
+  counts_for?: string;
+  counts_for_name?: string;
+  handle?: string;
+  role?: string;
+  machine_name?: string;
+  state: DomainCrewRemovalSessionState;
+  machine_offline?: boolean;
+  open_requests?: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.CrewRemovalThreadJSON */
+export interface CrewRemovalThreadJSON {
+  thread_id: number;
+  subject: string;
+  plan_object: DomainCrewRemovalThreadObject;
+  plan_key: string;
+  open_requests?: number;
+  has_external_participants?: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/httpx.CrewWaitingChangeJSON */
 export interface CrewWaitingChangeJSON {
   change_id: number;
@@ -6901,6 +6945,12 @@ export interface DomainCrewPausedEvent {
   crew_name: string;
   seats: string[] | null;
 }
+
+/** Go: odea/server/internal/domain.CrewRemovalSessionState */
+export type DomainCrewRemovalSessionState = 'active' | 'asleep' | 'launching';
+
+/** Go: odea/server/internal/domain.CrewRemovalThreadObject */
+export type DomainCrewRemovalThreadObject = 'template' | 'thread';
 
 /** Go: odea/server/internal/domain.DeckAudience */
 export type DomainDeckAudience = 'agents' | 'human';
@@ -8555,6 +8605,7 @@ export interface ForYouStructureRequestJSON {
   crews: StructureCrewJSON[] | null;
   held_seats: DomainCrewHeldSeats[] | null;
   open_threads: StructureOpenThreadJSON[] | null;
+  removal_preview?: CrewRemovalPreviewJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForYouUnapprovedRepoJSON */
@@ -13065,6 +13116,7 @@ export interface Routes {
   'DELETE /api/v3/ui/account/browsers/{browser_id}': AuthUiBrowserSignOutResponseJSON;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
   'DELETE /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}': StructuresStructureJSON;
+  'DELETE /api/v3/ui/crews/{crew_id}/waiting': StructuresStructureJSON;
   'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
   'DELETE /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRemovedJSON;
@@ -13170,6 +13222,7 @@ export interface Routes {
   'GET /api/v3/ui/availabilities/{availability_id}/activity': UiAvailabilityActivityJSON;
   'GET /api/v3/ui/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/catalog': Apiv3ModelCatalogResponse;
+  'GET /api/v3/ui/crews/{crew_id}/removal-preview': CrewRemovalPreviewJSON;
   'GET /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link': StructuresThreadLinkJSON;
   'GET /api/v3/ui/decision-delegations': UiDecisionDelegationsListJSON;
   'GET /api/v3/ui/decks/{deck_id}/thread': UiDeckThreadResponse;
