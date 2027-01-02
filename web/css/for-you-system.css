@@ -47,11 +47,12 @@
 .pt-structure-overview { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; }
 .pt-structure-overview dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
 .pt-structure-overview dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.pt-p2 .pt-cbody :is(ul.pt-structure-seats, ul.pt-structure-names),
-.pt-qtext :is(ul.pt-structure-seats, ul.pt-structure-names),
-.pt-structure-seats, .pt-structure-names { list-style: none; margin: 0; padding: 0; }
-.pt-p2 .pt-cbody :is(.pt-structure-seats, .pt-structure-names) > li,
-.pt-qtext :is(.pt-structure-seats, .pt-structure-names) > li { margin-block: 0; }
+.pt-p2 .pt-cbody :is(ul.pt-structure-seats, ul.pt-structure-names, ul.st-removal-list),
+.pt-qtext :is(ul.pt-structure-seats, ul.pt-structure-names, ul.st-removal-list),
+.pt-structure-seats, .pt-structure-names, .pt-structure ul.st-removal-list { list-style: none; margin: 0; padding: 0; padding-left: 0; }
+.pt-p2 .pt-cbody :is(.pt-structure-seats, .pt-structure-names, .st-removal-list) > li,
+.pt-qtext :is(.pt-structure-seats, .pt-structure-names, .st-removal-list) > li { margin-block: 0; }
+.pt-structure .st-removal-preview p { margin: 0; }
 .pt-structure-seats { display: grid; gap: 4px; }
 .pt-structure-seat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
 .pt-structure-seat:not([data-depth="0"]) { margin-left: calc(var(--seat-depth, 0) * 14px); padding-left: 10px; border-left: 1px solid var(--line); }

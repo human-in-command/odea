@@ -1,13 +1,10 @@
 import { navigate } from '../core/core.ts';
 import { appendAll, clear, h } from '../core/core-dom.ts';
-import { archiveHost, paintAbout } from './structure-about.ts';
+import { archiveHost, paintAbout, type About } from './structure-about.ts';
 import { archivedSection, paintStructures } from './structure-catalog.ts';
-import { aimShelf, shelfOf, unfoldAimed } from './structure-shelf.ts';
-import type { ShelfHost } from './structure-shelf.ts';
+import { aimShelf, shelfOf, unfoldAimed, type ShelfHost } from './structure-shelf.ts';
 import { archivedLines, chooseStructure, structureLines } from './structure-catalog-pure.ts';
-import type { About } from './structure-about.ts';
-import { acts, flawNode, flawOf } from './structure-acts.ts';
-import type { Acts } from './structure-acts.ts';
+import { acts, flawNode, flawOf, type Acts } from './structure-acts.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { editSeat } from './structure-edit-pure.ts';
 import { emptySheet } from './structure-empty.ts';
@@ -19,9 +16,9 @@ import { paintLinkable } from './structure-link.ts';
 import { paintCrews, paintVersions } from './structure-lists.ts';
 import { paintAttention, paintAttentionButton } from './structure-attention.ts';
 import { type AttentionLine, markedBlocks } from './structure-attention-pure.ts';
-import { createFigures } from './structure-figures.ts';
-import type { FiguresPanel } from './structure-figures.ts';
+import { createFigures, type FiguresPanel } from './structure-figures.ts';
 import { createFillStore, crewInstaller, runFillCrew, type FillStore } from './structure-fill.ts';
+import { crewRemovalActions } from './structure-removal.ts';
 import { paintMini } from './structure-overview.ts';
 import { chosenCrew } from './structure-lists-pure.ts';
 import type { VersionEntry } from './structure-lists-pure.ts';
@@ -115,7 +112,7 @@ function paintList(shown: Screen): void {
   const { crews, version } = shown.view;
   if (shown.list === 'about') {
     const { name, purpose } = shown.view.structure;
-    const arch = editable() ? archiveHost(shown.view.id, crews.map((crew) => crew.name), shown.dirty, () => { screen = null; return loadStructures(); }) : null;
+    const arch = editable() ? archiveHost(shown.view.id, crews, shown.dirty, () => { screen = null; return loadStructures(); }, loadStructures) : null;
     return paintAbout(shown.panel, { name, purpose }, editable(), (next) => describe(shown, next), close, arch);
   }
   if (shown.list === 'structures') return paintStructures(shown.panel, structureLines(), shown.view.id, shown.dirty, (id) => void openStructure(id), close, shelfOf(shelfHost, () => paintList(shown)));
@@ -124,9 +121,11 @@ function paintList(shown: Screen): void {
     runFillCrew(crew, shown.fills[bucket], loadStructures).finally(() => { if (screen === shown && shown.list === bucket) paintList(shown); });
   if (shown.list === 'attention') return paintAttention(shown.panel, shown.view, editable(), close, () => paintList(shown), (line) => void settle(shown, line), loadStructures, shown.fills.attention, fill('attention'));
   if (shown.list === 'versions') return paintVersions(shown.panel, shown.versions, crews, version, shown.versionsFailed, close);
-  const install = editable() && !shown.view.archived_at ? crewInstaller(shown.view, shown.fills.crews, (id) => { crewShown = id; }, loadStructures, () => { if (screen === shown && shown.list === 'crews') paintList(shown); }) : null;
+  const repaintCrews = (): void => { if (screen === shown && shown.list === 'crews') paintList(shown); };
+  const install = editable() && !shown.view.archived_at ? crewInstaller(shown.view, shown.fills.crews, (id) => { crewShown = id; }, loadStructures, repaintCrews) : null;
+  const remove = editable() ? crewRemovalActions(loadStructures, repaintCrews) : null;
   paintCrews(shown.panel, crews, chosenCrew(crews, crewShown)?.id, shown.repositories, (id) => { pickCrew(shown, id); paintList(shown); },
-    close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews, install);
+    close, shown.view.structure.plan, shown.dirty ? null : version, editable() ? applyWaiting : null, fill('crews'), shown.fills.crews, install, remove);
 }
 
 function pickCrew(shown: Screen, id: number): void {

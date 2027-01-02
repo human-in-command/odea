@@ -247,3 +247,45 @@ test('accepting an install structure request with fill seats shows a concise sum
     assert.match(toast.textContent, /1 agent lanc|1 agent launched/);
   } finally { await restore(); }
 });
+
+test('a remove structure request renders removal_preview and sends apply_now according to the chosen option', async () => {
+  const { dom, restore } = environment();
+  try {
+    const request = {
+      id: 12, gesture: 'remove', structure_name: 'Support', reason: 'Mission complete',
+      crews: [{ id: 4, name: 'Shop' }],
+      held_seats: [], open_threads: [], sessions_before: 1, sessions_after: 0,
+      created_at: '2026-01-01T10:00:00Z',
+      plans: {},
+      comparison: { effect: '', ready: [], changes: [] },
+      removal_preview: {
+        crew_id: 4, crew_name: 'Shop', structure_id: 6, structure_name: 'Support',
+        active_crew_count: 1, waiting_removal: false,
+        stopping_sessions: [{ session_id: 7, seat_name: 'Billing', machine_name: 'workstation', state: 'active' }],
+        freed_sessions: [],
+        closing_threads: [{ thread_id: 9, subject: 'Billing thread', plan_object: 'thread', plan_key: 'billing' }],
+        detached_threads: [],
+        pending_agreements: 0, open_requests: 0, scheduled_wakeups: 1, offline_machines: [],
+      },
+    };
+    const shown = await show(dom, 'structure_requests', request);
+    const preview = shown.card().querySelector('.st-removal-preview');
+    assert.ok(preview, 'expected removalPreviewNode inside the remove structure card');
+    assert.match(preview.textContent, /Billing/);
+    assert.match(preview.textContent, /workstation/);
+    assert.match(preview.textContent, /Billing thread/);
+    assert.match(preview.textContent, /fichiers locaux|unsaved local files/);
+    assert.equal(shown.options().length, 3);
+
+    press(shown.options()[1]);
+    const reason = shown.card().querySelector('.pt-permission-reason');
+    reason.value = 'Stop right away';
+    reason.dispatchEvent({ type: 'input' });
+    press(shown.send());
+    await settle();
+    assert.deepEqual(shown.posted, [{
+      path: '/api/v3/ui/structure-requests/12/accept',
+      body: { apply_now: true, reason: 'Stop right away' },
+    }]);
+  } finally { await restore(); }
+});
