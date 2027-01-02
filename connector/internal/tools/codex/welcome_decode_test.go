@@ -42,6 +42,9 @@ func (codexTrialWelcomeContext) WakeupLines(contract.Signal, int64, bool, string
 }
 
 func TestCodexStartWelcomeDecodeTolerance(t *testing.T) {
+	prevReadyWait := readyWait
+	readyWait = 0
+	t.Cleanup(func() { readyWait = prevReadyWait })
 	c := trialCodex(t, nil)
 	sig := contract.Signal{Tool: Tool, Key: "k-codex", PID: 100, WithPID: true, Cwd: "/repo", Source: "startup"}
 

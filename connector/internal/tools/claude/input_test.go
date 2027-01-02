@@ -11,6 +11,7 @@ import (
 )
 
 func TestLaunchAndResumeHandTextOver(t *testing.T) {
+	noApprovalPause(t)
 	b, cli, _ := bgBench(t)
 	trialCheckedRepo(b.c)
 	writeConfig(t, configBefore)
@@ -18,6 +19,9 @@ func TestLaunchAndResumeHandTextOver(t *testing.T) {
 	b.c.runCmd = func(cmd []string, folder string, env []string, input string, limit time.Duration) (int, string, string, error) {
 		if input != "" {
 			handed.Record(cmd, input)
+		}
+		if len(cmd) > 1 && cmd[1] == "agents" {
+			return 0, `[{"id": "` + bgJob + `", "sessionId": "` + bgKey + `", "pid": 4343}]`, "", nil
 		}
 		return cli.execute(cmd, folder, env, input, limit)
 	}
