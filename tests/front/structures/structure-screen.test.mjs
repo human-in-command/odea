@@ -337,7 +337,7 @@ test('a name and a purpose typed while a save is on its way are kept', async () 
   source.save = save;
 });
 
-test('a structure a crew follows cannot be archived, and one no crew follows sends its reason', async () => {
+test('a structure with 2+ crews cannot be archived, and one no crew follows sends its reason', async () => {
   const within = (tag) => view.querySelector('.st-panel').querySelectorAll(tag);
   const button = (name) => within('button').find((entry) => entry.dataset.act === name);
   const opened = async (crews) => {
@@ -345,9 +345,12 @@ test('a structure a crew follows cannot be archived, and one no crew follows sen
     await freshSheet();
     named('about').click();
   };
-  await opened([{ id: 1, name: 'Shop', version: 1, mode: 'observes' }]);
+  await opened([
+    { id: 1, name: 'Shop', version: 1, mode: 'observe' },
+    { id: 2, name: 'Desk', version: 1, mode: 'block' },
+  ]);
   assert.equal(button('archive-open').disabled, true);
-  assert.match(view.querySelector('.st-panel').textContent, /Shop/);
+  assert.match(view.querySelector('.st-panel').textContent, /Shop.*Desk/);
   await opened([]);
   button('archive-open').click();
   within('input').find((input) => input.dataset.field === 'about:archive').value = ' Replaced ';
@@ -811,6 +814,161 @@ test('Crews panel installs a crew on desktop only, sends validated_version, pres
   } finally {
     globalThis.matchMedia = wide;
     Object.assign(source, { load, repositories, installCrew });
+    await freshSheet();
+  }
+});
+
+test('Crews panel dissolves a crew with factual preview, hides Fill in WaitingRemove, and cancels waiting removal', async () => {
+  const { load, removalPreview, removeCrew, cancelWaiting } = source;
+  const wide = globalThis.matchMedia;
+  const waiting = { change_id: 21, gesture: 'remove', structure_id: server.view.id, version: 1, since: new Date().toISOString(), seats: [] };
+  let crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: 1 }, empty_seats: 1 }];
+  const sent = [];
+  const preview = {
+    crew_id: 4, crew_name: 'Shop', structure_id: server.view.id, structure_name: 'Support',
+    active_crew_count: 1, waiting_removal: false,
+    stopping_sessions: [{ session_id: 9, seat_name: 'Billing', machine_name: 'workstation', state: 'active' }],
+    freed_sessions: [], closing_threads: [{ thread_id: 3, subject: 'Billing', plan_object: 'thread', plan_key: 'billing' }],
+    detached_threads: [], pending_agreements: 0, open_requests: 1, scheduled_wakeups: 1, offline_machines: [],
+  };
+  source.load = async () => ({ ...server.view, crews });
+  source.removalPreview = async (id) => {
+    sent.push(['preview', id]);
+    return preview;
+  };
+  try {
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.equal(inPanel('dissolve-open'), undefined);
+
+    globalThis.matchMedia = wide;
+    await freshSheet();
+    named('crews').click();
+    await tick();
+    assert.ok(inPanel('dissolve-open'));
+    assert.ok(inPanel('fill-crew'));
+
+    source.removalPreview = async () => { throw { status: 409, body: { error: 'conflict', why: 'Preview unavailable.' } }; };
+    inPanel('dissolve-open').click();
+    await tick();
+    assert.equal(view.querySelector('.st-panel .st-fill-error').textContent, 'Preview unavailable.');
+    source.removalPreview = async (id) => { sent.push(['preview', id]); return preview; };
+    inPanel('dissolve-retry').click();
+    await tick();
+    const panelText = view.querySelector('.st-panel').textContent;
+    assert.match(panelText, /Billing/);
+    assert.match(panelText, /workstation/);
+    assert.ok(panelText.includes(tp('structures.removal_local_files_note')));
+
+    const reason = view.querySelector('.st-panel input[data-field="dissolve:reason"]');
+    reason.value = 'Mission complete';
+    source.removeCrew = async (id, body) => {
+      sent.push(['remove', id, body]);
+      throw { status: 409, body: { error: 'conflict', why: 'Already waiting.' } };
+    };
+    inPanel('dissolve-graceful').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['remove', 4, { reason: 'Mission complete', apply_now: false }]);
+    assert.equal(view.querySelector('.st-panel .st-fill-error').textContent, 'Already waiting.');
+    assert.equal(reason.value, 'Mission complete');
+    assert.equal(inPanel('dissolve-graceful').disabled, false);
+
+    source.removeCrew = async (id, body) => {
+      sent.push(['remove', id, body]);
+      crews = [{ ...crews[0], waiting_change: waiting }];
+      return { ...server.view, crews };
+    };
+    inPanel('dissolve-graceful').click();
+    await tick();
+    await tick();
+    assert.equal(inPanel('dissolve-open'), undefined);
+    assert.equal(inPanel('fill-crew'), undefined);
+    assert.ok(inPanel('apply-now'));
+    assert.ok(inPanel('cancel-waiting'));
+
+    source.cancelWaiting = async (id) => {
+      sent.push(['cancel', id]);
+      crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: 1 }, empty_seats: 1 }];
+      return { ...server.view, crews };
+    };
+    inPanel('cancel-waiting').click();
+    await tick();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['cancel', 4]);
+    assert.ok(inPanel('dissolve-open'));
+    assert.ok(inPanel('fill-crew'));
+
+    inPanel('dissolve-open').click();
+    await tick();
+    source.removeCrew = async (id, body) => {
+      sent.push(['remove', id, body]);
+      crews = [];
+      return { ...server.view, crews };
+    };
+    inPanel('dissolve-now').click();
+    await tick();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['remove', 4, { apply_now: true }]);
+    assert.equal(inPanel('dissolve-open'), undefined);
+  } finally {
+    globalThis.matchMedia = wide;
+    Object.assign(source, { load, removalPreview, removeCrew, cancelWaiting });
+    await freshSheet();
+  }
+});
+
+test('About panel archives a structure with 1 active crew via factual preview (graceful or immediate transaction)', async () => {
+  const { load, removalPreview, removeCrew, archive } = source;
+  let crews = [{ id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: 1 } }];
+  const sent = [];
+  source.load = async () => ({ ...server.view, crews });
+  source.removalPreview = async (id) => {
+    sent.push(['preview', id]);
+    return {
+      crew_id: id, crew_name: 'Shop', structure_id: server.view.id, structure_name: 'Support',
+      active_crew_count: 1, waiting_removal: false,
+      stopping_sessions: [{ session_id: 5, seat_name: 'Billing', machine_name: 'box', state: 'active' }],
+      freed_sessions: [], closing_threads: [], detached_threads: [],
+      pending_agreements: 0, open_requests: 0, scheduled_wakeups: 0, offline_machines: [],
+    };
+  };
+  try {
+    await freshSheet();
+    named('about').click();
+    assert.equal(inPanel('archive-open').disabled, false);
+    assert.equal(inPanel('archive-open').textContent, tp('structures.archive_with_crew'));
+
+    inPanel('archive-open').click();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['preview', 4]);
+    assert.match(view.querySelector('.st-panel').textContent, /Billing.*box/);
+    assert.ok(view.querySelector('.st-panel').textContent.includes(tp('structures.removal_local_files_note')));
+
+    view.querySelector('.st-panel input[data-field="about:archive"]').value = 'Replacing soon';
+    source.removeCrew = async (id, body) => {
+      sent.push(['remove', id, body]);
+      return { ...server.view, crews };
+    };
+    inPanel('archive-graceful').click();
+    await tick();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['remove', 4, { reason: 'Replacing soon', apply_now: false }]);
+    assert.ok(view.querySelector('.st-panel').textContent.includes(tp('structures.archive_waiting_note', { crew: 'Shop' })));
+
+    inPanel('archive-open').click();
+    await tick();
+    view.querySelector('.st-panel input[data-field="about:archive"]').value = 'Retiring';
+    source.archive = async (id, reason, dissolveOnlyCrew) => {
+      sent.push(['archive', id, reason, Boolean(dissolveOnlyCrew)]);
+    };
+    inPanel('archive-dissolve').click();
+    await tick();
+    await tick();
+    assert.deepEqual(sent.at(-1), ['archive', server.view.id, 'Retiring', true]);
+  } finally {
+    Object.assign(source, { load, removalPreview, removeCrew, archive });
     await freshSheet();
   }
 });

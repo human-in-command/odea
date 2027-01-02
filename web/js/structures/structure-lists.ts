@@ -8,6 +8,9 @@ import { fillOutcomeNode } from './structure-fill.ts';
 import type { FillOutcome, FillResults, InstallCrew } from './structure-fill.ts';
 import { field, head } from './structure-panel.ts';
 import type { Plan } from './structure-model-pure.ts';
+import { isWaitingRemoval } from './structure-removal-pure.ts';
+import { dissolveBlock } from './structure-removal.ts';
+import type { CrewRemovalActions } from './structure-removal.ts';
 import { ceilingLine, held, shapeLine, teamCeiling } from './structure-totals-pure.ts';
 import { waitingLines } from './structure-waiting-pure.ts';
 
@@ -19,7 +22,7 @@ export type ApplyWaiting = (crew: number) => Promise<string>;
 export type FillCrew = (crew: number) => Promise<void>;
 
 function fillBlock(crew: Crew, fill: FillCrew | null, outcome: FillOutcome | undefined): HTMLElement | null {
-  const showButton = Boolean(fill && hasEmptySeat(crew));
+  const showButton = Boolean(fill && hasEmptySeat(crew) && !isWaitingRemoval(crew));
   const report = fillOutcomeNode(outcome);
   if (!showButton && !report) return null;
   let button: HTMLButtonElement | null = null;
@@ -44,17 +47,32 @@ function fillBlock(crew: Crew, fill: FillCrew | null, outcome: FillOutcome | und
   return h('div', { class: 'st-fill-actions' }, button, pausedNote, report) as HTMLElement;
 }
 
-function applyNow(crew: Crew, apply: ApplyWaiting): HTMLElement {
-  const failed = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
-  const button = h('button', { type: 'button', class: 'btn small', dataset: { act: 'apply-now', crew: crew.id }, text: tp('structures.apply_now'), onclick: () => {
-    button.disabled = true;
+function applyNow(crew: Crew, apply: ApplyWaiting, cancelWaiting: CrewRemovalActions['cancelWaiting'] | null): HTMLElement {
+  const failed = h('p', { class: 'st-note st-fill-error', role: 'status' }) as HTMLElement;
+  let applyButton: HTMLButtonElement;
+  let cancelButton: HTMLButtonElement | null = null;
+  const run = (action: () => Promise<string>): void => {
+    applyButton.disabled = true;
+    if (cancelButton) cancelButton.disabled = true;
     failed.textContent = '';
-    void apply(crew.id).then((why) => {
+    void action().then((why) => {
       failed.textContent = why;
-      button.disabled = false;
+      applyButton.disabled = false;
+      if (cancelButton) cancelButton.disabled = false;
     });
-  } }) as HTMLButtonElement;
-  return h('div', { class: 'st-field' }, button, failed) as HTMLElement;
+  };
+  applyButton = h('button', {
+    type: 'button', class: 'btn small', dataset: { act: 'apply-now', crew: crew.id },
+    text: tp('structures.apply_now'), onclick: () => run(() => apply(crew.id)),
+  }) as HTMLButtonElement;
+  cancelButton = isWaitingRemoval(crew) && cancelWaiting
+    ? h('button', {
+      type: 'button', class: 'btn small', dataset: { act: 'cancel-waiting', crew: crew.id },
+      text: tp('structures.dissolve_cancel_waiting'), onclick: () => run(() => cancelWaiting(crew.id)),
+    }) as HTMLButtonElement
+    : null;
+  const row = cancelButton ? h('div', { class: 'st-card-acts' }, applyButton, cancelButton) : applyButton;
+  return h('div', { class: 'st-field' }, row, failed) as HTMLElement;
 }
 
 function installBlock(repositories: Readonly<Record<number, string>>, install: InstallCrew | null): HTMLElement | null {
@@ -150,7 +168,8 @@ export function paintVersions(panel: HTMLElement, versions: readonly VersionEntr
 export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: number | undefined, repositories: Readonly<Record<number, string>>,
   onChoose: (id: number) => void, onClose: () => void, plan: Plan,
   planVersion: number | null, apply: ApplyWaiting | null,
-  fill: FillCrew | null = null, fills: FillResults = new Map(), install: InstallCrew | null = null): void {
+  fill: FillCrew | null = null, fills: FillResults = new Map(), install: InstallCrew | null = null,
+  remove: CrewRemovalActions | null = null): void {
   const most = teamCeiling(plan);
   clear(panel);
   appendAll(panel, [
@@ -166,8 +185,9 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
       title(crew.name, chip(tp(`structures.mode_${crew.mode}`), crew.mode === 'block')),
       crewLines(crew, repositories).map((line, index) => meta(index ? held(line, most, crew.version, planVersion) : line)),
       crew.waiting_change ? waitingLines(crew.waiting_change, new Date()).map(meta) : null),
-      crew.waiting_change && apply ? applyNow(crew, apply) : null,
-      fillBlock(crew, fill, fills.get(crew.id))))),
+      crew.waiting_change && apply ? applyNow(crew, apply, remove?.cancelWaiting || null) : null,
+      fillBlock(crew, fill, fills.get(crew.id)),
+      dissolveBlock(crew, remove)))),
     installBlock(repositories, install),
     crews.length > 1 ? h('p', { class: 'st-note', text: tp('structures.crews_note') }) : null,
   ]);

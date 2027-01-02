@@ -11,6 +11,7 @@ import { linkApproval } from './structure-link-pure.ts';
 import type { LinkCard, OpenThread } from './structure-link-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import type { Flaw } from './structure-problem-pure.ts';
+import type { CrewRemovalPreview, RemoveCrewBody } from './structure-removal-pure.ts';
 import type { Documents, Plan, Structure, StructureView } from './structure-model-pure.ts';
 import type { SheetLayout } from './structure-placement-pure.ts';
 
@@ -38,7 +39,7 @@ export interface StructureSource {
   versions(view: Loaded): Promise<VersionEntry[]>;
   figures(id: number, days: FiguresDays): Promise<StructureFigures>;
   repositories(): Promise<Record<number, string>>;
-  archive(id: number, reason: string): Promise<void>;
+  archive(id: number, reason: string, dissolveOnlyCrew?: boolean): Promise<void>;
   restore(id: number): Promise<void>;
   duplicate(id: number, name: string): Promise<Loaded>;
   archiveReason(id: number): Promise<string>;
@@ -48,6 +49,9 @@ export interface StructureSource {
   unseat(crew: number, seat: string, session: number): Promise<void>;
   fillCrew(crew: number): Promise<Loaded & { fill?: FillReport }>;
   installCrew(id: number, install: InstallCrewBody): Promise<Loaded & { fill?: FillReport }>;
+  removalPreview(crew: number): Promise<CrewRemovalPreview>;
+  removeCrew(crew: number, body: RemoveCrewBody): Promise<Loaded>;
+  cancelWaiting(crew: number): Promise<Loaded>;
   resumeCrew(crew: number, liftAbsence?: boolean): Promise<void>;
   openThreads(): Promise<OpenThread[]>;
   linkCard(crew: number, key: string, thread: number): Promise<LinkCard>;
@@ -116,8 +120,8 @@ export const source: StructureSource = {
     const answer: Apiv3ProjectListResponse = await api('GET', unfilteredPath('/api/v3/ui/projects'));
     return Object.fromEntries((answer.items || []).map((project) => [project.id, project.display_name]));
   },
-  archive: async (id, reason) => {
-    await api('POST', `${ROOT}/${id}/archive`, { reason });
+  archive: async (id, reason, dissolveOnlyCrew) => {
+    await api('POST', `${ROOT}/${id}/archive`, dissolveOnlyCrew ? { reason, dissolve_only_crew: true } : { reason });
   },
   restore: async (id) => {
     await api('POST', `${ROOT}/${id}/restore`, {});
@@ -150,6 +154,9 @@ export const source: StructureSource = {
     const answer: StructuresStructureJSON & { attention?: Attention[]; fill?: FillReport } = await api('POST', `${ROOT}/${id}/crews`, install);
     return { ...read(answer), ...(answer.fill ? { fill: answer.fill } : {}) };
   },
+  removalPreview: async (crew) => await api('GET', `/api/v3/ui/crews/${crew}/removal-preview`) as CrewRemovalPreview,
+  removeCrew: async (crew, remove) => read(await api('POST', `/api/v3/ui/crews/${crew}/remove`, remove)),
+  cancelWaiting: async (crew) => read(await api('DELETE', `/api/v3/ui/crews/${crew}/waiting`)),
   resumeCrew: async (crew, liftAbsence) => {
     await api('POST', `/api/v3/ui/crews/${crew}/resume`, { lift_absence: Boolean(liftAbsence) });
   },

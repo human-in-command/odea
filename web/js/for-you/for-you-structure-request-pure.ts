@@ -4,11 +4,16 @@ import { levelRange } from '../structures/structure-model-pure.ts';
 import type { Documents, Plan, Seat } from '../structures/structure-model-pure.ts';
 import { fillSummaryLine } from '../structures/structure-fill-pure.ts';
 import type { FillReport } from '../structures/structure-fill-pure.ts';
+import type { CrewRemovalPreview } from '../structures/structure-removal-pure.ts';
 import { listed, settingText, settingsOfNew } from './for-you-structure-values-pure.ts';
 import type { Subject } from './for-you-structure-values-pure.ts';
 
 export interface Version { plan: Plan; name: string; purpose: string; documents: Documents }
-export type StructureRequestCard = ForYouStructureRequestJSON & { plans?: { before?: Version; after?: Version }; repository?: string };
+export type StructureRequestCard = ForYouStructureRequestJSON & {
+  plans?: { before?: Version; after?: Version };
+  repository?: string;
+  removal_preview?: CrewRemovalPreview;
+};
 export interface ChangeRow { label: string; before: string; after: string }
 export interface OverviewSeat { key: string; name: string; depth: number; levels: string; limits: string[] }
 export interface StructureOverview { purpose: string; maxAgents: string; seats: OverviewSeat[]; threads: string[]; templates: string[] }

@@ -72,3 +72,16 @@ test('installCrew posts payload on the structure crews route and keeps fill repo
   assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/structures/7/crews', body: { name: 'Desk', version: 2, mode: 'observe' } });
   assert.equal(plain.fill, undefined);
 });
+
+test('crew dissolution routes read preview, post remove, delete waiting, and pass dissolve_only_crew on archive', async () => {
+  await source.removalPreview(4);
+  assert.deepEqual(sent.at(-1), { method: 'GET', path: '/api/v3/ui/crews/4/removal-preview', body: undefined });
+  await source.removeCrew(4, { reason: 'Done', apply_now: false });
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/crews/4/remove', body: { reason: 'Done', apply_now: false } });
+  await source.cancelWaiting(4);
+  assert.deepEqual(sent.at(-1), { method: 'DELETE', path: '/api/v3/ui/crews/4/waiting', body: undefined });
+  await source.archive(7, 'Replaced');
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/structures/7/archive', body: { reason: 'Replaced' } });
+  await source.archive(7, 'Replaced', true);
+  assert.deepEqual(sent.at(-1), { method: 'POST', path: '/api/v3/ui/structures/7/archive', body: { reason: 'Replaced', dissolve_only_crew: true } });
+});
