@@ -122,13 +122,15 @@ func hasReinforcementRepository(
 	choices []domain.InventoryChoice,
 ) bool {
 	cleanRepo := strings.TrimSpace(repo)
-	if cleanRepo == "" {
-		return true
-	}
-	if _, _, matched := resolveDeclaredLaunchRepository(cleanRepo, installations, targetInstID, choices); matched {
-		return true
-	}
 	cleanCWD := strings.TrimSpace(cwd)
+	if cleanRepo == "" && cleanCWD == "" {
+		return false
+	}
+	if cleanRepo != "" {
+		if _, _, matched := resolveDeclaredLaunchRepository(cleanRepo, installations, targetInstID, choices); matched {
+			return true
+		}
+	}
 	if cleanCWD != "" {
 		if _, _, matched := resolveDeclaredLaunchRepository(cleanCWD, installations, targetInstID, choices); matched {
 			return true
