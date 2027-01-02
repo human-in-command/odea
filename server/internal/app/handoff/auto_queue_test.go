@@ -250,6 +250,10 @@ func (r *autoQueueTestRepo) EnqueueAutoHandoff(_ context.Context, sessionID, own
 	return true, nil
 }
 
+func (r *autoQueueTestRepo) KeepHandoffNote(context.Context, int64, string, time.Time) (domain.Handoff, error) {
+	return domain.Handoff{}, domain.ErrNotFound
+}
+
 func (r *autoQueueTestRepo) DequeueAutoHandoff(_ context.Context, sessionID int64) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

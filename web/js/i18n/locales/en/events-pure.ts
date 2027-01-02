@@ -74,6 +74,8 @@ export const TEXTS: Record<string, string> = {
   'ev.handoff_note_deposited': '{qui} deposited its handoff note',
   'ev.handoff_hibernating': 'automatic hibernation, woken automatically by the next message',
   'ev.handoff_launch_requested': 'Successor launched for {qui}',
+  'ev.handoff_successor_waiting': 'The successor of {qui} is waiting: no model allowed by the seat is free',
+  'ev.handoff_successor_cancelled': '{qui} closed before its successor launched; the handoff note is kept',
   'ev.account_switch': 'subscription switch',
   'ev.asked_by': ', at the request of {qui}',
   'ev.asked_by_itself': ', at its own request',

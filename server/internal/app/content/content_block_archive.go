@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
@@ -44,7 +45,7 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 		return s.askPanelAgainForAuthor(txCtx, actor, deckID, blockID, agentID, sessionID, now)
 	})
 	if err != nil {
-		return err
+		return shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return s.RefreshDeckNature(ctx, deckID)
 }

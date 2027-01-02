@@ -110,3 +110,21 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	}
 	return prep, true, nil
 }
+
+func (s *Service) boundedKeptSetup(ctx context.Context, sess domain.SessionDetail, claimed domain.Handoff, handoffParams handoffParameters, prep preparedHandoff) (preparedHandoff, error) {
+	if handoffParams.ownerChose(claimed) {
+		return prep, nil
+	}
+	model, reasoning, level, _, _, err := s.inheritedSetup(ctx, sess)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	choices, legacy, err := s.accounts.LevelConfigOf(ctx, sess.OwnerUserID)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	setup := handoffAsked{tool: domain.InferSessionTool(sess.Adapter, sess.AgentType), model: model, effort: reasoning, level: level, choices: choices, legacy: legacy}
+	_, bounded := s.boundHandoff(ctx, sess, false, setup)
+	prep.LevelFallback, err = bounded.check(prep.Tool, prep.Model, prep.Reasoning, setup, prep.LevelFallback)
+	return prep, err
+}

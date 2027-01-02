@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/app/toolaccounts"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -393,6 +394,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 		State:                domain.ActionStateRequested,
 		Parameters:           paramsJSON,
 		ReplacesSessionID:    positiveID(input.replacesSessionID),
+		AgreementID:          positiveID(shared.AgreementOf(txCtx)),
 		RequestedAt:          input.now,
 	})
 	if err != nil {

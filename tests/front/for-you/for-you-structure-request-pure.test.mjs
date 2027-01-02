@@ -153,9 +153,11 @@ test('installing and removing say nothing of the structure, which does not chang
   }
 });
 
-test('an install whose repository could not be read says so', () => {
+test('an install whose repository could not be read says so once read, and nothing while loading', () => {
   assert.match(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' } }),
     /for a repository whose name could not be read\./);
+  assert.equal(first({ gesture: 'install', setup: { name: 'Crew', repository_id: 4, mode: 'block' }, plans: undefined }),
+    'A crew “Crew” would be created on “Support”. It blocks what leaves the plan.');
 });
 
 test('unreadable plans give no dashes, only the totals', () => {
@@ -209,4 +211,11 @@ test('history names the structure and says when nothing was applied', () => {
   const entry = { kind: 'structure_request', title: 'Support', sub_state: 'outdated', summary: 'Opening' };
   assert.equal(entryTitle(entry), 'Structure “Support”');
   assert.equal(entryText(entry), 'The structure changed in the meantime: nothing is applied.');
+});
+
+test('a request to archive says what leaves, and that it comes back', () => {
+  const asked = card({ gesture: 'archive', crews: [], after: undefined, plans: {}, comparison: { effect: '', changes: [], ready: [] } });
+  assert.equal(requestTitle(asked), 'Archive “Support”?');
+  assert.equal(requestLines(asked)[0], 'The structure leaves the list. Nothing is erased, and you can restore it.');
+  assert.deepEqual(requestRows(asked), []);
 });

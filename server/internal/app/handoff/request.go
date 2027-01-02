@@ -69,7 +69,7 @@ func (s *Service) RequestHandoff(ctx context.Context, actor domain.Actor, sessio
 	}
 	now := s.clock.Now().UTC()
 	var emergencyCause domain.UnavailableCause
-	if trigger == domain.HandoffTriggerManual && strings.TrimSpace(in.HandoffNote) == "" && !in.KeepContinuation {
+	if trigger == domain.HandoffTriggerManual && strings.TrimSpace(in.HandoffNote) == "" && !in.KeepContinuation && !prep.WaitsForLevels {
 		emergencyCause, err = s.manualHandoffNoNoteCause(ctx, sess.ID, now)
 		if err != nil {
 			return domain.Handoff{}, err
@@ -198,8 +198,12 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 	} else {
 		var prepErr error
 		in.ActorKind = actor.Kind
+		in.OwnerChose = actor.Kind == domain.ActorOperator && (requesterNamedSetup(in) || handoffNamesExplicitChoice(in))
 		prep, prepErr = s.prepareHandoffLaunch(ctx, sess, in)
 		prep.LaunchChoice = domain.HandoffLaunchChoice(handoffNamesExplicitChoice(in))
+		if errors.Is(prepErr, domain.ErrOutsideLevels) {
+			prep.WaitsForLevels, prepErr = true, nil
+		}
 		if prepErr != nil {
 			ownerID := sess.OwnerUserID
 			shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, 0, &ownerID, "request_handoff", s.clock.Now().UTC(), prepErr)
@@ -209,7 +213,7 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 	// Max-tier guardrail on a level rise: the successor's final model (or
 	// the target tool's declared default), ranked with the owner's settings.
 	// Keeping the same model, or a session already at max, is no rise.
-	approvedBy, err := s.checkHandoffMaxLevel(ctx, actor, sess, prep, in)
+	approvedBy, err := s.checkHandoffMaxLevel(ctx, actor, sess, prep.judgedForMax(in), in)
 	if err != nil {
 		return preparedHandoff{}, 0, err
 	}
@@ -240,6 +244,8 @@ func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.Ses
 		RequesterNamed:    requesterNamedSetup(in),
 		Tool:              prep.Tool,
 		ToolChanged:       prep.ToolChanged,
+		ToolNamed:         handoffNamesExplicitChoice(in),
+		AskedReasoning:    strings.TrimSpace(in.Reasoning),
 	}
 	if prep.LaunchChoice == domain.ChoiceOdea {
 		// who chose the setup, kept for the deposit that replays it
@@ -250,6 +256,9 @@ func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.Ses
 	}
 	if prep.TargetAccountID != nil && *prep.TargetAccountID > 0 {
 		params.ToolAccountID = *prep.TargetAccountID
+	}
+	if prep.WaitsForLevels {
+		params.keepAskedOnly(in, approvedBy)
 	}
 	paramsJSON, err := json.Marshal(params)
 	if err != nil {
@@ -379,7 +388,12 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 		if txErr = s.launches.ConsumeMaxLevelApproval(txCtx, actor, c.approvedBy, "handoff", nil, &hid); txErr != nil {
 			return txErr
 		}
-		if note := strings.TrimSpace(c.in.HandoffNote); note != "" {
+		if note := strings.TrimSpace(c.in.HandoffNote); note != "" && c.prep.WaitsForLevels {
+			kept, lines, err := s.keepWaitingNoteTx(txCtx, c.sess, h.ID, note, c.now)
+			created, stageLines = kept, lines
+			created.WaitsForLevels = true
+			return err
+		} else if note != "" {
 			instruction := buildSuccessorInstruction(c.loaded, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, false)
 			updated, act, lines, err := s.launchRequestedHandoffNote(txCtx, actor, c, h, note, instruction)
 			if err != nil {
