@@ -104,11 +104,11 @@ func TestRequestHandoffStructureBarrierBeforeConfirmExhausted(t *testing.T) {
 	}
 
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: agentID, SessionID: sessID, MachineID: 10, MachineName: "devbox"}
-	in := RequestHandoffInput{Tool: "claude-code", Model: "claude-sonnet-5-5", Reason: "switch model"}
+	input := RequestHandoffInput{Tool: "claude-code", Model: "claude-sonnet-5-5", Reason: "switch model"}
 
 	t.Run("observe mode records 0 observations on 409 account_exhausted and 1 on retry with ConfirmExhausted", func(t *testing.T) {
 		svc, store := newFixture(domain.CrewObserves)
-		_, err := svc.RequestHandoff(ctx, actor, sessID, in)
+		_, err := svc.RequestHandoff(ctx, actor, sessID, input)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Code != domain.CodeAccountExhausted {
 			t.Fatalf("expected 409 account_exhausted, got %v", err)
@@ -117,7 +117,7 @@ func TestRequestHandoffStructureBarrierBeforeConfirmExhausted(t *testing.T) {
 			t.Fatalf("expected 0 recorded observations on 409, got %d", len(store.recorded))
 		}
 
-		inConfirm := in
+		inConfirm := input
 		inConfirm.ConfirmExhausted = true
 		if _, err := svc.RequestHandoff(ctx, actor, sessID, inConfirm); err != nil {
 			t.Fatalf("retry with ConfirmExhausted=true failed: %v", err)

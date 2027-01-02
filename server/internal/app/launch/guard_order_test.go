@@ -68,7 +68,7 @@ func TestLaunchSessionStructureBarrierBeforeConfirmRunning(t *testing.T) {
 			Accounts: []domain.InstallationAccount{{ToolAccountID: 7, Models: []byte(`["claude-sonnet-5-5"]`)}}},
 	}
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: agentID, SessionID: sessID, MachineID: 10, MachineName: "workstation"}
-	in := LaunchSessionInput{ThreadID: threadID, Machine: "workstation", Level: "standard", Role: "Builder", Seat: "desk"}
+	input := LaunchSessionInput{ThreadID: threadID, Machine: "workstation", Level: "standard", Role: "Builder", Seat: "desk"}
 
 	newFixture := func(mode domain.CrewMode) (*Service, *launchGuardObsStore) {
 		svc, repo, _ := newSpawnCatalogTestEnv(installations, map[int64]domain.Thread{threadID: {ID: threadID, State: domain.ThreadStateOpen, OwnerUserID: &ownerID}}, nil)
@@ -114,7 +114,7 @@ func TestLaunchSessionStructureBarrierBeforeConfirmRunning(t *testing.T) {
 
 	t.Run("block mode returns structure_refuses before launch_chain_running", func(t *testing.T) {
 		svc, _ := newFixture(domain.CrewBlocks)
-		_, err := svc.LaunchSession(ctx, actor, in)
+		_, err := svc.LaunchSession(ctx, actor, input)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Code != apiv3.CodeStructureRefuses {
 			t.Fatalf("expected 409 structure_refuses, got %v", err)
@@ -123,7 +123,7 @@ func TestLaunchSessionStructureBarrierBeforeConfirmRunning(t *testing.T) {
 
 	t.Run("observe mode records 0 observations on 409 launch_chain_running and 1 on retry with ConfirmRunning", func(t *testing.T) {
 		svc, store := newFixture(domain.CrewObserves)
-		_, err := svc.LaunchSession(ctx, actor, in)
+		_, err := svc.LaunchSession(ctx, actor, input)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Code != apiv3.CodeLaunchChainRunning {
 			t.Fatalf("expected 409 launch_chain_running, got %v", err)
@@ -132,7 +132,7 @@ func TestLaunchSessionStructureBarrierBeforeConfirmRunning(t *testing.T) {
 			t.Fatalf("expected 0 recorded observations on 409, got %d", len(store.recorded))
 		}
 
-		inConfirm := in
+		inConfirm := input
 		inConfirm.ConfirmRunning = true
 		if _, err := svc.LaunchSession(ctx, actor, inConfirm); err != nil {
 			t.Fatalf("retry with ConfirmRunning=true failed: %v", err)

@@ -149,6 +149,7 @@ func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domai
 	var alertThreadID int64
 	var alertedSeats []domain.SeatKey
 	var missed []domain.MissedWakeupNotice
+	var didResumeAuto bool
 	run := func(txCtx context.Context) error {
 		needAlert, resumedAuto, err := follower.pauses.ApplyCrewAbsenceDiff(txCtx, work.CrewID, diff)
 		if err != nil {
@@ -163,6 +164,7 @@ func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domai
 			}
 		}
 		if resumedAuto {
+			didResumeAuto = true
 			missed, err = follower.pauses.ResumeCrewOverdueWakeups(txCtx, work.CrewID, now, follower.location)
 			return err
 		}
@@ -184,6 +186,16 @@ func (follower *SeatFollower) reconcileCrewPause(ctx context.Context, work domai
 		shared.PublishThreadEvent(ctx, follower.bus, follower.clock, alertThreadID, liveMsg)
 	}
 	publishMissedWakeups(ctx, follower.bus, follower.clock, ownerID, missed)
+	if didResumeAuto {
+		if store, ok := follower.pauses.(interface {
+			sessionWakeTeller
+			GetCrew(ctx context.Context, ownerUserID, crewID int64) (domain.Crew, error)
+		}); ok {
+			if crew, crewErr := store.GetCrew(ctx, ownerID, work.CrewID); crewErr == nil {
+				tellResumedCrewSessions(ctx, store, work.CrewID, crew.Name, work.Situation.Plan, 0, now)
+			}
+		}
+	}
 	nextAbsences := domain.ApplyCrewPauseDiff(work.Situation.Absences, diff, alertedSeats, alertedAt)
 	changes := len(diff.Upsert) + len(diff.Remove) + len(diff.RemoveIfUnlifted)
 	if changes == 0 && alertThreadID != 0 {

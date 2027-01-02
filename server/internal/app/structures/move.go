@@ -48,10 +48,12 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 				return nil, err
 			}
 			if wasPausedForWakeups {
+				now := s.clock.Now().UTC()
 				var err error
-				if missed, err = s.pauses.ResumeCrewOverdueWakeups(ctx, next.ID, s.clock.Now().UTC(), s.location); err != nil {
+				if missed, err = s.pauses.ResumeCrewOverdueWakeups(ctx, next.ID, now, s.location); err != nil {
 					return nil, err
 				}
+				s.tellResumedCrew(ctx, next.ID, next.Name, move.Before.Structure.Plan, 0, now)
 			}
 		}
 		return missed, nil
