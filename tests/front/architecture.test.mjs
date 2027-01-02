@@ -18,8 +18,20 @@ const INDEX_PATH = path.join(WEB_DIR, 'index.html');
 const AGORA_CSS_PATH = path.join(WEB_DIR, 'odea.css');
 const CEILINGS_PATH = path.join(TEST_DIR, 'architecture-ceilings.json');
 
+const textCache = new Map();
+const moduleCache = new Map();
+const stripCommentsCache = new Map();
+const stripCommentsStringsCache = new Map();
+const codeWithHolesCache = new Map();
+const specifiersCache = new Map();
+
 function readText(filePath) {
-  return readFileSync(filePath, 'utf8');
+  let text = textCache.get(filePath);
+  if (text === undefined) {
+    text = readFileSync(filePath, 'utf8');
+    textCache.set(filePath, text);
+  }
+  return text;
 }
 
 function walkWithExt(dir, ext, prefix = '') {
@@ -48,7 +60,12 @@ function codeOfModule(name, source) {
 }
 
 function readModule(filePath) {
-  return codeOfModule(filePath, readText(filePath));
+  let code = moduleCache.get(filePath);
+  if (code === undefined) {
+    code = codeOfModule(filePath, readText(filePath));
+    moduleCache.set(filePath, code);
+  }
+  return code;
 }
 
 function lineCount(content) {
@@ -83,19 +100,34 @@ const REGEX_KEYWORDS = new Set([
   'instanceof', 'yield', 'await', 'else', 'do', 'new',
 ]);
 
+function isAsciiSpace(code) {
+  return code === 32 || (code >= 9 && code <= 13);
+}
+
+function isWordCharCode(code) {
+  return (code >= 97 && code <= 122)
+    || (code >= 65 && code <= 90)
+    || (code >= 48 && code <= 57)
+    || code === 95
+    || code === 36;
+}
+
 function stripCode(src, keepLiterals, preserveNewlines = false, holes = null) {
   let out = '';
+  let segStart = 0;
   let i = 0;
   const n = src.length;
   let prevSig = '';
   let prevWord = '';
-  function newlinesOf(s) {
+  function newlinesOf(start, end) {
     if (!preserveNewlines) return '';
-    let nl = '';
-    for (let k = 0; k < s.length; k += 1) {
-      if (s[k] === '\n') nl += '\n';
+    let count = 0;
+    let pos = src.indexOf('\n', start);
+    while (pos !== -1 && pos < end) {
+      count += 1;
+      pos = src.indexOf('\n', pos + 1);
     }
-    return nl;
+    return count === 0 ? '' : '\n'.repeat(count);
   }
   function regexAllowed() {
     if (prevSig === '') return true;
@@ -137,72 +169,100 @@ function stripCode(src, keepLiterals, preserveNewlines = false, holes = null) {
     }
   }
   while (i < n) {
-    const c = src[i];
-    const d = i + 1 < n ? src[i + 1] : '';
-    if (c === '/' && d === '/') {
-      const j = src.indexOf('\n', i);
-      i = j === -1 ? n : j;
-      out += ' ';
-      continue;
+    const code = src.charCodeAt(i);
+    if (code === 47) {
+      const nextCode = i + 1 < n ? src.charCodeAt(i + 1) : 0;
+      if (nextCode === 47) {
+        const start = i;
+        const j = src.indexOf('\n', i);
+        i = j === -1 ? n : j;
+        out += src.slice(segStart, start) + ' ';
+        segStart = i;
+        continue;
+      }
+      if (nextCode === 42) {
+        const start = i;
+        const j = src.indexOf('*/', i + 2);
+        i = j === -1 ? n : j + 2;
+        out += src.slice(segStart, start) + ' ' + newlinesOf(start, i);
+        segStart = i;
+        continue;
+      }
+      if (regexAllowed()) {
+        const start = i;
+        i += 1;
+        let inClass = false;
+        while (i < n) {
+          const ch = src.charCodeAt(i);
+          if (ch === 92) { i += 2; continue; }
+          if (ch === 91) inClass = true;
+          else if (ch === 93) inClass = false;
+          else if (ch === 47 && !inClass) { i += 1; break; }
+          else if (ch === 10) break;
+          i += 1;
+        }
+        while (i < n) {
+          const f = src.charCodeAt(i);
+          if ((f >= 97 && f <= 122) || (f >= 65 && f <= 90)) i += 1;
+          else break;
+        }
+        if (!keepLiterals) {
+          out += src.slice(segStart, start) + '/x/' + newlinesOf(start, i);
+          segStart = i;
+        }
+        prevSig = '/';
+        prevWord = '';
+        continue;
+      }
     }
-    if (c === '/' && d === '*') {
+    if (code === 39 || code === 34 || code === 96) {
       const start = i;
-      const j = src.indexOf('*/', i + 2);
-      i = j === -1 ? n : j + 2;
-      out += ' ' + newlinesOf(src.slice(start, i));
-      continue;
-    }
-    if (c === "'" || c === '"' || c === '`') {
-      const start = i;
-      skipString(c);
-      out += keepLiterals ? src.slice(start, i) : '""' + newlinesOf(src.slice(start, i));
+      skipString(src[i]);
+      if (!keepLiterals) {
+        out += src.slice(segStart, start) + '""' + newlinesOf(start, i);
+        segStart = i;
+      }
       prevSig = '"';
       prevWord = '';
       continue;
     }
-    if (c === '/' && regexAllowed()) {
-      const start = i;
-      i += 1;
-      let inClass = false;
-      while (i < n) {
-        const ch = src[i];
-        if (ch === '\\') { i += 2; continue; }
-        if (ch === '[') inClass = true;
-        else if (ch === ']') inClass = false;
-        else if (ch === '/' && !inClass) { i += 1; break; }
-        else if (ch === '\n') break;
-        i += 1;
-      }
-      while (i < n && /[a-zA-Z]/.test(src[i])) i += 1;
-      out += keepLiterals ? src.slice(start, i) : '/x/' + newlinesOf(src.slice(start, i));
-      prevSig = '/';
-      prevWord = '';
-      continue;
-    }
-    out += c;
     i += 1;
-    if (!/\s/.test(c)) {
-      if (/[\w$]/.test(c)) prevWord += c;
+    if (!isAsciiSpace(code) && (code < 128 || !/\s/.test(src[i - 1]))) {
+      const c = src[i - 1];
+      if (isWordCharCode(code)) prevWord += c;
       else prevWord = '';
       prevSig = c;
     }
   }
+  if (segStart < n) out += src.slice(segStart, n);
   return out;
 }
 
 function stripComments(src) {
-  return stripCode(src, true);
+  let out = stripCommentsCache.get(src);
+  if (out === undefined) {
+    out = stripCode(src, true);
+    stripCommentsCache.set(src, out);
+  }
+  return out;
 }
 
 function stripCommentsStrings(src) {
-  return stripCode(src, false);
+  let out = stripCommentsStringsCache.get(src);
+  if (out === undefined) {
+    out = stripCode(src, false);
+    stripCommentsStringsCache.set(src, out);
+  }
+  return out;
 }
 
 // Strip comments so commented-out imports never count; template-literal
 // dynamic imports (vendor loaders) carry no literal specifier and are skipped.
 function extractSpecifiers(content) {
+  let specs = specifiersCache.get(content);
+  if (specs !== undefined) return specs;
   const cleaned = stripComments(content);
-  const specs = [];
+  specs = [];
   const patterns = [
     /\bimport\s+(?:[^'";]*?\s+from\s*)?['"]([^'"]+)['"]/g,
     /\bexport\s+[^'";]*?\bfrom\s*['"]([^'"]+)['"]/g,
@@ -212,6 +272,7 @@ function extractSpecifiers(content) {
     let m;
     while ((m = re.exec(cleaned)) !== null) specs.push(m[1]);
   }
+  specifiersCache.set(content, specs);
   return specs;
 }
 
@@ -774,7 +835,7 @@ function longestJsFunction(src) {
   // In valid JS, ident(...) { is either a control-flow keyword, a function
   // declaration (handled above), or a shorthand object/class method.
   const controlKeywords = new Set(['if', 'for', 'while', 'switch', 'catch', 'with', 'function']);
-  const methodRe = /(?:^|[\n{;,])\s*(?:(?:static|async|get|set)\s+)*\*?\s*([A-Za-z_$][\w$]*)\s*\(/g;
+  const methodRe = /(?:^|[\n{;,])[ \t\r\f\v]*(?:(?:static|async|get|set)\s+)*(?:\*\s*)?([A-Za-z_$][\w$]*)\s*\(/g;
   while ((m = methodRe.exec(cleaned)) !== null) {
     const name = m[1];
     if (controlKeywords.has(name)) continue;
@@ -1001,6 +1062,10 @@ test('unit: longestJsFunction measures declared, arrow and shorthand methods acc
     '};',
   ].join('\n');
   assert.deepEqual(longestJsFunction(src), { name: 'renderItem', startLine: 15, lines: 6 });
+
+  const blankBlock = `${' '.repeat(400)}\n`.repeat(80);
+  const spaced = `${blankBlock}class C {\n  static async *gen(a) {\n    yield a;\n  }\n}\nconst o = { short(x) { return x; } };\n`;
+  assert.deepEqual(longestJsFunction(spaced), { name: 'gen', startLine: 82, lines: 3 });
 });
 
 test('unit: importCycleEdgeCounts returns 0 for acyclic graphs and intra-SCC edge counts for cycles', () => {
@@ -1518,9 +1583,14 @@ const SCREEN_RAW_READS = [
 
 
 function codeWithHoles(src) {
-  const holes = [];
-  const code = stripCode(src, false, false, holes);
-  return `${code}\n${holes.join('\n')}`;
+  let out = codeWithHolesCache.get(src);
+  if (out === undefined) {
+    const holes = [];
+    const code = stripCode(src, false, false, holes);
+    out = `${code}\n${holes.join('\n')}`;
+    codeWithHolesCache.set(src, out);
+  }
+  return out;
 }
 
 function rawReadCount(rule, rel, src) {

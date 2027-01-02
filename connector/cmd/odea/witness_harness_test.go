@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"odea/connector/internal/api"
@@ -27,6 +28,18 @@ type witness struct {
 	plan         map[string][]plannedReply
 	log          []string
 	run          func(command, args, body string, asJSON bool) string
+}
+
+var (
+	witnessConnOnce sync.Once
+	witnessConn     *connector.Connector
+)
+
+func sharedWitnessConnector() *connector.Connector {
+	witnessConnOnce.Do(func() {
+		witnessConn = connector.New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(string) {})
+	})
+	return witnessConn
 }
 
 func newWitness(t *testing.T) *witness {
@@ -58,8 +71,7 @@ func newWitness(t *testing.T) *witness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	machineConnector := connector.New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(string) {})
-	service := newOperationsService(machineConnector, words, state.Paths{State: t.TempDir()}, nil, func(string) {})
+	service := newOperationsService(sharedWitnessConnector(), words, state.Paths{State: t.TempDir()}, nil, func(string) {})
 	odea.run = func(command, args, body string, asJSON bool) string {
 		request := map[string]any{"v": words.Protocol, "command": command, "session": "ab2cd",
 			"args": json.RawMessage(args), "json": asJSON}

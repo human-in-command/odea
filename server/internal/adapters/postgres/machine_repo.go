@@ -361,7 +361,7 @@ func (r *MachineRepo) EndMachineSessions(ctx context.Context, machineID int64, r
 	if err := expirePendingEntryRequestsForMachine(ctx, q, machineID, now); err != nil {
 		return 0, err
 	}
-	if err := freeEndedSeatsOfMachine(ctx, q, machineID, now); err != nil {
+	if err := freeEndedSeatsOfMachine(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, machineID, now); err != nil {
 		return 0, err
 	}
 	return tag.RowsAffected(), nil

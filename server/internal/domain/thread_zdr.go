@@ -154,32 +154,36 @@ func WithoutLoneQuietItems(items []DeliveryItem) []DeliveryItem {
 	return []DeliveryItem{}
 }
 
-// A newcomer can read what is already written, so the thread line would say it too late.
-func (z ThreadZDR) ArrivalWarning(threadID int64, history bool, arrives func(ThreadSession) bool) string {
+func (z ThreadZDR) ArrivalNotice(threadID int64, history bool, arrives func(ThreadSession) bool) (InviteWarningCode, string) {
 	sessions, client := z.inThread(threadID)
 	if !client {
-		return ""
+		return "", ""
 	}
-	for _, s := range sessions {
-		_, label := z.notZDR(s)
-		if !arrives(s) || s.ClientZDR || label == "" {
+	for _, session := range sessions {
+		_, label := z.notZDR(session)
+		if !arrives(session) || session.ClientZDR || label == "" {
 			continue
 		}
-		past := ""
 		if history {
-			past = " It can read what is already written there."
+			return InviteWarningNonZDRInClientZDRThreadWithHistory, fmt.Sprintf("%s is not ZDR, and thread #%d has a session working for a client under ZDR. It can read what is already written there. Talk freely, without the client's confidential data.", label, threadID)
 		}
-		return fmt.Sprintf("%s is not ZDR, and thread #%d has a session working for a client under ZDR.%s Talk freely, without the client's confidential data.", label, threadID, past)
+		return InviteWarningNonZDRInClientZDRThread, fmt.Sprintf("%s is not ZDR, and thread #%d has a session working for a client under ZDR. Talk freely, without the client's confidential data.", label, threadID)
 	}
-	for _, s := range sessions {
-		if !arrives(s) || !s.ClientZDR {
+	for _, session := range sessions {
+		if !arrives(session) || !session.ClientZDR {
 			continue
 		}
 		for _, other := range sessions {
 			if _, label := z.notZDR(other); label != "" && !arrives(other) {
-				return fmt.Sprintf("The session you bring in works for a client under ZDR, and thread #%d has %s in it, which is not ZDR. Talk freely, without the client's confidential data.", threadID, label)
+				return InviteWarningClientZDRInNonZDRThread, fmt.Sprintf("The session you bring in works for a client under ZDR, and thread #%d has %s in it, which is not ZDR. Talk freely, without the client's confidential data.", threadID, label)
 			}
 		}
 	}
-	return ""
+	return "", ""
+}
+
+// A newcomer can read what is already written, so the thread line would say it too late.
+func (z ThreadZDR) ArrivalWarning(threadID int64, history bool, arrives func(ThreadSession) bool) string {
+	_, warning := z.ArrivalNotice(threadID, history, arrives)
+	return warning
 }

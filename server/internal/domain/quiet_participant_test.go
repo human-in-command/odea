@@ -23,6 +23,16 @@ func TestWhatCallsAQuietParticipant(t *testing.T) {
 		"the owner's remarks on another's work": {system("document", `{"feedback":true}`, false), false},
 		"a document being published":            {system("document", `{"action":"ready"}`, true), false},
 		"its question left without an answer":   {system("question_expired", `{}`, true), true},
+		"a message to nobody, for its seat":     {QuietMessageFacts{IsWokenForSeat: true}, true},
+		"a message that a colleague takes":      {QuietMessageFacts{IsWokenForSeat: true, IsLeftToColleague: true}, false},
+		"the owner, when a colleague takes it":  {QuietMessageFacts{IsFromOwner: true, IsLeftToColleague: true}, false},
+		"a request to it beside a colleague":    {QuietMessageFacts{IsRequestToIt: true, IsLeftToColleague: true}, true},
+		"an answer to it beside a colleague":    {QuietMessageFacts{IsAnswerToIt: true, IsLeftToColleague: true}, true},
+		"a wake-up that a colleague takes": {QuietMessageFacts{
+			IsSystem: true, Event: "wake", EventData: []byte(`{"what":"occurrence","number":2}`), IsAimedAtIt: true, IsLeftToColleague: true,
+		}, false},
+		"someone joining, for its seat":         {QuietMessageFacts{IsSystem: true, Event: "joined", IsAimedAtIt: true, IsWokenForSeat: true}, true},
+		"remarks on another's work, for a seat": {QuietMessageFacts{IsSystem: true, Event: "document", EventData: []byte(`{"feedback":true}`), IsWokenForSeat: true}, false},
 	} {
 		if got := example.facts.CallsParticipant(); got != example.want {
 			t.Errorf("%s calls it = %v, want %v", name, got, example.want)

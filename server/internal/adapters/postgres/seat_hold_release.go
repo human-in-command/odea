@@ -3,6 +3,9 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -10,26 +13,28 @@ import (
 	"odea/server/internal/domain"
 )
 
-func freeEndedSeats(ctx context.Context, querier Querier, now time.Time, sessionIDs ...int64) error {
-	return freeSeatsOfEnded(ctx, querier, now, sessionIDs, false)
+func freeEndedSeats(ctx context.Context, crews *CrewRepo, now time.Time, sessionIDs ...int64) error {
+	return freeSeatsOfEnded(ctx, crews, now, sessionIDs, false)
 }
 
-func freeSeatsOfEnded(ctx context.Context, querier Querier, now time.Time, sessionIDs []int64, asleepToo bool) error {
-	ends := map[int64]domain.SeatHoldEnd{}
+func freeSeatsOfEnded(ctx context.Context, crews *CrewRepo, now time.Time, sessionIDs []int64, asleepToo bool) error {
+	querier := QuerierFromContext(ctx, crews.pool)
+	ends, leaving := map[int64]domain.SeatHoldEnd{}, map[int64][]int64{}
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
-		var holdID int64
+		var holdID, crewID, lineageID int64
 		var reason string
 		var abandoned, asleep bool
-		if err := rows.Scan(&holdID, &reason, &abandoned, &asleep); err != nil {
+		if err := rows.Scan(&holdID, &crewID, &lineageID, &reason, &abandoned, &asleep); err != nil {
 			return err
 		}
+		leaving[crewID] = append(leaving[crewID], lineageID)
 		ends[holdID] = domain.SeatHoldEndOfSession(domain.SessionEndReason(reason), abandoned)
 		if asleep {
 			ends[holdID] = domain.SeatHoldMachineRevoked
 		}
 		return nil
 	}, `
-		SELECT h.id, held.end_reason,
+		SELECT h.id, h.crew_id, h.lineage_id, held.end_reason,
 		       EXISTS (SELECT 1 FROM handoffs gone
 		               WHERE gone.session_id = held.id AND gone.state = 'abandoned' AND gone.abandoned_at > held.ended_at
 		                 AND COALESCE(gone.abandon_cause, '') <> ALL($2::text[])),
@@ -46,6 +51,16 @@ func freeSeatsOfEnded(ctx context.Context, querier Querier, now time.Time, sessi
 	`, sessionIDs, []string{string(domain.HandoffAbandonSessionEnded), string(domain.HandoffAbandonSleepCancelled)}, asleepToo); err != nil {
 		return fmt.Errorf("find the places left by sessions %v: %w", sessionIDs, err)
 	}
+	for _, crewID := range slices.Sorted(maps.Keys(leaving)) {
+		leave := domain.SeatLeave{CrewID: crewID, Lineages: leaving[crewID], Cause: domain.RequestMoveSessionEnded}
+		if err := NewTxManager(crews.pool).WithinTx(ctx, func(txCtx context.Context) error {
+			_, err := crews.PassOnRequests(txCtx, leave, now)
+			return err
+		}); err != nil {
+			slog.ErrorContext(ctx, "the seats are freed without passing on their requests",
+				slog.Int64("crew_id", crewID), slog.Any("session_ids", sessionIDs), slog.String("error", err.Error()))
+		}
+	}
 	for holdID, end := range ends {
 		if _, err := querier.Exec(ctx, `
 			UPDATE seat_holds SET ended_at = $2, end_reason = $3 WHERE id = $1 AND ended_at IS NULL
@@ -56,12 +71,12 @@ func freeSeatsOfEnded(ctx context.Context, querier Querier, now time.Time, sessi
 	return nil
 }
 
-func freeEndedSeatsOfMachine(ctx context.Context, querier Querier, machineID int64, now time.Time) error {
-	sessionIDs, err := seatedEndedSessions(ctx, querier, `a.machine_id = $1`, machineID)
+func freeEndedSeatsOfMachine(ctx context.Context, crews *CrewRepo, machineID int64, now time.Time) error {
+	sessionIDs, err := seatedEndedSessions(ctx, QuerierFromContext(ctx, crews.pool), `a.machine_id = $1`, machineID)
 	if err != nil {
 		return fmt.Errorf("machine %d: %w", machineID, err)
 	}
-	return freeSeatsOfEnded(ctx, querier, now, sessionIDs, true)
+	return freeSeatsOfEnded(ctx, crews, now, sessionIDs, true)
 }
 
 func seatedEndedSessions(ctx context.Context, querier Querier, conditionSQL string, args ...any) ([]int64, error) {
@@ -104,7 +119,7 @@ func (r *WorkerRepo) FreeUnclaimedSeats(ctx context.Context, finishedBefore, now
 		return 0, err
 	}
 	if len(forgotten) > 0 {
-		if err := freeEndedSeats(ctx, querier, now, forgotten...); err != nil {
+		if err := freeEndedSeats(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, forgotten...); err != nil {
 			return 0, err
 		}
 	}

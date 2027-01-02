@@ -9,15 +9,13 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestTakeoverChains(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	insert := func(query string, args ...any) int64 {
 		var id int64

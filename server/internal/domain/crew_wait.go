@@ -102,30 +102,33 @@ func (wait CrewWait) SeatsNoLongerAsked(next CrewMove) []SeatKey {
 	return freed
 }
 
-func (wait CrewWait) answeredForFrom(seat AwaitedSeat, now time.Time) time.Time {
-	var from time.Time
-	plan := wait.Move.Before.Structure.Plan
-	planned, _ := plan.seat(seat.Seat)
-	within := planned.AnswerWithin
-	if within == 0 {
-		within = SeatAnswerWithinDefault
-	}
-	for _, place := range wait.placesOf(seat.Seat) {
-		if !place.IsAwake || wait.isReady(place) {
-			continue
-		}
+func (wait CrewWait) askedSince(seat AwaitedSeat, now time.Time) time.Time {
+	var since time.Time
+	for _, place := range wait.placesPending(seat.Seat) {
 		asked, known := wait.askedOf(place)
 		if !known {
 			asked.AskedAt = now
 		}
-		until := asked.AskedAt.Add(answerForSeatAfterDelays * time.Duration(within))
-		isLater := seat.Sessions == StructureReadyEverySession && until.After(from)
-		isSooner := seat.Sessions == StructureReadyOneSession && until.Before(from)
-		if from.IsZero() || isLater || isSooner {
-			from = until
+		isLater := seat.Sessions == StructureReadyEverySession && asked.AskedAt.After(since)
+		isSooner := seat.Sessions == StructureReadyOneSession && asked.AskedAt.Before(since)
+		if since.IsZero() || isLater || isSooner {
+			since = asked.AskedAt
 		}
 	}
-	return from
+	return since
+}
+
+func (wait CrewWait) placesPending(key SeatKey) []SeatPlace {
+	return slices.DeleteFunc(wait.placesOf(key), func(place SeatPlace) bool { return !place.IsAwake || wait.isReady(place) })
+}
+
+func (wait CrewWait) answeredForFrom(seat AwaitedSeat, now time.Time) time.Time {
+	since := wait.askedSince(seat, now)
+	if since.IsZero() {
+		return since
+	}
+	planned, _ := wait.Move.Before.Structure.Plan.seat(seat.Seat)
+	return since.Add(answerForSeatAfterDelays * planned.answerDelay())
 }
 
 func (wait CrewWait) CheckReady(caller StructureCaller, key SeatKey, now time.Time) *Refusal {

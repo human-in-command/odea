@@ -42,6 +42,7 @@ type oneStructure struct {
 	structuresports.OwnerRepository
 	quietThreads
 	waitingCrew
+	seatedCrew
 	record  domain.StructureRecord
 	version domain.StructureVersion
 	moved   domain.StructureLayout
@@ -96,9 +97,11 @@ func (store *oneStructure) ListCrewsHeadingTo(context.Context, int64, int64) ([]
 
 func (store *oneStructure) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) (int64, error) {
 	change.ID = 3
-	change.Crews[0].CrewName = "Shop"
-	if change.Crews[0].State == domain.CrewChangeApplied {
-		change.Crews[0].SettledAt = &written
+	if len(change.Crews) > 0 {
+		change.Crews[0].CrewName = "Shop"
+		if change.Crews[0].State == domain.CrewChangeApplied {
+			change.Crews[0].SettledAt = &written
+		}
 	}
 	store.changes = append(store.changes, change)
 	return change.ID, nil
@@ -153,9 +156,9 @@ func call(store *oneStructure, actor domain.Actor, method, path, body string) *h
 	mux := http.NewServeMux()
 	Register(mux, structuresapp.NewService(directTx{}, structuresapp.Stores{
 		Structures: store, Versions: store, Documents: store, Crews: store, Locks: store, Seats: store, Loads: store, Changes: store, Callers: store, Owners: store, Threads: store, ThreadEntries: store, ThreadLinks: store, CrewDocuments: store,
-		Waiting: store, Places: store, Work: store, ThreadChanges: store,
+		Waiting: store, Places: store, Work: store, ThreadChanges: store, Occupants: store, Releases: store, Figures: store,
 		Agreements: noAgreements{}, Attention: store, Works: store, Readable: store,
-	}, nil, fixedClock{}), nil)
+	}, nil, fixedClock{}), &httpx.ReadModel{Clock: fixedClock{}}, nil)
 	req := httptest.NewRequest(method, "/api/v3/ui"+path, strings.NewReader(body))
 	resp := httptest.NewRecorder()
 	mux.ServeHTTP(resp, req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor)))
@@ -163,7 +166,7 @@ func call(store *oneStructure, actor domain.Actor, method, path, body string) *h
 }
 
 func TestRegisterNeedsAMuxAndAService(t *testing.T) {
-	if Register(nil, &structuresapp.Service{}, nil) != nil || Register(http.NewServeMux(), nil, nil) != nil {
+	if Register(nil, &structuresapp.Service{}, nil, nil) != nil || Register(http.NewServeMux(), nil, nil, nil) != nil {
 		t.Error("routes are mounted without a mux or a service")
 	}
 }
@@ -203,7 +206,7 @@ func TestEveryRouteIsForTheOwnerAlone(t *testing.T) {
 	for _, route := range []struct{ method, path string }{
 		{http.MethodGet, "/structures"}, {http.MethodPost, "/structures"}, {http.MethodGet, "/structures/5"}, {http.MethodPut, "/structures/5/layout"}, {http.MethodPost, "/structures/5/duplicate"},
 		{http.MethodGet, "/structures/5/versions"}, {http.MethodPost, "/structures/5/versions"}, {http.MethodGet, "/structures/5/versions/1"}, {http.MethodPost, "/structures/5/versions/1/validate"},
-		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodPost, "/structures/5/crews"},
+		{http.MethodGet, "/structures/5/versions/2/comparison?from_version=1"}, {http.MethodGet, "/structures/5/changes"}, {http.MethodGet, "/structures/5/figures"}, {http.MethodPost, "/structures/5/crews"},
 		{http.MethodPost, "/crews/8/replace"}, {http.MethodPost, "/crews/8/remove"}, {http.MethodPost, "/crews/8/mode"}, {http.MethodPut, "/crews/8/documents"},
 		{http.MethodPost, "/structure-requests/3/accept"}, {http.MethodPost, "/structure-requests/3/refuse"}, {http.MethodPost, "/structure-requests/3/close"},
 		{http.MethodPost, "/structures/5/archive"}, {http.MethodPost, "/structures/5/restore"},
@@ -243,7 +246,7 @@ func TestAnInstalledCrewIsShownWithItsHistory(t *testing.T) {
 		version: domain.StructureVersion{StructureID: 5, Number: 1, Name: "Support", Purpose: "Answers customers", Plan: plan},
 	}
 	installed := call(store, owner, http.MethodPost, "/structures/5/crews", `{"name":"Shop","version":1,"mode":"block","reason":"Opening"}`)
-	const crews = `"crews":[{"id":8,"name":"Shop","version":1,"mode":"block","holders":{"desk":2}}]`
+	const crews = `"crews":[{"id":8,"name":"Shop","version":1,"mode":"block","holders":{"desk":2},"seated":{}}]`
 	if installed.Code != http.StatusCreated || !strings.Contains(installed.Body.String(), crews) {
 		t.Errorf("installed = %d %s", installed.Code, installed.Body)
 	}

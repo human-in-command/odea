@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
 )
@@ -63,7 +64,7 @@ func (r *OrchestrationRepo) SeatLaunchedSession(ctx context.Context, actionID, s
 			return err
 		}
 		reserved.hold.LineageID, reserved.hold.StartedAt = &lineageID, now
-		arrival.SeatName, held, err = returnToSeat(txCtx, querier, r.crypto, reserved, reserved.hold.End == domain.SeatHoldLaunchFailed)
+		arrival.SeatName, held, err = returnToSeat(txCtx, r.pool, querier, r.crypto, reserved, sessionID, reserved.hold.ActionID, reserved.hold.ActionID, reserved.hold.End == domain.SeatHoldLaunchFailed)
 		if err != nil {
 			return err
 		}
@@ -108,7 +109,7 @@ func fillSeatReservation(ctx context.Context, querier Querier, holdID, lineageID
 	return tag.RowsAffected() > 0, nil
 }
 
-func returnLineageToSeat(ctx context.Context, querier Querier, crypto contentCrypto, sessionID int64, now time.Time) error {
+func returnLineageToSeat(ctx context.Context, pool *pgxpool.Pool, querier Querier, crypto contentCrypto, sessionID int64, now time.Time) error {
 	var lineageID *int64
 	if err := querier.QueryRow(ctx, `
 		SELECT (SELECT l.id FROM session_lineages l WHERE l.id = s.lineage_id AND l.current_session_id = s.id)
@@ -123,51 +124,107 @@ func returnLineageToSeat(ctx context.Context, querier Querier, crypto contentCry
 	if err != nil || !found || former.endedAt == nil || !slices.Contains(domain.SeatHoldEndsGivingBack(), former.hold.End) {
 		return err
 	}
+	originActionID := former.hold.ActionID
 	former.hold.ActionID, former.hold.StartedAt = nil, now
-	seatName, held, err := returnToSeat(ctx, querier, crypto, former, true)
+	seatName, held, err := returnToSeat(ctx, pool, querier, crypto, former, sessionID, nil, originActionID, true)
 	if err != nil || held || former.hold.Seat == "" {
 		return err
 	}
 	return tellPlaceIsGone(ctx, querier, crypto, sessionID, *lineageID, *former.endedAt, domain.SeatArrival{SeatName: seatName, Lost: true}, now)
 }
 
-func returnToSeat(ctx context.Context, querier Querier, crypto contentCrypto, former formerSeatHold, allowed bool) (string, bool, error) {
+func returnToSeat(ctx context.Context, pool *pgxpool.Pool, querier Querier, crypto contentCrypto, former formerSeatHold, sessionID int64, ownActionID, originActionID *int64, allowed bool) (string, bool, error) {
 	if err := lockOwnedCrew(ctx, querier, former.ownerUserID, former.hold.CrewID); err != nil {
 		return "", false, err
 	}
-	seat, planned, taken, err := readCrewSeat(ctx, querier, crypto, former.ownerUserID, former.hold.CrewID, cmp.Or(former.hold.Seat, former.hold.CountsFor))
+	observations := StructureObservationRepo{pool: pool, crypto: crypto, levels: NewOrchestrationRepo(pool)}
+	work, isWorking, err := observations.ReadCrewWork(ctx, former.hold.CrewID, domain.AskedGesture{})
 	if err != nil {
 		return "", false, err
 	}
-	if former.hold.Seat == "" {
-		return returnUnplanned(ctx, querier, former, allowed && planned)
-	}
-	if !planned {
+	if !isWorking {
 		return string(former.hold.Seat), false, nil
 	}
-	if !allowed || !seat.HeldBy.HasRoom(taken) {
-		return seat.Name, false, nil
+	seatName := ""
+	if former.hold.Seat != "" {
+		seat, planned := work.Situation.Plan.SeatOf(former.hold.Seat)
+		if !planned {
+			return string(former.hold.Seat), false, nil
+		}
+		seatName = seat.Name
+	}
+	if !allowed || !work.Situation.HasFreePlace(former.hold.Seat, former.hold.CountsFor) {
+		return seatName, false, nil
+	}
+	if work.Mode == domain.CrewBlocks {
+		admitted, err := admitsReturningSession(ctx, pool, querier, work, former, sessionID, ownActionID, originActionID)
+		if err != nil || !admitted {
+			return seatName, false, err
+		}
+	}
+	if former.hold.Seat == "" {
+		return returnUnplanned(ctx, querier, former, true)
 	}
 	_, err = insertSeatHold(ctx, querier, former.hold)
 	if errors.Is(err, domain.ErrConflict) {
-		return seat.Name, false, nil
+		return seatName, false, nil
 	}
-	return seat.Name, err == nil, err
+	return seatName, err == nil, err
 }
 
-func readCrewSeat(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64, key domain.SeatKey) (domain.Seat, bool, int, error) {
+func admitsReturningSession(ctx context.Context, pool *pgxpool.Pool, querier Querier, work domain.CrewWork, former formerSeatHold, sessionID int64, ownActionID, originActionID *int64) (bool, error) {
+	choices, err := NewOrchestrationRepo(pool).ListUserLevelModelChoices(ctx, work.Situation.Owner)
+	if err != nil {
+		return false, err
+	}
+	var run, launcher crewSessionRun
+	if err := querier.QueryRow(ctx, `
+		SELECT COALESCE(holder.agent_type, ''), COALESCE(s.model, ''), COALESCE(s.reasoning, ''), `+replayKeysSQL("spawn.parameters", replayLaunchKeys)+`,
+		       COALESCE(launching.agent_type, ''), COALESCE(launcher.model, ''), COALESCE(launcher.reasoning, ''), `+replayKeysSQL("launcher_spawn.parameters", replayLaunchKeys)+`
+		FROM sessions s
+		JOIN agents holder ON holder.id = s.agent_id
+		LEFT JOIN LATERAL (
+			SELECT earliest.spawn_action_id
+			FROM sessions earliest
+			WHERE earliest.lineage_id = s.lineage_id AND earliest.spawn_action_id IS NOT NULL
+			ORDER BY earliest.started_at, earliest.id
+			LIMIT 1
+		) origin ON TRUE
+		LEFT JOIN actions spawn ON spawn.id = COALESCE(s.spawn_action_id, $2)
+		LEFT JOIN actions first_spawn ON first_spawn.id = COALESCE(origin.spawn_action_id, $3)
+		LEFT JOIN sessions launcher ON launcher.id = first_spawn.requester_session_id
+		LEFT JOIN agents launching ON launching.id = launcher.agent_id
+		LEFT JOIN actions launcher_spawn ON launcher_spawn.id = launcher.spawn_action_id
+		WHERE s.id = $1
+	`, sessionID, ownActionID, originActionID).Scan(
+		&run.tool, &run.model, &run.reasoning, &run.parameters,
+		&launcher.tool, &launcher.model, &launcher.reasoning, &launcher.parameters,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("read the level of returning session %d: %w", sessionID, err)
+	}
+	level, err := run.level(choices)
+	if err != nil {
+		return false, err
+	}
+	var ceiling domain.CognitiveLevel
+	if former.hold.Seat == "" {
+		if ceiling, err = launcher.level(choices); err != nil {
+			return false, err
+		}
+	}
+	return work.AdmitsReturn(former.hold.Seat, former.hold.CountsFor, level, ceiling), nil
+}
+
+func readCrewSeat(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64, key domain.SeatKey) (domain.Seat, bool, error) {
 	plan, found, err := readCrewPlan(ctx, querier, crypto, ownerUserID, crewID)
 	if err != nil || !found {
-		return domain.Seat{}, false, 0, err
-	}
-	var taken int
-	if err := querier.QueryRow(ctx, `
-		SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND seat_key = $2 AND ended_at IS NULL
-	`, crewID, string(key)).Scan(&taken); err != nil {
-		return domain.Seat{}, false, 0, fmt.Errorf("count who holds seat %s of crew %d: %w", key, crewID, err)
+		return domain.Seat{}, false, err
 	}
 	seat, planned := plan.SeatOf(key)
-	return seat, planned, taken, nil
+	return seat, planned, nil
 }
 
 func readCrewPlan(ctx context.Context, querier Querier, crypto contentCrypto, ownerUserID, crewID int64) (domain.StructurePlan, bool, error) {
@@ -200,7 +257,7 @@ func (r *OrchestrationRepo) RepeatSeatReservation(ctx context.Context, failedAct
 	if err != nil || !found {
 		return err
 	}
-	_, planned, _, err := readCrewSeat(ctx, querier, r.crypto, former.ownerUserID, former.hold.CrewID, cmp.Or(former.hold.Seat, former.hold.CountsFor))
+	_, planned, err := readCrewSeat(ctx, querier, r.crypto, former.ownerUserID, former.hold.CrewID, cmp.Or(former.hold.Seat, former.hold.CountsFor))
 	if err != nil || !planned {
 		return err
 	}

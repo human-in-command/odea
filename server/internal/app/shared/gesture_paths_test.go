@@ -128,7 +128,7 @@ var sqlOutsideTheGestures = map[string]string{
 	"RewriteStandingThread":                 "AskChange allowed the change of structure, or the owner accepted it: the plan renames the thread or changes its goal",
 	"applyBlockReencryptRow":                "changes the key, not the choices",
 	"bumpDocumentBlockVersion":              "the choices of the document stay the same",
-	"enterForRequests":                      "AskChange allowed the change of structure, or the owner accepted it: the plan removes a seat, its open requests go to the seat above",
+	"enterForRequests":                      "Odea passes an open request on: its seat left the plan by an allowed change, its session left, or nobody answered in time; who receives it enters its thread",
 	"enterStandingThreads":                  "Odea lets a seat into the threads of the plan",
 	"notifySoleRemainingParticipant":        "Odea signals",
 	"reencryptThreadsBatch":                 "changes the key, not the text",

@@ -79,6 +79,8 @@ type Stores struct {
 	PublicAgentNames      ports.PublicAgentNameResolver
 	ThreadZDR             ports.ThreadZDRRepository
 	CrewTemplates         messagingports.CrewTemplateRepository
+	SeatAddresses         messagingports.SeatAddressRepository
+	SeatRequests          messagingports.SeatRequestRepository
 }
 
 type Service struct {
@@ -198,6 +200,7 @@ type InviteParticipantResult struct {
 	OfflineTargetAgentID int64
 	OfflineTargetHandle  string
 	Warning              string
+	WarningCodes         []domain.InviteWarningCode
 }
 
 const offlineInvitationTTL = 168 * time.Hour

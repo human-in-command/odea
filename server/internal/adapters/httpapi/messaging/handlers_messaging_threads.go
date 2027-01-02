@@ -461,6 +461,7 @@ func (h *Handler) inviteParticipant(writer http.ResponseWriter, request *http.Re
 			ThreadID:          threadID,
 			ExpiresAt:         res.OfflineExpiresAt.UTC().Format(time.RFC3339),
 			Warning:           h.inviteOfflineWarning(request.Context(), actor, res),
+			WarningCodes:      res.WarningCodes,
 			Thread:            h.threadToJSONForViewer(request.Context(), res.Thread, actor.UserID),
 		})
 		return
@@ -482,6 +483,9 @@ func (h *Handler) inviteParticipant(writer http.ResponseWriter, request *http.Re
 	}
 	if res.Warning != "" {
 		out.Warning = res.Warning
+	}
+	if len(res.WarningCodes) > 0 {
+		out.WarningCodes = res.WarningCodes
 	}
 	httpx.WriteJSON(writer, status, out)
 }

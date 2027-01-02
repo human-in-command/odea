@@ -99,3 +99,19 @@ func (handler *Handler) handleAgentValidate(resp http.ResponseWriter, req *http.
 	sheet, err := handler.svc.ValidateForAgent(req.Context(), actor, structureID, number, body.Reason)
 	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureAsked)
 }
+
+func (handler *Handler) handleAgentArchive(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	structureID, err := httpx.ParsePositiveID(req.PathValue("structure_id"), "structure_id")
+	if err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	var body archiveStructureBody
+	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(resp, req, handler.logger, err)
+		return
+	}
+	sheet, err := handler.svc.ArchiveForAgent(req.Context(), actor, structureID, body.Reason)
+	handler.answerAgent(resp, req, http.StatusCreated, sheet, err, domain.RenderStructureAsked)
+}

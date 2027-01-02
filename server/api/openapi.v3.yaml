@@ -5426,6 +5426,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/structures/{structure_id}/archive:
+    post:
+      operationId: post_structures_structure_id_archive
+      summary: Ask the owner to archive a structure
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveStructureBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresAgentStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/structures/{structure_id}/crews:
     post:
       operationId: post_structures_structure_id_crews
@@ -10307,6 +10343,43 @@ paths:
               $ref: '#/components/schemas/PlaceSessionBody'
       responses:
         '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}:
+    delete:
+      operationId: delete_ui_crews_crew_id_seats_seat_key_sessions_session_id
+      summary: Take a running session out of its seat in a crew (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: crew_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: seat_key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
           description: Successful response
           content:
             application/json:
@@ -15203,6 +15276,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/StructuresStructureJSON'
         4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/figures:
+    get:
+      operationId: get_ui_structures_structure_id_figures
+      summary: Figures of a structure over 7 or 30 days, with the period before, and the load of its seats
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+            default: 7
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureFiguresJSON'
+        '4XX':
           description: Domain or validation refusal
           content:
             application/json:
@@ -31987,6 +32096,17 @@ components:
           type: integer
         warning:
           type: string
+        warning_codes:
+          type: array
+          items:
+            type: string
+            enum:
+              - already_present_without_history
+              - client_zdr_in_non_zdr_thread
+              - history_withheld
+              - non_zdr_in_client_zdr_thread
+              - non_zdr_in_client_zdr_thread_with_history
+              - waiting_for_session
     Apiv3InviteOfflineResponse:
       type: object
       required:
@@ -32018,6 +32138,17 @@ components:
           type: integer
         warning:
           type: string
+        warning_codes:
+          type: array
+          items:
+            type: string
+            enum:
+              - already_present_without_history
+              - client_zdr_in_non_zdr_thread
+              - history_withheld
+              - non_zdr_in_client_zdr_thread
+              - non_zdr_in_client_zdr_thread_with_history
+              - waiting_for_session
     Apiv3InvitePendingResponse:
       type: object
       required:
@@ -32830,6 +32961,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -33136,6 +33268,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -34162,6 +34295,24 @@ components:
             $ref: '#/components/schemas/Apiv3OnboardingTarget'
         version:
           type: string
+    Apiv3OpenSeatEntry:
+      type: object
+      required:
+        - address
+        - crew_name
+        - seat
+        - seat_name
+      properties:
+        address:
+          type: string
+        crew_name:
+          type: string
+        seat:
+          type: string
+        seat_name:
+          type: string
+        structure_purpose:
+          type: string
     Apiv3OutOfCreditResponse:
       type: object
       required:
@@ -34909,8 +35060,63 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Apiv3ProjectMachine'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         summary:
           $ref: '#/components/schemas/Apiv3ProjectListSummary'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_seats
+              - open_sessions
+              - project_commands
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - scheduled_wakeups
+              - session_actions
+              - session_activity
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - structure_crews
+              - structure_requests
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     Apiv3ProjectListSummary:
       type: object
       required:
@@ -35343,6 +35549,10 @@ components:
           type:
             - string
             - 'null'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         scheduled_wakeups:
           type: array
           items:
@@ -35391,6 +35601,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -38009,6 +38220,10 @@ components:
           type:
             - integer
             - 'null'
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3ConductReminder'
         reopened_at:
           type:
             - string
@@ -38351,6 +38566,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -38728,6 +38944,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40217,6 +40434,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40479,6 +40697,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -40854,6 +41073,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -41796,6 +42016,10 @@ components:
           type:
             - string
             - 'null'
+        open_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3OpenSeatEntry'
         results:
           type:
             - array
@@ -41804,6 +42028,57 @@ components:
             $ref: '#/components/schemas/Apiv3WhoHandlesResult'
         topic:
           type: string
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_seats
+              - open_sessions
+              - project_commands
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - scheduled_wakeups
+              - session_actions
+              - session_activity
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - structure_crews
+              - structure_requests
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     Apiv3WhoHandlesResult:
       type: object
       required:
@@ -43063,6 +43338,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -46514,6 +46790,20 @@ components:
           $ref: '#/components/schemas/DomainEventActor'
         reason:
           type: string
+    DomainRequestUnansweredEvent:
+      type: object
+      required:
+        - cause
+        - request_id
+      properties:
+        cause:
+          type: string
+          enum:
+            - crew_removed
+            - past_closed
+            - seat_left
+        request_id:
+          type: integer
     DomainRequestWithdrawnEvent:
       type: object
       required:
@@ -47289,6 +47579,7 @@ components:
         - $ref: '#/components/schemas/DomainRemovedEvent'
         - $ref: '#/components/schemas/DomainRenamedEvent'
         - $ref: '#/components/schemas/DomainReopenedEvent'
+        - $ref: '#/components/schemas/DomainRequestUnansweredEvent'
         - $ref: '#/components/schemas/DomainRequestWithdrawnEvent'
         - $ref: '#/components/schemas/DomainSecretForHumanEvent'
         - $ref: '#/components/schemas/DomainStepAddedEvent'
@@ -47820,6 +48111,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -48084,6 +48376,7 @@ components:
             - removed
             - renamed
             - reopened
+            - request_unanswered
             - request_withdrawn
             - secret_for_human
             - step_added
@@ -48300,6 +48593,7 @@ components:
             - removed
             - renamed
             - reopened
+            - request_unanswered
             - request_withdrawn
             - secret_for_human
             - step_added
@@ -48968,6 +49262,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -49728,6 +50023,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -49918,6 +50214,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -50264,6 +50561,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -50992,6 +51290,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -51206,6 +51505,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52024,6 +52324,40 @@ components:
           type: integer
         thread_subject:
           type: string
+    StructuresFigureLineJSON:
+      type: object
+      required:
+        - agents
+        - current
+        - previous
+        - waiting_requests
+      properties:
+        agents:
+          type: integer
+        current:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        previous:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        waiting_requests:
+          type: integer
+    StructuresPeriodFiguresJSON:
+      type: object
+      required:
+        - answers
+        - launches
+        - refusals
+        - requests
+      properties:
+        answers:
+          type: integer
+        launches:
+          type: integer
+        median_answer_seconds:
+          type: integer
+        refusals:
+          type: integer
+        requests:
+          type: integer
     StructuresReplacedThreadJSON:
       type: object
       required:
@@ -52037,6 +52371,105 @@ components:
           type: integer
         subject:
           type: string
+    StructuresSeatFiguresJSON:
+      type: object
+      required:
+        - agents
+        - current
+        - key
+        - name
+        - previous
+        - waiting_requests
+      properties:
+        agents:
+          type: integer
+        current:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        key:
+          type: string
+        name:
+          type: string
+        previous:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        waiting_requests:
+          type: integer
+    StructuresSeatedCrewJSON:
+      type: object
+      required:
+        - holders
+        - id
+        - mode
+        - name
+        - seated
+        - version
+      properties:
+        documents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StructureDocumentJSON'
+        holders:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: integer
+        id:
+          type: integer
+        mode:
+          type: string
+          enum:
+            - block
+            - observe
+        name:
+          type: string
+        repository_id:
+          type: integer
+        seated:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type:
+              - array
+              - 'null'
+            items:
+              $ref: '#/components/schemas/StructuresSeatedSessionJSON'
+        version:
+          type: integer
+        waiting_change:
+          $ref: '#/components/schemas/CrewWaitingChangeJSON'
+    StructuresSeatedSessionJSON:
+      type: object
+      required:
+        - code
+        - display_name
+        - id
+        - machine
+        - repo
+        - state
+      properties:
+        code:
+          type: string
+        display_name:
+          type: string
+        id:
+          type: integer
+        machine:
+          type: string
+        repo:
+          type: string
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
     StructuresStructureChangeAnswerJSON:
       type: object
       required:
@@ -52144,6 +52577,23 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/StructuresStructureChangeJSON'
+    StructuresStructureFiguresJSON:
+      type: object
+      required:
+        - days
+        - seats
+        - total
+      properties:
+        days:
+          type: integer
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresSeatFiguresJSON'
+        total:
+          $ref: '#/components/schemas/StructuresFigureLineJSON'
     StructuresStructureHistoryEntryJSON:
       type: object
       required:
@@ -52199,7 +52649,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/StructureCrewJSON'
+            $ref: '#/components/schemas/StructuresSeatedCrewJSON'
         documents:
           type:
             - object
@@ -52455,6 +52905,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52556,6 +53007,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -52949,6 +53401,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -54552,6 +55005,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -56122,6 +56576,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -57781,6 +58236,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -58467,6 +58923,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -59588,6 +60045,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -60793,6 +61251,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -60948,6 +61407,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -61460,6 +61920,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index
@@ -61987,6 +62448,7 @@ components:
               - measured_since
               - merge_targets
               - message_counts
+              - open_seats
               - open_sessions
               - project_commands
               - project_index

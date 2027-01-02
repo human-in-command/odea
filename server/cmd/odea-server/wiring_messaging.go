@@ -66,6 +66,8 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		PublicAgentNames:      repos.messaging,
 		ThreadZDR:             repos.messaging,
 		CrewTemplates:         repos.crews,
+		SeatAddresses:         repos.crews,
+		SeatRequests:          repos.messaging,
 	}, repos.auth, st.eventBus, clk)
 	conduct := domain.DefaultConductConfig()
 	conduct.GoalReviewRefuseAt = cfg.GoalReviewRefuseAt

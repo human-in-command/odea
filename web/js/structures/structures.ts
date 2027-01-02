@@ -281,7 +281,7 @@ function paintSeatPanel(shown: Screen, key: string): void {
   const close = (): void => choose(shown, null);
   const { plan } = shown.view.structure;
   const crew = chosenCrew(shown.view.crews, crewShown);
-  const inCrew = crew ? seatOfCrew(shown.view, shown.dirty, crew, seat, () => seatFilled(key)) : null;
+  const inCrew = crew ? seatOfCrew(shown.view, shown.dirty, crew, seat, () => seatFilled(key), editable()) : null;
   if (!editable()) return paintPanel(shown.panel, seat, shown.view.holders, plan, close, inCrew);
   paintSeatForm(shown.panel, seat, (change) => {
     const typed = change.field === 'brief' || change.field === 'name' || change.field === 'answer_within'

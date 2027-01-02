@@ -10,6 +10,7 @@ const {
 } = await import('../../../web/js/structures/structure-figures-pure.ts');
 const { loadStructures } = await import('../../../web/js/structures/structures.ts');
 const { source } = await import('../../../web/js/structures/structure-source.ts');
+await import('./structure-memory.mjs');
 const { EXAMPLE } = await import('./structure-example.mjs');
 
 const tick = () => new Promise((done) => setImmediate(done));

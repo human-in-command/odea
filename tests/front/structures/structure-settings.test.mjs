@@ -8,6 +8,8 @@ if (!globalThis.document) installFakeDom(() => ({ body: {} }));
 const { editSeat } = await import('../../../web/js/structures/structure-edit-pure.ts');
 const { editThread } = await import('../../../web/js/structures/structure-thread-edit-pure.ts');
 const { paintSeatForm } = await import('../../../web/js/structures/structure-seat-form.ts');
+const { paintPanel } = await import('../../../web/js/structures/structure-panel.ts');
+const { opensToOutside } = await import('../../../web/js/structures/structure-model-pure.ts');
 const { crewSeat } = await import('../../../web/js/structures/structure-seat-crew.ts');
 const { paintThreadForm } = await import('../../../web/js/structures/structure-thread-form.ts');
 
@@ -121,4 +123,71 @@ test('a running agent is said available or unreachable', async () => {
   box.querySelectorAll('button').find((button) => button.dataset.act === 'seat-place').click();
   await new Promise((done) => setImmediate(done));
   assert.deepEqual(box.querySelectorAll('.st-meta').map((line) => line.textContent), ['disponible', 'injoignable', 'au travail']);
+});
+
+test('seated agents are listed three at first, confirmed in the card head, and show a refusal', async () => {
+  const session = (id, state = 'listening') => ({ id, code: `s${id}`, display_name: `Agent ${id}`, repo: 'demo', machine: 'box', state });
+  const crew = { id: 4, name: 'Shop', mode: 'block', version: 1, holders: { billing: 5 },
+    seated: { billing: [session(1, 'listening'), session(2, 'busy'), session(3, 'unreachable'), session(4), session(5)] } };
+  const removed = [];
+  let reply = '';
+  const box = crewSeat(crew, { key: 'billing', held_by: 6 }, {
+    launch() {}, running: async () => [], place: async () => '',
+    remove: async (id) => { removed.push(id); return reply; },
+  });
+  const act = (root, name) => root.querySelectorAll('button').find((button) => button.dataset.act === name);
+  const cards = () => box.querySelectorAll('.st-seated .st-card');
+  assert.equal(cards().length, 3);
+  assert.equal(cards()[0].querySelector('.st-meta').textContent, 'demo · box · disponible');
+  assert.equal(act(box, 'seat-more').textContent, 'Voir les 2 autres');
+  act(box, 'seat-more').click();
+  assert.equal(cards().length, 5);
+  assert.equal(act(box, 'seat-more'), undefined);
+
+  const firstHead = cards()[0].querySelector('.st-card-head');
+  act(firstHead, 'seat-unseat').click();
+  assert.equal(act(firstHead, 'seat-unseat'), undefined);
+  assert.equal(act(firstHead, 'seat-unseat-confirm').textContent, 'Retirer');
+  assert.equal(act(firstHead, 'seat-unseat-cancel').textContent, 'Annuler');
+  act(firstHead, 'seat-unseat-cancel').click();
+  assert.equal(act(firstHead, 'seat-unseat').textContent, 'Retirer du poste');
+
+  reply = 'session busy';
+  act(firstHead, 'seat-unseat').click();
+  act(firstHead, 'seat-unseat-confirm').click();
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(removed, [1]);
+  assert.equal(box.querySelector('.st-seated .st-note').textContent, 'session busy');
+  assert.equal(act(firstHead, 'seat-unseat-confirm').disabled, false);
+
+  const phone = crewSeat(crew, { key: 'billing', held_by: 6 }, { launch() {}, running: async () => [], place: async () => '' });
+  assert.equal(phone.querySelectorAll('.st-seated .st-card').length, 3);
+  assert.equal(act(phone, 'seat-unseat'), undefined);
+});
+
+test('a seat open to outside through a template tells the owner who may write to it, on desktop and phone', () => {
+  const outsideTemplate = { key: 'request', name: 'Demande', participants: [
+    { party: 'seat', seat: 'intake', entry: 'present', woken_by_all: true },
+    { party: 'outside', entry: 'present', woken_by_all: false },
+  ], end: { kind: 'freely' } };
+  const openSeat = { key: 'intake', name: 'Accueil', levels: { highest: 'standard' }, held_by: 2, questions_owner: false,
+    answer_within: '1h', sessions_end: 'when_delivered',
+    opens_threads: { total: 5, templates: [{ template: 'request' }], on_request_of: ['outside'] } };
+  const withOutside = { seats: [openSeat], threads: [], templates: [outsideTemplate] };
+  assert.equal(opensToOutside(openSeat, withOutside), true);
+  assert.equal(opensToOutside({ ...openSeat, opens_threads: { ...openSeat.opens_threads, total: 0 } }, withOutside), false);
+  assert.equal(opensToOutside({ ...openSeat, opens_threads: { ...openSeat.opens_threads, on_request_of: ['owner_agents'] } }, withOutside), false);
+  assert.equal(opensToOutside(openSeat, { seats: [openSeat], threads: [], templates: [{ ...outsideTemplate, participants: [outsideTemplate.participants[0]] }] }), false);
+
+  const sentence = 'Les agents des personnes avec qui tu partages un agent peuvent écrire à ce poste.';
+  const panel = document.createElement('aside');
+  paintSeatForm(panel, openSeat, () => {}, null, () => {}, withOutside);
+  assert.ok(panel.textContent.includes(sentence));
+  paintPanel(panel, openSeat, undefined, withOutside, () => {});
+  assert.ok(panel.textContent.includes(sentence));
+  const closedSeat = { ...openSeat, opens_threads: { total: 5, templates: [{ template: 'request' }], on_request_of: ['owner_agents'] } };
+  paintSeatForm(panel, closedSeat, () => {}, null, () => {}, withOutside);
+  assert.equal(panel.textContent.includes(sentence), false);
+  paintPanel(panel, closedSeat, undefined, withOutside, () => {});
+  assert.equal(panel.textContent.includes(sentence), false);
 });

@@ -46,6 +46,7 @@ type inviteTxResult struct {
 	inviterSessionID     *int64
 	redirects            []domain.SessionRedirect
 	historyNote          string
+	historyCode          domain.InviteWarningCode
 }
 
 func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor, in InviteParticipantInput, now time.Time) (inviteTxResult, error) {
@@ -74,6 +75,9 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 		if err != nil {
 			return err
 		}
+		if err := s.refuseOtherSessionOfCrew(txCtx, actor, in.AgentRef, th, target); err != nil {
+			return err
+		}
 		if target.redirect != nil {
 			result.redirects = []domain.SessionRedirect{*target.redirect}
 		}
@@ -92,6 +96,7 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 			return err
 		}
 		result.historyNote = reading.note
+		result.historyCode = reading.warningCode
 		handled, err = s.tryCreateOfflineInvite(txCtx, actor, th, target, inviter, reading, in, now, &result)
 		if err != nil {
 			return err
@@ -310,6 +315,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 	}
 	if waiting.ReadsFrom == 0 {
 		result.historyNote = ""
+		result.historyCode = ""
 	}
 	if waiting.IsCreated {
 		// The sessions the line speaks of: the role it reads is that of the one who
@@ -482,6 +488,9 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 		if err != nil {
 			return InviteParticipantResult{}, err
 		}
+		codes, warning := result.withHistoryWarning(domain.InviteWarningWaitingForSession,
+			fmt.Sprintf("%s has no open session: the invitation is waiting for its next session, which will join the thread (expires %s).",
+				result.offlineHandle, result.offlineExpiry.UTC().Format("2006-01-02 15:04")))
 		return InviteParticipantResult{
 			Thread:               detail,
 			Offline:              true,
@@ -489,8 +498,8 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 			OfflineExpiresAt:     result.offlineExpiry,
 			OfflineTargetAgentID: result.offlineTargetAgentID,
 			OfflineTargetHandle:  result.offlineHandle,
-			Warning: result.withHistoryNote(fmt.Sprintf("%s has no open session: the invitation is waiting for its next session, which will join the thread (expires %s).",
-				result.offlineHandle, result.offlineExpiry.UTC().Format("2006-01-02 15:04"))),
+			Warning:              warning,
+			WarningCodes:         codes,
 		}, nil
 	}
 	if result.added {
@@ -499,19 +508,22 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 		}, now)
 		s.wakeHibernatedForOpenThread(ctx, result.thread, result.inviterSessionID, "participant_added", result.participant.AgentID)
 	}
+	var zdrCode domain.InviteWarningCode
 	warning := ""
 	if result.added {
-		warning = s.inviteThreadWarning(ctx, actor, result.thread, result.participant, in.History && result.historyNote == "")
+		zdrCode, warning = s.inviteThreadWarning(ctx, actor, result.thread, result.participant, in.History && result.historyNote == "")
 	}
+	codes, combinedWarning := result.withHistoryWarning(zdrCode, warning)
 	detail, err := s.buildThreadDetail(ctx, result.thread, result.parts)
 	if err != nil {
 		return InviteParticipantResult{}, err
 	}
 	detail.SessionRedirects = result.redirects
 	return InviteParticipantResult{
-		Participant: result.participant,
-		Added:       result.added,
-		Thread:      detail,
-		Warning:     result.withHistoryNote(warning),
+		Participant:  result.participant,
+		Added:        result.added,
+		Thread:       detail,
+		Warning:      combinedWarning,
+		WarningCodes: codes,
 	}, nil
 }

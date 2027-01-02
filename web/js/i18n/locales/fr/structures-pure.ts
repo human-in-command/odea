@@ -183,7 +183,7 @@ export const TEXTS: Record<string, string> = {
   'structures.seat_name': 'Nom',
   'structures.thread_name': 'Nom du fil',
   'structures.remove': 'Retirer',
-  'structures.remove_seat': 'Retirer ce poste',
+  'structures.remove_seat': 'Supprimer ce poste',
   'structures.remove_thread': 'Retirer ce fil',
   'structures.remove_top': 'Le poste du haut se retire quand un seul poste est sous lui.',
   'structures.stable': 'stable',

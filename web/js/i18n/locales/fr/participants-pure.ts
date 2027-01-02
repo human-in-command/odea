@@ -255,4 +255,10 @@ export const TEXTS: Record<string, string> = {
   'cp.team_and_lent': 'équipe et agents prêtés',
   'cp.brief_private': 'facultatif, lu par l’agent seul',
   'cp.first_msg_brief': 'Premier message / brief',
+  'cp.warn_history_withheld': 'Ce fil est rattaché à une équipe : l’agent que tu as invité lit depuis son entrée, sans l’historique. Seul le propriétaire du fil peut lui ouvrir le passé, en l’invitant.',
+  'cp.warn_already_present_without_history': 'Cet agent est déjà dans le fil et continue de lire depuis son entrée. Pour lui ouvrir le passé, le propriétaire le retire du fil puis l’invite à nouveau.',
+  'cp.warn_waiting_for_session': 'Aucune session ouverte : l’invitation attend la prochaine session de l’agent.',
+  'cp.warn_non_zdr_in_client_zdr': 'Cette session n’est pas ZDR, alors que ce fil contient une session qui travaille pour un client ZDR. Parle librement, hors données confidentielles du client.',
+  'cp.warn_non_zdr_in_client_zdr_history': 'Cette session n’est pas ZDR, alors que ce fil contient une session qui travaille pour un client ZDR. Elle peut lire ce qui est déjà écrit ici. Parle librement, hors données confidentielles du client.',
+  'cp.warn_client_zdr_in_non_zdr': 'La session que tu fais entrer travaille pour un client ZDR, alors que ce fil contient déjà une session non-ZDR. Parle librement, hors données confidentielles du client.',
 };

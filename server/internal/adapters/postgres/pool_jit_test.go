@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestPoolDisablesJITUnlessTheDSNDecides(t *testing.T) {
-	pool, dsn := startTestPostgres(t)
+	pool, dsn := testpg.NewDatabaseWithDSN(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 

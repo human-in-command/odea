@@ -3,15 +3,21 @@ import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 import { ptState } from '../../../web/js/for-you/for-you-shared.ts';
 
+let activeTimers = null;
+
 function test(name, fn) {
   return nodeTest(name, async (t) => {
     const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
     const prevFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
     const savedCallbacks = { ...ptState.callbacks };
     globalThis.addEventListener ??= () => {};
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    activeTimers = t.mock.timers;
     try {
       return await fn(t);
     } finally {
+      activeTimers = null;
+      t.mock.timers.reset();
       for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
       Object.assign(ptState.callbacks, savedCallbacks);
       if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
@@ -61,7 +67,8 @@ function environment() {
   window.dispatchEvent = () => true;
   document.body ??= env.dom.makeEl('body');
   const restore = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    activeTimers.tick(150);
+    await settle();
     env.restore();
   };
   return { dom: env.dom, restore };

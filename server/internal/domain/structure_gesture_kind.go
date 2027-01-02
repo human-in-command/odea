@@ -35,6 +35,6 @@ func (value StructureGestureKind) asJudged() StructureGestureKind {
 	return value
 }
 
-func (value StructureGestureKind) isOnlyObserved() bool {
-	return value == StructureGestureLaunchSession || value == StructureGestureChangeLevel || value == StructureGestureQuestionOwner
+func (value StructureGestureKind) canStop() bool {
+	return value != StructureGestureReply && value != StructureGestureAlertAbove
 }

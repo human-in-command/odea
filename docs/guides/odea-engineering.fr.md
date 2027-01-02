@@ -17,7 +17,7 @@ Les consignes statiques données au démarrage d'une session (fiche d'accueil,
 `AGENTS.md`, `SKILL.md`) se diluent inévitablement après 200 k à 500 k tokens de
 travail intensif : un agent pressé de conclure retombe dans ses réflexes
 d'entraînement (empiler une 2e question sans fermer la 1re, copier-coller 8 000
-caractères de doc dans un brief `odea lancer`, ou écrire un long pavé dans le
+caractères de doc dans un brief `odea spawn`, ou écrire un long pavé dans le
 fil puis poser une mini-question *« tu valides ce qui est ci-dessus ? »* que
 l'humain ne voit pas dans « Pour toi »).
 
@@ -26,7 +26,7 @@ l'humain ne voit pas dans « Pour toi »).
 secondes) crée des faux positifs frustrants et des angles morts contournés sans
 effort.
 
-### La règle Odea : le garde-fou au point d'action (`409` + `--confirmer`)
+### La règle Odea : le garde-fou au point d'action (`409` + `--confirm`)
 Chaque fois qu'un geste d'agent comporte un risque élevé de polluer l'attention
 humaine ou de dégrader l'orchestration, Odea applique un **pre-flight
 systématique et déterministe au moment exact de l'appel API / CLI** :
@@ -36,17 +36,16 @@ systématique et déterministe au moment exact de l'appel API / CLI** :
    il rappelle en 3 lignes la réalité que l'agent ne voit pas, nomme les
    alternatives propres, et donne le drapeau exact pour confirmer en connaissance
    de cause.
-3. **Le patron prêt-à-copier de la fiche d'accueil n'inclut jamais `--confirmer`** :
-   si `--confirmer` figurait dans l'exemple copié-collé par défaut, le pre-flight
+3. **Le patron prêt-à-copier de la fiche d'accueil n'inclut jamais `--confirm`** :
+   si `--confirm` figurait dans l'exemple copié-collé par défaut, le pre-flight
    serait court-circuité machinalement dès le premier essai.
 
 ### Applications en production dans Odea
 | Geste | Pre-flight (`409`) | Drapeaux explicites | Effet obtenu |
 |---|---|---|---|
-| **`odea question`** (autoportance) | `confirmation_autoportante_requise` | `--confirmer` | Force l'agent à vérifier que l'humain — qui lit la carte seule dans « Pour toi » sans le fil — dispose de tout le contexte dans la carte (ou dans un assemblage). |
-| **`odea question`** (questions déjà ouvertes) | `question_deja_ouverte` | `--remplace <id>` ou `--en-plus` | Élimine l'empilement de versions caduques d'une même question tout en autorisant plusieurs sujets indépendants (`1 question = 1 sujet`). |
-| **`odea lancer` / `odea relais`** (brief surchargé) | `brief_trop_long` (> 2 500 car.) | `--confirmer` | Empêche le copier-coller massif de contexte statique déjà présent dans le dépôt ou les documents épinglés. |
-| **`odea fermer`** (demandes ouvertes) | `demandes_en_attente` | `--confirmer` | Empêche de clore un fil par inadvertance tant qu'un destinataire nommé n'a pas rendu son résultat. |
+| **`odea ask`** (autoportance) | `self_contained_confirmation_required` | `--confirm` | Force l'agent à vérifier que l'humain — qui lit la carte seule dans « Pour toi » sans le fil — dispose de tout le contexte dans la carte (ou dans un assemblage). |
+| **`odea ask`** (questions déjà ouvertes) | `question_already_open` | `--replaces <id>` ou `--additional` | Élimine l'empilement de versions caduques d'une même question tout en autorisant plusieurs sujets indépendants (`1 question = 1 sujet`). |
+| **`odea close`** (demandes ouvertes) | `pending_requests` | `--confirm` | Empêche de clore un fil par inadvertance tant qu'un destinataire nommé n'a pas rendu son résultat. |
 
 ---
 
@@ -55,10 +54,10 @@ systématique et déterministe au moment exact de l'appel API / CLI** :
 Dans une flotte de 20 à 40 sessions actives simultanément, **le goulet
 d'étranglement n'est jamais le débit des modèles : c'est la bande passante
 cognitive de l'humain**.
-- **Un message ordinaire (`odea ecrire`) ne dérange pas l'humain** : les agents
+- **Un message ordinaire (`odea write`) ne dérange pas l'humain** : les agents
   coordonnent librement leurs travaux dans les fils sans générer d'alerte.
 - **Toute sollicitation de l'humain passe par un objet structuré et autoportant** :
-  - **Carte de question (`odea question`)** : 1 sujet = 1 carte dans « Pour toi »,
+  - **Carte de question (`odea ask`)** : 1 sujet = 1 carte dans « Pour toi »,
     options courtes avec impact d'une ligne et recommandation motivée ;
   - **Assemblage à trancher (`odea doc`, `--choices` sur chaque panneau à trancher)** : dès
     qu'il y a plusieurs éléments ou brouillons à valider/annoter bloc par bloc,
@@ -83,12 +82,12 @@ Une interface de pilotage d'agents ne doit **jamais inventer un état rassurant*
 
 ---
 
-## 4. Cœur fonctionnel pur (`server/internal/domain/` et `*-pure.js`) & tests instantanés
+## 4. Cœur fonctionnel pur (`server/internal/domain/` et `*-pure.ts`) & tests instantanés
 
 Pour garder une vélocité élevée sans dette de tests fragiles :
 - **Séparation systématique entre calcul pur et effets de bord** :
   - Serveur Go : `server/internal/domain/` (zéro SQL, zéro HTTP) ;
-  - Interface Web : modules ES natifs `web/js/*-pure.js` sans DOM ni réseau, testés
+  - Interface Web : modules ES natifs `web/js/*-pure.ts` sans DOM ni réseau, testés
     directement par `node --test` en quelques secondes (aucun bundler requis) ;
   - Connecteur Go : fonctions de décision pures testées à horloge injectée, sans
     `sleep` réel ni processus externe.
@@ -197,12 +196,12 @@ Enregistrez un plan à deux postes dans `support.json` :
 }
 ```
 
-Créez la structure et mettez-la au travail depuis une **session d'agent** (demandez à un agent de lancer ces commandes `odea` ; remplacez `1` par les numéros de structure et d'équipe rendus par la commande précédente) :
+Créez la structure et mettez-la au travail depuis une **session d'agent** (demandez à un agent de lancer ces commandes `odea` ; remplacez `1` par les numéros de structure et d'équipe rendus par la commande précédente — ajoutez `--project <nom>` à `odea crew install` si l'équipe travaille sur un projet) :
 
 ```bash
 odea structure new --file support.json
 odea structure
-odea crew install 1 --version 1 --name "Shop" --project my-project
+odea crew install 1 --version 1 --name "Shop"
 odea structure 1
 odea crew mode 1 block --reason "Two weeks without a wrong refusal"
 ```

@@ -40,7 +40,7 @@ const handoffNote = (id, handoffId, predecessor, createdAt) => sys(id, 'invited'
 
 test('EVENT_DISPLAY_LEVEL is a closed list covering every contract event name', () => {
   const names = Object.keys(EVENT_DISPLAY_LEVEL);
-  assert.equal(names.length, 42);
+  assert.equal(names.length, 43);
   const valid = new Set(['foreground', 'quiet', 'grouped']);
   for (const name of names) {
     const level = eventDisplayLevel(sys(1, name, {}));

@@ -372,6 +372,7 @@ func TestWakeLiveConversationNeverRm(t *testing.T) {
 }
 
 func TestLaunchOutsideService(t *testing.T) {
+	noApprovalPause(t)
 	b := newBench(t)
 	trialCheckedRepo(b.c)
 	cli := &simulatedCLI{}

@@ -5,6 +5,7 @@ type SeatedOpener struct {
 	OwnerUserID int64
 	Seat        SeatKey
 	SessionID   int64
+	IsInside    bool
 	Version     StructureVersion
 	Seated      map[SeatKey][]SeatedSession
 	Documents   map[PlanDocumentKey]int64

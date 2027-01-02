@@ -238,6 +238,9 @@
 #view-structures .st-totals p { margin: 4px 0 0; font-size: 13px; }
 #view-structures .st-card.st-current { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
 #view-structures .st-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#view-structures .st-card-head .st-card-acts { margin-top: 0; flex: none; flex-wrap: nowrap; }
+#view-structures .st-seated .st-card-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-structures .st-seated > .btn { align-self: flex-start; }
 #view-structures .st-chip-state { flex: none; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
 #view-structures .st-chip-state.st-strong { border-color: var(--text); color: var(--text); }
 #view-structures .st-meta { margin: 4px 0 0; color: var(--muted); font: 11px var(--mono); }

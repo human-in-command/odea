@@ -9,16 +9,13 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestLastingKnowledgeMigration000132(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000132_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000132_")); err != nil {
-		t.Fatalf("migrate pre-000132: %v", err)
-	}
 
 	var userID, machineID, repoID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('lk-owner', 'LK Owner', 'lk-owner@example.test') RETURNING id`).Scan(&userID); err != nil {

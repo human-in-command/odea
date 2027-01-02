@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testhttp"
+	"odea/server/internal/testpg"
 )
 
 func sendOf(reader domain.Actor, thread domain.ThreadSummary, deckID, humanID int64, round *int) contentapp.DeckFeedbackSend {
@@ -24,12 +25,9 @@ func sendOf(reader domain.Actor, thread domain.ThreadSummary, deckID, humanID in
 
 // #2815: one answer posts one message.
 func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
 		if err := pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {

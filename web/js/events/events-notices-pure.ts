@@ -30,6 +30,12 @@ const STEP_STATES: Record<string, string> = {
   done: 'ev.step_state_done',
 };
 
+const UNANSWERED_CAUSES: Record<EventDataOf<'request_unanswered'>['cause'], string> = {
+  seat_left: 'ev.request_unanswered',
+  crew_removed: 'ev.request_unanswered_crew',
+  past_closed: 'ev.request_unanswered_past',
+};
+
 function stepLine(key: string, d: EventDataOf<'step_added' | 'step_removed' | 'step_status'>, state = '') {
   const who = readableName(actorName(d));
   return sysLine('fil', null, who, tp(key, { who, text: d.body, state }));
@@ -95,6 +101,7 @@ export const NOTICE_RENDERERS = {
       ? tp('ev.answer_missing', { n: d.thread_id, qui: awaited.join(tp('ev.answer_missing_or')) })
       : tp('ev.answer_missing_no_one', { n: d.thread_id }));
   },
+  request_unanswered: (d: EventDataOf<'request_unanswered'>) => sysLine('question', 'warn', null, tp(UNANSWERED_CAUSES[d.cause] || 'ev.request_unanswered', { n: d.request_id })),
   question_closed: (d: EventDataOf<'question_closed'>) => {
     const who = readableName(actorName(d));
     return sysLine('question', null, who, tp('ev.closed_question', { qui: who }));

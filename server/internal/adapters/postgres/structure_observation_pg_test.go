@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 type observingBench struct {
@@ -284,5 +286,93 @@ func TestObservingStaysWithinItsBudgetPG(t *testing.T) {
 	slices.Sort(took)
 	if slowest := took[len(took)*95/100]; slowest > 20*time.Millisecond || bench.log.Len() != 0 {
 		t.Errorf("95 %% of the gestures take up to %v, want 20ms at most; log %s", slowest, bench.log)
+	}
+}
+
+func TestBlockModeHoldsLoweredLimitsAndConcurrentLaunchesPG(t *testing.T) {
+	ctx, bench := newObservingBench(t)
+	plan := supportPlan("")
+	plan.Seats[0].Above = "lead"
+	plan.Seats[0].HeldBy = domain.PlanCount{AtMost: 2}
+	underLead := 2
+	lead := plan.Seats[0]
+	lead.Key, lead.Name, lead.Above, lead.HeldBy, lead.SessionsUnder = "lead", "Lead", "", domain.PlanCount{AtMost: 1}, &underLead
+	lead.OpensThreads = &domain.SeatThreadOpening{Total: &domain.PlanCount{AtMost: 2}}
+	plan.Seats = append(plan.Seats, lead)
+	structure := bench.create(plan, nil)
+	crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{StructureID: structure, Version: 1, Name: "Strict", Mode: domain.CrewBlocks, CreatedAt: bench.now})
+	if err != nil {
+		t.Fatalf("create crew: %v", err)
+	}
+	leadSess, first, second := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	bench.hold(crew, leadSess, "lead")
+	bench.hold(crew, first, "desk")
+	bench.hold(crew, second, "desk")
+	t1, t2 := bench.thread("One", leadSess, leadSess), bench.thread("Two", leadSess, leadSess)
+
+	plan.Seats[0].HeldBy = domain.PlanCount{AtMost: 1}
+	one := 1
+	plan.Seats[1].SessionsUnder = &one
+	plan.Seats[1].OpensThreads.Total = &domain.PlanCount{AtMost: 1}
+	nextVersion, err := bench.structures.AddStructureVersion(ctx, bench.user, domain.StructureVersion{
+		StructureID: structure, Name: "Support", Purpose: "Answers customers", Plan: plan, Reason: "Tighten limits", CreatedAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("add tightened version: %v", err)
+	}
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET version_number = $2 WHERE id = $1`, crew, nextVersion)
+	bench.open(crew, leadSess, first, second)
+
+	launchDesk := bench.ask(domain.StructureGestureLaunchSession, 0, leadSess)
+	launchDesk.Seat, launchDesk.Run.Level = "desk", domain.CognitiveLevelStandard
+	if err := bench.service.ObserveGesture(ctx, launchDesk); err == nil {
+		t.Fatal("launch allowed while 2 of 1 hold desk")
+	}
+	if err := bench.service.ObserveGesture(ctx, bench.ask(domain.StructureGestureOpenThread, bench.thread("Three", leadSess), leadSess)); err == nil {
+		t.Fatal("open thread allowed while 2 of 1 are open")
+	}
+	bench.close(first, apiv3.SessionEndStopRequested)
+	if err := bench.service.ObserveGesture(ctx, launchDesk); err == nil {
+		t.Fatal("launch allowed while still at 1 of 1")
+	}
+	bench.close(second, apiv3.SessionEndStopRequested)
+	pgExec(t, ctx, bench.pool, `UPDATE threads SET state = 'closed', closed_at = $2 WHERE id = ANY($1::bigint[])`, []int64{t1, t2}, bench.now)
+
+	actions := []int64{bench.launch(leadSess), bench.launch(leadSess)}
+	launches := bench.launches()
+	tx := postgres.NewTxManager(bench.pool)
+	results := make([]error, 2)
+	var wg sync.WaitGroup
+	for index, actionID := range actions {
+		wg.Go(func() {
+			results[index] = tx.WithinTx(ctx, func(txCtx context.Context) error {
+				if err := bench.service.ObserveGesture(txCtx, launchDesk); err != nil {
+					return err
+				}
+				_, err := launches.ReserveLaunchedSeat(txCtx, domain.SeatLaunch{
+					ActionID: actionID, LauncherSessionID: leadSess, Seat: "desk",
+				}, bench.now)
+				return err
+			})
+		})
+	}
+	wg.Wait()
+	succeeded, refused := 0, 0
+	for _, res := range results {
+		var stopped *domain.StoppedGesture
+		switch {
+		case res == nil:
+			succeeded++
+		case errors.As(res, &stopped):
+			refused++
+		default:
+			t.Errorf("unexpected concurrent launch error: %v", res)
+		}
+	}
+	if succeeded != 1 || refused != 1 {
+		t.Errorf("concurrent launches: %d succeeded, %d refused, want 1 and 1", succeeded, refused)
+	}
+	if counts, err := bench.count(bench.user, crew); err != nil || counts["desk"] != 1 {
+		t.Errorf("desk holds after concurrent launches = %v, %v, want 1", counts, err)
 	}
 }

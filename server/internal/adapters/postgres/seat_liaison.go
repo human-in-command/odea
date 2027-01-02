@@ -41,7 +41,7 @@ func freeSeatOfLiaison(ctx context.Context, querier Querier, crypto contentCrypt
 	if err != nil || left.hold.Seat == "" {
 		return err
 	}
-	seat, _, _, err := readCrewSeat(ctx, querier, crypto, left.ownerUserID, left.hold.CrewID, left.hold.Seat)
+	seat, _, err := readCrewSeat(ctx, querier, crypto, left.ownerUserID, left.hold.CrewID, left.hold.Seat)
 	if err != nil {
 		return err
 	}

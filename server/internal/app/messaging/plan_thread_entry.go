@@ -10,6 +10,7 @@ import (
 type invitedReading struct {
 	from            int64
 	note            string
+	warningCode     domain.InviteWarningCode
 	replacesWaiting bool
 }
 
@@ -77,5 +78,6 @@ func (s *Service) invitedReading(ctx context.Context, actor domain.Actor, thread
 		invitation.Present = &present
 	}
 	from := entry.InvitedReadsFrom(invitation)
-	return invitedReading{from: from, note: invitation.HistoryNote(from), replacesWaiting: invitation.IsFromOwner}, nil
+	code, note := invitation.HistoryWarning(from)
+	return invitedReading{from: from, note: note, warningCode: code, replacesWaiting: invitation.IsFromOwner}, nil
 }

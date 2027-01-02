@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestReplyToFileMigration000091(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000091_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000091_")); err != nil {
-		t.Fatalf("migrate pre-000091: %v", err)
-	}
 	if _, err := pool.Exec(ctx, `
 		WITH u AS (
 			INSERT INTO users (login, display_name, email)
@@ -43,7 +41,7 @@ func TestReplyToFileMigration000091(t *testing.T) {
 		t.Fatalf("seed a reply: %v", err)
 	}
 
-	if err := postgres.Migrate(ctx, pool); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000091_")); err != nil {
 		t.Fatalf("migrate 000091: %v", err)
 	}
 	var replies, withFile int

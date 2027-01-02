@@ -9,16 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestQuotaPeriodStartMigration000142(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000142_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000142_")); err != nil {
-		t.Fatalf("migrate before 000142: %v", err)
-	}
 	var owner, account int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email)

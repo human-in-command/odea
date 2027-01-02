@@ -9,7 +9,7 @@ const data = (text) => ({
   threads: [],
 });
 
-test('a read during the press of Send is drawn once the press is over', async () => {
+test('a read during the press of Send is drawn once the press is over', async (t) => {
   const extraKeys = ['matchMedia', 'addEventListener', 'Element', 'CustomEvent', 'ResizeObserver', 'MutationObserver'];
   const saved = Object.fromEntries(extraKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const { dom, restore } = installDom();
@@ -44,19 +44,26 @@ test('a read during the press of Send is drawn once the press is over', async ()
 
   const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
   const savedCallbacks = { ...ptState.callbacks };
+  let FY = null;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const { setCurrent } = await import('../../../web/js/shell/state.ts');
-    const FY = await import('../../../web/js/for-you/for-you.ts?world=for-you-held-paint');
+    FY = await import('../../../web/js/for-you/for-you.ts?world=for-you-held-paint');
     setCurrent('pourtoi');
     await FY.refreshForYou(true, undefined, Promise.resolve(data('before')));
     view.dispatchEvent({ type: 'pointerdown' });
     await FY.refreshForYou(undefined, undefined, Promise.resolve(data('after')));
     assert.ok(!view.textContent.includes('after'), 'not drawn under the press');
     for (const f of handlers.pointerup || []) f({ type: 'pointerup' });
-    await new Promise((r) => setTimeout(r, 900));
+    for (let step = 0; step < 4; step++) {
+      t.mock.timers.tick(250);
+      await new Promise((r) => setImmediate(r));
+    }
     assert.ok(view.textContent.includes('after'), 'drawn once the press is over');
-    FY.forgetForYou();
   } finally {
+    FY?.forgetForYou();
+    ptState.press = false;
+    t.mock.timers.reset();
     for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
     Object.assign(ptState.callbacks, savedCallbacks);
     restore();

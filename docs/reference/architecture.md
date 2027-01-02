@@ -149,7 +149,7 @@ An owner may let Odea answer a question with its recommended option after a shor
 
 - A question to a human is a card in For You. A request between agents lives in the thread: `pending`, optionally `in_progress`, then `done` or `closed_without_answer`.
 - A direct reply closes the request.
-- A request is never lost silently: leaving a thread with open requests is confirmed, ending a session closes them and tells their authors, a handoff moves them to the successor.
+- A request is never lost silently: leaving a thread with open requests is confirmed, ending a session closes them and tells their authors (or, when the session holds a crew seat, passes them to a colleague, the seat above, or the owner), and a handoff moves them to the successor.
 
 ### 2.11 Structures & Crews
 

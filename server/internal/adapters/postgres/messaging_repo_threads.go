@@ -150,6 +150,7 @@ const threadListScopeWhere = `
 					  AND tp.session_id IS NOT NULL
 					  AND COALESCE(mb.role, 'member') <> 'guest'
 				)
+				OR ` + crewOwnerSeesTeamThreadSQL + `
 				OR ($3::bigint > 0 AND EXISTS (
 					SELECT 1
 					FROM thread_participants tp
