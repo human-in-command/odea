@@ -288,8 +288,11 @@ func TestManagerInstallRefusesFloorKeyAndPortBeforeWriting(t *testing.T) {
 	mgr.Deps.ProbeHost = func() HostFacts {
 		return HostFacts{GOOS: "linux", GOARCH: "amd64", Is64Bit: true, KernelVersion: "6.8.0", GlibcVersion: "2.39"}
 	}
-	if err := mgr.Install(context.Background(), InstallOptions{ReleaseURL: "http://127.0.0.1:19999"}); err == nil {
-		t.Fatal("expected fail-closed refusal when no signing key configured")
+	shippedKey := ReleaseSigningPublicKey
+	t.Cleanup(func() { ReleaseSigningPublicKey = shippedKey })
+	ReleaseSigningPublicKey = ""
+	if err := mgr.Install(context.Background(), InstallOptions{ReleaseURL: "http://127.0.0.1:19999"}); err == nil || !strings.Contains(err.Error(), "no release signing public key") {
+		t.Fatalf("expected fail-closed refusal when no signing key configured, got %v", err)
 	}
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Fatal("missing key refusal must not create ~/.odea-server")

@@ -391,10 +391,10 @@ jobs:
           test -n "$PUB_B64"
 
           SERVER_BIN="$WORK/bins/odea-server${BIN_EXT}"
-          ODEA_NOKEY="$WORK/bins/odea-nokey${BIN_EXT}"
+          ODEA_SHIPPED="$WORK/bins/odea-shipped${BIN_EXT}"
           ODEA_SIGNED="$WORK/bins/odea-signed${BIN_EXT}"
           (cd server && CGO_ENABLED=0 go build -ldflags "-X main.ServerVersion=1.6.0-ci.1" -o "$(to_native "$SERVER_BIN")" ./cmd/odea-server)
-          (cd connector && CGO_ENABLED=0 go build -ldflags "-X odea/connector/internal/version.Version=1.6.0-ci.1" -o "$(to_native "$ODEA_NOKEY")" ./cmd/odea)
+          (cd connector && CGO_ENABLED=0 go build -ldflags "-X odea/connector/internal/version.Version=1.6.0-ci.1" -o "$(to_native "$ODEA_SHIPPED")" ./cmd/odea)
           (cd connector && CGO_ENABLED=0 go build -ldflags "-X odea/connector/internal/version.Version=1.6.0-ci.1 -X odea/connector/internal/localserver.ReleaseSigningPublicKey=${PUB_B64}" -o "$(to_native "$ODEA_SIGNED")" ./cmd/odea)
 
           PG_DIST="$WORK/feed/download/${PG_RELEASE_TAG}"
@@ -484,13 +484,13 @@ jobs:
           printf '{"url":"https://other.example.test","machine":"enrolled-box"}\n' > "$WORK/u/.odea/config.json"
           printf 'sentinel-connector-token-99\n' > "$WORK/u/.odea/token"
 
-          echo "== 1. Fail-closed without release signing key =="
-          if "$ODEA_NOKEY" server install --port 7820 --release-url "http://127.0.0.1:${FEED_PORT}" > "$WORK/nokey.log" 2>&1; then
-            echo "ERROR: expected fail-closed refusal without signing key" >&2
+          echo "== 1. The shipped release key refuses a release signed by another key =="
+          if "$ODEA_SHIPPED" server install --port 7820 --release-url "http://127.0.0.1:${FEED_PORT}" > "$WORK/shipped.log" 2>&1; then
+            echo "ERROR: expected refusal of a release signed by another key" >&2
             exit 1
           fi
-          cat "$WORK/nokey.log"
-          grep -Fq "no release signing public key configured" "$WORK/nokey.log"
+          cat "$WORK/shipped.log"
+          grep -Fq "untrusted release signing key_id" "$WORK/shipped.log"
           test ! -e "$WORK/u/.odea-server"
 
           echo "== 2. Occupied-port refusal before writing files =="

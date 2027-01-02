@@ -12,7 +12,7 @@ import (
 
 const ReleaseSignatureDomain = "odea-release-manifest-v1\n"
 
-var ReleaseSigningPublicKey = ""
+var ReleaseSigningPublicKey = "M+drvXte439vtWOA5+cJI9G4jmqjSM9ofR5rA72roe8="
 
 func KeyID(pub ed25519.PublicKey) string {
 	sum := sha256.Sum256(pub)

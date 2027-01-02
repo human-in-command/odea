@@ -79,8 +79,15 @@ func TestVerifyReleaseAndPostgresManifests(t *testing.T) {
 	if _, err := VerifyReleaseManifest(relBytes, relSig, nil, "v1.6.0"); err == nil {
 		t.Fatal("expected fail-closed refusal when trusted keys map is empty")
 	}
-	if _, err := DefaultTrustedPublicKeys(); err == nil && ReleaseSigningPublicKey == "" {
-		t.Fatal("expected DefaultTrustedPublicKeys to fail closed when empty")
+	if _, err := ParseTrustedPublicKeys([]string{"", " , "}); err == nil {
+		t.Fatal("expected an empty key list to fail closed")
+	}
+	shipped, err := DefaultTrustedPublicKeys()
+	if err != nil || len(shipped) != 1 || shipped["7529e1c251589eaa"] == nil {
+		t.Fatalf("shipped release keys = (%v, %v), want only 7529e1c251589eaa", shipped, err)
+	}
+	if _, err := VerifyReleaseManifest(relBytes, relSig, shipped, "v1.6.0"); err == nil || !strings.Contains(err.Error(), "untrusted release signing key_id") {
+		t.Fatalf("a manifest signed by another key passed the shipped key: %v", err)
 	}
 
 	tampered := bytes.Replace(relBytes, []byte("1.6.0"), []byte("1.6.1"), 1)
