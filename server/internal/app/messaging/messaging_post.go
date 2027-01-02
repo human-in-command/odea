@@ -125,9 +125,6 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err := s.observeEnterThreadIfNeeded(shared.DeferObservation(txCtx), th, actor, in, part); err != nil {
 			return err
 		}
-		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
-			return err
-		}
 		threadOwnerID = th.OwnerUserID
 		readsFrom := participantReadsFrom(part)
 		replyTo, replyToDefaulted, err := s.resolvePostReplyTo(txCtx, th, author, readsFrom, in)
@@ -164,6 +161,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 			return err
 		}
 		if err := s.observeEnterThreadIfNeeded(txCtx, th, actor, in, part); err != nil {
+			return err
+		}
+		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
 			return err
 		}
 		if err := s.observeWakeIfNeeded(txCtx, th, actor, isReq, in, recipients); err != nil {

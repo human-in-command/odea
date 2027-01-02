@@ -20,10 +20,12 @@ func judgeLaunchSession(situation CrewSituation, gesture StructureGesture) Struc
 		if refusal, reached := situation.sessionsUnderLimit(requester, append([]SeatKey{base}, situation.Plan.seatsAbove(base)...)); reached {
 			return refusal
 		}
-		if own := firstKnownLevel(situation.session(requester.Lineage).Level); !isLevelWithin(gesture.Level, SeatLevels{Highest: own}) {
-			return refuseGesture(StructureReasonLimitReached, onSeat(SeatConstraintLevels),
-				"A session without a seat has at most the level of the session that launches it.",
-				fmt.Sprintf("Launch it at level %q at most, or tell %s.", own, situation.tellAbove(requester).describe()))
+		if !(gesture.Level == "" && gesture.DeferUnknownLevel) {
+			if own := firstKnownLevel(situation.session(requester.Lineage).Level); !isLevelWithin(gesture.Level, SeatLevels{Highest: own}) {
+				return refuseGesture(StructureReasonLimitReached, onSeat(SeatConstraintLevels),
+					"A session without a seat has at most the level of the session that launches it.",
+					fmt.Sprintf("Launch it at level %q at most, or tell %s.", own, situation.tellAbove(requester).describe()))
+			}
 		}
 		return situation.needAgreement(requester, onSeat(SeatConstraintPlace), agreementScope{}, "The plan foresees no seat for this session.")
 	}
@@ -37,7 +39,7 @@ func judgeLaunchSession(situation CrewSituation, gesture StructureGesture) Struc
 	if refusal, reached := situation.sessionsUnderLimit(requester, situation.Plan.seatsAbove(launched)); reached {
 		return refusal
 	}
-	if !isLevelWithin(gesture.Level, seat.Levels) {
+	if !(gesture.Level == "" && gesture.DeferUnknownLevel) && !isLevelWithin(gesture.Level, seat.Levels) {
 		return situation.refuseLevel(requester, launched, seat.Levels)
 	}
 	if isSeatMember(requester) && (base == seat.Above || base == launched) {

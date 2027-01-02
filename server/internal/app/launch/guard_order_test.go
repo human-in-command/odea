@@ -186,7 +186,7 @@ func TestLaunchSessionBlockModeWithoutLevel(t *testing.T) {
 						Plan: domain.StructurePlan{
 							Seats: []domain.Seat{
 								{Key: "worker", HeldBy: domain.PlanCount{AtMost: 1}},
-								{Key: "desk", Above: "worker", HeldBy: domain.PlanCount{AtMost: 1}, Levels: domain.SeatLevels{Lowest: domain.CognitiveLevelStandard, Highest: domain.CognitiveLevelStandard}},
+								{Key: "desk", Above: "worker", HeldBy: domain.PlanCount{AtMost: 1}, Levels: domain.SeatLevels{Lowest: domain.CognitiveLevelStandard, Highest: domain.CognitiveLevelAdvanced}},
 							},
 						},
 					},
@@ -224,8 +224,108 @@ func TestLaunchSessionBlockModeWithoutLevel(t *testing.T) {
 		if err := svc.observeLaunchBeforePreflights(ctx, actor, LaunchSessionInput{
 			Machine: "workstation", Level: "standard", Role: "Builder", Seat: "desk",
 			NewThread: &NewThreadSpec{Subject: "Subtask"},
-		}, launchPrepared{originThreadID: originThreadID}); err != nil {
+		}, launchPrepared{originThreadID: originThreadID}, domain.StandardRank); err != nil {
 			t.Fatalf("expected new_thread launch to skip originThreadID EnterThread, got %v", err)
+		}
+	})
+
+	t.Run("paused crew or forbidden seat returns structure_refuses before choice_reason_required", func(t *testing.T) {
+		svc := newBlockFixture()
+		_, err := svc.LaunchSession(ctx, actor, LaunchSessionInput{
+			ThreadID: threadID, Machine: "workstation", Tool: "claude-code", Level: "standard", Role: "Builder", Seat: "unknown-seat",
+		})
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Code != apiv3.CodeStructureRefuses {
+			t.Fatalf("expected structure_refuses before choice_reason_required, got %v", err)
+		}
+	})
+
+	t.Run("tool only with because passes pre-check and resolves level", func(t *testing.T) {
+		svc := newBlockFixture()
+		if _, err := svc.LaunchSession(ctx, actor, LaunchSessionInput{
+			ThreadID: threadID, Machine: "workstation", Tool: "claude-code", Because: "requested by human", Role: "Builder", Seat: "desk",
+		}); err != nil {
+			t.Fatalf("expected --tool with --because to pass block barrier, got %v", err)
+		}
+	})
+
+	t.Run("effort only with because passes pre-check and resolves level", func(t *testing.T) {
+		svc := newBlockFixture()
+		if _, err := svc.LaunchSession(ctx, actor, LaunchSessionInput{
+			ThreadID: threadID, Machine: "workstation", Reasoning: "high", Because: "requested by human", Role: "Builder", Seat: "desk",
+		}); err != nil {
+			t.Fatalf("expected --effort with --because to pass block barrier, got %v", err)
+		}
+	})
+
+	t.Run("numeric or mixed-case level alias is normalized before barrier", func(t *testing.T) {
+		svc := newBlockFixture()
+		for _, alias := range []string{"20", "Standard"} {
+			if _, err := svc.LaunchSession(ctx, actor, LaunchSessionInput{
+				ThreadID: threadID, Machine: "workstation", Level: alias, Role: "Builder", Seat: "desk",
+			}); err != nil {
+				t.Fatalf("expected level alias %q to normalize and pass block barrier, got %v", alias, err)
+			}
+		}
+	})
+
+	t.Run("observeLaunch uses resolved level even when model has lower effort in Choices", func(t *testing.T) {
+		setupWithSeat := func(levels domain.SeatLevels) *Service {
+			svc, _, _ := newSpawnCatalogTestEnv(installations, map[int64]domain.Thread{threadID: {ID: threadID, State: domain.ThreadStateOpen, OwnerUserID: &ownerID}}, nil)
+			svc.messaging = nil
+			store := &launchGuardObsStore{
+				around: domain.GestureSurroundings{
+					Asked: []domain.GestureActor{{
+						Asked:   domain.RecordedActor{Agent: agentID, Session: sessID},
+						Session: sessID,
+						Account: ownerID,
+						Lineage: 3,
+						Hold:    domain.SeatHold{CrewID: crewID, Seat: "worker"},
+					}},
+				},
+				works: map[int64]domain.CrewWork{
+					crewID: {
+						CrewID:      crewID,
+						StructureID: 4,
+						Version:     2,
+						Mode:        domain.CrewBlocks,
+						Choices: []domain.LevelModelChoice{
+							{Tool: "claude-code", ModelID: "claude-haiku-5-5", LevelRank: domain.BasicRank},
+							{Tool: "claude-code", ModelID: "claude-haiku-5-5", LevelRank: domain.StandardRank},
+						},
+						Situation: domain.CrewSituation{
+							CrewID:   crewID,
+							Owner:    ownerID,
+							Sessions: []domain.CrewSession{{Seat: "worker", Lineage: 3}},
+							Plan: domain.StructurePlan{
+								Seats: []domain.Seat{
+									{Key: "worker", HeldBy: domain.PlanCount{AtMost: 1}},
+									{Key: "desk", Above: "worker", HeldBy: domain.PlanCount{AtMost: 1}, Levels: levels},
+								},
+							},
+						},
+					},
+				},
+			}
+			origin := domain.CrewThreadOrigin{ThreadID: threadID, CrewID: crewID, Kind: domain.StructureObjectThread, Key: "daily", IsKept: true}
+			svc.SetGestureObserver(newLaunchGuardObserver(store, origin))
+			return svc
+		}
+
+		tid := threadID
+		chosen := launchCreationInput{
+			actor: actor,
+			in:    LaunchSessionInput{Seat: "desk", Reasoning: ""},
+			sel:   launchSelection{LaunchTarget: domain.LaunchTarget{Tool: "claude-code", Model: "claude-haiku-5-5"}},
+			level: domain.CognitiveLevelStandard,
+		}
+		if err := setupWithSeat(domain.SeatLevels{Lowest: domain.CognitiveLevelStandard, Highest: domain.CognitiveLevelStandard}).observeLaunch(ctx, chosen, &tid); err != nil {
+			t.Fatalf("expected standard resolved level to pass standard-only seat, got %v", err)
+		}
+		err := setupWithSeat(domain.SeatLevels{Highest: domain.CognitiveLevelBasic}).observeLaunch(ctx, chosen, &tid)
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Code != apiv3.CodeStructureRefuses {
+			t.Fatalf("expected structure_refuses on basic-capped seat, got %v", err)
 		}
 	})
 }

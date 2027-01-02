@@ -141,7 +141,7 @@ func (work CrewWork) named(gesture StructureGesture) StructureGesture {
 func (work CrewWork) launching(asked AskedGesture, launch StructureGesture) []StructureGesture {
 	launched := CrewMember{Party: PlanPartyOwnerAgents, Account: work.Situation.Owner}
 	entry := StructureGesture{Kind: StructureGestureEnterThread, By: launch.By, Thread: launch.Thread}
-	launch.Thread, launch.Level = CrewThread{}, asked.Run.levelWith(work.Choices)
+	launch.Thread, launch.Level, launch.DeferUnknownLevel = CrewThread{}, asked.Run.levelWith(work.Choices), asked.DeferUnknownLevel
 	isOurs := work.Situation.baseSeat(launch.By) != "" || work.RepeatedSeat != ""
 	if seat := cmp.Or(asked.Seat, work.RepeatedSeat); isOurs && seat != "" {
 		launched = CrewMember{Party: PlanPartySeat, Seat: seat}

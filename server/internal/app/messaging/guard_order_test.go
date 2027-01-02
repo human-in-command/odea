@@ -78,6 +78,7 @@ type guardOrderPostRepo struct {
 	openQuestions []domain.OpenHumanQuestion
 	pendingCount  int
 	closedCount   int
+	obsStore      *guardOrderObservationStore
 }
 
 func (r *guardOrderPostRepo) GetThreadReceiptUpto(context.Context, int64, int64) (int64, error) {
@@ -136,6 +137,18 @@ func (r *guardOrderPostRepo) UpdateThreadLastActivity(context.Context, int64, *i
 }
 
 func (r *guardOrderPostRepo) AddParticipant(_ context.Context, p domain.ThreadParticipant) (domain.ThreadParticipant, bool, error) {
+	if r.obsStore != nil {
+		var sessID int64
+		if p.SessionID != nil {
+			sessID = *p.SessionID
+		}
+		r.obsStore.around.Present = append(r.obsStore.around.Present, domain.GestureActor{
+			Asked:    domain.RecordedActor{Agent: p.AgentID, Session: sessID},
+			Session:  sessID,
+			Account:  p.OwnerUserID,
+			IsPerson: p.AgentID == 33,
+		})
+	}
 	return p, true, nil
 }
 
@@ -226,8 +239,9 @@ func guardOrderFixture(mode domain.CrewMode, seat domain.Seat, threadEnd domain.
 		Hold:    domain.SeatHold{CrewID: crewID, Seat: seat.Key},
 	}
 	humanGestureActor := domain.GestureActor{
-		Asked:   domain.RecordedActor{Agent: humanAgentID},
-		Account: ownerID,
+		Asked:    domain.RecordedActor{Agent: humanAgentID},
+		Account:  ownerID,
+		IsPerson: true,
 	}
 
 	store := &guardOrderObservationStore{
@@ -263,6 +277,7 @@ func guardOrderFixture(mode domain.CrewMode, seat domain.Seat, threadEnd domain.
 	}
 	origin := domain.CrewThreadOrigin{ThreadID: threadID, CrewID: crewID, Kind: domain.StructureObjectThread, Key: "daily", End: threadEnd, IsKept: true}
 	repo := &guardOrderPostRepo{
+		obsStore: store,
 		leaveReqStubRepo: &leaveReqStubRepo{
 			stubLifecycleLeaveRepo: &stubLifecycleLeaveRepo{
 				thread: domain.Thread{ID: threadID, Subject: "Daily", State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal, OwnerUserID: &ownerID, CreatedBy: workerAgentID},
@@ -285,9 +300,6 @@ func TestPostMessageStructureBarrierBeforeConfirm(t *testing.T) {
 
 	t.Run("block mode returns structure_refuses before question_already_open and self_contained_confirmation_required", func(t *testing.T) {
 		store, origin, repo := guardOrderFixture(domain.CrewBlocks, seat, domain.PlanThreadEnd{}, now)
-		work := store.works[40]
-		work.Situation.PausedManually = true
-		store.works[40] = work
 		repo.openQuestions = []domain.OpenHumanQuestion{{ID: 99, AuthorHandle: "worker@dev", Excerpt: "Open?", CreatedAt: now}}
 		svc := newGuardOrderMessagingService(repo, newGuardOrderObserver(store, origin, now), now)
 
@@ -422,8 +434,8 @@ func TestPostMessageEnterThreadObserveNotDoubleCounted(t *testing.T) {
 	seat := domain.Seat{Key: "desk", QuestionsOwner: false}
 	store, origin, repo := guardOrderFixture(domain.CrewObserves, seat, domain.PlanThreadEnd{}, now)
 	repo.participants = repo.participants[:2]
+	store.around.Present = store.around.Present[:1]
 	store.works[40].Situation.Plan.Threads[0].Participants = []domain.PlanParticipant{
-		{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantMayEnter},
 		{Party: domain.PlanPartySeat, Seat: seat.Key, Entry: domain.PlanParticipantPresent},
 	}
 	svc := newGuardOrderMessagingService(repo, newGuardOrderObserver(store, origin, now), now)
@@ -453,6 +465,9 @@ func TestPostMessageEnterThreadObserveNotDoubleCounted(t *testing.T) {
 	for _, obs := range store.recorded {
 		if obs.Gesture == domain.StructureGestureEnterThread {
 			enterCount++
+			if obs.Reason == domain.StructureReasonForeseen {
+				t.Fatalf("expected EnterThread to record deviation (not Foreseen via premature AddParticipant), got %+v", obs)
+			}
 		}
 	}
 	if enterCount != 1 {

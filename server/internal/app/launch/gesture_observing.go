@@ -21,47 +21,47 @@ func (s *Service) observeGesture(ctx context.Context, asked domain.AskedGesture)
 }
 
 func (s *Service) observeLaunch(ctx context.Context, input launchCreationInput, entered *int64) error {
-	asked := domain.AskGesture(domain.StructureGestureLaunchSession, 0, input.actor)
+	return s.observeLaunchRun(ctx, input.actor, input.in, entered, domain.AskedRun{Level: input.level}, false)
+}
+
+func (s *Service) observeLaunchRun(ctx context.Context, actor domain.Actor, input LaunchSessionInput, entered *int64, run domain.AskedRun, deferUnknownLevel bool) error {
+	asked := domain.AskGesture(domain.StructureGestureLaunchSession, 0, actor)
 	if entered != nil {
 		asked.Thread = *entered
 	}
-	asked.Seat = domain.SeatKey(strings.TrimSpace(input.in.Seat))
-	asked.Run = domain.AskedRun{
-		Tool:   input.sel.Tool,
-		Model:  input.sel.Model,
-		Effort: strings.TrimSpace(input.in.Reasoning),
-		Level:  input.level,
-	}
+	asked.Seat = domain.SeatKey(strings.TrimSpace(input.Seat))
+	asked.Run = run
+	asked.DeferUnknownLevel = deferUnknownLevel
 	return s.observeGesture(ctx, asked)
 }
 
 func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, input LaunchSessionInput, level domain.CognitiveLevel) error {
-	return s.observeOpeningRun(ctx, actor, input, domain.AskedRun{
-		Tool:   strings.TrimSpace(input.Tool),
-		Model:  strings.TrimSpace(input.Model),
-		Effort: strings.TrimSpace(input.Reasoning),
-		Level:  level,
-	})
+	return s.observeOpeningRun(ctx, actor, input, domain.AskedRun{Level: level}, false)
 }
 
-func (s *Service) observeOpeningRun(ctx context.Context, actor domain.Actor, input LaunchSessionInput, run domain.AskedRun) error {
+func (s *Service) observeOpeningRun(ctx context.Context, actor domain.Actor, input LaunchSessionInput, run domain.AskedRun, deferUnknownLevel bool) error {
 	asked := domain.AskGesture(domain.StructureGestureLaunchSession, 0, actor)
-	asked.Seat, asked.OpensThread, asked.Run = domain.SeatKey(strings.TrimSpace(input.Seat)), true, run
+	asked.Seat, asked.OpensThread, asked.Run, asked.DeferUnknownLevel = domain.SeatKey(strings.TrimSpace(input.Seat)), true, run, deferUnknownLevel
 	return s.observeGesture(ctx, asked)
 }
 
-func (s *Service) observeLaunchBeforePreflights(ctx context.Context, actor domain.Actor, input LaunchSessionInput, prepared launchPrepared) error {
+func (s *Service) observeLaunchBeforePreflights(ctx context.Context, actor domain.Actor, input LaunchSessionInput, prepared launchPrepared, rank int) error {
 	deferred := shared.DeferObservation(ctx)
-	level := domain.CognitiveLevel(strings.TrimSpace(input.Level))
-	tool := cmp.Or(prepared.normalizedTool, prepared.rawTool)
-	run := domain.AskedRun{
-		Tool:   tool,
-		Model:  prepared.sel.Model,
-		Effort: strings.TrimSpace(input.Reasoning),
-		Level:  level,
+	var level domain.CognitiveLevel
+	if rank > 0 {
+		level = domain.CognitiveLevel(domain.LevelRoles[rank])
+	}
+	run := domain.AskedRun{Level: level}
+	if !domain.IsToolOwnPick(prepared.sel.Model) {
+		run = domain.AskedRun{
+			Tool:   cmp.Or(prepared.normalizedTool, prepared.rawTool),
+			Model:  prepared.sel.Model,
+			Effort: strings.TrimSpace(input.Reasoning),
+			Level:  level,
+		}
 	}
 	if input.ThreadID == 0 && input.NewThread != nil {
-		return s.observeOpeningRun(deferred, actor, input, run)
+		return s.observeOpeningRun(deferred, actor, input, run, true)
 	}
 	var entered *int64
 	if input.ThreadID > 0 {
@@ -71,12 +71,7 @@ func (s *Service) observeLaunchBeforePreflights(ctx context.Context, actor domai
 		oid := prepared.originThreadID
 		entered = &oid
 	}
-	return s.observeLaunch(deferred, launchCreationInput{
-		actor: actor,
-		in:    input,
-		sel:   launchSelection{LaunchTarget: domain.LaunchTarget{Tool: tool, Model: prepared.sel.Model}},
-		level: level,
-	}, entered)
+	return s.observeLaunchRun(deferred, actor, input, entered, run, true)
 }
 
 func (s *Service) observeRepeatedLaunch(ctx context.Context, failed domain.Action) error {

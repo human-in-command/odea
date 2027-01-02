@@ -54,13 +54,20 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	if err != nil {
 		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
+	rc := launchRefusalContext{
+		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
+		originThreadID: prepared.originThreadID,
+		role:           strings.TrimSpace(in.Role),
+		machineName:    prepared.machineName,
+	}
 	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
 		return LaunchSessionResult{}, err
 	}
-	if _, err := s.launchValidateInput(ctx, actor, in, prepared, earlyRC); err != nil {
+	rank, err := s.launchValidateInput(ctx, in, prepared, rc)
+	if err != nil {
 		return LaunchSessionResult{}, err
 	}
-	if err := s.observeLaunchBeforePreflights(ctx, actor, in, prepared); err != nil {
+	if err := s.observeLaunchBeforePreflights(ctx, actor, in, prepared, rank); err != nil {
 		return LaunchSessionResult{}, err
 	}
 	// #1007 C: while a launch chain of this requester is alive for this thread
@@ -79,12 +86,6 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	}
 	if takeoverRef != nil {
 		return LaunchSessionResult{}, takeoverRef
-	}
-	rc := launchRefusalContext{
-		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
-		originThreadID: prepared.originThreadID,
-		role:           strings.TrimSpace(in.Role),
-		machineName:    prepared.machineName,
 	}
 	plan, err := s.planLaunch(ctx, actor, in, prepared, rc, nil)
 	if err != nil {
@@ -435,7 +436,7 @@ func (s *Service) launchCheckThreadParticipant(ctx context.Context, actor domain
 
 // launchCheckRequest refuses what a launch refuses whatever its machine, and
 // returns the rank asked.
-func (s *Service) launchValidateInput(ctx context.Context, actor domain.Actor, input LaunchSessionInput, prepared launchPrepared, refCtx launchRefusalContext) (int, error) {
+func (s *Service) launchValidateInput(ctx context.Context, input LaunchSessionInput, prepared launchPrepared, refCtx launchRefusalContext) (int, error) {
 	rank, ref := domain.ParseLevel(input.Level)
 	if ref != nil {
 		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
@@ -449,17 +450,17 @@ func (s *Service) launchValidateInput(ctx context.Context, actor domain.Actor, i
 		s.notifyLaunchRefusal(ctx, refCtx, prepared.sel, ref)
 		return 0, ref
 	}
-	if ref := domain.CheckSpawnChoice(actor, input.AvailabilityID != nil && *input.AvailabilityID > 0,
-		input.Level, prepared.rawTool, prepared.sel.Model, input.Reasoning, input.Because, input.ApprovedBy); ref != nil {
-		return 0, ref
-	}
 	return rank, nil
 }
 
 func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, error) {
-	rank, err := s.launchValidateInput(ctx, actor, in, prepared, rc)
+	rank, err := s.launchValidateInput(ctx, in, prepared, rc)
 	if err != nil {
 		return 0, err
+	}
+	if ref := domain.CheckSpawnChoice(actor, in.AvailabilityID != nil && *in.AvailabilityID > 0,
+		in.Level, prepared.rawTool, prepared.sel.Model, in.Reasoning, in.Because, in.ApprovedBy); ref != nil {
+		return 0, ref
 	}
 	// An explicit max level is refused before any arbitration; the model
 	// that will really run is judged once resolved, below.
