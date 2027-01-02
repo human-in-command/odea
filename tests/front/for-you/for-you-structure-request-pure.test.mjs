@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import nodeTest from 'node:test';
-import { currentAppLanguage, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
-import { plansMissing, requestLines, requestRows, requestTitle, sendAnswer } from '../../../web/js/for-you/for-you-structure-request-pure.ts';
+import { currentAppLanguage, setAppLanguage, tn, tp } from '../../../web/js/i18n/i18n-pure.ts';
+import {
+  isFirstValidation, plansMissing, requestLines, requestRows, requestTitle, sendAnswer,
+  structureOverview, structureRequestsHeroKey,
+} from '../../../web/js/for-you/for-you-structure-request-pure.ts';
 import { entryText, entryTitle, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
@@ -20,7 +23,7 @@ const plan = (heldBy) => version({ seats: [{ key: 'dev', name: 'Developer', held
 const limit = { kind: 'edited', object: 'seat', key: 'dev', field: 'held_by', effect: '' };
 const card = (more = {}) => ({
   id: 3, gesture: 'edit_draft', structure_id: 5, structure_name: 'Support', reason: 'Opening',
-  created_at: '2027-01-04T09:00:00Z', after: { structure_id: 5, version: 3 },
+  created_at: '2027-01-04T09:00:00Z', before: { structure_id: 5, version: 2 }, after: { structure_id: 5, version: 3 },
   comparison: { effect: '', changes: [limit], ready: [] }, sessions_before: 2, sessions_after: 4,
   crews: [{ id: 1, name: 'Shop' }, { id: 2, name: 'Desk' }], held_seats: [], open_threads: [],
   plans: { before: plan(2), after: plan(4) }, ...more,
@@ -148,7 +151,7 @@ test('the filter of the cards names the structure, not the author', () => {
 test('installing and removing say nothing of the structure, which does not change', () => {
   const changes = [change('name', 'structure', ''), change('purpose', 'structure', '')];
   for (const gesture of ['install', 'remove']) {
-    const shown = { ...comparing(changes, undefined, seats()), gesture, crews: [] };
+    const shown = { ...comparing(changes, undefined, seats()), gesture, before: undefined, crews: [] };
     assert.equal(requestRows(shown).length, 1);
   }
 });
@@ -218,4 +221,116 @@ test('a request to archive says what leaves, and that it comes back', () => {
   assert.equal(requestTitle(asked), 'Archive “Support”?');
   assert.equal(requestLines(asked)[0], 'The structure leaves the list. Nothing is erased, and you can restore it.');
   assert.deepEqual(requestRows(asked), []);
+});
+
+const firstValidation = (more = {}) => card({
+  gesture: 'validate',
+  before: undefined,
+  after: { structure_id: 5, version: 1 },
+  sessions_before: 0,
+  sessions_after: 4,
+  crews: [],
+  comparison: { effect: '', changes: [], ready: [] },
+  plans: {
+    after: version({
+      seats: [
+        seat({ key: 'lead', name: 'Lead', levels: { highest: 'expert' }, held_by: 1, sessions_under: 3 }),
+        seat({ key: 'dev', name: 'Developer', above: 'lead', levels: { lowest: 'standard', highest: 'advanced' }, held_by: 2, reinforce_at: 3 }),
+      ],
+      threads: [{ key: 'main', name: 'Main thread', participants: [], end: { kind: 'never' } }],
+      templates: [{ key: 'task', name: 'Task thread', participants: [], end: { kind: 'freely' } }],
+    }, { purpose: 'Answers customer requests.' }),
+  },
+  ...more,
+});
+
+test('isFirstValidation only matches validate requests with no before version', () => {
+  assert.equal(isFirstValidation(firstValidation()), true);
+  assert.equal(isFirstValidation(firstValidation({ before: null })), true);
+  assert.equal(isFirstValidation(card({ gesture: 'validate' })), false);
+  for (const gesture of ['edit_draft', 'install', 'replace', 'remove', 'archive', 'switch_mode']) {
+    assert.equal(isFirstValidation(firstValidation({ gesture })), false, gesture);
+  }
+});
+
+test('first validation uses dedicated title, sober intro line, and no before/after rows in EN and FR', () => {
+  const enCard = firstValidation();
+  assert.equal(requestTitle(enCard), 'Validate the new structure “Support”?');
+  assert.equal(requestLines(enCard)[0], 'This is a new structure. If you accept, version 1 is validated; no crew follows it.');
+  assert.doesNotMatch(requestLines(enCard)[0], /0 settings change|1 setting changes/);
+  assert.deepEqual(requestRows(enCard), []);
+  assert.deepEqual(requestRows(firstValidation({ comparison: { effect: '', changes: [limit], ready: [] } })), []);
+
+  setAppLanguage('fr');
+  assert.equal(requestTitle(enCard), 'Valider la nouvelle structure « Support » ?');
+  assert.equal(requestLines(enCard)[0], 'C’est une nouvelle structure. Si tu acceptes, la version 1 est validée ; aucune équipe ne la suit.');
+  assert.doesNotMatch(requestLines(enCard)[0], /0 réglage change|\d+ réglages changent/);
+  assert.deepEqual(requestRows(enCard), []);
+});
+
+test('hero key switches to new-structure wording only when every pending request is a first validation', () => {
+  assert.equal(structureRequestsHeroKey([]), 'structures.req_hero');
+  assert.equal(structureRequestsHeroKey(null), 'structures.req_hero');
+  assert.equal(structureRequestsHeroKey([firstValidation()]), 'structures.req_hero_new');
+  assert.equal(structureRequestsHeroKey([firstValidation(), firstValidation({ id: 9 })]), 'structures.req_hero_new');
+  assert.equal(structureRequestsHeroKey([firstValidation(), card({ gesture: 'validate' })]), 'structures.req_hero');
+  assert.equal(structureRequestsHeroKey([firstValidation(), card()]), 'structures.req_hero');
+  assert.equal(tp('structures.req_hero_new'), 'An agent proposes a new structure to validate.');
+  setAppLanguage('fr');
+  assert.equal(tp('structures.req_hero_new'), 'Un agent te propose une nouvelle structure à valider.');
+});
+
+test('structureOverview summarizes purpose, max agents, hierarchical seats, threads, and templates', () => {
+  assert.equal(structureOverview(card({ gesture: 'validate' })), null);
+  assert.equal(structureOverview(firstValidation({ plans: undefined })), null);
+  assert.equal(structureOverview(firstValidation({ plans: {} })), null);
+
+  const overview = structureOverview(firstValidation());
+  assert.deepEqual(overview, {
+    purpose: 'Answers customer requests.',
+    maxAgents: '4',
+    seats: [
+      { key: 'lead', name: 'Lead', depth: 0, levels: '≤ expert', limits: ['1 agent', 'under it: 3'] },
+      { key: 'dev', name: 'Developer', depth: 1, levels: 'standard → advanced', limits: ['2 agents', '+1 above 3'] },
+    ],
+    threads: ['Main thread'],
+    templates: ['Task thread'],
+  });
+
+  setAppLanguage('fr');
+  const frOverview = structureOverview(firstValidation({ sessions_after: 'unlimited' }));
+  assert.equal(frOverview.maxAgents, 'sans limite');
+  assert.deepEqual(frOverview.seats[0].limits, ['1 agent', 'sous lui : 3']);
+  assert.deepEqual(frOverview.seats[1].limits, ['2 agents', '+1 au-delà de 3']);
+  assert.equal(frOverview.seats[1].levels, 'standard → avancé');
+});
+
+test('structureOverview orders children under their parent and guards against cycles and orphans', () => {
+  const planData = version({
+    seats: [
+      seat({ key: 'qa', name: 'QA', above: 'dev', held_by: 'unlimited' }),
+      seat({ key: 'dev', name: 'Developer', above: 'lead', held_by: 2 }),
+      seat({ key: 'lead', name: 'Lead', held_by: 1 }),
+      seat({ key: 'orphan', name: 'Orphan', above: 'ghost', held_by: 1 }),
+      seat({ key: 'self', name: 'Self', above: 'self', held_by: 1 }),
+      seat({ key: 'loopA', name: 'Loop A', above: 'loopB', held_by: 1 }),
+      seat({ key: 'loopB', name: 'Loop B', above: 'loopA', held_by: 1 }),
+    ],
+    threads: [],
+    templates: [],
+  }, { purpose: '   ' });
+  const overview = structureOverview(firstValidation({ plans: { after: planData } }));
+  assert.equal(overview.purpose, '');
+  assert.deepEqual(overview.threads, []);
+  assert.deepEqual(overview.templates, []);
+  assert.deepEqual(overview.seats.map((item) => [item.key, item.depth]), [
+    ['lead', 0],
+    ['dev', 1],
+    ['qa', 2],
+    ['orphan', 0],
+    ['self', 0],
+    ['loopA', 0],
+    ['loopB', 1],
+  ]);
+  assert.deepEqual(overview.seats.find((item) => item.key === 'qa').limits, ['unlimited']);
 });

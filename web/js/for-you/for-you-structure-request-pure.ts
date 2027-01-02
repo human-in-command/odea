@@ -1,12 +1,23 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import type { ForYouStructureRequestJSON, StructureDifferenceJSON } from '../../../tests/front/types/api.generated.js';
-import type { Documents, Plan } from '../structures/structure-model-pure.ts';
+import { levelRange } from '../structures/structure-model-pure.ts';
+import type { Documents, Plan, Seat } from '../structures/structure-model-pure.ts';
 import { listed, settingText, settingsOfNew } from './for-you-structure-values-pure.ts';
 import type { Subject } from './for-you-structure-values-pure.ts';
 
 export interface Version { plan: Plan; name: string; purpose: string; documents: Documents }
 export type StructureRequestCard = ForYouStructureRequestJSON & { plans?: { before?: Version; after?: Version }; repository?: string };
 export interface ChangeRow { label: string; before: string; after: string }
+export interface OverviewSeat { key: string; name: string; depth: number; levels: string; limits: string[] }
+export interface StructureOverview { purpose: string; maxAgents: string; seats: OverviewSeat[]; threads: string[]; templates: string[] }
+
+export const isFirstValidation = (card: Pick<StructureRequestCard, 'gesture' | 'before'>): boolean =>
+  card.gesture === 'validate' && !card.before;
+
+export function structureRequestsHeroKey(cards: readonly Pick<StructureRequestCard, 'gesture' | 'before'>[] | null | undefined): string {
+  const list = cards || [];
+  return list.length > 0 && list.every(isFirstValidation) ? 'structures.req_hero_new' : 'structures.req_hero';
+}
 
 type Count = number | 'unlimited';
 
@@ -55,6 +66,7 @@ const byCrews = (key: string, card: StructureRequestCard): string => tn(key, (ca
 export function requestTitle(card: StructureRequestCard): string {
   const limit = onlyLimit(card);
   if (limit) return tp('structures.req_title_limit', limit);
+  if (isFirstValidation(card)) return tp('structures.req_title_validate_new', values(card));
   return tp(`structures.req_title_${card.gesture}`, values(card));
 }
 
@@ -68,6 +80,7 @@ function whatChanges(card: StructureRequestCard): string {
   if (limit) return tp('structures.req_limit', limit);
   const modes = modeNames(card);
   if (modes) return tp('structures.req_mode_change', { ...values(card), ...modes });
+  if (isFirstValidation(card)) return tp('structures.req_what_validate_new', values(card));
   if (card.gesture === 'edit_draft' || card.gesture === 'validate') {
     return tn('structures.req_changes', (card.comparison.changes || []).length);
   }
@@ -188,7 +201,7 @@ function changeRows(card: StructureRequestCard, change: StructureDifferenceJSON)
 }
 
 export function requestRows(card: StructureRequestCard): ChangeRow[] {
-  if (card.gesture === 'archive') return [];
+  if (card.gesture === 'archive' || isFirstValidation(card)) return [];
   const rows = plansMissing(card) ? [] : (card.comparison.changes || []).flatMap((change) => changeRows(card, change));
   const modes = modeNames(card);
   if (modes) rows.push({ label: tp('structures.req_mode_label'), ...modes });
@@ -200,6 +213,59 @@ export function requestRows(card: StructureRequestCard): ChangeRow[] {
     rows.push({ label: tp('structures.req_all_crews', { count: crews }), before: total(before), after: total(after) });
   }
   return rows;
+}
+
+function orderedSeats(seats: readonly Seat[]): { seat: Seat; depth: number }[] {
+  const byKey = new Map(seats.map((seat) => [seat.key, seat]));
+  const children = new Map<string, Seat[]>();
+  const roots: Seat[] = [];
+  for (const seat of seats) {
+    if (!seat.above || seat.above === seat.key || !byKey.has(seat.above)) {
+      roots.push(seat);
+    } else {
+      const list = children.get(seat.above) || [];
+      list.push(seat);
+      children.set(seat.above, list);
+    }
+  }
+  const visited = new Set<string>();
+  const ordered: { seat: Seat; depth: number }[] = [];
+  const visit = (seat: Seat, depth: number) => {
+    if (visited.has(seat.key)) return;
+    visited.add(seat.key);
+    ordered.push({ seat, depth });
+    for (const child of children.get(seat.key) || []) visit(child, depth + 1);
+  };
+  for (const seat of roots) visit(seat, 0);
+  for (const seat of seats) if (!visited.has(seat.key)) visit(seat, 0);
+  return ordered;
+}
+
+function seatLimits(seat: Seat): string[] {
+  const limits = [seat.held_by === 'unlimited' ? tp('structures.unlimited') : tn('structures.req_seat_agents', seat.held_by)];
+  if (seat.sessions_under !== undefined) limits.push(tp('structures.req_seat_under', { count: seat.sessions_under }));
+  if (seat.reinforce_at !== undefined) limits.push(tp('structures.boost', { count: seat.reinforce_at }));
+  return limits;
+}
+
+export function structureOverview(card: StructureRequestCard): StructureOverview | null {
+  if (!isFirstValidation(card)) return null;
+  const after = card.plans?.after;
+  if (!after) return null;
+  const { plan } = after;
+  return {
+    purpose: (after.purpose || '').trim(),
+    maxAgents: count(card.sessions_after),
+    seats: orderedSeats(plan?.seats || []).map(({ seat, depth }) => ({
+      key: seat.key,
+      name: seat.name || seat.key,
+      depth,
+      levels: seat.levels ? levelRange(seat.levels).text : '',
+      limits: seatLimits(seat),
+    })),
+    threads: (plan?.threads || []).map((thread) => thread.name || thread.key).filter(Boolean),
+    templates: (plan?.templates || []).map((template) => template.name || template.key).filter(Boolean),
+  };
 }
 
 export type Post = (body: Record<string, unknown>) => Promise<unknown>;
