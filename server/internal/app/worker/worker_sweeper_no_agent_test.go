@@ -16,7 +16,9 @@ type noAgentWorkerRepo struct {
 	closed    []int64
 	endings   map[int64]domain.ThreadEnding
 	unread    int64
+	climbed   [][2]int64
 	told      []int64
+	toldLines []string
 	stopped   []string
 	wakeups   []domain.CancelledWakeup
 	lines     []string
@@ -52,7 +54,13 @@ func (r *noAgentWorkerRepo) MarkQuietThreadTold(_ context.Context, id int64, _ t
 	return isFirst, nil
 }
 
-func (r *noAgentWorkerRepo) TellSession(_ context.Context, sessionID int64, _ string, _ time.Time) error {
+func (r *noAgentWorkerRepo) EnterForRequest(_ context.Context, threadID, sessionID int64, _ time.Time) error {
+	r.climbed = append(r.climbed, [2]int64{threadID, sessionID})
+	return nil
+}
+
+func (r *noAgentWorkerRepo) TellSession(_ context.Context, sessionID int64, line string, _ time.Time) error {
+	r.toldLines = append(r.toldLines, line)
 	r.told = append(r.told, sessionID)
 	return nil
 }

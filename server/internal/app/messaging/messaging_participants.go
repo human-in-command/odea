@@ -75,6 +75,9 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 		if err != nil {
 			return err
 		}
+		if err := s.refuseOtherSessionOfCrew(txCtx, actor, in.AgentRef, th, target); err != nil {
+			return err
+		}
 		if target.redirect != nil {
 			result.redirects = []domain.SessionRedirect{*target.redirect}
 		}

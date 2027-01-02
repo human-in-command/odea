@@ -34,4 +34,8 @@ export const TEXTS: Record<string, string> = {
   'structures.state_listening': 'disponible',
   'structures.state_unreachable': 'injoignable',
   'structures.for_seat': 'Pour le poste « {seat} », équipe {crew}',
+  'structures.unseat': 'Retirer du poste',
+  'structures.see_more_one': 'Voir {n} autre',
+  'structures.see_more_many': 'Voir les {n} autres',
+  'structures.see_more_other': 'Voir les {n} autres',
 };

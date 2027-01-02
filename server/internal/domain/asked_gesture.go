@@ -12,6 +12,7 @@ type AskedGesture struct {
 	Named       []RecordedActor
 	Seat        SeatKey
 	Template    PlanThreadKey
+	Addressed   AddressedSeat
 	Run         AskedRun
 	Repeats     int64
 	OpensThread bool

@@ -5,7 +5,8 @@ import type {
   StructureCrewJSON, StructuresStructureHistoryEntryJSON,
 } from '../../../tests/front/types/api.generated.js';
 
-export type Crew = StructureCrewJSON & { waiting_change?: WaitingChange };
+export interface SeatedSession { id: number; code: string; display_name: string; repo: string; machine: string; state: string }
+export type Crew = StructureCrewJSON & { waiting_change?: WaitingChange; seated?: Record<string, SeatedSession[] | null> | null };
 export type VersionEntry = StructuresStructureHistoryEntryJSON;
 
 export const chosenCrew = (crews: readonly Crew[], id: number | null): Crew | undefined =>

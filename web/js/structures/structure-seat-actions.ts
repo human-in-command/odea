@@ -9,11 +9,11 @@ import { type Loaded, source } from './structure-source.ts';
 
 const followedPlans = new Map<string, readonly Seat[]>();
 
-export function seatOfCrew(view: Loaded, unsaved: boolean, crew: Crew, drawn: Seat, filled: () => Promise<void>): HTMLElement {
+export function seatOfCrew(view: Loaded, unsaved: boolean, crew: Crew, drawn: Seat, filled: () => Promise<void>, canRemove = true): HTMLElement {
   const box = h('div', {}) as HTMLElement;
   const paint = (seats: readonly Seat[]): void => {
     const seat = seats.find((held) => held.key === drawn.key);
-    clear(box).appendChild(seat ? crewSeat(crew, seat, seatActions(crew, seat, filled))
+    clear(box).appendChild(seat ? crewSeat(crew, seat, seatActions(crew, seat, filled, canRemove))
       : crewField(crew, h('p', { class: 'st-note', text: tp('structures.seat_unplanned', { number: crew.version }) }) as HTMLElement));
   };
   const followed = `${view.id}:${crew.version}`;
@@ -31,7 +31,7 @@ export function seatOfCrew(view: Loaded, unsaved: boolean, crew: Crew, drawn: Se
   return box;
 }
 
-export function seatActions(crew: Crew, seat: Seat, filled: () => Promise<void>): SeatActions {
+export function seatActions(crew: Crew, seat: Seat, filled: () => Promise<void>, canRemove = true): SeatActions {
   return {
     launch: () => {
       void source.repositories().catch((): Record<number, string> => ({})).then((names) => openSeatLaunch({
@@ -49,5 +49,16 @@ export function seatActions(crew: Crew, seat: Seat, filled: () => Promise<void>)
       await filled();
       return '';
     },
+    ...(canRemove ? {
+      remove: async (session) => {
+        try {
+          await source.unseat(crew.id, seat.key, session);
+        } catch (error) {
+          return flawOf(error).why;
+        }
+        await filled();
+        return '';
+      },
+    } : {}),
   };
 }

@@ -299,7 +299,18 @@ func TestOpenThreadToTeam(t *testing.T) {
 	team := int64(5)
 	repo.thread.TeamID = &team
 	svc.stores.ThreadEntry = &standingRepo{threadStateRepo: repo, member: true}
-	if err := svc.OpenThreadToTeam(ctx, caseAgent, caseThread, true); err != nil || !repo.openedToTeam {
-		t.Fatalf("participant = %v", err)
+	svc.stores.StructureOrigins = threadCrewStub{audience: &domain.CrewAudience{IsForOutside: true}}
+	if got := refusalCode(svc.OpenThreadToTeam(ctx, caseAgent, caseThread, true)); got != apiv3.CodeNotOwner || repo.openedToTeam {
+		t.Fatalf("an agent in a thread opened from outside at a seat = %q, opened %v", got, repo.openedToTeam)
+	}
+	if err := svc.OpenThreadToTeam(ctx, caseHuman, caseThread, true); err != nil || !repo.openedToTeam {
+		t.Fatalf("a person in a thread opened from outside at a seat = %v", err)
+	}
+	for name, audience := range map[string]*domain.CrewAudience{"ordinary": nil, "standing": {}} {
+		repo.openedToTeam = false
+		svc.stores.StructureOrigins = threadCrewStub{audience: audience}
+		if err := svc.OpenThreadToTeam(ctx, caseAgent, caseThread, true); err != nil || !repo.openedToTeam {
+			t.Fatalf("participant of an %s team thread = %v", name, err)
+		}
 	}
 }

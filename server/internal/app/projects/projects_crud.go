@@ -441,6 +441,7 @@ func (s *Service) WhoHandles(ctx context.Context, actor domain.Actor, topic stri
 	}
 	res := domain.RankWhoHandles(entries, topic)
 	res.ConfidentialityNotice = listed.ConfidentialityNotice
+	res.OpenSeats, res.Unread = s.ListOpenSeats(ctx, actor)
 	return res, nil
 }
 

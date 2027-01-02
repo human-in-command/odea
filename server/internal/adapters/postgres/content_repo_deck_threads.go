@@ -396,6 +396,7 @@ func visibleDeckThreadsSQL(userParam, idsParam string) string {
 						  AND tp.session_id IS NOT NULL
 						  AND COALESCE(mb.role, 'member') <> 'guest'
 					)
+					OR ` + crewOwnerSeesTeamThreadParamSQL(userParam) + `
 				)
 			)
 		  )

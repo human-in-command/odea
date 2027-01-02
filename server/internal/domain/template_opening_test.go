@@ -74,13 +74,13 @@ func TestATemplateSaysWhatTheThreadStartsWith(t *testing.T) {
 	}
 }
 
-func TestASleepingSessionHoldsItsSeatAfterTheAwakeOnes(t *testing.T) {
+func TestTheLeastBusySessionEntersAwakeOrNot(t *testing.T) {
 	for name, tried := range map[string]struct {
 		readers []SeatedSession
 		enters  int64
 	}{
 		"only asleep":                {[]SeatedSession{{SessionID: 20, IsAway: true}}, 20},
-		"one awake with more to do":  {[]SeatedSession{{SessionID: 20, IsAway: true}, {SessionID: 21, OpenRequests: 3}}, 21},
+		"asleep with nothing to do":  {[]SeatedSession{{SessionID: 21, OpenRequests: 3}, {SessionID: 20, IsAway: true}}, 20},
 		"two asleep, the least busy": {[]SeatedSession{{SessionID: 20, IsAway: true, OpenRequests: 2}, {SessionID: 21, IsAway: true}}, 21},
 	} {
 		opener := reviewOpener()
