@@ -63,6 +63,9 @@
 
 .mcard-foot { display: flex; align-items: center; gap: 10px; min-height: 30px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .mcard-foot .tool-icon { width: 15px; height: 15px; opacity: .75; }
+.mcard-foot .mcard-marks { flex: none; }
+.mcard-linger { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--warn-strong); font-weight: 600; }
+.mcard-linger + .mcard-update::before { content: '·'; margin-right: 10px; color: var(--muted); }
 .mcard-update { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mcard-open { margin-left: auto; text-decoration: none; padding: 4px 0; border: 0; background: none; color: var(--text); font: 600 13px var(--sans); white-space: nowrap; cursor: pointer; }
 
@@ -73,10 +76,11 @@
   .mcard-columns { grid-template-columns: minmax(0, 1fr); }
   .mcard-group { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 0 12px; }
   .mcard-group .mcard-marks { gap: 6px; }
+  .mcard-linger + .mcard-update { display: none; }
 }
 @media (pointer: coarse) {
   .mcard-right, .mcard-open, .mcard-sessions { min-height: 44px; }
-  .mcard-sessions { display: inline-flex; align-items: center; }
+  .mcard-sessions, .mcard-open { display: inline-flex; align-items: center; }
 }
 
 .mcard-rg.open > .mcard-right { font-weight: 500; }
@@ -116,6 +120,12 @@ p.mcard-kept { margin: 0; padding: 7px 0 0; border-top: 1px solid var(--line); }
 .mcard-fact { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; overflow-wrap: anywhere; }
 .mcard-fact > span:first-child { color: var(--muted); }
 .mcard-more > summary { padding: 7px 0; color: var(--muted); font-size: 13.5px; cursor: pointer; }
+.mcard-linger-box { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn-strong); border-radius: 5px; background: var(--panel-2); }
+.mcard-linger-why { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--warn-strong); font-weight: 600; }
+.mcard-linger-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mcard-linger-code { white-space: nowrap; overflow-x: auto; user-select: all; flex: 1 1 220px; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font-size: 12.5px; line-height: 1.4; color: var(--text-strong); }
+.mcard-linger-status { font-size: 12.5px; color: var(--muted); }
+.mcard-linger-status:empty { display: none; }
 .mcard-opened .ml-chip-state.confirmed { display: none; }
 
 :is(.mcard-back, .mcard-more > summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
