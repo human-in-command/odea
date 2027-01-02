@@ -48,8 +48,8 @@ func (r *OrchestrationRepo) RecordLaunchRefusal(ctx context.Context, refusal dom
 
 	var out domain.LaunchRefusal
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		q := QuerierFromContext(txCtx, r.pool)
-		existingID, found, findErr := findUnseenLaunchRefusalForUpdate(txCtx, q, refusal, repo)
+		querier := QuerierFromContext(txCtx, r.pool)
+		existingID, found, findErr := findUnseenLaunchRefusalForUpdate(txCtx, querier, refusal, repo)
 		if findErr != nil {
 			return findErr
 		}
@@ -60,7 +60,7 @@ func (r *OrchestrationRepo) RecordLaunchRefusal(ctx context.Context, refusal dom
 		out.TriedTools = triedTools
 		out.OccurredAt = now
 		if found {
-			return q.QueryRow(txCtx, `
+			return querier.QueryRow(txCtx, `
 				UPDATE launch_refusals
 				SET action_id = COALESCE($2, action_id),
 				    thread_id = COALESCE($3, thread_id),
@@ -75,7 +75,7 @@ func (r *OrchestrationRepo) RecordLaunchRefusal(ctx context.Context, refusal dom
 			`, existingID, refusal.ActionID, refusal.ThreadID, repo, reasonCode, storedReason, triedTools, sealedRow.keyID, now).
 				Scan(&out.ID, &out.OccurredAt)
 		}
-		return q.QueryRow(txCtx, `
+		return querier.QueryRow(txCtx, `
 			INSERT INTO launch_refusals (
 				owner_user_id, kind, machine_id, session_id, handoff_id, action_id, thread_id,
 				repo, reason_code, reason, tried_tools, content_key_id, occurred_at
@@ -93,7 +93,7 @@ func (r *OrchestrationRepo) RecordLaunchRefusal(ctx context.Context, refusal dom
 	return out, nil
 }
 
-func findUnseenLaunchRefusalForUpdate(ctx context.Context, q Querier, refusal domain.LaunchRefusal, repo string) (int64, bool, error) {
+func findUnseenLaunchRefusalForUpdate(ctx context.Context, querier Querier, refusal domain.LaunchRefusal, repo string) (int64, bool, error) {
 	var (
 		query string
 		args  []any
@@ -123,7 +123,7 @@ func findUnseenLaunchRefusalForUpdate(ctx context.Context, q Querier, refusal do
 		args = []any{refusal.OwnerUserID, string(refusal.Kind), refusal.MachineID, refusal.ThreadID, repo}
 	}
 	var id int64
-	err := q.QueryRow(ctx, query, args...).Scan(&id)
+	err := querier.QueryRow(ctx, query, args...).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil
 	}
@@ -134,7 +134,7 @@ func findUnseenLaunchRefusalForUpdate(ctx context.Context, q Querier, refusal do
 }
 
 func (r *OrchestrationRepo) MarkLaunchRefusalSeen(ctx context.Context, ownerUserID, refusalID int64, seenAt time.Time) (domain.LaunchRefusal, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	var (
 		out      domain.LaunchRefusal
 		kindStr  string
@@ -142,7 +142,7 @@ func (r *OrchestrationRepo) MarkLaunchRefusalSeen(ctx context.Context, ownerUser
 		keyID    *string
 		triedArr []string
 	)
-	err := q.QueryRow(ctx, `
+	err := querier.QueryRow(ctx, `
 		UPDATE launch_refusals
 		SET seen_at = COALESCE(seen_at, $3)
 		WHERE id = $1 AND owner_user_id = $2
@@ -181,8 +181,8 @@ func (r *OrchestrationRepo) ResolveLaunchRefusalsForHandoff(ctx context.Context,
 	if handoffID <= 0 {
 		return nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	_, err := q.Exec(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	_, err := querier.Exec(ctx, `
 		UPDATE launch_refusals
 		SET seen_at = $2
 		WHERE handoff_id = $1 AND seen_at IS NULL
@@ -197,8 +197,8 @@ func (r *OrchestrationRepo) ResolveLaunchRefusalsForSession(ctx context.Context,
 	if sessionID <= 0 {
 		return nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	_, err := q.Exec(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	_, err := querier.Exec(ctx, `
 		UPDATE launch_refusals
 		SET seen_at = $2
 		WHERE session_id = $1 AND seen_at IS NULL

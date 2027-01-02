@@ -15,8 +15,8 @@ import (
 var _ handoffports.HandoffLaunchFallbackRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) GetHandoffForLaunchRetry(ctx context.Context, handoffID, expectedActionID int64) (domain.Handoff, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	out, err := r.crypto.scanHandoffRow(querier.QueryRow(ctx, `
 		SELECT `+handoffSelectColumns("")+`
 		FROM handoffs
 		WHERE id = $1 AND state = 'launch' AND action_id = $2
@@ -39,8 +39,8 @@ func (r *OrchestrationRepo) RepointHandoffFallbackLaunch(
 ) (domain.Handoff, error) {
 	var out domain.Handoff
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		q := QuerierFromContext(txCtx, r.pool)
-		row, ok, err := r.crypto.lockHandoffForUpdate(txCtx, q, "id = $1 AND state = 'launch'", handoffID)
+		querier := QuerierFromContext(txCtx, r.pool)
+		row, ok, err := r.crypto.lockHandoffForUpdate(txCtx, querier, "id = $1 AND state = 'launch'", handoffID)
 		if err != nil {
 			return err
 		}
@@ -51,7 +51,7 @@ func (r *OrchestrationRepo) RepointHandoffFallbackLaunch(
 		if err != nil {
 			return err
 		}
-		updated, err := r.crypto.scanHandoffRow(q.QueryRow(txCtx, `
+		updated, err := r.crypto.scanHandoffRow(querier.QueryRow(txCtx, `
 			UPDATE handoffs
 			SET action_id = $2,
 			    handoff_note = $3,
@@ -87,8 +87,8 @@ func (r *OrchestrationRepo) RestoreHibernatedHandoff(
 ) (domain.Handoff, error) {
 	var out domain.Handoff
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		q := QuerierFromContext(txCtx, r.pool)
-		row, ok, err := r.crypto.lockHandoffForUpdate(txCtx, q, "id = $1 AND state = 'launch' AND trigger_kind = 'hibernate'", handoffID)
+		querier := QuerierFromContext(txCtx, r.pool)
+		row, ok, err := r.crypto.lockHandoffForUpdate(txCtx, querier, "id = $1 AND state = 'launch' AND trigger_kind = 'hibernate'", handoffID)
 		if err != nil {
 			return err
 		}
@@ -99,7 +99,7 @@ func (r *OrchestrationRepo) RestoreHibernatedHandoff(
 		if err != nil {
 			return err
 		}
-		updated, err := r.crypto.scanHandoffRow(q.QueryRow(txCtx, `
+		updated, err := r.crypto.scanHandoffRow(querier.QueryRow(txCtx, `
 			UPDATE handoffs
 			SET state = 'hibernated',
 			    action_id = NULL,
@@ -131,8 +131,8 @@ func (r *OrchestrationRepo) RestoreHibernatedHandoff(
 
 func (r *OrchestrationRepo) UpdateHandoffParameters(ctx context.Context, handoffID int64, parameters []byte) error {
 	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
-		q := QuerierFromContext(txCtx, r.pool)
-		row, ok, err := r.crypto.lockHandoffForUpdate(txCtx, q, "id = $1", handoffID)
+		querier := QuerierFromContext(txCtx, r.pool)
+		row, ok, err := r.crypto.lockHandoffForUpdate(txCtx, querier, "id = $1", handoffID)
 		if err != nil {
 			return err
 		}
@@ -143,7 +143,7 @@ func (r *OrchestrationRepo) UpdateHandoffParameters(ctx context.Context, handoff
 		if err != nil {
 			return err
 		}
-		_, err = q.Exec(txCtx, `
+		_, err = querier.Exec(txCtx, `
 			UPDATE handoffs
 			SET handoff_note = $2,
 			    reason = $3,

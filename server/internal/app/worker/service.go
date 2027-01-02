@@ -257,10 +257,6 @@ type AutoHandoffQueueDrainer interface {
 	DrainAutoHandoffQueue(ctx context.Context) (int, error)
 }
 
-type HandoffLaunchRetrier interface {
-	RetryRejectedHandoffLaunch(ctx context.Context, handoffID, rejectedActionID int64, reasonCode, reason string) (bool, error)
-}
-
 type livenessStore interface {
 	ports.PresenceStore
 	ports.KVStore

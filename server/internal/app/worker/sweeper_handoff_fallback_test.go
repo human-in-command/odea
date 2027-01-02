@@ -37,7 +37,7 @@ func TestSweeperDelegatesRejectedHandoffToRetrierAndProtectsHibernate(t *testing
 		svc := NewService(nil, Stores{}, nil, nil, nil, nil, Config{})
 		retrier := &fakeHandoffLaunchRetrier{handled: true}
 		svc.SetHandoffLaunchRetrier(retrier)
-		h := workerports.ActiveHandoff{
+		handoff := workerports.ActiveHandoff{
 			ID:           9,
 			State:        domain.HandoffStateLaunch,
 			TriggerKind:  domain.HandoffTriggerAuto,
@@ -45,7 +45,7 @@ func TestSweeperDelegatesRejectedHandoffToRetrierAndProtectsHibernate(t *testing
 			ActionState:  domain.ActionStateRejected,
 			ActionResult: []byte(`{"reason_code":"repository_needs_approval","detail":"unapproved"}`),
 		}
-		reason, _, _, skip, rescued := svc.activeHandoffAbandonDecision(context.Background(), h, now)
+		reason, _, _, skip, rescued := svc.activeHandoffAbandonDecision(context.Background(), handoff, now)
 		if !skip || !rescued || reason != "" {
 			t.Fatalf("got reason=%q skip=%v rescued=%v, want skip=true rescued=true", reason, skip, rescued)
 		}
@@ -59,14 +59,14 @@ func TestSweeperDelegatesRejectedHandoffToRetrierAndProtectsHibernate(t *testing
 		svc := NewService(nil, Stores{}, nil, nil, nil, nil, Config{})
 		retrier := &fakeHandoffLaunchRetrier{err: errors.New("db hiccup")}
 		svc.SetHandoffLaunchRetrier(retrier)
-		h := workerports.ActiveHandoff{
+		handoff := workerports.ActiveHandoff{
 			ID:          10,
 			State:       domain.HandoffStateLaunch,
 			TriggerKind: domain.HandoffTriggerHibernate,
 			ActionID:    &actID,
 			ActionState: domain.ActionStateRejected,
 		}
-		reason, _, _, skip, rescued := svc.activeHandoffAbandonDecision(context.Background(), h, now)
+		reason, _, _, skip, rescued := svc.activeHandoffAbandonDecision(context.Background(), handoff, now)
 		if !skip || rescued || reason != "" {
 			t.Fatalf("hibernate handoff must be skipped on transient retrier error, got reason=%q skip=%v rescued=%v", reason, skip, rescued)
 		}

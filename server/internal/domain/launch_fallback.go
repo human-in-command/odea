@@ -11,26 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type LaunchRefusalKind string
-
-const (
-	LaunchRefusalKindHibernateWake LaunchRefusalKind = "hibernate_wake"
-	LaunchRefusalKindAutoHandoff   LaunchRefusalKind = "auto_handoff"
-	LaunchRefusalKindAutoLaunch    LaunchRefusalKind = "auto_launch"
-)
-
-func AllLaunchRefusalKinds() []LaunchRefusalKind {
-	return []LaunchRefusalKind{
-		LaunchRefusalKindHibernateWake,
-		LaunchRefusalKindAutoHandoff,
-		LaunchRefusalKindAutoLaunch,
-	}
-}
-
-func (k LaunchRefusalKind) Valid() bool {
-	return slices.Contains(AllLaunchRefusalKinds(), k)
-}
-
 type LaunchRefusal struct {
 	ID            int64
 	OwnerUserID   int64
@@ -62,17 +42,17 @@ func AppendTriedTool(tried []string, tool string) []string {
 	out := make([]string, 0, len(tried)+1)
 	seen := false
 	for _, existing := range tried {
-		n := strings.ToLower(strings.TrimSpace(NormalizeToolAlias(existing)))
-		if n == "" {
+		normalized := strings.ToLower(strings.TrimSpace(NormalizeToolAlias(existing)))
+		if normalized == "" {
 			continue
 		}
-		if slices.Contains(out, n) {
+		if slices.Contains(out, normalized) {
 			continue
 		}
-		if n == norm {
+		if normalized == norm {
 			seen = true
 		}
-		out = append(out, n)
+		out = append(out, normalized)
 	}
 	if !seen {
 		out = append(out, norm)

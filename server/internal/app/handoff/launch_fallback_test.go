@@ -195,7 +195,7 @@ func TestRequestHandoffPreventivelySkipsUnapprovedToolOnAutoChoice(t *testing.T)
 	svc, _, sess := newFallbackTestEnv(t, now)
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
-	h, err := svc.RequestHandoff(context.Background(), actor, sess.ID, RequestHandoffInput{
+	handoff, err := svc.RequestHandoff(context.Background(), actor, sess.ID, RequestHandoffInput{
 		Reason:      "auto relay",
 		TriggerKind: domain.HandoffTriggerAuto,
 		Level:       "standard",
@@ -203,7 +203,7 @@ func TestRequestHandoffPreventivelySkipsUnapprovedToolOnAutoChoice(t *testing.T)
 	if err != nil {
 		t.Fatalf("auto RequestHandoff failed: %v", err)
 	}
-	params := readHandoffParameters(h.Parameters)
+	params := readHandoffParameters(handoff.Parameters)
 	if params.Tool != "codex" {
 		t.Fatalf("picked tool = %q, want codex (skipping unapproved claude-code)", params.Tool)
 	}
@@ -263,30 +263,30 @@ func TestRetryRejectedHandoffLaunchRetriesNextToolAndAbandonsWhenExhausted(t *te
 	if err != nil || !handled {
 		t.Fatalf("first RetryRejectedHandoffLaunch = (%v, %v), want (true, nil)", handled, err)
 	}
-	h := repo.handoffs[sess.ID]
-	if h.State != domain.HandoffStateLaunch {
-		t.Fatalf("state after first fallback = %q, want launch", h.State)
+	handoff := repo.handoffs[sess.ID]
+	if handoff.State != domain.HandoffStateLaunch {
+		t.Fatalf("state after first fallback = %q, want launch", handoff.State)
 	}
-	if h.ActionID == nil || *h.ActionID == firstActionID {
-		t.Fatalf("action_id not repointed: %v", h.ActionID)
+	if handoff.ActionID == nil || *handoff.ActionID == firstActionID {
+		t.Fatalf("action_id not repointed: %v", handoff.ActionID)
 	}
-	secondActionID := *h.ActionID
-	hp := readHandoffParameters(h.Parameters)
-	if hp.Tool != "codex" || !slices.Equal(hp.TriedTools, []string{"claude-code"}) {
-		t.Fatalf("repointed params = %+v, want tool=codex tried=[claude-code]", hp)
+	secondActionID := *handoff.ActionID
+	params := readHandoffParameters(handoff.Parameters)
+	if params.Tool != "codex" || !slices.Equal(params.TriedTools, []string{"claude-code"}) {
+		t.Fatalf("repointed params = %+v, want tool=codex tried=[claude-code]", params)
 	}
 
 	handled, err = svc.RetryRejectedHandoffLaunch(context.Background(), 77, secondActionID, "launch_refused", "host rejected codex")
 	if err != nil || !handled {
 		t.Fatalf("second RetryRejectedHandoffLaunch = (%v, %v), want (true, nil)", handled, err)
 	}
-	h = repo.handoffs[sess.ID]
-	if h.State != domain.HandoffStateAbandoned || repo.abandonedCause[77] != domain.HandoffAbandonLaunchRefused {
-		t.Fatalf("after exhaustion: state=%q cause=%q, want abandoned/launch_refused", h.State, repo.abandonedCause[77])
+	handoff = repo.handoffs[sess.ID]
+	if handoff.State != domain.HandoffStateAbandoned || repo.abandonedCause[77] != domain.HandoffAbandonLaunchRefused {
+		t.Fatalf("after exhaustion: state=%q cause=%q, want abandoned/launch_refused", handoff.State, repo.abandonedCause[77])
 	}
-	hp = readHandoffParameters(h.Parameters)
-	if !slices.Equal(hp.TriedTools, []string{"claude-code", "codex"}) {
-		t.Fatalf("abandoned tried_tools = %v, want [claude-code codex]", hp.TriedTools)
+	params = readHandoffParameters(handoff.Parameters)
+	if !slices.Equal(params.TriedTools, []string{"claude-code", "codex"}) {
+		t.Fatalf("abandoned tried_tools = %v, want [claude-code codex]", params.TriedTools)
 	}
 }
 
@@ -324,15 +324,15 @@ func TestRetryRejectedHibernateWakePreservesHibernatedAndRecordsRefusal(t *testi
 	if err != nil || !handled {
 		t.Fatalf("RetryRejectedHandoffLaunch(hibernate) = (%v, %v), want (true, nil)", handled, err)
 	}
-	h := repo.handoffs[sess.ID]
-	if h.State != domain.HandoffStateHibernated {
-		t.Fatalf("hibernate state = %q, want hibernated (Axiom 7)", h.State)
+	handoff := repo.handoffs[sess.ID]
+	if handoff.State != domain.HandoffStateHibernated {
+		t.Fatalf("hibernate state = %q, want hibernated (Axiom 7)", handoff.State)
 	}
-	if h.HandoffNote != "Precious hibernation note." {
-		t.Fatalf("handoff_note lost: %q", h.HandoffNote)
+	if handoff.HandoffNote != "Precious hibernation note." {
+		t.Fatalf("handoff_note lost: %q", handoff.HandoffNote)
 	}
-	if h.ActionID != nil {
-		t.Fatalf("action_id = %v, want nil", h.ActionID)
+	if handoff.ActionID != nil {
+		t.Fatalf("action_id = %v, want nil", handoff.ActionID)
 	}
 	if len(repo.refusals) != 1 {
 		t.Fatalf("recorded refusals = %d, want 1", len(repo.refusals))
@@ -430,7 +430,7 @@ func TestWakeSetupDepartBelowMaxFallsBackToApprovedNonMaxTool(t *testing.T) {
 		RequesterKind: domain.RequesterKindAgent,
 		Reason:        "hibernate wake",
 	}
-	hp := handoffParameters{
+	params := handoffParameters{
 		Tool:          "claude-code",
 		Model:         "claude-sonnet-5-5",
 		Reasoning:     "medium",
@@ -438,7 +438,7 @@ func TestWakeSetupDepartBelowMaxFallsBackToApprovedNonMaxTool(t *testing.T) {
 		Choice:        domain.ChoiceOdea,
 		LevelFallback: &domain.LevelFallback{Requested: "max", Obtained: "standard"},
 	}
-	prep, err := svc.wakeSetup(context.Background(), sess, claimed, hp)
+	prep, err := svc.wakeSetup(context.Background(), sess, claimed, params)
 	if err != nil {
 		t.Fatalf("wakeSetup failed: %v", err)
 	}
@@ -467,14 +467,14 @@ func TestWakeSetupDepartBelowMaxRefusesWhenNoApprovedNonMaxToolRemains(t *testin
 		RequesterKind: domain.RequesterKindAgent,
 		Reason:        "hibernate wake",
 	}
-	hp := handoffParameters{
+	params := handoffParameters{
 		Tool:      "claude-code",
 		Model:     "claude-sonnet-5-5",
 		Reasoning: "medium",
 		Level:     "max",
 		Choice:    domain.ChoiceOdea,
 	}
-	_, err := svc.wakeSetup(context.Background(), sess, claimed, hp)
+	_, err := svc.wakeSetup(context.Background(), sess, claimed, params)
 	if err == nil {
 		t.Fatal("expected wakeSetup refusal when no approved non-max tool remains")
 	}
@@ -528,12 +528,12 @@ func TestRetryRejectedHandoffLaunchUsesLockedClaimedParameters(t *testing.T) {
 	if err != nil || !handled {
 		t.Fatalf("RetryRejectedHandoffLaunch = (%v, %v), want (true, nil)", handled, err)
 	}
-	h := repo.handoffs[sess.ID]
-	if h.State != domain.HandoffStateAbandoned {
-		t.Fatalf("state = %q, want abandoned (locked tried_tools already included codex)", h.State)
+	handoff := repo.handoffs[sess.ID]
+	if handoff.State != domain.HandoffStateAbandoned {
+		t.Fatalf("state = %q, want abandoned (locked tried_tools already included codex)", handoff.State)
 	}
-	hp := readHandoffParameters(h.Parameters)
-	if !slices.Equal(hp.TriedTools, []string{"codex", "claude-code"}) {
-		t.Fatalf("tried_tools = %v, want [codex claude-code]", hp.TriedTools)
+	params := readHandoffParameters(handoff.Parameters)
+	if !slices.Equal(params.TriedTools, []string{"codex", "claude-code"}) {
+		t.Fatalf("tried_tools = %v, want [codex claude-code]", params.TriedTools)
 	}
 }

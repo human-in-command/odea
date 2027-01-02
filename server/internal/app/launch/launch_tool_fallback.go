@@ -52,11 +52,11 @@ func (s *Service) retryRejectedAutoLaunch(
 		return nil, nil, nil
 	}
 
-	in, prepared, reqActor := autoLaunchToolFallbackRequest(actor, failedAct, params, triedTools)
-	rc := launchRefusalContext{role: in.Role, machineName: in.Machine}
+	input, prepared, reqActor := autoLaunchToolFallbackRequest(actor, failedAct, params, triedTools)
+	refusalCtx := launchRefusalContext{role: input.Role, machineName: input.Machine}
 	txCtx = s.withRetryBounds(txCtx, failedAct)
 	triedAccounts := domain.TriedOfParams(failedAct.Parameters)
-	plan, err := s.planLaunch(txCtx, reqActor, in, prepared, rc, triedAccounts)
+	plan, err := s.planLaunch(txCtx, reqActor, input, prepared, refusalCtx, triedAccounts)
 	if err != nil {
 		if asRefusal(err) != nil && !errors.Is(err, domain.ErrUnavailable) {
 			return nil, triedTools, nil
@@ -130,7 +130,7 @@ func autoLaunchToolFallbackRequest(
 			origin = &params.OriginThreadID
 		}
 	}
-	in := LaunchSessionInput{
+	input := LaunchSessionInput{
 		ThreadID:       deref(params.ThreadID),
 		OriginThreadID: deref(origin),
 		Machine:        cmp.Or(str(params.Machine), actor.MachineName),
@@ -142,8 +142,8 @@ func autoLaunchToolFallbackRequest(
 		Confirm:        true,
 	}
 	prepared := launchPrepared{
-		originThreadID: in.OriginThreadID,
-		machineName:    in.Machine,
+		originThreadID: input.OriginThreadID,
+		machineName:    input.Machine,
 		sel:            launchSelection{},
 		triedTools:     triedTools,
 	}
@@ -153,7 +153,7 @@ func autoLaunchToolFallbackRequest(
 		reqActor.SessionID = deref(failedAct.RequesterSessionID)
 		reqActor.AgentID = deref(failedAct.RequesterAgentID)
 	}
-	return in, prepared, reqActor
+	return input, prepared, reqActor
 }
 
 func (s *Service) recordAutoLaunchRefusal(

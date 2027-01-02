@@ -27,22 +27,22 @@ type rejectedHandoffContext struct {
 }
 
 func (s *Service) loadRejectedHandoffContext(ctx context.Context, handoffID, rejectedActionID int64, now time.Time) (rejectedHandoffContext, bool, error) {
-	h, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
+	handoff, err := s.stores.HandoffCore.GetHandoffByID(ctx, handoffID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return rejectedHandoffContext{}, false, nil
 		}
 		return rejectedHandoffContext{}, false, err
 	}
-	if h.State != domain.HandoffStateLaunch || h.ActionID == nil || *h.ActionID != rejectedActionID {
+	if handoff.State != domain.HandoffStateLaunch || handoff.ActionID == nil || *handoff.ActionID != rejectedActionID {
 		return rejectedHandoffContext{}, false, nil
 	}
-	sess, err := s.sessions.GetSessionByID(ctx, h.SessionID)
+	sess, err := s.sessions.GetSessionByID(ctx, handoff.SessionID)
 	if err != nil {
 		return rejectedHandoffContext{}, false, err
 	}
 	loaded := s.loadHandoffContext(ctx, sess, now)
-	handoffParams := readHandoffParameters(h.Parameters)
+	handoffParams := readHandoffParameters(handoff.Parameters)
 	var actionParams apiv3.SpawnParameters
 	var rejectedTool string
 	var threadID int64
@@ -70,9 +70,9 @@ func (s *Service) loadRejectedHandoffContext(ctx context.Context, handoffID, rej
 		threadID = handoffParams.ThreadID
 	}
 	tried := mergeTriedTools(handoffParams.TriedTools, actionParams.TriedTools, []string{rejectedTool})
-	allowFallback := domain.HandoffAllowsToolFallback(h.TriggerKind, handoffParams.Choice, handoffParams.ToolNamed, handoffParams.ToolAccountID)
+	allowFallback := domain.HandoffAllowsToolFallback(handoff.TriggerKind, handoffParams.Choice, handoffParams.ToolNamed, handoffParams.ToolAccountID)
 	return rejectedHandoffContext{
-		handoff:       h,
+		handoff:       handoff,
 		sess:          sess,
 		loaded:        loaded,
 		handoffParams: handoffParams,
@@ -177,9 +177,9 @@ func refreshRejectedHandoffContext(rctx rejectedHandoffContext, claimed domain.H
 
 func (s *Service) prepareRejectedHandoffFallback(ctx context.Context, rctx rejectedHandoffContext, claimed domain.Handoff) (preparedHandoff, []string, error) {
 	if claimed.TriggerKind == domain.HandoffTriggerHibernate {
-		hp := rctx.handoffParams
-		hp.TriedTools = rctx.tried
-		prep, err := s.wakeSetup(ctx, rctx.sess, claimed, hp)
+		wakeParams := rctx.handoffParams
+		wakeParams.TriedTools = rctx.tried
+		prep, err := s.wakeSetup(ctx, rctx.sess, claimed, wakeParams)
 		if err != nil {
 			return preparedHandoff{}, mergeTriedTools(rctx.tried, triedToolsFromError(err)), err
 		}
@@ -286,24 +286,24 @@ func (s *Service) repointHandoffToNextToolTx(
 	if err != nil {
 		return domain.Action{}, err
 	}
-	hp := rctx.handoffParams
-	hp.Tool = prep.Tool
-	hp.Model = prep.Model
-	hp.Reasoning = prep.Reasoning
-	hp.Provider = prep.Provider
-	hp.Choice = domain.ChoiceOdea
-	hp.ToolChanged = prep.ToolChanged
-	hp.TriedTools = tried
+	nextParams := rctx.handoffParams
+	nextParams.Tool = prep.Tool
+	nextParams.Model = prep.Model
+	nextParams.Reasoning = prep.Reasoning
+	nextParams.Provider = prep.Provider
+	nextParams.Choice = domain.ChoiceOdea
+	nextParams.ToolChanged = prep.ToolChanged
+	nextParams.TriedTools = tried
 	if targetAccountID != nil && *targetAccountID > 0 {
-		hp.ToolAccountID = *targetAccountID
+		nextParams.ToolAccountID = *targetAccountID
 	} else {
-		hp.ToolAccountID = 0
+		nextParams.ToolAccountID = 0
 	}
-	hpJSON, err := json.Marshal(hp)
+	nextParamsJSON, err := json.Marshal(nextParams)
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("marshal repointed handoff params: %w", err)
 	}
-	if _, err := s.stores.LaunchFallback.RepointHandoffFallbackLaunch(txCtx, claimed.ID, act.ID, hpJSON, now.Add(15*time.Minute)); err != nil {
+	if _, err := s.stores.LaunchFallback.RepointHandoffFallbackLaunch(txCtx, claimed.ID, act.ID, nextParamsJSON, now.Add(15*time.Minute)); err != nil {
 		return domain.Action{}, err
 	}
 	return act, nil
@@ -317,13 +317,13 @@ func (s *Service) restoreHibernatedOnRefusalTx(
 	reasonCode, reason string,
 	now time.Time,
 ) error {
-	hp := rctx.handoffParams
-	hp.TriedTools = nil
-	hpJSON, err := json.Marshal(hp)
+	restoredParams := rctx.handoffParams
+	restoredParams.TriedTools = nil
+	restoredJSON, err := json.Marshal(restoredParams)
 	if err != nil {
 		return fmt.Errorf("marshal restored hibernate params: %w", err)
 	}
-	if _, err := s.stores.LaunchFallback.RestoreHibernatedHandoff(txCtx, claimed.ID, hpJSON); err != nil {
+	if _, err := s.stores.LaunchFallback.RestoreHibernatedHandoff(txCtx, claimed.ID, restoredJSON); err != nil {
 		return err
 	}
 	if s.stores.LaunchRefusals == nil || rctx.sess.OwnerUserID <= 0 || rctx.sess.MachineID <= 0 {
@@ -364,10 +364,10 @@ func (s *Service) abandonRelayOnRefusalTx(
 	reason string,
 	now time.Time,
 ) error {
-	hp := rctx.handoffParams
-	hp.TriedTools = rctx.tried
-	if hpJSON, err := json.Marshal(hp); err == nil {
-		if upErr := s.stores.LaunchFallback.UpdateHandoffParameters(txCtx, claimed.ID, hpJSON); upErr != nil {
+	abandonedParams := rctx.handoffParams
+	abandonedParams.TriedTools = rctx.tried
+	if abandonedJSON, err := json.Marshal(abandonedParams); err == nil {
+		if upErr := s.stores.LaunchFallback.UpdateHandoffParameters(txCtx, claimed.ID, abandonedJSON); upErr != nil {
 			return upErr
 		}
 	}
