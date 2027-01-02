@@ -9,16 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestSeatReinforcementsMigration000184(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000184_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000184_")); err != nil {
-		t.Fatalf("migrate pre-000184: %v", err)
-	}
 	seed := newLineageSeed(t, ctx, pool)
 	structure := seed.id(`INSERT INTO structures (owner_user_id) VALUES ($1) RETURNING id`, seed.user)
 	pgExec(t, ctx, pool, `INSERT INTO structure_versions (structure_id, number, name, purpose, plan) VALUES ($1, 1, 'Support', 'Answers customers', '{}')`, structure)
@@ -28,7 +26,7 @@ func TestSeatReinforcementsMigration000184(t *testing.T) {
 	action := seed.id(`INSERT INTO actions (type, requester_kind, requester_handle, depth) VALUES ($1, 'operator', 'Odea', 1) RETURNING id`, domain.ActionTypeSessionSpawn)
 	session := seed.id(`INSERT INTO sessions (agent_id, code, adapter, wake_mode) VALUES ($1, 'aaaaa', 'claude', 'push') RETURNING id`, seed.claude)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000184_")); err != nil {
 		t.Fatalf("migrate 000184: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000184_seat_reinforcements.sql")

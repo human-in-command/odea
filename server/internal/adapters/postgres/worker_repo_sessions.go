@@ -22,6 +22,8 @@ var (
 func activeReinforcementHoldSQL() string {
 	return `EXISTS (
 		SELECT 1 FROM seat_holds sh
+		JOIN crews c ON c.id = sh.crew_id AND c.removed_at IS NULL AND c.mode = 'block'
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number AND v.validated_at IS NOT NULL
 		WHERE sh.lineage_id = s.lineage_id AND sh.ended_at IS NULL AND sh.stops_since IS NULL
 		  AND ` + autoManagedHoldSQL("sh") + `
 	)`
