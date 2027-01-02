@@ -1,6 +1,5 @@
 import { tp } from '../i18n/i18n-pure.ts';
-import { formatInteger } from '../core/formats-pure.ts';
-import { MESSAGE_MAX, messageLength } from './message-length-pure.ts';
+import { MESSAGE_MAX, messageTooLong } from './message-length-pure.ts';
 import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from '../core/core.ts';
 import { bindDialog } from '../core/dialog.ts';
 import type { DialogController } from '../core/dialog.ts';
@@ -16,13 +15,10 @@ export type Id = number | string;
 
 export type LengthWarning = HTMLDivElement & { refresh: () => void };
 
-export function lengthWarning(ta: HTMLTextAreaElement | HTMLInputElement): LengthWarning {
+export function lengthWarning(ta: HTMLTextAreaElement | HTMLInputElement, max: number = MESSAGE_MAX): LengthWarning {
   const w = h('div', { class: 'cmp-too-many', role: 'status' }) as unknown as LengthWarning;
   const update = () => {
-    const n = messageLength(ta.value);
-    w.textContent = n > MESSAGE_MAX
-      ? tp('saisie.too_long', { n: formatInteger(n), max: formatInteger(MESSAGE_MAX) })
-      : '';
+    w.textContent = messageTooLong(ta.value, max).text;
   };
   ta.addEventListener('input', update);
   w.refresh = update;
