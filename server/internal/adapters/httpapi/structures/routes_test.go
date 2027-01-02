@@ -97,9 +97,11 @@ func (store *oneStructure) ListCrewsHeadingTo(context.Context, int64, int64) ([]
 
 func (store *oneStructure) RecordStructureChange(_ context.Context, _ int64, change domain.StructureChangeRecord) (int64, error) {
 	change.ID = 3
-	change.Crews[0].CrewName = "Shop"
-	if change.Crews[0].State == domain.CrewChangeApplied {
-		change.Crews[0].SettledAt = &written
+	if len(change.Crews) > 0 {
+		change.Crews[0].CrewName = "Shop"
+		if change.Crews[0].State == domain.CrewChangeApplied {
+			change.Crews[0].SettledAt = &written
+		}
 	}
 	store.changes = append(store.changes, change)
 	return change.ID, nil
