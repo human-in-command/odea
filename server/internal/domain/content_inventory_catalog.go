@@ -202,6 +202,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("handoffs", "requester_name", "display name of handoff requester"),
 	clearText("handoffs", "state", "closed handoff lifecycle state enum"),
 	clearText("handoffs", "trigger_kind", "closed handoff trigger kind enum"),
+	clearText("handoffs", "wake_wait_cause", "closed hibernated wake wait cause enum"),
 	clearText("ignored_repositories", "ignored_by", "actor handle that ignored the repository"),
 	clearText("ignored_repositories", "key", "canonical repository key"),
 	clearText("installation_accounts", "binding_origin", "closed account link origin enum"),

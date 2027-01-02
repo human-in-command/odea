@@ -80,9 +80,10 @@ test('a waiting or cancelled successor is its own line, never a takeover', () =>
   }
   for (const [waitCause, text] of [
     ['no_credit', 'Wake-up of Watcher is waiting for credit: no usable subscription is free; it will wake automatically when credit returns'],
-    ['seat_levels', 'Wake-up of Watcher is waiting for credit: no model allowed by the seat is free; it will wake automatically when one is'],
+    ['seat_levels', 'Wake-up of Watcher is waiting: no model allowed by the seat is free; it will wake automatically when one is'],
+    [undefined, 'Wake-up of Watcher is waiting'],
   ]) {
-    const line = handoffMsg({ stage: 'wake_waiting', wait_cause: waitCause, predecessor });
+    const line = handoffMsg({ stage: 'wake_waiting', ...(waitCause ? { wait_cause: waitCause } : {}), predecessor });
     assert.equal(eventRendering(line).texte, text);
     assert.equal(eventIconKind(line, eventRendering(line)), 'waiting_turn');
     assert.equal(mergeEvents([handoffMsg({ stage: 'launch_requested', predecessor }), line]).length, 2);
@@ -94,6 +95,10 @@ test('a waiting or cancelled successor is its own line, never a takeover', () =>
   );
   assert.equal(
     eventRendering(handoffMsg({ stage: 'wake_waiting', wait_cause: 'seat_levels', predecessor })).texte,
-    'Le réveil de Watcher attend le retour du crédit : aucun modèle permis par le poste n’est libre ; il repartira automatiquement dès qu’un abonnement autorisé sera libre',
+    'Le réveil de Watcher est en attente : aucun modèle permis par le poste n’est libre ; il repartira automatiquement dès qu’un modèle autorisé sera libre',
+  );
+  assert.equal(
+    eventRendering(handoffMsg({ stage: 'wake_waiting', predecessor })).texte,
+    'Le réveil de Watcher est en attente',
   );
 });

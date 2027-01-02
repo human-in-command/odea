@@ -74,16 +74,21 @@ func (s *Service) RetryWaitingHibernatedHandoffsForOwner(ctx context.Context, ow
 	return s.retryWaitingHibernatedHandoffs(ctx, ownerUserID)
 }
 
+const DefaultWakeWaitRetryBatchLimit = 3
+
 func (s *Service) retryWaitingHibernatedHandoffs(ctx context.Context, ownerUserID int64) (int, error) {
 	if s == nil || s.stores.WakeWaits == nil {
 		return 0, nil
 	}
-	waiting, err := s.stores.WakeWaits.ListWaitingHibernatedHandoffs(ctx, ownerUserID)
+	waiting, err := s.stores.WakeWaits.ListWaitingHibernatedHandoffs(ctx, ownerUserID, DefaultWakeWaitRetryBatchLimit)
 	if err != nil {
 		return 0, err
 	}
 	woken := 0
 	for _, item := range waiting {
+		if woken >= DefaultWakeWaitRetryBatchLimit {
+			break
+		}
 		if s.retryOneWaitingHibernatedHandoff(ctx, item) {
 			woken++
 		}
@@ -95,6 +100,25 @@ func (s *Service) retryOneWaitingHibernatedHandoff(ctx context.Context, item han
 	if item.WakeThreadID <= 0 {
 		s.clearWakeWait(ctx, item.HandoffID)
 		return false
+	}
+	if s.stores.Sleeping != nil {
+		participation, readErr := s.stores.Sleeping.ReadSleepingParticipation(ctx, item.WakeThreadID, item.HandoffID)
+		if readErr != nil {
+			if launchapp.RetriableWake(readErr) {
+				s.deferredLogger().Warn("retry waiting hibernated handoff deferred on participation read",
+					slog.Int64("handoff_id", item.HandoffID),
+					slog.Int64("thread_id", item.WakeThreadID),
+					slog.String("error", readErr.Error()),
+				)
+				return false
+			}
+			s.clearWakeWait(ctx, item.HandoffID)
+			return false
+		}
+		if participation == domain.SleepingParticipationQuiet {
+			s.clearWakeWait(ctx, item.HandoffID)
+			return false
+		}
 	}
 	ok, err := s.wakeHibernatedHandoff(ctx, item.HandoffID, item.WakeThreadID)
 	if err == nil {

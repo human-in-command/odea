@@ -128,6 +128,14 @@ func TestWakeWaitingHandoffLine(t *testing.T) {
 		t.Fatal("launch_requested must not overwrite wake_waiting")
 	}
 
+	if ownerCredit := HandoffWakeWaitingContent("dev@box#Worker", WakeWaitNoCredit); !strings.Contains(ownerCredit, "waits for credit") {
+		t.Fatalf("owner no_credit content = %q, want credit wait message", ownerCredit)
+	}
+	ownerSeat := HandoffWakeWaitingContent("dev@box#Worker", WakeWaitSeatLevels)
+	if !strings.Contains(ownerSeat, "seat") || strings.Contains(ownerSeat, "credit") {
+		t.Fatalf("owner seat_levels content = %q, want neutral seat message without credit", ownerSeat)
+	}
+
 	for _, cause := range []WakeWaitCause{WakeWaitNoCredit, WakeWaitSeatLevels} {
 		event := InvitedEvent{
 			Cause: InviteCauseHandoff,
@@ -148,16 +156,12 @@ func TestWakeWaitingHandoffLine(t *testing.T) {
 			Stage:                HandoffLineStageWakeWaiting,
 			Predecessor:          "dev@box#Worker",
 			PredecessorSessionID: 7,
-			WaitCause:            cause,
 		}
 		if !reflect.DeepEqual(shared.Handoff, want) {
-			t.Fatalf("shared(%s) = %+v, want %+v", cause, shared.Handoff, want)
+			t.Fatalf("shared(%s) = %+v, want %+v (WaitCause must stay owner-only)", cause, shared.Handoff, want)
 		}
-		if !strings.Contains(content, "waits for credit") {
-			t.Fatalf("content(%s) = %q, want credit wait message", cause, content)
-		}
-		if cause == WakeWaitSeatLevels && !strings.Contains(content, "seat") {
-			t.Fatalf("seat_levels content = %q, want mention of seat", content)
+		if content != "handoff: wake-up of dev@box#Worker is waiting" {
+			t.Fatalf("shared content(%s) = %q, want neutral line", cause, content)
 		}
 	}
 }

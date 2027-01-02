@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"odea/server/internal/domain"
 	handoffports "odea/server/internal/ports/handoff"
 )
@@ -61,6 +59,7 @@ func (r *OrchestrationRepo) ClearHibernatedWakeWait(ctx context.Context, handoff
 func (r *OrchestrationRepo) ListWaitingHibernatedHandoffs(
 	ctx context.Context,
 	ownerUserID int64,
+	limit int,
 ) ([]handoffports.WaitingHibernatedHandoff, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	query := `
@@ -75,14 +74,6 @@ func (r *OrchestrationRepo) ListWaitingHibernatedHandoffs(
 		              AND t.state = 'open'
 		              AND t.archived_at IS NULL
 		            LIMIT 1),
-		           (SELECT t.id
-		            FROM thread_participants tp
-		            JOIN threads t ON t.id = tp.thread_id
-		            WHERE tp.session_id = h.session_id
-		              AND t.state = 'open'
-		              AND t.archived_at IS NULL
-		            ORDER BY t.id ASC
-		            LIMIT 1),
 		           0
 		       ) AS wake_thread_id,
 		       h.wake_wait_cause
@@ -90,13 +81,17 @@ func (r *OrchestrationRepo) ListWaitingHibernatedHandoffs(
 		WHERE h.state = 'hibernated'
 		  AND h.wake_wait_cause IS NOT NULL
 	`
-	const orderSQL = ` ORDER BY h.wake_waiting_since ASC NULLS LAST, h.id ASC`
-	rows, err := func() (pgx.Rows, error) {
-		if ownerUserID > 0 {
-			return querier.Query(ctx, query+` AND `+handoffOwnerUserIDSQL("h")+` = $1`+orderSQL, ownerUserID)
-		}
-		return querier.Query(ctx, query+orderSQL)
-	}()
+	args := make([]any, 0, 2)
+	if ownerUserID > 0 {
+		args = append(args, ownerUserID)
+		query += fmt.Sprintf(` AND %s = $%d`, handoffOwnerUserIDSQL("h"), len(args))
+	}
+	query += ` ORDER BY h.wake_waiting_since ASC NULLS LAST, h.id ASC`
+	if limit > 0 {
+		args = append(args, limit)
+		query += fmt.Sprintf(` LIMIT $%d`, len(args))
+	}
+	rows, err := querier.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list waiting hibernated handoffs: %w", err)
 	}
