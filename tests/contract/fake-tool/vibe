@@ -36,7 +36,15 @@ while (($#)); do
     esac
     shift
 done
-[[ -n "${session}" ]] || session="$(cat /proc/sys/kernel/random/uuid)"
+if [[ -z "${session}" ]]; then
+    if [[ -r /proc/sys/kernel/random/uuid ]]; then
+        session="$(cat /proc/sys/kernel/random/uuid)"
+    elif command -v uuidgen >/dev/null 2>&1; then
+        session="$(uuidgen | tr 'A-Z' 'a-z')"
+    else
+        session="$(printf '%08x-%04x-4%03x-8%03x-%012x' "$RANDOM$RANDOM" "$RANDOM" "$((RANDOM % 4096))" "$((RANDOM % 4096))" "$RANDOM$RANDOM$RANDOM")"
+    fi
+fi
 
 state="${HOME}/fake-vibe"
 mkdir -p "${state}/done"
