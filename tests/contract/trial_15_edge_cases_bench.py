@@ -360,20 +360,21 @@ def wait_sessions_terminated(sids, label):
 
 
 def harbor_plan(version_variant="v1"):
+    owner_participants = [
+        {"party": "owner", "entry": "present", "woken_by_all": True},
+        {"party": "seat", "seat": "lead", "entry": "present", "woken_by_all": True},
+    ]
+    if version_variant == "v1":
+        owner_participants.append({"party": "seat", "seat": "watch", "entry": "present", "woken_by_all": True})
     ops_participants = [
         {"party": "seat", "seat": "lead", "entry": "present", "woken_by_all": True},
         {"party": "seat", "seat": "watch", "entry": "present", "woken_by_all": True},
+        {"party": "seat", "seat": "dock", "entry": "present", "woken_by_all": True},
     ]
-    if version_variant == "v1":
-        ops_participants.append({"party": "seat", "seat": "dock", "entry": "present", "woken_by_all": True})
     threads = [
         {
             "key": "owner", "name": "HW Owner", "goal": "Report to owner.", "end": {"kind": "never"},
-            "participants": [
-                {"party": "owner", "entry": "present", "woken_by_all": True},
-                {"party": "seat", "seat": "lead", "entry": "present", "woken_by_all": True},
-                {"party": "seat", "seat": "watch", "entry": "present", "woken_by_all": True},
-            ],
+            "participants": owner_participants,
             "wakeups": [{"every": "1h", "seats": ["lead"], "text": "Hourly owner check"}],
         },
         {
@@ -583,7 +584,7 @@ def main():
         r_out = odea_cli(lead, "resume-wake", str(ops_tid), "1")
         assert f"ok wake-up 1 of thread {ops_tid} resumed" in r_out, r_out
         wk1_res = thread_wakeup_by_number(ops_tid, 1)
-        assert wk1_res.get("state") == "active" and wk1_res.get("paused") is False, wk1_res
+        assert wk1_res.get("state") == "active" and not wk1_res.get("paused"), wk1_res
 
         owner("POST", f"/api/v3/threads/{ops_tid}/wakeups/1/pause", {})
         rc_own, out_own = odea_cli(lead, "resume-wake", str(ops_tid), "1", ok=False)
@@ -617,15 +618,15 @@ def main():
         req_mid = req_res["message"]["id"]
 
         rc_cl, out_cl = odea_cli(watch, "close", str(ops_tid), "Closing ops prematurely", ok=False)
-        assert rc_cl != 0 and "structure_refuses" in out_cl and "confirmation_required" not in out_cl, f"close expected structure_refuses first, got rc={rc_cl} {out_cl}"
+        assert rc_cl != 0 and "structure_refuses" in out_cl and "pending_requests" not in out_cl and "confirmation_required" not in out_cl, f"close expected structure_refuses first, got rc={rc_cl} {out_cl}"
         assert sql(f"SELECT state FROM threads WHERE id = {ops_tid}") == "open"
-        req_state = sql(f"SELECT state FROM message_requests WHERE message_id = {req_mid}")
-        assert req_state == "open", f"open request #{req_mid} mutated by refused close: {req_state}"
+        req_open = int(sql(f"SELECT count(*) FROM request_statuses WHERE message_id = {req_mid} AND done_at IS NULL"))
+        assert req_open >= 1, f"open request #{req_mid} mutated by refused close: open={req_open}"
 
         rc_lv, out_lv = odea_cli(watch, "leave", str(ops_tid), "Leaving ops prematurely", ok=False)
-        assert rc_lv != 0 and "structure_refuses" in out_lv and "confirmation_required" not in out_lv, f"leave expected structure_refuses first, got rc={rc_lv} {out_lv}"
-        req_state2 = sql(f"SELECT state FROM message_requests WHERE message_id = {req_mid}")
-        assert req_state2 == "open", f"open request #{req_mid} mutated by refused leave: {req_state2}"
+        assert rc_lv != 0 and "structure_refuses" in out_lv and "pending_requests" not in out_lv and "confirmation_required" not in out_lv, f"leave expected structure_refuses first, got rc={rc_lv} {out_lv}"
+        req_open2 = int(sql(f"SELECT count(*) FROM request_statuses WHERE message_id = {req_mid} AND done_at IS NULL"))
+        assert req_open2 >= 1, f"open request #{req_mid} mutated by refused leave: open={req_open2}"
         still_in = int(sql(f"SELECT count(*) FROM thread_participants WHERE thread_id = {ops_tid} AND session_id = {w_sid}"))
         assert still_in == 1, f"watch left thread {ops_tid} despite refusal!"
 
@@ -640,8 +641,8 @@ def main():
         rc_ask, out_ask = odea_cli(watch, "ask", str(own_tid), stdin="See above", ok=False)
         assert rc_ask != 0 and "structure_refuses" in out_ask, f"ask expected structure_refuses before question_already_open/self_contained, got rc={rc_ask} {out_ask}"
         assert "question_already_open" not in out_ask and "self_contained" not in out_ask, out_ask
-        q_state = sql(f"SELECT state FROM message_requests WHERE message_id = {lead_q_mid}")
-        assert q_state == "open", f"lead question #{lead_q_mid} mutated by refused ask: {q_state}"
+        q_open = int(sql(f"SELECT count(*) FROM request_statuses WHERE message_id = {lead_q_mid} AND done_at IS NULL"))
+        assert q_open >= 1, f"lead question #{lead_q_mid} mutated by refused ask: open={q_open}"
 
         odea_cli(watch, "status", str(req_mid), "done", "--result", "Bolts checked")
         return f"close, leave & ask all returned structure_refuses BEFORE --confirm/question_already_open; req #{req_mid} & question #{lead_q_mid} untouched"
@@ -670,10 +671,10 @@ def main():
 
         before = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew_o} AND thread_id = {obs_ops}"))
         rc1, out1 = odea_cli(lead_o, "close", str(obs_ops), "Close without confirm", ok=False)
-        assert rc1 != 0 and "confirmation_required" in out1, f"expected confirmation_required in observe mode, got rc={rc1} {out1}"
+        assert rc1 != 0 and "pending_requests" in out1, f"expected pending_requests in observe mode, got rc={rc1} {out1}"
         after_409 = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew_o} AND thread_id = {obs_ops}"))
         assert after_409 == before, f"premature observation recorded on 409! before={before} after_409={after_409}"
-        assert sql(f"SELECT state FROM message_requests WHERE message_id = {req_o_mid}") == "open"
+        assert int(sql(f"SELECT count(*) FROM request_statuses WHERE message_id = {req_o_mid} AND done_at IS NULL")) >= 1
 
         odea_cli(lead_o, "close", str(obs_ops), "Close with confirm", "--confirm")
         after_ok = int(sql(f"SELECT count(*) FROM structure_observations WHERE crew_id = {crew_o} AND thread_id = {obs_ops}"))
