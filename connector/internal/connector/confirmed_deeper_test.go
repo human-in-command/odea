@@ -49,12 +49,14 @@ func TestRereadDeclaresConfirmedDeeperReposAndPlainFolders(t *testing.T) {
 		choices: Choices{
 			"roots": {root: "confirmed", excludedRoot: "excluded"},
 			"repositories": {
-				machine.RepositoryKey(deepRepo):                 "confirmed",
-				machine.RepositoryKey(deepPlain):                "confirmed",
-				machine.RepositoryKey(missingPath):              "confirmed",
-				machine.RepositoryKey(excludedRepo):             "confirmed",
-				machine.RepositoryKey(root):                     "confirmed",
-				machine.RepositoryKey(machine.PersonalFolder()): "confirmed",
+				machine.RepositoryKey(deepRepo):                        "confirmed",
+				machine.RepositoryKey(deepPlain):                       "confirmed",
+				machine.RepositoryKey(missingPath):                     "confirmed",
+				machine.RepositoryKey(excludedRepo):                    "confirmed",
+				machine.RepositoryKey(root):                            "confirmed",
+				"/":                                                    "confirmed",
+				filepath.VolumeName(root) + string(filepath.Separator): "confirmed",
+				machine.RepositoryKey(machine.PersonalFolder()):        "confirmed",
 			},
 		},
 		rules: &contract.Rules{
