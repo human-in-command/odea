@@ -17,8 +17,12 @@ func crewIsPausedSQL(crewAlias string) string {
 	)))`
 }
 
+func handoffAwaitsSuccessorSQL(handoffAlias string) string {
+	return `(` + handoffAlias + `.state IN ('hibernated', 'launch') OR (` + handoffAlias + `.state = 'handoff_note' AND ` + handoffAlias + `.deposited_at IS NOT NULL))`
+}
+
 func wakeupBelongsToCrewSQL(wakeupAlias, crewExpr string) string {
-	return `(
+	return `(CASE WHEN ` + wakeupAlias + `.target_crew_id IS NOT NULL THEN ` + wakeupAlias + `.target_crew_id = ` + crewExpr + ` ELSE (
 		EXISTS (SELECT 1 FROM crew_wakeups cw WHERE cw.wakeup_id = ` + wakeupAlias + `.id AND cw.crew_id = ` + crewExpr + `)
 		OR EXISTS (SELECT 1 FROM crew_threads ct WHERE ct.thread_id = ` + wakeupAlias + `.thread_id AND ct.crew_id = ` + crewExpr + ` AND ct.left_plan_at IS NULL)
 		OR EXISTS (
@@ -32,12 +36,13 @@ func wakeupBelongsToCrewSQL(wakeupAlias, crewExpr string) string {
 			JOIN seat_holds sh ON sh.lineage_id = s.lineage_id
 			WHERE s.id = ` + wakeupAlias + `.set_by_session AND sh.crew_id = ` + crewExpr + ` AND sh.ended_at IS NULL
 		)
-	)`
+	) END)`
 }
 
 func wakeupIsSelfWakeupSQL(wakeupAlias string) string {
-	return `(
-		` + wakeupAlias + `.set_by_session IS NOT NULL
+	return `(` + wakeupAlias + `.target_lineage_id IS NOT NULL OR (
+		` + wakeupAlias + `.target_seats IS NULL
+		AND ` + wakeupAlias + `.set_by_session IS NOT NULL
 		AND NOT EXISTS (SELECT 1 FROM crew_wakeups cw WHERE cw.wakeup_id = ` + wakeupAlias + `.id)
 		AND NOT EXISTS (
 			SELECT 1 FROM thread_participants tp
@@ -56,12 +61,11 @@ func wakeupIsSelfWakeupSQL(wakeupAlias string) string {
 			      OR EXISTS (
 			          SELECT 1 FROM handoffs h
 			          WHERE h.session_id = s.id
-			            AND (h.state IN ('hibernated', 'launch')
-			                 OR (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL))
+			            AND ` + handoffAwaitsSuccessorSQL("h") + `
 			      )
 			  )
 		)
-	)`
+	))`
 }
 
 func wakeupBlockedByPausedCrewSQL(wakeupAlias string) string {
