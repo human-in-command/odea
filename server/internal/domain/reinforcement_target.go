@@ -14,6 +14,18 @@ type ReinforcementTarget struct {
 	CWD         string
 }
 
+func HasReinforcementProject(crewRepo string, holders []ReinforcementHolder) bool {
+	if strings.TrimSpace(crewRepo) != "" {
+		return true
+	}
+	for _, holder := range holders {
+		if strings.TrimSpace(holder.Repo) != "" || strings.TrimSpace(holder.CWD) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func OrderReinforcementTargets(crewRepo string, holders []ReinforcementHolder, machines []ReinforcementMachine, now time.Time) []ReinforcementTarget {
 	online := make(map[int64]ReinforcementMachine, len(machines))
 	var onlineList []ReinforcementMachine
@@ -29,17 +41,17 @@ func OrderReinforcementTargets(crewRepo string, holders []ReinforcementHolder, m
 	})
 	cleanCrewRepo := strings.TrimSpace(crewRepo)
 	fallbackRepo := cleanCrewRepo
-	hasHolderCWD := false
 	seen := make(map[int64]bool, len(online))
 	var targets []ReinforcementTarget
 	for _, holder := range holders {
 		repo := strings.TrimSpace(holder.Repo)
 		cwd := strings.TrimSpace(holder.CWD)
-		if cwd != "" {
-			hasHolderCWD = true
-		}
 		if fallbackRepo == "" && repo != "" {
 			fallbackRepo = repo
+		}
+		targetRepo := cmp.Or(repo, cleanCrewRepo)
+		if targetRepo == "" && cwd == "" {
+			continue
 		}
 		machine, isOnline := online[holder.MachineID]
 		if !isOnline || seen[holder.MachineID] {
@@ -49,18 +61,18 @@ func OrderReinforcementTargets(crewRepo string, holders []ReinforcementHolder, m
 		targets = append(targets, ReinforcementTarget{
 			MachineID:   machine.MachineID,
 			MachineName: cmp.Or(strings.TrimSpace(machine.MachineName), strings.TrimSpace(holder.MachineName)),
-			Repo:        cmp.Or(repo, cleanCrewRepo),
+			Repo:        targetRepo,
 			CWD:         cwd,
 		})
 	}
-	if fallbackRepo == "" && hasHolderCWD {
+	if fallbackRepo == "" {
 		return targets
 	}
 	for _, machine := range onlineList {
 		if seen[machine.MachineID] {
 			continue
 		}
-		if fallbackRepo != "" && !machine.DeclaresRepo(fallbackRepo) {
+		if !machine.DeclaresRepo(fallbackRepo) {
 			continue
 		}
 		seen[machine.MachineID] = true

@@ -254,6 +254,38 @@ func TestOrderReinforcementTargetsAndLevels(t *testing.T) {
 	if len(cwdOffline) != 0 {
 		t.Fatalf("offline CWD-only holder must not fall back to unrelated machine: %+v", cwdOffline)
 	}
+	noProject := OrderReinforcementTargets("", nil, []ReinforcementMachine{
+		{MachineID: 2, MachineName: "holder-box", ConnectorSeenAt: &recent, DeclaredRepos: []string{"shop-repo"}},
+		{MachineID: 3, MachineName: "other-box", ConnectorSeenAt: &recent},
+	}, now)
+	if len(noProject) != 0 {
+		t.Fatalf("crew without project and without holders must emit 0 targets: %+v", noProject)
+	}
+	sameMachineSecondHolder := OrderReinforcementTargets("",
+		[]ReinforcementHolder{
+			{MachineID: 2, MachineName: "holder-box"},
+			{MachineID: 2, MachineName: "holder-box", Repo: "shop-repo", CWD: "/srv/shop-repo"},
+		},
+		[]ReinforcementMachine{
+			{MachineID: 2, MachineName: "holder-box", ConnectorSeenAt: &recent, DeclaredRepos: []string{"shop-repo"}},
+		},
+		now,
+	)
+	if len(sameMachineSecondHolder) != 1 || sameMachineSecondHolder[0].Repo != "shop-repo" || sameMachineSecondHolder[0].CWD != "/srv/shop-repo" {
+		t.Fatalf("second holder with project on same machine must be eligible: %+v", sameMachineSecondHolder)
+	}
+	if HasReinforcementProject("  ", []ReinforcementHolder{{MachineID: 2, MachineName: "holder-box"}}) {
+		t.Error("HasReinforcementProject must be false without crew repo or holder project")
+	}
+	if !HasReinforcementProject("shop-repo", nil) {
+		t.Error("HasReinforcementProject must be true with crew repo")
+	}
+	if !HasReinforcementProject("", []ReinforcementHolder{{MachineID: 2, Repo: "shop-repo"}}) {
+		t.Error("HasReinforcementProject must be true with holder repo")
+	}
+	if !HasReinforcementProject("", []ReinforcementHolder{{MachineID: 2, CWD: "/srv/shop-repo"}}) {
+		t.Error("HasReinforcementProject must be true with holder cwd")
+	}
 
 	for name, tc := range map[string]struct {
 		levels SeatLevels

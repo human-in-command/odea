@@ -16,7 +16,7 @@ func TestCrewFillClosedLists(t *testing.T) {
 		t.Fatalf("unexpected crew fill statuses: %v", AllCrewFillStatuses())
 	}
 	checkPlanList(t, "crew fill reasons", AllCrewFillReasons())
-	if len(AllCrewFillReasons()) != 5 || CrewFillReason("unknown").Valid() {
+	if len(AllCrewFillReasons()) != 6 || CrewFillReason("unknown").Valid() {
 		t.Fatalf("unexpected crew fill reasons: %v", AllCrewFillReasons())
 	}
 }
@@ -173,6 +173,9 @@ func TestClassifyAndPickCrewFillReason(t *testing.T) {
 	if got := PickCrewFillReason(CrewFillNoAgent, CrewFillNoMachine); got != CrewFillNoAgent {
 		t.Errorf("PickCrewFillReason(no_agent, no_machine) = %q", got)
 	}
+	if got := PickCrewFillReason(CrewFillNoAgent, CrewFillNoProject); got != CrewFillNoProject {
+		t.Errorf("PickCrewFillReason(no_agent, no_project) = %q", got)
+	}
 }
 
 func TestCountEmptySeatsAndRenderStructureInstalledFill(t *testing.T) {
@@ -200,11 +203,14 @@ func TestCountEmptySeatsAndRenderStructureInstalledFill(t *testing.T) {
 			Seats: []CrewFillSeat{
 				{Seat: "lead", Name: "Lead", Status: CrewFillLaunched, ActionID: 10},
 				{Seat: "dev", Name: "Developer", Status: CrewFillFailed, Reason: CrewFillLevelMax},
+				{Seat: "qa", Name: "QA", Status: CrewFillFailed, Reason: CrewFillNoProject},
 			},
 		},
 	}
 	rendered := RenderStructureInstalled(sheet)
-	if !strings.Contains(rendered, `Seats started: lead ("Lead").`) || !strings.Contains(rendered, `Seats left empty: dev ("Developer"): seat only accepts max level.`) {
+	if !strings.Contains(rendered, `Seats started: lead ("Lead").`) ||
+		!strings.Contains(rendered, `dev ("Developer"): seat only accepts max level`) ||
+		!strings.Contains(rendered, `qa ("QA"): no project chosen for this crew`) {
 		t.Fatalf("rendered installed sheet missing fill details:\n%s", rendered)
 	}
 	draftSheet := StructureSheet{

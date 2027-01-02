@@ -305,7 +305,8 @@ func TestSeatFollowerAlertsNoAgentOnceAndHandlesConcurrentDedup(t *testing.T) {
 	}
 
 	recent := now.Add(-10 * time.Second)
-	store.machines = []domain.ReinforcementMachine{{MachineID: 1, MachineName: "box-a", ConnectorSeenAt: &recent}}
+	store.crewRepo = "shop-repo"
+	store.machines = []domain.ReinforcementMachine{{MachineID: 1, MachineName: "box-a", ConnectorSeenAt: &recent, DeclaredRepos: []string{"shop-repo"}}}
 	outside := domain.Conflict(apiv3.CodeStructureRefuses, "no model of level", "configure one")
 	outside.Cause = domain.ErrOutsideLevels
 	store.launchErrs = map[string]error{"box-a": outside}
