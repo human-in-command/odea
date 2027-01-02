@@ -21,7 +21,7 @@ import (
 func (*Codex) WelcomeCap() (int, int) { return 16000, 0 }
 
 // A daemon just started has this long to be joined before the wake-up line is written.
-const readyWait = 3 * time.Second
+var readyWait = 3 * time.Second
 
 // A client not joined yet is woken first: it may be held in its backoff while the daemon is back.
 func (d *Daemon) AwaitReady(timeout time.Duration) bool {
@@ -33,7 +33,7 @@ func (d *Daemon) AwaitReady(timeout time.Duration) bool {
 		if ready, _, _ := d.State(); ready {
 			return true
 		}
-		if time.Now().After(end) {
+		if !time.Now().Before(end) {
 			return false
 		}
 		time.Sleep(50 * time.Millisecond)

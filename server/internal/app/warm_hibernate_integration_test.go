@@ -220,12 +220,12 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 
 	// A hibernated handoff still counts as a recipient although sess1 ended, or
 	// scheduled wakeups would stop with missing_recipient.
-	recipients, err := workerRepo.CountWakeupRecipients(ctx, thread1ID)
+	rec, err := workerRepo.ResolveWakeupRecipients(ctx, workerports.WakeupRow{ThreadID: thread1ID})
 	if err != nil {
-		t.Fatalf("CountWakeupRecipients: %v", err)
+		t.Fatalf("ResolveWakeupRecipients: %v", err)
 	}
-	if recipients != 1 {
-		t.Fatalf("CountWakeupRecipients = %d, want 1 for hibernated handoff", recipients)
+	if len(rec.Targets) != 1 {
+		t.Fatalf("ResolveWakeupRecipients = %d, want 1 for hibernated handoff", len(rec.Targets))
 	}
 
 	opActor := domain.Actor{

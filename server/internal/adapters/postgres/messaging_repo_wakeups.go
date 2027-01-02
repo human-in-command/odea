@@ -2,12 +2,15 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/jackc/pgx/v5"
-	"odea/server/internal/domain"
 	"sort"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
 )
 
 func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (domain.Wakeup, error) {
@@ -32,21 +35,42 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 		daysParam = w.Days
 	}
 
-	sealed, err := r.crypto.sealWakeupFields(w.ThreadID, w.Body, nil)
+	var endReasonPtr *string
+	if w.EndReason != "" {
+		endReason := w.EndReason
+		endReasonPtr = &endReason
+	}
+	sealed, err := r.crypto.sealWakeupFields(w.ThreadID, w.Body, endReasonPtr)
 	if err != nil {
 		return domain.Wakeup{}, err
+	}
+
+	state := w.State
+	if state == "" {
+		state = string(domain.WakeupStateActive)
+	}
+
+	var (
+		targetCrewID *int64
+		seatsParam   []string
+	)
+	if len(w.TargetSeats) > 0 {
+		targetCrewID = w.TargetCrewID
+		seatsParam = textKeys(w.TargetSeats)
 	}
 
 	var id int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO wakeups (
 			thread_id, number, body, content_key_id, first_fire_at, interval_seconds, days,
-			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state
+			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state, end_reason, finished_at,
+			target_crew_id, target_seats, target_lineage_id, paused_at, paused_by_seat
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, 'active')
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20::text, ''))
 		RETURNING id
 	`, w.ThreadID, nextNumber, sealed.body, sealed.keyID, w.FirstFireAt, w.IntervalSeconds, daysParam,
-		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt,
+		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt, state, sealed.endReason, w.FinishedAt,
+		targetCrewID, seatsParam, w.TargetLineageID, w.PausedAt, string(w.PausedBySeat),
 	).Scan(&id)
 	if err != nil {
 		return domain.Wakeup{}, fmt.Errorf("insert wakeup in thread %d: %w", w.ThreadID, err)
@@ -269,17 +293,89 @@ const wakeupSelect = `
 	       wk.fire_count, wk.last_fired_at, wk.last_message_id, wk.last_delivered_count,
 	       COALESCE(wk.set_by_agent, 0), wk.set_by_session, COALESCE(a.name, ''), COALESCE(m.name, ''),
 	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, wk.end_reason, wk.finished_at,
+	       wk.target_crew_id, wk.target_seats, wk.target_lineage_id,
 	       wk.paused_at, COALESCE(wk.paused_by_seat, ''), wk.missed_due_at
 	FROM wakeups wk
 	LEFT JOIN agents a ON a.id = wk.set_by_agent
 	LEFT JOIN machines m ON m.id = a.machine_id
 `
 
+func seatKeysFromText(raw []string) []domain.SeatKey {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make([]domain.SeatKey, len(raw))
+	for i, s := range raw {
+		out[i] = domain.SeatKey(s)
+	}
+	return out
+}
+
+func (r *MessagingRepo) ResolveSessionLineageID(ctx context.Context, sessionID int64) (int64, error) {
+	var lineageID int64
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT COALESCE(lineage_id, 0) FROM sessions WHERE id = $1`, sessionID).Scan(&lineageID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("resolve session %d lineage: %w", sessionID, err)
+	}
+	return lineageID, nil
+}
+
+func (r *MessagingRepo) FindThreadCrewPlan(ctx context.Context, threadID int64) (domain.CrewThreadOrigin, domain.StructurePlan, bool, bool, error) {
+	var (
+		origin        domain.CrewThreadOrigin
+		kind, key     string
+		seat          string
+		crewName      string
+		crewKeyID     *string
+		ownerUserID   int64
+		stored, keyID *string
+		isRemoved     bool
+	)
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT ct.thread_id, ct.crew_id, c.name, c.content_key_id, c.structure_id, c.version_number, ct.plan_object, ct.plan_key,
+		       COALESCE(ct.opened_by_seat, ''), ct.plan_object = 'thread' AND ct.left_plan_at IS NULL,
+		       c.removed_at IS NOT NULL, st.owner_user_id, v.plan, v.content_key_id
+		FROM crew_threads ct
+		JOIN crews c ON c.id = ct.crew_id
+		JOIN structures st ON st.id = c.structure_id
+		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
+		WHERE ct.thread_id = $1
+	`, threadID).Scan(&origin.ThreadID, &origin.CrewID, &crewName, &crewKeyID, &origin.StructureID, &origin.Version, &kind, &key, &seat, &origin.IsKept, &isRemoved, &ownerUserID, &stored, &keyID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, nil
+	}
+	if err != nil {
+		return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, fmt.Errorf("find crew plan of thread %d: %w", threadID, err)
+	}
+	if origin.CrewName, err = r.crypto.readContentText(domain.OwnerContentScope("crews", "name", ownerUserID), crewKeyID, crewName); err != nil {
+		return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, fmt.Errorf("open crew name of thread %d: %w", threadID, err)
+	}
+	origin.Kind = domain.StructureObject(kind)
+	origin.Key = domain.PlanThreadKey(key)
+	origin.OpenedBy = domain.SeatKey(seat)
+	var plan domain.StructurePlan
+	if stored != nil {
+		opened, decErr := r.crypto.readContentText(domain.OwnerContentScope("structure_versions", "plan", ownerUserID), keyID, *stored)
+		if decErr != nil {
+			return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, fmt.Errorf("open crew plan of thread %d: %w", threadID, decErr)
+		}
+		if err := json.Unmarshal([]byte(opened), &plan); err != nil {
+			return domain.CrewThreadOrigin{}, domain.StructurePlan{}, false, false, fmt.Errorf("decode crew plan of thread %d: %w", threadID, err)
+		}
+	}
+	origin = origin.PlannedIn(plan)
+	return origin, plan, isRemoved, true, nil
+}
+
 func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 	var (
 		wakeup       domain.Wakeup
 		keyID        *string
 		endReason    *string
+		targetSeats  []string
 		pausedBySeat string
 	)
 	err := row.Scan(
@@ -288,8 +384,10 @@ func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
 		&wakeup.FireCount, &wakeup.LastFiredAt, &wakeup.LastMessageID, &wakeup.LastDeliveredCount,
 		&wakeup.SetByAgent, &wakeup.SetBySession, &wakeup.SetByName, &wakeup.SetByMachine,
 		&wakeup.SetByType, &wakeup.SetAt, &wakeup.State, &endReason, &wakeup.FinishedAt,
+		&wakeup.TargetCrewID, &targetSeats, &wakeup.TargetLineageID,
 		&wakeup.PausedAt, &pausedBySeat, &wakeup.MissedDueAt,
 	)
+	wakeup.TargetSeats = seatKeysFromText(targetSeats)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Wakeup{}, domain.ErrNotFound

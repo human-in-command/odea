@@ -80,32 +80,8 @@ func silentlyCancelHandoffNotesTx(
 			return err
 		}
 		for _, row := range locked {
-			nextReason := row.reason
-			if nextReason == nil {
-				rCopy := trimmed
-				nextReason = &rCopy
-			}
-			sealed, err := crypto.sealHandoffFields(row.ownerUserID, row.keyID, row.handoffNote, nextReason, row.parameters)
+			isDeposited, err := abandonLockedHandoffNote(txCtx, querier, crypto, row, cause, trimmed, now)
 			if err != nil {
-				return err
-			}
-			var isDeposited bool
-			if err := querier.QueryRow(txCtx, `
-				UPDATE handoffs
-				SET state = 'abandoned',
-				    due_at = NULL,
-				    abandoned_at = COALESCE(abandoned_at, $2),
-				    seen_at = COALESCE(seen_at, $2),
-				    wait_cause = NULL,
-				    waiting_since = NULL,
-				    handoff_note = $3,
-				    reason = $4,
-				    parameters = $5,
-				    content_key_id = $6,
-				    abandon_cause = COALESCE(abandon_cause, $7)
-				WHERE id = $1
-				RETURNING deposited_at IS NOT NULL
-			`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)).Scan(&isDeposited); err != nil {
 				return err
 			}
 			if isDeposited && cause == domain.HandoffAbandonSessionEnded {
@@ -124,6 +100,44 @@ func silentlyCancelHandoffNotesTx(
 		return nil
 	})
 	return affected, err
+}
+
+func abandonLockedHandoffNote(
+	ctx context.Context,
+	querier Querier,
+	crypto contentCrypto,
+	row lockedHandoffRow,
+	cause domain.HandoffAbandonCause,
+	reason string,
+	now time.Time,
+) (bool, error) {
+	nextReason := row.reason
+	if nextReason == nil {
+		rCopy := reason
+		nextReason = &rCopy
+	}
+	sealed, err := crypto.sealHandoffFields(row.ownerUserID, row.keyID, row.handoffNote, nextReason, row.parameters)
+	if err != nil {
+		return false, err
+	}
+	var isDeposited bool
+	err = querier.QueryRow(ctx, `
+		UPDATE handoffs
+		SET state = 'abandoned',
+		    due_at = NULL,
+		    abandoned_at = COALESCE(abandoned_at, $2),
+		    seen_at = COALESCE(seen_at, $2),
+		    wait_cause = NULL,
+		    waiting_since = NULL,
+		    handoff_note = $3,
+		    reason = $4,
+		    parameters = $5,
+		    content_key_id = $6,
+		    abandon_cause = COALESCE(abandon_cause, $7)
+		WHERE id = $1
+		RETURNING deposited_at IS NOT NULL
+	`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)).Scan(&isDeposited)
+	return isDeposited, err
 }
 
 func cancelMachineHandoffNotesTx(

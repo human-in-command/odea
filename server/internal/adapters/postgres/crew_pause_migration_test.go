@@ -24,8 +24,8 @@ func TestCrewPauseMigration000182(t *testing.T) {
 	thread := seed.id(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('Support', $1, 'personal', $2) RETURNING id`, seed.claude, seed.user)
 	wakeup := seed.id(`INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, set_at, state)
 		VALUES ($1, 1, 'Check queue', now() + interval '1 hour', now() + interval '1 hour', now() + interval '1 hour', $2, now(), 'active') RETURNING id`, thread, seed.claude)
-	handoff := seed.id(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at)
-		VALUES ($1, $2, 'handoff_note', 'human', 'owner', $3, now()) RETURNING id`, holder, seed.claude, seed.user)
+	handoff := seed.id(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, requested_at, due_at)
+		VALUES ($1, $2, 'handoff_note', 'human', 'owner', $3, now(), now() + interval '1 hour') RETURNING id`, holder, seed.claude, seed.user)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000182_")); err != nil {
 		t.Fatalf("migrate 000182: %v", err)
@@ -77,6 +77,11 @@ func TestCrewPauseMigration000182(t *testing.T) {
 		t.Error("unknown handoff wait_cause was accepted")
 	}
 	pgExec(t, ctx, pool, `UPDATE handoffs SET wait_cause = 'levels_unread', waiting_since = now() WHERE id = $1`, handoff)
+
+	pgExec(t, ctx, pool, `INSERT INTO messages (thread_id, owner_user_id, kind, content, event) VALUES ($1, $2, 'system', 'Crew paused', 'crew_paused')`, thread, seed.user)
+	if _, err := pool.Exec(ctx, `INSERT INTO messages (thread_id, owner_user_id, kind, content, event) VALUES ($1, $2, 'system', 'Unknown', 'mystery')`, thread, seed.user); err == nil {
+		t.Error("unknown message event was accepted")
+	}
 
 	pgExec(t, ctx, pool, `DELETE FROM crews WHERE id = $1`, crew)
 	if kept := seed.id(`SELECT count(*) FROM crew_seat_absences`); kept != 0 {

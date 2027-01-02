@@ -18,6 +18,7 @@ type Stores struct {
 	ThreadEntries structuresports.StandingThreadEntryRepository
 	ThreadLinks   structuresports.ThreadLinkRepository
 	CrewDocuments structuresports.CrewDocumentRepository
+	PlanWakeups   structuresports.PlanWakeupRepository
 	Agreements    structuresports.AgreementRepository
 	Relays        structuresports.RelayRepository
 	Attention     structuresports.AttentionRepository
@@ -30,4 +31,5 @@ type Stores struct {
 	ThreadChanges structuresports.StandingThreadChangeRepository
 	Occupants     structuresports.SeatOccupantRepository
 	Releases      structuresports.SeatReleaseRepository
+	Figures       structuresports.FigureRepository
 }

@@ -17,6 +17,7 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 	lead, dev := bench.declare("aaaaa"), bench.declare("bbbbb")
 	bench.hold(crewID, "lead", lead)
 	bench.hold(crewID, "desk", dev)
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET mode = $2 WHERE id = $1`, crewID, string(domain.CrewBlocks))
 
 	sharedThread := bench.personal()
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4), ($1, $2, $5, 'member', $4)`,
@@ -32,19 +33,19 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 	ends := bench.now.Add(2 * time.Hour)
 
 	singleWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: sharedThread, Body: "Single check", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: sharedThread, Body: "Single check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create single wakeup: %v", err)
 	}
 	recWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: sharedThread, Body: "Recurring check", FirstFireAt: due, IntervalSeconds: &interval, EndsAt: ends, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: sharedThread, Body: "Recurring check", FirstFireAt: due, IntervalSeconds: &interval, EndsAt: &ends, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create recurring wakeup: %v", err)
 	}
 	selfWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: selfThread, Body: "My own reminder", FirstFireAt: due, EndsAt: due, NextFireAt: &due,
+		ThreadID: selfThread, Body: "My own reminder", FirstFireAt: due, EndsAt: &due, NextFireAt: &due,
 		SetByAgent: bench.claude, SetBySession: &dev, SetAt: bench.now,
 	})
 	if err != nil {
@@ -52,7 +53,7 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 	}
 	unclaimedSelfDue := due.Add(2 * time.Minute)
 	unclaimedSelfWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: selfThread, Body: "Unclaimed self reminder", FirstFireAt: unclaimedSelfDue, EndsAt: unclaimedSelfDue, NextFireAt: &unclaimedSelfDue,
+		ThreadID: selfThread, Body: "Unclaimed self reminder", FirstFireAt: unclaimedSelfDue, EndsAt: &unclaimedSelfDue, NextFireAt: &unclaimedSelfDue,
 		SetByAgent: bench.claude, SetBySession: &dev, SetAt: bench.now,
 	})
 	if err != nil {
@@ -124,7 +125,7 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 
 	indivDue := afterDue.Add(10 * time.Minute)
 	indivWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: sharedThread, Body: "Individual check", FirstFireAt: indivDue, EndsAt: indivDue, NextFireAt: &indivDue, SetAt: afterDue,
+		ThreadID: sharedThread, Body: "Individual check", FirstFireAt: indivDue, EndsAt: &indivDue, NextFireAt: &indivDue, SetAt: afterDue,
 	})
 	if err != nil {
 		t.Fatalf("create individual wakeup: %v", err)
@@ -134,6 +135,9 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 		t.Fatalf("PauseWakeup = (%+v, %v)", pausedWk, err)
 	}
 	claimedIndiv, err := worker.ClaimDueWakeups(ctx, indivDue.Add(5*time.Minute), 10)
+	if err != nil {
+		t.Fatalf("claim beside a paused wakeup: %v", err)
+	}
 	for _, c := range claimedIndiv {
 		if c.ID == indivWk.ID {
 			t.Fatalf("individually paused wakeup %d must not be claimed", indivWk.ID)
@@ -147,7 +151,7 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 	// Idempotent ResumeWakeup on an ALREADY ACTIVE overdue wakeup must never stop or miss-report it.
 	activeOverdueDue := afterDue.Add(15 * time.Minute)
 	activeWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: sharedThread, Body: "Active overdue", FirstFireAt: activeOverdueDue, EndsAt: activeOverdueDue, NextFireAt: &activeOverdueDue, SetAt: afterDue,
+		ThreadID: sharedThread, Body: "Active overdue", FirstFireAt: activeOverdueDue, EndsAt: &activeOverdueDue, NextFireAt: &activeOverdueDue, SetAt: afterDue,
 	})
 	if err != nil {
 		t.Fatalf("create active overdue wakeup: %v", err)
@@ -195,19 +199,19 @@ func TestMessagingServiceWakeupPauseEndToEndPG(t *testing.T) {
 	due := bench.now.Add(2 * time.Hour)
 
 	devWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: devThread, Body: "Subordinate check", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: devThread, Body: "Subordinate check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create dev wakeup: %v", err)
 	}
 	sharedWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: sharedThread, Body: "Shared check", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: sharedThread, Body: "Shared check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create shared wakeup: %v", err)
 	}
 	leadWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: leadThread, Body: "Lead own check", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: leadThread, Body: "Lead own check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create lead wakeup: %v", err)
@@ -245,7 +249,7 @@ func TestMessagingServiceWakeupPauseEndToEndPG(t *testing.T) {
 	unstructuredTeamThread := bench.id(`INSERT INTO threads (subject, created_by, created_at, last_activity_at, scope, team_id)
 		VALUES ('Ops sync', $1, $2, $2, 'team', $3) RETURNING id`, bench.claude, bench.now, teamID)
 	teamWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: unstructuredTeamThread, Body: "Ops check", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: unstructuredTeamThread, Body: "Ops check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create team wakeup: %v", err)
@@ -273,7 +277,7 @@ func TestMessagingServiceWakeupPauseEndToEndPG(t *testing.T) {
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
 		structuredTeamThread, bench.claude, dev, bench.now)
 	structuredWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: structuredTeamThread, Body: "Crew ops check", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: structuredTeamThread, Body: "Crew ops check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create structured team wakeup: %v", err)
@@ -324,7 +328,7 @@ func TestMessagingServiceWakeupPauseEndToEndPG(t *testing.T) {
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
 		privateTeamThread, bench.claude, dev, bench.now)
 	privateWk, err := msgs.CreateWakeup(ctx, domain.Wakeup{
-		ThreadID: privateTeamThread, Body: "Private ops check", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now,
+		ThreadID: privateTeamThread, Body: "Private ops check", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now,
 	})
 	if err != nil {
 		t.Fatalf("create private team wakeup: %v", err)

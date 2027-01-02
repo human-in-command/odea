@@ -278,11 +278,12 @@ func TestThreadSatellitesEncryptionRoundTripRotationAndRawLeakCheck(t *testing.T
 	}
 
 	nextFire := now.Add(5 * time.Minute)
+	endsAt := now.Add(time.Hour)
 	wk1, err := msgV1.CreateWakeup(ctx, domain.Wakeup{
 		ThreadID:    thread.ID,
 		Body:        wkBodyMarker,
 		FirstFireAt: nextFire,
-		EndsAt:      now.Add(time.Hour),
+		EndsAt:      &endsAt,
 		NextFireAt:  &nextFire,
 		SetByAgent:  agentID,
 		SetAt:       now,
@@ -294,7 +295,7 @@ func TestThreadSatellitesEncryptionRoundTripRotationAndRawLeakCheck(t *testing.T
 		ThreadID:    thread.ID,
 		Body:        wkStopBodyMrk,
 		FirstFireAt: nextFire.Add(time.Minute),
-		EndsAt:      now.Add(time.Hour),
+		EndsAt:      &endsAt,
 		NextFireAt:  &nextFire,
 		SetByAgent:  agentID,
 		SetAt:       now,

@@ -72,6 +72,17 @@ function stopText(d: EventDataOf<'wake'>) {
   return tp('ev.wakeup_stopped', { n: d.number, raison: key ? tp(key) : d.reason });
 }
 
+function occurrenceText(d: EventDataOf<'wake'>) {
+  const base = tp('ev.wakeup', { n: d.number, texte: d.text });
+  if (d.empty_seats && d.empty_seats.length > 0) {
+    return tn('ev.wakeup_empty_seat', d.empty_seats.length, { base, seats: d.empty_seats.join(', ') });
+  }
+  if (d.delivered_to === 0 && d.seats && d.seats.length > 0) {
+    return tn('ev.wakeup_empty_seat', d.seats.length, { base, seats: d.seats.join(', ') });
+  }
+  return base;
+}
+
 export const NOTICE_RENDERERS = {
   wake: (d: EventDataOf<'wake'>, first: ThreadLine) => {
     if (d.what === 'set' && d.number != null) {
@@ -83,7 +94,7 @@ export const NOTICE_RENDERERS = {
     }
     if (d.what === 'occurrence' || d.cause === 'turn_cut_resume') {
       if (d.number != null) {
-        return sysLine('reveil', null, null, tp('ev.wakeup', { n: d.number, texte: d.text }));
+        return sysLine('reveil', null, null, occurrenceText(d));
       }
       return sysLine('reveil', null, null, d.text || first.content || '');
     }
@@ -91,7 +102,7 @@ export const NOTICE_RENDERERS = {
       return scheduledWakeupRendering(first)
         || sysLine('reveil', null, null, d.text || first.content || '');
     }
-    return sysLine('reveil', null, null, tp('ev.wakeup', { n: d.number, texte: d.text }));
+    return sysLine('reveil', null, null, occurrenceText(d));
   },
   question_reminder: (d: EventDataOf<'question_reminder'>, first: ThreadLine) => {
     const at = d.remind_at ? new Date(d.remind_at) : null;

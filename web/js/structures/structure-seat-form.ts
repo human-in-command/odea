@@ -3,7 +3,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { REQUESTERS, readCount, readDuration } from './structure-edit-pure.ts';
 import type { Requester, SeatChange } from './structure-edit-pure.ts';
 import { adder, chips, choice, entry, removal } from './structure-fields.ts';
-import { LEVELS, duration } from './structure-model-pure.ts';
+import { LEVELS, duration, opensToOutside } from './structure-model-pure.ts';
 import type { Level, Plan, Seat } from './structure-model-pure.ts';
 import { field, head } from './structure-panel.ts';
 
@@ -90,6 +90,7 @@ function temporaryRows(seat: Seat, plan: Plan, send: Send): unknown[] {
     chips('requester', requesting.map((requester) => [requesterName(requester), () => send({ field: 'requester', requester, value: false })] as const),
       adder('requester_add', tp('structures.add'), REQUESTERS.filter((requester) => !requesting.includes(requester))
         .map((requester) => [requester, requesterName(requester)]), (requester) => send({ field: 'requester', requester: requester as Requester, value: true }))),
+    opensToOutside(seat, plan) ? h('p', { class: 'st-note', text: tp('structures.outside_writes') }) : null,
   ];
 }
 

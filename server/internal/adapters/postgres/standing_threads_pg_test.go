@@ -376,7 +376,7 @@ func TestAWakeupWithoutAuthorRingsAndRespectsThePausePG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
 	crew := bench.install(supportPlan(""), nil)
 	thread, due := bench.standing(crew), bench.now.Add(time.Hour)
-	set, err := bench.messages().CreateWakeup(ctx, domain.Wakeup{ThreadID: thread, Body: "Look at the day", FirstFireAt: due, EndsAt: due, NextFireAt: &due, SetAt: bench.now})
+	set, err := bench.messages().CreateWakeup(ctx, domain.Wakeup{ThreadID: thread, Body: "Look at the day", FirstFireAt: due, EndsAt: &due, NextFireAt: &due, SetAt: bench.now})
 	if err != nil {
 		t.Fatalf("set a wake-up without an author: %v", err)
 	}

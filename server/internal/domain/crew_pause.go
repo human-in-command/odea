@@ -29,12 +29,7 @@ func EvaluateCrewLevelAbsences(
 	if availableLevels == nil {
 		return CrewPauseDiff{}
 	}
-	awakeBySeat := make(map[SeatKey]bool, len(sessions))
-	for _, session := range sessions {
-		if session.Seat != "" && session.CanAnswer {
-			awakeBySeat[session.Seat] = true
-		}
-	}
+	awakeBySeat := awakeSeats(sessions)
 	curBySeat := make(map[SeatKey]CrewAbsence, len(current))
 	hadUnlifted := false
 	for _, absence := range current {
@@ -58,13 +53,7 @@ func EvaluateCrewLevelAbsences(
 	hasUnliftedAfter := false
 	for _, seat := range plan.Seats {
 		existing, hasExisting := curBySeat[seat.Key]
-		if seat.Levels.Lowest == "" {
-			if hasExisting {
-				diff.Remove = append(diff.Remove, seat.Key)
-			}
-			continue
-		}
-		if awakeBySeat[seat.Key] {
+		if seat.Levels.Lowest == "" || awakeBySeat[seat.Key] {
 			if hasExisting {
 				diff.Remove = append(diff.Remove, seat.Key)
 			}
@@ -76,26 +65,37 @@ func EvaluateCrewLevelAbsences(
 			}
 			continue
 		}
-		if !hasExisting {
-			diff.Upsert = append(diff.Upsert, CrewAbsence{
-				Seat:        seat.Key,
-				AbsentSince: now.UTC(),
-				PauseLifted: false,
-			})
-			diff.NewlyAlerted = append(diff.NewlyAlerted, seat.Key)
+		if diff.keepAbsent(seat.Key, existing, hasExisting, now) {
 			hasUnliftedAfter = true
-			continue
-		}
-		if existing.PauseLifted {
-			continue
-		}
-		hasUnliftedAfter = true
-		if existing.AlertedAt == nil {
-			diff.NewlyAlerted = append(diff.NewlyAlerted, seat.Key)
 		}
 	}
 	diff.ResumesAuto = hadUnlifted && !hasUnliftedAfter
 	return diff
+}
+
+func awakeSeats(sessions []CrewSession) map[SeatKey]bool {
+	awake := make(map[SeatKey]bool, len(sessions))
+	for _, session := range sessions {
+		if session.Seat != "" && session.CanAnswer {
+			awake[session.Seat] = true
+		}
+	}
+	return awake
+}
+
+func (diff *CrewPauseDiff) keepAbsent(seat SeatKey, existing CrewAbsence, hasExisting bool, now time.Time) bool {
+	if !hasExisting {
+		diff.Upsert = append(diff.Upsert, CrewAbsence{Seat: seat, AbsentSince: now.UTC(), PauseLifted: false})
+		diff.NewlyAlerted = append(diff.NewlyAlerted, seat)
+		return true
+	}
+	if existing.PauseLifted {
+		return false
+	}
+	if existing.AlertedAt == nil {
+		diff.NewlyAlerted = append(diff.NewlyAlerted, seat)
+	}
+	return true
 }
 
 func ApplyCrewPauseDiff(current []CrewAbsence, diff CrewPauseDiff, alerted []SeatKey, alertedAt *time.Time) []CrewAbsence {

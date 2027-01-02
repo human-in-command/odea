@@ -185,8 +185,9 @@ func (c Config) withDefaults() Config {
 }
 
 type pendingThreadEvent struct {
-	ThreadID int64
-	Event    domain.LiveEvent
+	ThreadID     int64
+	Event        domain.LiveEvent
+	SkipMachines bool
 }
 
 type pendingMachineEvent struct {

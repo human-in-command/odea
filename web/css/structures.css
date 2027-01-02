@@ -241,7 +241,7 @@
 #view-structures .st-card-head .st-card-acts { margin-top: 0; flex: none; flex-wrap: nowrap; }
 #view-structures .st-seated .st-card-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #view-structures .st-seated > .btn { align-self: flex-start; }
-#view-structures .st-chip-state { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 11px var(--mono); }
+#view-structures .st-chip-state { flex: none; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
 #view-structures .st-chip-state.st-strong { border-color: var(--text); color: var(--text); }
 #view-structures .st-meta { margin: 4px 0 0; color: var(--muted); font: 11px var(--mono); }
 #view-structures .st-card > .st-meta + .btn { margin-top: 8px; }
@@ -422,7 +422,7 @@
 
 @media (max-width: 760px) {
   #view-structures .st-title { left: 0; right: 0; top: 0; box-sizing: border-box; min-height: 58px; flex-wrap: wrap; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  #view-structures .st-lists { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
+  #view-structures .st-lists { flex-basis: 100%; flex-wrap: wrap; margin: 4px 0 0; }
   #view-structures .st-zoom { top: auto; right: 16px; bottom: 16px; left: auto; }
   #view-structures .st-grip { display: none; }
   #view-structures .st-save { display: none; }
@@ -445,3 +445,10 @@
   }
 }
 #view-structures .st-link-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+#view-structures .st-fig-rows { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+#view-structures .st-fig-rows li { display: grid; grid-template-columns: 1fr auto 4.2em; align-items: baseline; gap: 8px; }
+#view-structures .st-fig-rows strong { text-align: right; font: 700 12.5px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#view-structures .st-fig-rows small { text-align: right; color: var(--muted); font: 11px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#view-structures .st-seat .st-load { align-self: center; margin: auto 12px 5px; padding: 1px 10px; border: 1px solid var(--muted); border-radius: 999px; background: var(--panel); color: var(--text); font: 600 10.5px/1.35 var(--mono); white-space: nowrap; }
+#view-structures .st-seat .st-load.st-strong { border-color: var(--text); font-weight: 700; }
+#view-structures .st-load + .st-facts, #view-structures .st-load + .st-cells { margin-top: 0; }

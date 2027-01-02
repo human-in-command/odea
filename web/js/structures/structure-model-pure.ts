@@ -104,6 +104,14 @@ export function openers(thread: PlanThread, plan: Plan): Seat[] {
   return plan.seats.filter((seat) => seat.opens_threads?.total !== 0 && seat.opens_threads?.templates?.some((entry) => entry.template === thread.key));
 }
 
+export function opensToOutside(seat: Seat, plan: Plan): boolean {
+  const opening = seat.opens_threads;
+  if (!opening || opening.total === 0 || !(opening.on_request_of || []).includes('outside')) return false;
+  const templates = plan.templates || [];
+  return (opening.templates || []).some((entry) =>
+    templates.find((thread) => thread.key === entry.template)?.participants.some((participant) => participant.party === 'outside'));
+}
+
 function wakeupMoment(wakeup: Wakeup): string {
   if (wakeup.after) return tp('structures.wakeup_after', { time: duration(wakeup.after) });
   if (wakeup.every) return tp('structures.wakeup_every', { time: duration(wakeup.every) });

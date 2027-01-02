@@ -15477,6 +15477,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/structures/{structure_id}/figures:
+    get:
+      operationId: get_ui_structures_structure_id_figures
+      summary: Figures of a structure over 7 or 30 days, with the period before, and the load of its seats
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: structure_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+            default: 7
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuresStructureFiguresJSON'
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/structures/{structure_id}/layout:
     put:
       operationId: put_ui_structures_structure_id_layout
@@ -23622,6 +23658,18 @@ components:
           type: string
           maxLength: 200000
           title: Body
+        seats:
+          anyOf:
+            - items:
+                type: string
+                maxLength: 40
+                minLength: 1
+              type: array
+            - type: 'null'
+          title: Seats
+        self:
+          type: boolean
+          title: Self
       additionalProperties: false
       type: object
       required:
@@ -27985,6 +28033,7 @@ components:
         - threshold_scope
       properties:
         agent_messages:
+          description: AgentMessages counts the messages of the card's session since the answer.
           type: integer
         decisions:
           type:
@@ -27993,10 +28042,13 @@ components:
           items:
             $ref: '#/components/schemas/Apiv3AutoAnswerCitingDecision'
         launched_sessions:
+          description: LaunchedSessions counts the launches asked by that session since.
           type: integer
         nobody_will_read:
+          description: 'NobodyWillRead: the session ended and no successor is running.'
           type: boolean
         project_id:
+          description: ProjectID is the card's project when the person owns it, or nil.
           type:
             - integer
             - 'null'
@@ -28011,6 +28063,7 @@ components:
             - held
             - sent
         threshold:
+          description: 'Threshold is the threshold that governs the card, and ThresholdScope the setting it comes from: the project''s own, or the global one.'
           type: string
           enum:
             - from_80
@@ -28370,6 +28423,7 @@ components:
             - written
             - null
         recommended:
+          description: Recommended is the 1-based index of the choice the author recommends; null when none.
           type:
             - integer
             - 'null'
@@ -28583,6 +28637,7 @@ components:
             - written
             - null
         recommended:
+          description: Recommended is the 1-based index of the choice the author recommends; null when none.
           type:
             - integer
             - 'null'
@@ -28868,10 +28923,12 @@ components:
         precision:
           type: string
         reason:
+          description: The connector's free text; null when the server decided (see reason_code).
           type:
             - string
             - 'null'
         reason_code:
+          description: The notice code the server decided (no_active_connector, not_declared, no_connector_host, session_ended, no_account_attached, tool_to_confirm, tool_excluded); null otherwise.
           type:
             - string
             - 'null'
@@ -29880,6 +29937,7 @@ components:
         owner:
           $ref: '#/components/schemas/Apiv3ActorIdentity'
         pending_remark_ids:
+          description: PendingRemarkIDs are the human's open remarks the next feedback carries, the round the send or the validate will close; empty for an agent, which has no round.
           type:
             - array
             - 'null'
@@ -30441,6 +30499,7 @@ components:
         round:
           type: integer
         warnings:
+          description: 'Warnings never refuse the call: they tell what the delivered deck still lacks, [] when nothing.'
           type:
             - array
             - 'null'
@@ -31020,6 +31079,7 @@ components:
         session_id:
           type: integer
         session_secret_outcome:
+          description: SessionSecretOutcome says what became of the secret sent with the declaration.
           type: string
           enum:
             - adopted
@@ -31314,6 +31374,7 @@ components:
         refs:
           $ref: '#/components/schemas/Apiv3TextRefsResponse'
         secret_like:
+          description: 'SecretLike is always an empty array: documents are not scanned for secrets.'
           type:
             - array
             - 'null'
@@ -31440,6 +31501,7 @@ components:
         remarks:
           type: integer
         secret_like:
+          description: 'SecretLike is always an empty array: documents are not scanned for secrets.'
           type:
             - array
             - 'null'
@@ -31537,6 +31599,7 @@ components:
             - string
             - 'null'
         secret_like:
+          description: 'SecretLike is always an empty array: documents are not scanned for secrets.'
           type:
             - array
             - 'null'
@@ -31604,6 +31667,7 @@ components:
             - string
             - 'null'
         secret_like:
+          description: 'SecretLike is always an empty array: documents are not scanned for secrets.'
           type:
             - array
             - 'null'
@@ -32207,6 +32271,7 @@ components:
             - isolated
             - unauditable
         global_unreadable:
+          description: 'GlobalUnreadable: a global file of an auditable tool could not be read, so the detected names are not the whole list.'
           type: boolean
         project_mode:
           type: string
@@ -32570,6 +32635,7 @@ components:
         action_id:
           type: integer
         reason:
+          description: Reason is the connector's own words, when it failed.
           type: string
         state:
           type: string
@@ -32610,6 +32676,7 @@ components:
         machine:
           type: string
         missing:
+          description: Missing is empty when the machine can take the launch.
           type:
             - array
             - 'null'
@@ -32697,6 +32764,7 @@ components:
         tool:
           type: string
         warning:
+          description: What the data marks say of the thread the session joins.
           type: string
     Apiv3LaunchSeat:
       type: object
@@ -32889,6 +32957,7 @@ components:
         compat_status:
           type: string
         consent_request:
+          description: ConsentRequest follows the owner's consent while it is still awaited.
           $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
         credential_missing:
           type: boolean
@@ -32910,6 +32979,7 @@ components:
         installed:
           type: boolean
         launch_consent:
+          description: LaunchConsent is absent when it does not apply or cannot be told.
           $ref: '#/components/schemas/Apiv3LaunchConsent'
         level:
           type: integer
@@ -33053,6 +33123,7 @@ components:
         memory_used_bytes:
           type: integer
         minute:
+          description: Start of a UTC minute, RFC 3339; at most two minutes ahead of the server clock.
           type: string
     Apiv3MachineOverview:
       type: object
@@ -33157,6 +33228,7 @@ components:
           items:
             type: string
         scopes:
+          description: 'Scopes: the systemd scopes no living session owns, on the caller''s own machines only.'
           $ref: '#/components/schemas/Apiv3MachineScopes'
         sessions:
           type:
@@ -33771,6 +33843,7 @@ components:
         open:
           type: string
         question:
+          description: The fields below belong to a decision result only, and are omitted for the others. Question is absent for a register entry; Answer is the chosen options, one per line, or the entry's text; AnswerText is the words the person wrote; Automatic is true when Odea sent the answer. Each text is cut to its limit with an ellipsis.
           type: string
         thread_id:
           type: integer
@@ -35825,6 +35898,7 @@ components:
           items:
             $ref: '#/components/schemas/Apiv3PulsePersonTree'
         unread:
+          description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
           type: array
           items:
             type: string
@@ -37299,7 +37373,7 @@ components:
             - 'null'
         started_at:
           type: string
-        task_contract: {}
+        task_contract: {description: Carries the requester's free-form output_schema JSONB.}
         wake_mode:
           type: string
           enum:
@@ -38040,6 +38114,7 @@ components:
         - what_to_ask
       properties:
         author_agent_id:
+          description: Author attribution fields are added only by enrichment; raw JSON keeps present-as-null semantics for unset authors.
           type: integer
         author_kind:
           type: string
@@ -38201,6 +38276,7 @@ components:
         structure_id:
           type: integer
         version:
+          description: The version of the structure, not of the crew or of the object it created.
           type: integer
     Apiv3SubscriptionRequest:
       type: object
@@ -39168,6 +39244,7 @@ components:
             - integer
             - 'null'
         unread:
+          description: 'Unread names the parts of the thread contexts that could not be read: an unreadable one hides its threads under a space filter instead of passing them off as absent from that space. The list of codes can grow.'
           type: array
           items:
             type: string
@@ -39504,6 +39581,7 @@ components:
             - string
             - 'null'
         ends_at:
+          description: Empty when the wake-up is endless (while the thread is open).
           type: string
         finished_at:
           type:
@@ -39553,6 +39631,12 @@ components:
           type: boolean
         paused_at:
           type: string
+        seats:
+          type: array
+          items:
+            type: string
+        self:
+          type: boolean
         set_by:
           type:
             - string
@@ -39692,8 +39776,10 @@ components:
         - wait
       properties:
         said:
+          description: Whether a line was written in a thread.
           type: boolean
         wait:
+          description: The session had worked; report again if its wake-ups fail too.
           type: boolean
     Apiv3TurnSuccessResponse:
       type: object
@@ -39836,6 +39922,7 @@ components:
         owner:
           $ref: '#/components/schemas/Apiv3ActorIdentity'
         pending_remark_ids:
+          description: PendingRemarkIDs are the human's open remarks the next feedback carries, the round the send or the validate will close; empty for an agent, which has no round.
           type:
             - array
             - 'null'
@@ -40601,6 +40688,7 @@ components:
             - standard
             - null
         measure_count:
+          description: MeasureCount is the number of gauge measures behind the plan's margin.
           type:
             - integer
             - 'null'
@@ -40609,6 +40697,7 @@ components:
             - number
             - 'null'
         median_margin_pct:
+          description: MedianMarginPct is the margin of the median launch or launches.
           type:
             - number
             - 'null'
@@ -40652,8 +40741,10 @@ components:
         min_launches:
           type: integer
         mixed_plans:
+          description: MixedPlans counts finished launches left out because they crossed plans.
           type: integer
         paid:
+          description: Paid are the launches on paid plans with a known share.
           type:
             - array
             - 'null'
@@ -40662,8 +40753,10 @@ components:
         since:
           type: string
         unknown_share:
+          description: UnknownShare counts finished launches left out because their share or plan is unknown.
           type: integer
         unread:
+          description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
           type: array
           items:
             type: string
@@ -40715,6 +40808,7 @@ components:
               - token_activity
               - tool_accounts
         unshared:
+          description: Unshared are the launches on free plans and local models.
           type:
             - array
             - 'null'
@@ -40927,6 +41021,7 @@ components:
         subscriptions:
           $ref: '#/components/schemas/Apiv3UsageSubscriptionsSummary'
         unread:
+          description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
           type: array
           items:
             type: string
@@ -41303,6 +41398,7 @@ components:
         totals:
           $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
         unread:
+          description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
           type: array
           items:
             type: string
@@ -41606,6 +41702,7 @@ components:
             - string
             - 'null'
         ends_at:
+          description: Empty when the wake-up is endless (while the thread is open).
           type: string
         finished_at:
           type:
@@ -41659,6 +41756,12 @@ components:
           type: boolean
         paused_at:
           type: string
+        seats:
+          type: array
+          items:
+            type: string
+        self:
+          type: boolean
         set_at:
           type: string
         set_by:
@@ -41708,6 +41811,7 @@ components:
         first_thread:
           type: integer
         kind:
+          description: '"launched" | "successor" | "resumed" | "manual"'
           type: string
           enum:
             - launched
@@ -41854,6 +41958,7 @@ components:
         reading:
           type: string
         when:
+          description: '"always" | "launched"'
           type: string
     Apiv3WelcomeGaps:
       type: object
@@ -42059,6 +42164,7 @@ components:
             - push
             - null
         state:
+          description: '"pending" | "received" | "in_progress" | "done" | "closed_without_answer"'
           type: string
           enum:
             - closed_without_answer
@@ -42185,6 +42291,7 @@ components:
         - reasons
       properties:
         kind:
+          description: '"skill" | "guide"'
           type: string
           enum:
             - guide
@@ -47628,12 +47735,22 @@ components:
           type: string
         delivered_to:
           type: integer
+        empty_seats:
+          type: array
+          items:
+            type: string
         next_fire_at:
           type: string
         number:
           type: integer
         reason:
           type: string
+        seats:
+          type: array
+          items:
+            type: string
+        self:
+          type: boolean
         text:
           type: string
         what:
@@ -52637,6 +52754,40 @@ components:
           enum:
             - levels_unread
             - no_model
+    StructuresFigureLineJSON:
+      type: object
+      required:
+        - agents
+        - current
+        - previous
+        - waiting_requests
+      properties:
+        agents:
+          type: integer
+        current:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        previous:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        waiting_requests:
+          type: integer
+    StructuresPeriodFiguresJSON:
+      type: object
+      required:
+        - answers
+        - launches
+        - refusals
+        - requests
+      properties:
+        answers:
+          type: integer
+        launches:
+          type: integer
+        median_answer_seconds:
+          type: integer
+        refusals:
+          type: integer
+        requests:
+          type: integer
     StructuresReplacedThreadJSON:
       type: object
       required:
@@ -52650,6 +52801,28 @@ components:
           type: integer
         subject:
           type: string
+    StructuresSeatFiguresJSON:
+      type: object
+      required:
+        - agents
+        - current
+        - key
+        - name
+        - previous
+        - waiting_requests
+      properties:
+        agents:
+          type: integer
+        current:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        key:
+          type: string
+        name:
+          type: string
+        previous:
+          $ref: '#/components/schemas/StructuresPeriodFiguresJSON'
+        waiting_requests:
+          type: integer
     StructuresSeatedCrewJSON:
       type: object
       required:
@@ -52846,6 +53019,23 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/StructuresStructureChangeJSON'
+    StructuresStructureFiguresJSON:
+      type: object
+      required:
+        - days
+        - seats
+        - total
+      properties:
+        days:
+          type: integer
+        seats:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/StructuresSeatFiguresJSON'
+        total:
+          $ref: '#/components/schemas/StructuresFigureLineJSON'
     StructuresStructureHistoryEntryJSON:
       type: object
       required:

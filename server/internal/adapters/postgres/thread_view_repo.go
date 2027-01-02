@@ -112,6 +112,7 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 			SELECT w.number, w.thread_id, w.body, w.content_key_id, w.state, w.first_fire_at,
 			       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at, w.fire_count,
 			       w.last_fired_at, w.last_delivered_count, w.set_at, w.end_reason, w.finished_at,
+			       w.target_seats, (w.target_lineage_id IS NOT NULL),
 			       w.paused_at, w.missed_due_at,
 			       COALESCE(a.id, 0),
 			       COALESCE(a.name, ''),
@@ -135,18 +136,21 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 	var out []messagingports.RawThreadWakeup
 	for rows.Next() {
 		var (
-			row   messagingports.RawThreadWakeup
-			keyID *string
+			row         messagingports.RawThreadWakeup
+			keyID       *string
+			targetSeats []string
 		)
 		if err := rows.Scan(
 			&row.Number, &row.ThreadID, &row.Body, &keyID, &row.State, &row.FirstAt,
 			&row.IntervalSec, &row.Days, &row.EndsAt, &row.NextAt, &row.FireCount,
 			&row.LastAt, &row.LastDeliveredCount, &row.SetAt, &row.EndReason, &row.FinishedAt,
+			&targetSeats, &row.TargetSelf,
 			&row.PausedAt, &row.MissedDueAt,
 			&row.SetByAgentID, &row.SetByName, &row.SetByMachine, &row.SetByType, &row.SetByOwnerID, &row.SetByOwnerName, &row.SetBySess,
 		); err != nil {
 			continue
 		}
+		row.TargetSeats = seatKeysFromText(targetSeats)
 		if row.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", row.ThreadID), keyID, row.Body); err != nil {
 			return nil, fmt.Errorf("open thread %d wakeup %d body: %w", row.ThreadID, row.Number, err)
 		}

@@ -496,6 +496,7 @@ func newHTTPDependencies(
 ) httpapi.Dependencies {
 	var autoAnswerNotBefore time.Time
 	structures := newStructuresService(clk, repos, svcs.messaging, st.eventBus)
+	structures.SetLocation(cfg.Location)
 	structures.SetSessionStopper(svcs.launches)
 	structures.SetCrewPauses(repos.crews, cfg.Location)
 	worker.svc.SetCrewChangeRunner(structures)
@@ -558,7 +559,9 @@ func newStructuresService(clk ports.Clock, repos repositories, threads *messagin
 		Structures: repos.structures, Versions: repos.structures, Documents: repos.structures, ThreadAccess: threads,
 		Crews: repos.crews, Locks: repos.crews, Seats: repos.crews, Loads: repos.crews, Changes: repos.crews, Callers: repos.crews,
 		Owners: repos.session, Threads: repos.crews, ThreadEntries: repos.crews, ThreadLinks: repos.crews, CrewDocuments: repos.crews,
-		Agreements: repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
+		PlanWakeups: repos.crews,
+		Agreements:  repos.crews, Relays: repos.crews, Attention: repos.crews, Works: repos.observations, Readable: threads,
 		Waiting: repos.crews, ReadyWaits: repos.crews, Places: repos.crews, Work: repos.crews, ThreadChanges: repos.crews, Occupants: repos.crews, Releases: repos.crews,
+		Figures: repos.crews,
 	}, bus, clk)
 }

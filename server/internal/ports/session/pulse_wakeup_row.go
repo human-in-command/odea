@@ -11,7 +11,7 @@ type PulseScheduledWakeupRow struct {
 	FirstFireAt   time.Time
 	IntervalSec   *int
 	Days          string
-	EndsAt        time.Time
+	EndsAt        *time.Time
 	NextFireAt    *time.Time
 	SetByAgentID  int64
 	SetByName     string

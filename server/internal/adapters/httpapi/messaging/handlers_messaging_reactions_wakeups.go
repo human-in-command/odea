@@ -190,6 +190,8 @@ func (h *Handler) handleCreateWakeup(w http.ResponseWriter, r *http.Request) {
 		EveryInterval: body.EveryInterval,
 		Until:         body.Until,
 		Times:         body.Times,
+		Seats:         body.Seats,
+		Self:          body.Self,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -325,7 +327,7 @@ func (o *optionalInt64) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func buildWakeupPresentation(now, firstAt, endsAt time.Time, intervalSec *int, days string, nextAt, finishedAt *time.Time, loc *time.Location) wakeupPresentation {
+func buildWakeupPresentation(now, firstAt time.Time, endsAt *time.Time, intervalSec *int, days string, nextAt, finishedAt *time.Time, loc *time.Location) wakeupPresentation {
 	return domain.BuildWakeupPresentation(now, firstAt, endsAt, intervalSec, days, nextAt, finishedAt, loc)
 }
 
