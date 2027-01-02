@@ -44,7 +44,7 @@ func reinforcementPlan(threshold, atMost int) domain.StructurePlan {
 				Participants: []domain.PlanParticipant{
 					{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent},
 					{Party: domain.PlanPartySeat, Seat: "lead", Entry: domain.PlanParticipantPresent},
-					{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent},
+					{Party: domain.PlanPartySeat, Seat: "desk", Entry: domain.PlanParticipantPresent, WokenByAll: true},
 				},
 				End: domain.PlanThreadEnd{Kind: domain.PlanThreadEndsNever},
 			},
@@ -224,11 +224,24 @@ func TestSeatReinforcementArrivalHandsCallingRequestAndScopesOriginPG(t *testing
 	if receipt >= calling {
 		t.Errorf("standing thread receipt = %d, must be < calling request %d", receipt, calling)
 	}
+	var wokenByAll, wokenForSeat bool
+	if err := bench.pool.QueryRow(ctx, `SELECT woken_by_all, woken_for_seat FROM thread_participants WHERE session_id = $1 AND thread_id = $2`, reinforcement, standing).Scan(&wokenByAll, &wokenForSeat); err != nil {
+		t.Fatalf("read standing wake flags: %v", err)
+	}
+	if wokenByAll || !wokenForSeat {
+		t.Errorf("standing wake flags = (woken_by_all=%t, woken_for_seat=%t), want (false, true)", wokenByAll, wokenForSeat)
+	}
 	pending, err := bench.launches().ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
 		{SessionID: reinforcement, AgentID: bench.claude, AfterMsgID: 0, AfterBCID: 0},
 	})
 	if err != nil || !pending[reinforcement] {
 		t.Errorf("reinforcement should be pending delivery for calling request: pending=%+v, err=%v", pending, err)
+	}
+	items, err := bench.launches().FetchUndeliveredItems(ctx, domain.DeliverySessionState{
+		SessionID: reinforcement, AgentID: bench.claude, MachineID: bench.machine, OwnerUserID: bench.user, WakeMode: domain.WakeModePush,
+	}, 0, 0, 20)
+	if err != nil || !slices.ContainsFunc(items, func(item domain.DeliveryItem) bool { return item.MessageID == calling }) {
+		t.Errorf("FetchUndeliveredItems must deliver calling request %d despite woken_by_all=false: items=%+v, err=%v", calling, items, err)
 	}
 	bench.told(reinforcement, 1)
 	bench.told(desk, 1)
@@ -449,6 +462,7 @@ func TestSeatReinforcementLinkedThreadReadsFromAndTeamTemplatePG(t *testing.T) {
 
 	orgID := bench.id(`INSERT INTO organizations (name) VALUES ('Support Org') RETURNING id`)
 	teamID := bench.id(`INSERT INTO teams (organization_id, name) VALUES ($1, 'Support Team') RETURNING id`, orgID)
+	pgExec(t, ctx, bench.pool, `INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)`, teamID, bench.user)
 	teamThread := bench.id(`INSERT INTO threads (subject, created_by, scope, team_id) VALUES ('Ticket', $1, 'team', $2) RETURNING id`, bench.claude, teamID)
 	var structureID int64
 	if err := bench.pool.QueryRow(ctx, `SELECT structure_id FROM crews WHERE id = $1`, crew).Scan(&structureID); err != nil {
@@ -458,6 +472,8 @@ func TestSeatReinforcementLinkedThreadReadsFromAndTeamTemplatePG(t *testing.T) {
 		VALUES ($1, $2, $3, 1, 'template', 'ticket', 'desk')`, teamThread, crew, structureID)
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
 		teamThread, bench.claude, desk, bench.now)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at) VALUES ($1, $2, $3, $4)`,
+		teamThread, bench.claude, bench.user, bench.now)
 
 	bench.asked(teamThread, nil, desk)
 	teamCalling := bench.asked(teamThread, nil, desk)
@@ -471,7 +487,18 @@ func TestSeatReinforcementLinkedThreadReadsFromAndTeamTemplatePG(t *testing.T) {
 	}, bench.now); err != nil {
 		t.Fatalf("reserve reinforcement for team template thread: %v", err)
 	}
-	teamReinforcement := bench.arrive(teamAction, "ddddd")
+	secondAgent := bench.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'codex', 'codex', '') RETURNING id`, bench.machine)
+	createdSecond, err := bench.sessionRepo().CreateSession(ctx, domain.Session{
+		AgentID: secondAgent, Code: "ddddd", Adapter: "codex", WakeMode: domain.WakeModePush,
+		StartedAt: bench.now, LastSeenAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create second agent session: %v", err)
+	}
+	teamReinforcement := createdSecond.ID
+	if arrival, err := bench.launches().SeatLaunchedSession(ctx, teamAction, teamReinforcement, bench.now); err != nil || arrival.Lost {
+		t.Fatalf("seat second agent reinforcement: %+v, %v", arrival, err)
+	}
 	pgExec(t, ctx, bench.pool, `UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, teamReinforcement, teamAction)
 	if err := bench.launches().EnterSeatThreads(ctx, teamReinforcement, bench.now); err != nil {
 		t.Fatalf("enter team template thread: %v", err)
@@ -482,11 +509,44 @@ func TestSeatReinforcementLinkedThreadReadsFromAndTeamTemplatePG(t *testing.T) {
 	if got := bench.id(`SELECT reads_from FROM thread_participants WHERE session_id = $1 AND thread_id = $2`, teamReinforcement, teamThread); got != teamCalling {
 		t.Errorf("team template reads_from = %d, want %d", got, teamCalling)
 	}
-	if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2 AND revoked_at IS NULL`, teamThread, bench.claude); grants != 1 {
-		t.Errorf("team template active grants = %d, want 1", grants)
+	if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2 AND revoked_at IS NULL`, teamThread, secondAgent); grants != 1 {
+		t.Errorf("team template active grant for second agent = %d, want 1", grants)
 	}
 	if got := bench.id(`SELECT received_upto FROM thread_receipts WHERE session_id = $1 AND thread_id = $2`, teamReinforcement, teamThread); got >= teamCalling {
 		t.Errorf("team template receipt = %d, want < %d", got, teamCalling)
+	}
+
+	thirdAgent := bench.id(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'opencode', 'opencode', '') RETURNING id`, bench.machine)
+	createdThird, err := bench.sessionRepo().CreateSession(ctx, domain.Session{
+		AgentID: thirdAgent, Code: "eeeee", Adapter: "opencode", WakeMode: domain.WakeModePush,
+		StartedAt: bench.now, LastSeenAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create third agent session: %v", err)
+	}
+	thirdSession := createdThird.ID
+	bench.hold(crew, "desk", thirdSession)
+	revokedCalling := bench.asked(teamThread, nil, desk)
+	pgExec(t, ctx, bench.pool, `UPDATE thread_agent_grants SET revoked_at = $3 WHERE thread_id = $1 AND agent_id = $2 AND revoked_at IS NULL`, teamThread, bench.claude, bench.now)
+	if passed, err := bench.crews.PassRequests(ctx, domain.SeatRequestPass{
+		OwnerUserID: bench.user, MessageIDs: []int64{revokedCalling}, FromSessions: []int64{desk}, ToSession: thirdSession,
+	}, bench.now); err != nil || len(passed) != 0 {
+		t.Errorf("revoked sender grant must block PassRequests: passed=%v, err=%v", passed, err)
+	}
+	if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2`, teamThread, thirdAgent); grants != 0 {
+		t.Errorf("revoked sender grant must not create grant for third agent: %d", grants)
+	}
+
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at) VALUES ($1, $2, $3, $4)`,
+		teamThread, bench.claude, bench.user, bench.now)
+	pgExec(t, ctx, bench.pool, `DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`, teamID, bench.user)
+	if passed, err := bench.crews.PassRequests(ctx, domain.SeatRequestPass{
+		OwnerUserID: bench.user, MessageIDs: []int64{revokedCalling}, FromSessions: []int64{desk}, ToSession: thirdSession,
+	}, bench.now); err != nil || len(passed) != 0 {
+		t.Errorf("owner removed from team_members must block PassRequests: passed=%v, err=%v", passed, err)
+	}
+	if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2`, teamThread, thirdAgent); grants != 0 {
+		t.Errorf("owner removed from team_members must not create grant for third agent: %d", grants)
 	}
 }
 
