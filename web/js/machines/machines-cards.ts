@@ -3,9 +3,8 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { reconnectButton } from './machine-connect.ts';
 import { launchConsentBlock } from './launch-consent.ts';
-import { APPROVE_ALL_FROM, cardWeight, toggledRight, elsewhereRight, emphasisParts, launchRight, newProjectsRight,
-  openedPath,
-  orderedTools, SESSION_ROWS, splitColumns, updateOf, workOf } from './machines-cards-pure.ts';
+import { APPROVE_ALL_FROM, cardWeight, toggledRight, elsewhereRight, emphasisParts, launchRight, lingerInactive,
+  newProjectsRight, openedPath, orderedTools, SESSION_ROWS, splitColumns, updateOf, workOf } from './machines-cards-pure.ts';
 import type { ActivityMark, Bar, CardHost, ProjectRow, Right, SessionRow, Work } from './machines-cards-pure.ts';
 import { commandDecisions } from './machines-commands.ts';
 import { launchesElsewhere, toolStates, unreadAt } from './machines-view-pure.ts';
@@ -94,6 +93,17 @@ function workBlockOf(column: BoardColumn, work: Work, order: string[]): HTMLElem
   return h('div', { class: 'mcard-work' }, work.sessions.map(sessionLine), work.projects.map((row) => projectLine(row, order)));
 }
 
+function foot(column: BoardColumn): HTMLElement {
+  const tools = inUse(column.host);
+  const update = updateOf(installs(column.host));
+  return h('div', { class: 'mcard-foot' },
+    unreadAt('tools', column.unread) ? unreadLine('tools') : h('span', { class: 'mcard-marks' }, tools.map(mark)),
+    lingerInactive(column.host) ? h('span', { class: 'mcard-linger', text: tp('machines.card_linger_off') }) : null,
+    update ? h('span', { class: 'mcard-update', text: tp('machines.card_update', { tool: toolName(update.tool), version: update.version }) }) : null,
+    h('a', { class: 'mcard-open', href: openedPath(column.id), text: `${tp('machines.card_open')} ›`,
+      'aria-label': tp('machines.card_open_aria', { machine: column.name }), dataset: { key: `row|${column.id}` } }));
+}
+
 export function headState(column: BoardColumn, work: Work): HTMLElement {
   if (column.health !== 'live' || unreadAt('sessions', column.unread)) return machineState(column);
   return h('span', { class: 'ml-state live', text: work.working ? tn('machines.working', work.working) : tp('machines.resting') });
@@ -175,16 +185,6 @@ export function createCardCells(ctx: CardsContext) {
   }
 
   const workBlock = (column: BoardColumn, work: Work): HTMLElement | null => workBlockOf(column, work, toolOrderOf(column.host));
-
-  function foot(column: BoardColumn): HTMLElement {
-    const tools = inUse(column.host);
-    const update = updateOf(installs(column.host));
-    return h('div', { class: 'mcard-foot' },
-      unreadAt('tools', column.unread) ? unreadLine('tools') : h('span', { class: 'mcard-marks' }, tools.map(mark)),
-      update ? h('span', { class: 'mcard-update', text: tp('machines.card_update', { tool: toolName(update.tool), version: update.version }) }) : null,
-      h('a', { class: 'mcard-open', href: openedPath(column.id), text: `${tp('machines.card_open')} ›`,
-        'aria-label': tp('machines.card_open_aria', { machine: column.name }), dataset: { key: `row|${column.id}` } }));
-  }
 
   function machineCard(card: Card, m: ScreenModel): HTMLElement {
     const column = card.column;

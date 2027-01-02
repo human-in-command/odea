@@ -66,7 +66,8 @@ export type InvMachine = MachineRow & {
   owner?: string,
   unread?: string[] | null,
   tool_accounts?: Array<string | number> | null,
-  scopes?: Apiv3MachineScopes
+  scopes?: Apiv3MachineScopes,
+  linger?: 'active' | 'inactive' | 'not_applicable',
 };
 
 export {};

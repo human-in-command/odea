@@ -37,6 +37,9 @@ export const SESSION_ROWS = 3;
 export const BAR_SEGMENTS = 12;
 export const APPROVE_ALL_FROM = 4;
 export const SEARCH_FROM = 8;
+export const LINGER_ENABLE_COMMAND = 'loginctl enable-linger "$USER"';
+
+export const lingerInactive = (host: { linger?: string | null } | null | undefined): boolean => !!host && host.linger === 'inactive';
 
 const byText = (a: unknown, b: unknown): number => compareText(a, b, { sensitivity: 'base' });
 const projectKey = (name: string | null | undefined): string => String(name || '').trim().toLowerCase().replaceAll('-', '_');
