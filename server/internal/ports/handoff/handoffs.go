@@ -63,6 +63,7 @@ type HandoffRelayRepository interface {
 // AutoHandoffQueueRepository persists the per-owner FIFO queue of sessions
 // waiting on their owner's automatic handoff pace across server restarts (#2344).
 type AutoHandoffQueueRepository interface {
+	KeepHandoffNote(ctx context.Context, handoffID int64, note string, depositedAt time.Time) (domain.Handoff, error)
 	EnqueueAutoHandoff(ctx context.Context, sessionID, ownerUserID int64, queuedAt time.Time) (bool, error)
 	DequeueAutoHandoff(ctx context.Context, sessionID int64) error
 	ListAutoHandoffQueue(ctx context.Context) ([]domain.AutoHandoffQueueEntry, error)

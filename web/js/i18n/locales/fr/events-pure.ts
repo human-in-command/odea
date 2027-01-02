@@ -74,6 +74,8 @@ export const TEXTS: Record<string, string> = {
   'ev.handoff_note_deposited': '{qui} a déposé sa passation',
   'ev.handoff_hibernating': 'veille automatique, réveil automatique au prochain message',
   'ev.handoff_launch_requested': 'Relève lancée pour {qui}',
+  'ev.handoff_successor_waiting': 'La relève de {qui} attend : aucun modèle permis par le poste n’est libre',
+  'ev.handoff_successor_cancelled': 'Relève de {qui} annulée : la session a été fermée avant son lancement ; la passation est gardée',
   'ev.account_switch': 'changement d’abonnement',
   'ev.asked_by': ', à la demande de {qui}',
   'ev.asked_by_itself': ', à sa demande',

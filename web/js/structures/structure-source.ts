@@ -5,6 +5,8 @@ import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { api } from '../core/core.ts';
 import { shownStructure } from './structure-catalog-pure.ts';
 import type { Attention } from './structure-attention-pure.ts';
+import { linkApproval } from './structure-link-pure.ts';
+import type { LinkCard, OpenThread } from './structure-link-pure.ts';
 import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import type { Flaw } from './structure-problem-pure.ts';
 import type { Documents, Plan, Structure, StructureView } from './structure-model-pure.ts';
@@ -39,6 +41,9 @@ export interface StructureSource {
   library(): Promise<Pinnable[]>;
   running(): Promise<Running[]>;
   place(crew: number, seat: string, session: number): Promise<void>;
+  openThreads(): Promise<OpenThread[]>;
+  linkCard(crew: number, key: string, thread: number): Promise<LinkCard>;
+  linkThread(crew: number, key: string, card: LinkCard): Promise<void>;
 }
 
 export interface Running { id: number; name: string; repo: string; machine: string; state: string }
@@ -46,6 +51,7 @@ export interface Running { id: number; name: string; repo: string; machine: stri
 export interface Pinnable { id: number; title: string }
 
 const ROOT = '/api/v3/ui/structures';
+const linkRoute = (crew: number, key: string): string => `/api/v3/ui/crews/${crew}/threads/${encodeURIComponent(key)}/link`;
 
 const asked = ({ state, answer }: NonNullable<StructuresStructureJSON['request']>): Loaded['request'] =>
   ({ state, ...(answer?.reason ? { reason: answer.reason } : {}) });
@@ -122,5 +128,13 @@ export const source: StructureSource = {
   },
   place: async (crew, seat, session) => {
     await api('POST', `/api/v3/ui/crews/${crew}/seats/${encodeURIComponent(seat)}/sessions`, { session_id: session });
+  },
+  openThreads: async () => {
+    const answer: Routes['GET /api/v3/ui/threads'] = await api('GET', unfilteredPath('/api/v3/ui/threads?state=open'));
+    return answer.items || [];
+  },
+  linkCard: async (crew, key, thread) => await api('GET', `${linkRoute(crew, key)}?thread_id=${thread}`) as LinkCard,
+  linkThread: async (crew, key, card) => {
+    await api('POST', linkRoute(crew, key), linkApproval(card));
   },
 };

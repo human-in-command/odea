@@ -107,6 +107,22 @@ func (s *Service) postHandoffNoteDepositedLinesTx(
 	return s.stores.WarmHibernate.PostHandoffStageLines(txCtx, sess.ID, content, raw, now)
 }
 
+func (s *Service) postHandoffWaitingLines(
+	ctx context.Context,
+	handoff domain.Handoff,
+	sess domain.SessionDetail,
+	now time.Time,
+) ([]domain.HandoffTransferredThread, error) {
+	detail := s.handoffEventData(ctx, handoff, sess)
+	detail.Stage = domain.HandoffLineStageSuccessorWaiting
+	detail.Predecessor = handoffPredecessorLabel(sess)
+	_, raw, err := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &detail})
+	if err != nil {
+		return nil, err
+	}
+	return s.stores.WarmHibernate.PostHandoffStageLines(ctx, sess.ID, domain.HandoffSuccessorWaitingContent(detail.Predecessor), raw, now)
+}
+
 func (s *Service) postHandoffLaunchRequestedLinesTx(
 	txCtx context.Context,
 	h domain.Handoff,

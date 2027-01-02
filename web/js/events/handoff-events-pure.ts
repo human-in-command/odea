@@ -59,15 +59,17 @@ function handoffExtraSuffix(d: HandoffEventData, includeChanges: boolean): strin
 export function renderHandoffEvent(d: HandoffEventData, readableName: (name: string) => string): HandoffEventView {
   const prev = String(d.predecessor || '');
 
-  if (d.stage === 'note_deposited') {
+  if (d.stage === 'note_deposited' || d.stage === 'successor_waiting' || d.stage === 'successor_cancelled') {
     const who = readableName(prev);
     const hibernating = d.hibernated ? tp('ev.sep') + tp('ev.handoff_hibernating') : '';
-    const suffix = handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, false);
+    const text = d.stage === 'note_deposited'
+      ? tp('ev.handoff_note_deposited', { qui: who }) + hibernating + handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, false)
+      : tp('ev.handoff_' + d.stage, { qui: who });
     return {
       famille: 'fil',
       ton: null,
       qui: who,
-      texte: tp('ev.handoff_note_deposited', { qui: who }) + hibernating + suffix,
+      texte: text,
     };
   }
 

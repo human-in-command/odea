@@ -349,6 +349,9 @@ func creditSwitchLevel(c creditBlockedSession) string {
 func (s *Service) executeCreditSwitch(ctx context.Context, ownerID int64, c creditBlockedSession, chosen creditSwitchTarget, now time.Time, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext) (domain.Action, error) {
 	targetInst, target := chosen.installation, chosen.model
 	spawn, note := s.buildCreditSwitchParams(ctx, c, targetInst, target, now)
+	if chosen.level != "" {
+		spawn.Level = &chosen.level
+	}
 	var act domain.Action
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var handoffID int64

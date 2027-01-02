@@ -441,3 +441,4 @@
     box-shadow: 0 -16px 36px rgba(var(--shadow-rgb), .32);
   }
 }
+#view-structures .st-link-acts { display: flex; flex-wrap: wrap; gap: 8px; }

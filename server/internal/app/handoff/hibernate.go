@@ -218,6 +218,13 @@ func (s *Service) wakeSetup(
 	handoffParams handoffParameters,
 ) (preparedHandoff, error) {
 	if prep, handled, err := s.wakeExplicitAPIAccountSetup(ctx, sess, handoffParams); handled {
+		if err != nil {
+			return prep, err
+		}
+		if prep, err = s.boundedKeptSetup(ctx, sess, claimed, handoffParams, prep); err != nil {
+			return prep, err
+		}
+		_, err = s.departBelowMax(ctx, sess, claimed, handoffParams, &prep)
 		return prep, err
 	}
 	storedTool, storedModel := handoffParams.Tool, handoffParams.Model
@@ -235,6 +242,7 @@ func (s *Service) wakeSetup(
 		TriggerKind:    claimed.TriggerKind,
 		UnknownRank:    domain.StandardRank,
 		SetupByOdea:    !handoffParams.RequesterNamed,
+		OwnerChose:     handoffParams.ownerChose(claimed),
 	})
 	if err != nil {
 		return preparedHandoff{}, err
@@ -250,6 +258,10 @@ func (s *Service) wakeSetup(
 			return preparedHandoff{}, fmt.Errorf("all subscriptions for session %d at level %s are out of credit: %w", sess.ID, wakeLevel, domain.ErrConflict)
 		}
 	}
+	isLowered, err := s.departBelowMax(ctx, sess, claimed, handoffParams, &prep)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
 	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
 		return preparedHandoff{}, err
 	}
@@ -261,7 +273,7 @@ func (s *Service) wakeSetup(
 	} else {
 		prep.LaunchChoice = domain.ChoiceOf(handoffParams.Choice)
 	}
-	if prep.LevelFallback == nil {
+	if prep.LevelFallback == nil && !isLowered {
 		prep.LevelFallback = handoffParams.levelFallback()
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
