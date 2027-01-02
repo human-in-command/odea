@@ -10,6 +10,7 @@ type Agreement struct {
 	Act           string               `json:"act"`
 	Why           string               `json:"why"`
 	AskedBy       string               `json:"asked_by,omitempty"`
+	AskerRole     string               `json:"asker_role,omitempty"`
 	AskerSeat     string               `json:"asker_seat,omitempty"`
 	Approver      AgreementParty       `json:"approver"`
 	ApproverSeat  string               `json:"approver_seat,omitempty"`
@@ -17,6 +18,7 @@ type Agreement struct {
 	ThreadID      int64                `json:"thread_id,omitempty"`
 	ThreadSubject string               `json:"thread_subject,omitempty"`
 	Targets       []string             `json:"targets,omitempty"`
+	TargetRoles   []string             `json:"target_roles,omitempty"`
 	NewSubject    string               `json:"new_subject,omitempty"`
 	NewGoal       string               `json:"new_goal,omitempty"`
 	AnswerReason  string               `json:"answer_reason,omitempty"`

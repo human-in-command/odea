@@ -14,14 +14,38 @@ function sentenceOf(card: Agreement, gesture: string, subject: string, hasTarget
   return hasTargets && ['enter_thread', 'leave_thread', 'wake'].includes(gesture) ? `${gesture}_of` : gesture;
 }
 
+function sessionCodeOf(address: string): string {
+  const hash = address.indexOf('#');
+  return hash >= 0 ? address.slice(hash + 1) : '';
+}
+
+function formatAgreementActor(address: string, role: string | undefined, duplicateRoles: ReadonlySet<string>, names: Names): string {
+  if (role) {
+    if (duplicateRoles.has(role)) {
+      const code = sessionCodeOf(address);
+      if (code) return `${role} · ${code}`;
+    }
+    return role;
+  }
+  return names.agent(address);
+}
+
 export function agreementView(card: Agreement, names: Names): SystemView {
   const path = `/api/v3/agreements/${card.id}/answer`;
   const subject = card.thread_subject || (card.thread_id ? `#${card.thread_id}` : '');
   const gesture = GESTURES.has(card.gesture) ? card.gesture : 'other';
-  const targets = (card.targets || []).map((target) => names.agent(target)).join(', ');
+  const roleCounts = new Map<string, number>();
+  const countRole = (role: string | undefined) => {
+    if (role) roleCounts.set(role, (roleCounts.get(role) || 0) + 1);
+  };
+  if (card.asked_by) countRole(card.asker_role);
+  const targetRoles = card.target_roles || [];
+  (card.targets || []).forEach((_, i) => countRole(targetRoles[i]));
+  const duplicateRoles = new Set([...roleCounts.entries()].filter(([, n]) => n > 1).map(([r]) => r));
+  const targets = (card.targets || []).map((target, i) => formatAgreementActor(target, targetRoles[i], duplicateRoles, names)).join(', ');
   const named = sentenceOf(card, gesture, subject, Boolean(targets));
   const next = card.new_goal || card.new_subject || '';
-  const who = card.asked_by ? names.agent(card.asked_by) : tp('pt.an_agent');
+  const who = card.asked_by ? formatAgreementActor(card.asked_by, card.asker_role, duplicateRoles, names) : tp('pt.an_agent');
   return makeView('agreement', card.id, card, {
     urgent: true, yields: true, asks: true, who: 'Odea', at: card.created_at, threadId: card.thread_id ?? null,
     threadSubject: card.thread_subject || '', screen: SCREENS.sessions(), title: tp('ag.title'),

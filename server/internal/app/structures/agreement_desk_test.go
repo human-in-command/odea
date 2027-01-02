@@ -82,6 +82,10 @@ func (store *agreementStore) ReadRelayActor(context.Context, int64) (domain.Acto
 	return relay, !store.ended, nil
 }
 
+func (store *agreementStore) ReadSessionRolesByAddress(context.Context, int64, []string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (store *agreementStore) TellRelay(ctx context.Context, sessionID int64, line string, now time.Time) error {
 	return store.TellSession(ctx, sessionID, line, now)
 }

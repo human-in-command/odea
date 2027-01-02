@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tp } from '../../../web/js/i18n/i18n-pure.ts';
 import {
-  closing, duration, levelRange, litNodes, occupancy, seatFacts, woken,
+  closing, duration, levelRange, litNodes, occupancy, seatFacts, woken, wokenParts,
 } from '../../../web/js/structures/structure-model-pure.ts';
 import { EXAMPLE } from './structure-example.mjs';
 import { placeSheet } from '../../../web/js/structures/structure-placement-pure.ts';
@@ -35,6 +35,7 @@ test('the facts of a seat leave out a total that has no limit', () => {
 test('a thread names who a message wakes and whose answer closes it', () => {
   const incident = plan.templates[0];
   assert.deepEqual(woken(incident, plan), { short: 'Technical +1', full: tp('structures.wakes', { names: 'Technical, Quality' }) });
+  assert.deepEqual(wokenParts(incident, plan), { first: 'Technical', more: '+1', short: 'Technical +1', full: tp('structures.wakes', { names: 'Technical, Quality' }) });
   assert.equal(closing(incident, plan), tp('structures.closes_after', { names: 'Quality' }));
   assert.equal(closing(plan.threads[0], plan), '');
   assert.equal(woken(plan.threads.find((thread) => thread.key === 'review'), plan).short, 'Front desk');
