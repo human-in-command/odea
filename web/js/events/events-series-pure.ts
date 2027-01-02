@@ -34,6 +34,7 @@ export const EVENT_DISPLAY_LEVEL: Record<EventName, LevelRule> = {
   answer_automatic: 'grouped',
   answer_corrected: 'grouped',
   answer_missing: 'foreground',
+  request_unanswered: 'foreground',
   block_remark: 'grouped',
   block_status: 'grouped',
   closed: 'quiet',

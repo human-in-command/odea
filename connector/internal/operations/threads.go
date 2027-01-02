@@ -312,7 +312,8 @@ func (g *Operations) shut(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok thread " + threadRef(a.String("thread"), r.Subject) + " closed", Raw: raw}, nil
+	lines := append([]string{"ok thread " + threadRef(a.String("thread"), r.Subject) + " closed"}, formatReminders(r.Reminders)...)
+	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
 func (g *Operations) reopen(a A, _ *string) (Output, error) {

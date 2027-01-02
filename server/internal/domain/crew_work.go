@@ -16,6 +16,7 @@ type CrewWork struct {
 	RepeatedSeat SeatKey
 	StartedAt    time.Time
 	Answers      []CrewAnswer
+	IsRemoved    bool
 }
 
 func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int64) {

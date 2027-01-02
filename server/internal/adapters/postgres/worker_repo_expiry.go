@@ -84,7 +84,7 @@ func (r *WorkerRepo) ExpireIdleSessions(
 			if err := expirePendingEntryRequestsForSession(ctx, q, c.sess.SessionID, now); err != nil {
 				return nil, err
 			}
-			if err := freeEndedSeats(ctx, q, now, c.sess.SessionID); err != nil {
+			if err := freeEndedSeats(ctx, &CrewRepo{pool: r.pool, crypto: r.crypto}, now, c.sess.SessionID); err != nil {
 				return nil, err
 			}
 			expired = append(expired, c.sess)

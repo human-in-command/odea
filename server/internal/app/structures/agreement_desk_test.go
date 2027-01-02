@@ -26,6 +26,8 @@ type agreementStore struct {
 	ended      bool
 	sessions   []domain.CrewSession
 	plan       domain.StructurePlan
+	waits      map[int64]domain.AgreementWait
+	pauses     map[int64]domain.OwnerPause
 }
 
 func (store *agreementStore) KeepAgreement(_ context.Context, agreement domain.CrewAgreement) (int64, error) {
@@ -152,7 +154,7 @@ func newDesk(t *testing.T) (*AgreementDesk, *agreementStore, *gestureMaker) {
 	}
 	store.crews = []domain.CrewAtWork{{Crew: domain.Crew{ID: 1, StructureID: 1}}}
 	desk := NewAgreementDesk(memoryTx{store: store.memoryStore}, AgreementStores{
-		Agreements: store, Relays: store, Works: store, Crews: store, Locks: store, Seats: store, Callers: store, Names: publicNames{81: "Shop · Claude Code"},
+		Agreements: store, Waits: store, Relays: store, Works: store, Crews: store, Locks: store, Seats: store, Callers: store, Names: publicNames{81: "Shop · Claude Code"},
 	}, fixedClock{}, slog.New(slog.DiscardHandler))
 	maker := &gestureMaker{}
 	desk.SetGestures(maker, maker, openThreads{})

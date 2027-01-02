@@ -80,6 +80,7 @@ type Stores struct {
 	ThreadZDR             ports.ThreadZDRRepository
 	CrewTemplates         messagingports.CrewTemplateRepository
 	SeatAddresses         messagingports.SeatAddressRepository
+	SeatRequests          messagingports.SeatRequestRepository
 }
 
 type Service struct {

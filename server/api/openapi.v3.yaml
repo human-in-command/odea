@@ -38125,6 +38125,10 @@ components:
           type:
             - integer
             - 'null'
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3ConductReminder'
         reopened_at:
           type:
             - string
@@ -46691,6 +46695,20 @@ components:
           $ref: '#/components/schemas/DomainEventActor'
         reason:
           type: string
+    DomainRequestUnansweredEvent:
+      type: object
+      required:
+        - cause
+        - request_id
+      properties:
+        cause:
+          type: string
+          enum:
+            - crew_removed
+            - past_closed
+            - seat_left
+        request_id:
+          type: integer
     DomainRequestWithdrawnEvent:
       type: object
       required:
@@ -47466,6 +47484,7 @@ components:
         - $ref: '#/components/schemas/DomainRemovedEvent'
         - $ref: '#/components/schemas/DomainRenamedEvent'
         - $ref: '#/components/schemas/DomainReopenedEvent'
+        - $ref: '#/components/schemas/DomainRequestUnansweredEvent'
         - $ref: '#/components/schemas/DomainRequestWithdrawnEvent'
         - $ref: '#/components/schemas/DomainSecretForHumanEvent'
         - $ref: '#/components/schemas/DomainStepAddedEvent'
@@ -48262,6 +48281,7 @@ components:
             - removed
             - renamed
             - reopened
+            - request_unanswered
             - request_withdrawn
             - secret_for_human
             - step_added
@@ -48478,6 +48498,7 @@ components:
             - removed
             - renamed
             - reopened
+            - request_unanswered
             - request_withdrawn
             - secret_for_human
             - step_added

@@ -93,6 +93,7 @@ const DIRECT_EVENT_ICONS: Record<string, EventIconKind> = {
   answer_automatic: 'question',
   answer_corrected: 'question',
   answer_missing: 'question',
+  request_unanswered: 'question',
   block_status: 'block_decision',
   block_remark: 'feedback',
   document_remark: 'feedback',

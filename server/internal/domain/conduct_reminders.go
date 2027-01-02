@@ -251,7 +251,7 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	if event == "" {
 		return false
 	}
-	if event == "waiting_turn" || event == string(EventKindAccessChanged) {
+	if event == "waiting_turn" || event == string(EventKindAccessChanged) || event == string(EventKindRequestUnanswered) {
 		return true
 	}
 	var data map[string]json.RawMessage
