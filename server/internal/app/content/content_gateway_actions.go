@@ -37,6 +37,9 @@ func (s *Service) proposeGatewayAction(ctx context.Context, actor domain.Actor, 
 		if gw.ThreadID != threadID {
 			return domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
 		}
+		if refusal := thread.CheckGuestCode(gw); refusal != nil && action == domain.GatewayProposalActionRearm {
+			return refusal
+		}
 		if (action == domain.GatewayProposalActionExtend || action == domain.GatewayProposalActionRevoke) && gw.RevokedAt != nil {
 			return domain.NotFound(apiv3.CodeNotFound, "Gateway not found or already revoked.", "Verify the gateway ID.")
 		}
@@ -189,6 +192,9 @@ func (s *Service) rearmGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if refusal := domain.RefuseOutsideInOwnerThread(thread.ReservedTo, domain.OwnerThreadEntrant{IsGuest: true}); refusal != nil {
 		return domain.GatewayRecord{}, refusal
 	}
+	if err := s.checkGuestInvitedAfterLink(ctx, thread, gwID); err != nil {
+		return domain.GatewayRecord{}, err
+	}
 	var sinceMsgID *int64
 	if params.includeHistory != nil && !*params.includeHistory {
 		sinceMsgID = thread.LastMessageID
@@ -202,4 +208,21 @@ func (s *Service) rearmGatewayInTx(ctx context.Context, actor domain.Actor, thre
 		return domain.GatewayRecord{}, err
 	}
 	return rearmed, s.enterGuest(ctx, actor, threadID, rearmed.AgentID, now)
+}
+
+func (s *Service) checkGuestInvitedAfterLink(ctx context.Context, thread domain.ThreadSummary, gwID int64) error {
+	if thread.OutsideStoppedAt == nil {
+		return nil
+	}
+	guest, err := s.stores.GatewayRuntime.GetGatewayByID(ctx, gwID)
+	if errors.Is(err, domain.ErrNotFound) || (err == nil && guest.ThreadID != thread.ID) {
+		return domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
+	}
+	if err != nil {
+		return err
+	}
+	if refusal := thread.CheckGuestCode(guest); refusal != nil {
+		return refusal
+	}
+	return nil
 }

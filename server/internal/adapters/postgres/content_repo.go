@@ -81,12 +81,12 @@ func (r *ContentRepo) GetThreadSummary(ctx context.Context, threadID int64) (dom
 	)
 	err := q.QueryRow(ctx, `
 		SELECT id, subject, content_key_id, state, scope, COALESCE(access, 'free'), COALESCE(team_visibility, 'team'),
-		       owner_user_id, team_id, COALESCE(created_by, 0), last_message_id, `+threadReservedToSQL("threads.id")+`
+		       owner_user_id, team_id, COALESCE(created_by, 0), last_message_id, `+threadReservedToSQL("threads.id")+`, `+outsideStoppedAtSQL("threads.id")+`
 		FROM threads
 		WHERE id = $1
 	`, threadID).Scan(
 		&out.ID, &out.Subject, &keyID, &out.State, &out.Scope, &out.Access, &out.TeamVisibility,
-		&out.OwnerUserID, &out.TeamID, &out.CreatedBy, &out.LastMessageID, &out.ReservedTo,
+		&out.OwnerUserID, &out.TeamID, &out.CreatedBy, &out.LastMessageID, &out.ReservedTo, &out.OutsideStoppedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -29,7 +29,7 @@ func (r *MessagingRepo) ListStructureOrigins(ctx context.Context, threadID, sess
 		var kind string
 		origin := &reading.Origin
 		if err := rows.Scan(&reading.WakeupNumber, &origin.CrewID, &origin.StructureID, &origin.Version, &kind, &origin.Key, &origin.Constraint,
-			&reading.Audience.OwnerUserID, &reading.Audience.HoldsSeat); err != nil {
+			&reading.LinkedAt, &reading.Audience.OwnerUserID, &reading.Audience.HoldsSeat); err != nil {
 			return err
 		}
 		origin.Kind = domain.StructureObject(kind)
@@ -37,12 +37,12 @@ func (r *MessagingRepo) ListStructureOrigins(ctx context.Context, threadID, sess
 		return nil
 	}, `
 		SELECT made.number, made.crew_id, made.structure_id, made.version_number, made.plan_object, made.plan_key, made.plan_constraint,
-		       st.owner_user_id, `+holdsCrewSeatSQL("made.crew_id")+`
+		       made.linked_at, st.owner_user_id, `+holdsCrewSeatSQL("made.crew_id")+`
 		FROM (
-			SELECT 0::bigint AS number, crew_id, structure_id, version_number, plan_object, plan_key, '' AS plan_constraint
+			SELECT 0::bigint AS number, crew_id, structure_id, version_number, plan_object, plan_key, '' AS plan_constraint, linked_at
 			FROM crew_threads WHERE thread_id = $1
 			UNION ALL
-			SELECT w.number::bigint, cw.crew_id, cw.structure_id, cw.version_number, cw.plan_object, cw.plan_key, cw.plan_constraint
+			SELECT w.number::bigint, cw.crew_id, cw.structure_id, cw.version_number, cw.plan_object, cw.plan_key, cw.plan_constraint, NULL::timestamptz
 			FROM wakeups w JOIN crew_wakeups cw ON cw.wakeup_id = w.id
 			WHERE w.thread_id = $1
 		) made

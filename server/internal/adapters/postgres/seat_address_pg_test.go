@@ -365,7 +365,7 @@ func TestARequestFromOutsideClimbsPG(t *testing.T) {
 	}
 	bench.sweep(bench.now.Add(100 * time.Hour))
 	bench.isOpen(thread, true)
-	if entered := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND reads_from = $3`, thread, bench.lead, request-1); entered != 1 {
+	if entered := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND reads_from = $3`, thread, bench.lead, request); entered != 1 {
 		t.Errorf("the lead entered %d times from the request, want once", entered)
 	}
 	bench.received(bench.lead, thread, request-1)
@@ -390,7 +390,7 @@ func TestARequestFromOutsidePassesWithItsSeatPG(t *testing.T) {
 	if passed, err := bench.crews.PassRequests(ctx, pass, bench.now); err != nil || !slices.Equal(passed, []int64{request}) {
 		t.Fatalf("passed = %v, %v, want the request", passed, err)
 	}
-	if entered := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND reads_from = $3`, thread, bench.lead, request-1); entered != 1 {
+	if entered := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND reads_from = $3`, thread, bench.lead, request); entered != 1 {
 		t.Errorf("the lead entered %d times from the request, want once", entered)
 	}
 	if granted := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2 AND granted_by = $3 AND revoked_at IS NULL`, thread, bench.claude, bench.user); granted != 1 {

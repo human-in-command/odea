@@ -3,6 +3,7 @@ package structures
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -89,7 +90,7 @@ func TestARemovedSeatIsReadyThenLeaves(t *testing.T) {
 		t.Errorf("the agreement of the removed seat waits for %+v, %s", climbed.Approver, climbed.State)
 	}
 	if !slices.Equal(store.passed[51], []int64{900}) || !strings.Contains(store.told[51], `#900 in thread #1 "Day to day"`) || !strings.Contains(store.told[51], "1 open thread (#40)") ||
-		!strings.Contains(store.told[51], "1 other open request not passed") || strings.Contains(store.told[51], "Private") || !strings.Contains(store.told[53], "1 open request went to the seat above") {
+		!strings.Contains(store.told[51], "1 other open request not passed") || strings.Contains(store.told[51], "Private") || !strings.Contains(store.told[53], "1 open request went to a seat above") {
 		t.Errorf("passed %v, told %q", store.passed, store.told[51])
 	}
 	if !store.opened[1].isClosed || store.opened[1].origin.IsKept || !slices.Equal(store.opened[0].rewritten, []string{"Today"}) || store.opened[0].isClosed {
@@ -353,4 +354,58 @@ func TestOnlyTheOwnerAppliesWhatWaits(t *testing.T) {
 	store.caller.CrewID = 1
 	_, err = service.ReadyForAgent(ctx, helper, 1, "", false)
 	wantRefusal(t, "without a seat", err, apiv3.CodeAccessDenied)
+}
+
+func TestARequestFromBeforeTheLinkSkipsWhoMayNotReadIt(t *testing.T) {
+	chain := func(keys ...domain.SeatKey) domain.StructureSnapshot {
+		var plan domain.StructurePlan
+		above := domain.SeatKey("")
+		for _, key := range keys {
+			plan.Seats = append(plan.Seats, domain.Seat{Key: key, Name: string(key), Above: above})
+			above = key
+		}
+		return domain.StructureSnapshot{Structure: domain.Structure{Plan: plan}}
+	}
+	move := domain.CrewMove{Crew: domain.CrewAtWork{Crew: domain.Crew{ID: 1, Name: "Shop"}}, Before: chain("lead", "night", "till"), After: chain("lead", "night")}
+	before, after := domain.SeatWorkRequest{MessageID: 700, ThreadID: 1, Subject: "Orders", IsBeforeLink: true}, domain.SeatWorkRequest{MessageID: 800, ThreadID: 1, Subject: "Orders"}
+	const lead, night, neighbour = 61, 62, 63
+	for name, example := range map[string]struct {
+		requests []domain.SeatWorkRequest
+		readers  []int64
+		want     map[int64][]int64
+		told     map[int64]string
+	}{
+		"the seat above it may":        {[]domain.SeatWorkRequest{before, after}, []int64{lead}, map[int64][]int64{lead: {700}, night: {800}}, map[int64]string{lead: "#700 in", night: "#800 in"}},
+		"a neighbour already reads it": {[]domain.SeatWorkRequest{before}, []int64{lead, neighbour}, map[int64][]int64{neighbour: {700}}, map[int64]string{neighbour: "#700 in"}},
+		"nobody may":                   {[]domain.SeatWorkRequest{before, after}, nil, map[int64][]int64{night: {800}}, map[int64]string{night: "1 other open request not passed to you"}},
+		"only requests since the link": {[]domain.SeatWorkRequest{after}, nil, map[int64][]int64{night: {800}}, map[int64]string{night: "#800 in"}},
+	} {
+		service, store := newBench()
+		store.work = domain.SeatWork{Requests: example.requests}
+		store.readers, store.told = map[int64][]int64{700: example.readers}, map[int64]string{}
+		var loads []domain.SeatPlaceLoad
+		for session, seat := range map[int64]domain.SeatKey{lead: "lead", night: "night", neighbour: "night"} {
+			loads = append(loads, domain.SeatPlaceLoad{SeatPlace: domain.SeatPlace{HoldID: session, Seat: seat, SessionID: session}})
+		}
+		slices.SortFunc(loads, func(one, other domain.SeatPlaceLoad) int { return int(one.HoldID - other.HoldID) })
+		passed, err := service.passWork(context.Background(), 1, move, "till", []int64{9}, loads)
+		if err != nil || !reflect.DeepEqual(store.passed, example.want) {
+			t.Errorf("%s: passed %v, %v, want %v", name, store.passed, err, example.want)
+		}
+		count := 0
+		for _, load := range loads {
+			count += load.OpenRequests
+		}
+		if count != passed || len(store.told) != len(example.told) {
+			t.Errorf("%s: %d passed, %d counted, told %v", name, passed, count, store.told)
+		}
+		for session, line := range example.told {
+			if !strings.Contains(store.told[session], line) || strings.Count(store.told[session], "\n") != 1 {
+				t.Errorf("%s: session %d is told %q, want %q once", name, session, store.told[session], line)
+			}
+		}
+		if line := store.told[lead]; strings.Contains(line, "not passed") || strings.Contains(line, "#800") {
+			t.Errorf("%s: the lead hears of what went elsewhere: %q", name, line)
+		}
+	}
 }

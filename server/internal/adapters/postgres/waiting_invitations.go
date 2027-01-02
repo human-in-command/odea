@@ -25,8 +25,11 @@ func (r *SessionRepo) ListWaitingInvitations(ctx context.Context, agentID int64,
 		SELECT pi.id, pi.thread_id, COALESCE(pi.invited_by, 0), COALESCE(invited.caused_by_session, 0), COALESCE(pi.agreement_id, 0)
 		FROM pending_invitations pi
 		JOIN threads t ON t.id = pi.thread_id
+		JOIN agents a ON a.id = pi.agent_id
+		LEFT JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN messages invited ON invited.id = pi.message_id
 		WHERE pi.agent_id = $1 AND pi.state = 'pending' AND pi.expires_at > $2 AND t.state = 'open'
+		  AND NOT `+stoppedByLinkSQL+`
 		ORDER BY pi.id
 	`, agentID, now); err != nil {
 		return nil, fmt.Errorf("list the invitations that wait for agent %d: %w", agentID, err)

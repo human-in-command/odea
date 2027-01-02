@@ -331,7 +331,7 @@ func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, si
 		SELECT s.id, MAX(msg.created_at),
 		       ARRAY_AGG(DISTINCT msg.thread_id) FILTER (WHERE tp.session_id = s.id)
 		FROM messages msg
-		JOIN thread_participants tp ON tp.thread_id = msg.thread_id AND msg.id > tp.reads_from
+		JOIN thread_participants tp ON tp.thread_id = msg.thread_id AND msg.id >= tp.reads_from
 		JOIN sessions s ON s.agent_id = tp.agent_id
 		               AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		JOIN agents a ON a.id = s.agent_id

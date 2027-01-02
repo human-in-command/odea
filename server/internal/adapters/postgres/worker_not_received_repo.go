@@ -48,7 +48,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		LEFT JOIN thread_receipts r ON r.session_id = s.id AND r.thread_id = tp.thread_id
 		JOIN messages msg ON msg.thread_id = tp.thread_id
 		     AND msg.id > COALESCE(r.received_upto, 0)
-		     AND msg.id > tp.reads_from
+		     AND msg.id >= tp.reads_from
 		     AND msg.kind <> 'system'
 		     AND msg.deleted_at IS NULL
 		     AND msg.archived_at IS NULL
