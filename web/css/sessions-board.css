@@ -155,3 +155,4 @@
   #view-sessions .sb-side .gs-strip > .gs-lines { order: 3; }
   #view-sessions .sb-side .gs-strip-act .btn { min-height: 44px; }
 }
+#view-sessions :is(.sb-name-t, .sb-detail-h h2, .ss-name) .st-sign { margin-left: 5px; }

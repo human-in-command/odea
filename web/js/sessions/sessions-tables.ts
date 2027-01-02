@@ -6,6 +6,7 @@ import { modelBadge, h, doSessionName, when } from '../core/core.ts';
 import { menuButton } from './session-actions.ts';
 import { sessionUsageText, sessionUsageTitle } from './sessions-pure.ts';
 import { endLabel, greyedMeta, nameTitle, originTitle, repo, ring } from './sessions-shared.ts';
+import { originSign } from '../structures/structure-sign.ts';
 
 export type EndedContext = {
   narrowed: () => boolean;
@@ -39,7 +40,7 @@ function terminatedLine(ctx: EndedContext, s: SessionRow): HTMLElement {
     h('span', { class: 'ss-c-slot' }),
     h('div', { class: 'ss-who' }, ring(s),
       h('div', { class: 'ss-who-t' },
-        h('b', { class: 'ss-name', title: nameTitle(s), text: doSessionName(s) }),
+        h('b', { class: 'ss-name', title: nameTitle(s), text: doSessionName(s) }, originSign(s)),
         h('small', { class: 'ss-neutral', title: originTitle(s), text: greyedMeta(s, null) }),
         h('small', { class: 'ss-neutral-m', text: [repo(s), usageText, `${txtEnd} ${when(s.ended_at)}`]
           .filter((x) => x != null && x !== '').join(' · ') }))),

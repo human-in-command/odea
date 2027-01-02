@@ -106,4 +106,11 @@ test('the link of a retired crew still opens its structure, on a crew that remai
   assert.equal(chosenCrew([{ id: 6 }], crew.crew_id).id, 6);
 });
 
+test('a reinforced session carries originSign only when structure_origin is present', () => {
+  assert.equal(originSign({ id: 5, state: 'listening' }), null);
+  const sign = originSign({ id: 6, state: 'listening', structure_origin: origin('seat') });
+  assert.ok(sign);
+  assert.ok(sign.classList.contains('st-sign'));
+});
+
 after(() => restore());

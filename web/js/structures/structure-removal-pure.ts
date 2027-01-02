@@ -1,6 +1,8 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { listed } from './structure-lists-pure.ts';
+import { isWaitingRemoval, listed } from './structure-lists-pure.ts';
 import type { Crew } from './structure-lists-pure.ts';
+
+export { isWaitingRemoval };
 
 export const CREW_REMOVAL_SESSION_STATES = ['active', 'asleep', 'launching'] as const;
 export type CrewRemovalSessionState = typeof CREW_REMOVAL_SESSION_STATES[number];
@@ -81,10 +83,6 @@ const STATE_KEYS: Record<CrewRemovalSessionState, string> = {
   asleep: 'structures.removal_state_asleep',
   launching: 'structures.removal_state_launching',
 };
-
-export function isWaitingRemoval(crew: Pick<Crew, 'waiting_change'> | null | undefined): boolean {
-  return crew?.waiting_change?.gesture === 'remove';
-}
 
 export function archiveMode(crews: readonly Pick<Crew, 'id' | 'name'>[]): 'direct' | 'with_only_crew' | 'blocked' {
   if (crews.length === 0) return 'direct';

@@ -52,7 +52,9 @@ export interface StructureSource {
   removalPreview(crew: number): Promise<CrewRemovalPreview>;
   removeCrew(crew: number, body: RemoveCrewBody): Promise<Loaded>;
   cancelWaiting(crew: number): Promise<Loaded>;
-  resumeCrew(crew: number, liftAbsence?: boolean): Promise<void>;
+  switchMode(crew: number, mode: 'observe' | 'block'): Promise<Loaded>;
+  pauseCrew(crew: number): Promise<Loaded>;
+  resumeCrew(crew: number, liftAbsence?: boolean): Promise<Loaded>;
   openThreads(): Promise<OpenThread[]>;
   linkCard(crew: number, key: string, thread: number): Promise<LinkCard>;
   linkThread(crew: number, key: string, card: LinkCard): Promise<void>;
@@ -157,9 +159,9 @@ export const source: StructureSource = {
   removalPreview: async (crew) => await api('GET', `/api/v3/ui/crews/${crew}/removal-preview`) as CrewRemovalPreview,
   removeCrew: async (crew, remove) => read(await api('POST', `/api/v3/ui/crews/${crew}/remove`, remove)),
   cancelWaiting: async (crew) => read(await api('DELETE', `/api/v3/ui/crews/${crew}/waiting`)),
-  resumeCrew: async (crew, liftAbsence) => {
-    await api('POST', `/api/v3/ui/crews/${crew}/resume`, { lift_absence: Boolean(liftAbsence) });
-  },
+  switchMode: async (crew, mode) => read(await api('POST', `/api/v3/ui/crews/${crew}/mode`, { mode, reason: '' })),
+  pauseCrew: async (crew) => read(await api('POST', `/api/v3/ui/crews/${crew}/pause`, {})),
+  resumeCrew: async (crew, liftAbsence) => read(await api('POST', `/api/v3/ui/crews/${crew}/resume`, { lift_absence: Boolean(liftAbsence) })),
   openThreads: async () => {
     const answer: Routes['GET /api/v3/ui/threads'] = await api('GET', unfilteredPath('/api/v3/ui/threads?state=open'));
     return answer.items || [];
