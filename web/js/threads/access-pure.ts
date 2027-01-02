@@ -2,6 +2,7 @@ type ThreadAccess = {
   access?: string;
   access_editable?: boolean;
   access_reason?: string|null;
+  structure_link?: object|null;
 };
 
 type AccessAction = {
@@ -37,7 +38,7 @@ export function accessAction(t: ThreadAccess|null|undefined): AccessAction|null 
   if (t.access === FREE) {
     return { target: INVITATION, label: tp('acc.to_invite'), confirmation: null };
   }
-  if (t.access === INVITATION) {
+  if (t.access === INVITATION && !t.structure_link) {
     return { target: FREE, label: tp('acc.to_open'),
       confirmation: tp('acc.to_open_confirm') };
   }

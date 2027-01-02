@@ -262,12 +262,12 @@ test('DOM: active card, thread card, and history card render each-mode state and
   globalThis.history = { pushState: () => {}, replaceState: () => {} };
   globalThis.dispatchEvent = () => true;
   try {
-    setAppLanguage('en');
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
     const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
     const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
     const { requestEachAnswersEl, requestOptionsEl } = await import('../../../web/js/messages/messages-card-parts.ts');
+    setAppLanguage('en');
 
     ptState.done.clear();
     ptState.failed.clear();
@@ -401,9 +401,9 @@ test('UI answer and close handlers forward server answer_state without computing
   const press = (el) => el.dispatchEvent({ type: 'click', currentTarget: el, preventDefault() {}, stopPropagation() {} });
 
   try {
-    setAppLanguage('en');
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+    setAppLanguage('en');
 
     const recorded = [];
     ptState.done.clear();
