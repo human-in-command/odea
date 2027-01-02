@@ -451,6 +451,7 @@ func (a *Agent) attach(c *conversation, conv, source string) {
 func (a *Agent) conversationOf(c *conversation) string {
 	a.Mu.Lock()
 	conv := c.Conversation
+	major := c.Major
 	var out string
 	if c.SpinePersisted() != nil {
 		out = c.SpinePersisted().Output
@@ -460,7 +461,7 @@ func (a *Agent) conversationOf(c *conversation) string {
 		return conv
 	}
 	if out != "" {
-		if r := ParseOutput(readHead(out, 64<<10)); r.Session != "" {
+		if r := ParseOutputWith(driverByMajor(major), readHead(out, 64<<10)); r.Session != "" {
 			a.attach(c, r.Session, "first turn output header")
 			return r.Session
 		}
