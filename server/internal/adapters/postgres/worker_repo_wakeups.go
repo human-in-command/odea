@@ -155,6 +155,7 @@ func resolveSeatWakeupRecipients(ctx context.Context, querier Querier, threadID,
 		  ))
 		ORDER BY s.id ASC, h.seat_key ASC
 	`
+	args := []any{threadID, crewID, seatNames}
 	if standing {
 		query = `
 			SELECT DISTINCT ON (h.seat_key) h.seat_key, s.id, COALESCE(s.lineage_id, 0)
@@ -171,10 +172,16 @@ func resolveSeatWakeupRecipients(ctx context.Context, querier Querier, threadID,
 			  AND (s.ended_at IS NULL OR EXISTS (
 			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
 			  ))
-			ORDER BY h.seat_key, h.started_at ASC, h.id ASC
+			ORDER BY h.seat_key,
+			         (h.stops_since IS NOT NULL OR ` + sessionIsStoppingSQL("l", "$4") + `) ASC,
+			         ` + sessionIsAwaySQL("l") + ` ASC,
+			         (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = l.id) ASC,
+			         h.started_at ASC,
+			         h.id ASC
 		`
+		args = append(args, domain.ActionTypeSessionTerminate)
 	}
-	rows, err := querier.Query(ctx, query, threadID, crewID, seatNames)
+	rows, err := querier.Query(ctx, query, args...)
 	if err != nil {
 		return workerports.WakeupRecipients{}, fmt.Errorf("resolve seat wakeup recipients: %w", err)
 	}
@@ -223,7 +230,12 @@ func resolveStandingCrewWakeupRecipients(ctx context.Context, querier Querier, t
 			  AND (s.ended_at IS NULL OR EXISTS (
 			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
 			  ))
-			ORDER BY h.seat_key, h.started_at ASC, h.id ASC
+			ORDER BY h.seat_key,
+			         (h.stops_since IS NOT NULL OR `+sessionIsStoppingSQL("l", "$3")+`) ASC,
+			         `+sessionIsAwaySQL("l")+` ASC,
+			         (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = l.id) ASC,
+			         h.started_at ASC,
+			         h.id ASC
 		) seated
 		UNION
 		SELECT s.id, COALESCE(s.lineage_id, 0)
@@ -241,7 +253,7 @@ func resolveStandingCrewWakeupRecipients(ctx context.Context, querier Querier, t
 		      WHERE h.lineage_id = s.lineage_id AND h.crew_id = $2 AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
 		  )
 		ORDER BY id ASC
-	`, threadID, standingCrewID)
+	`, threadID, standingCrewID, domain.ActionTypeSessionTerminate)
 	return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
 }
 

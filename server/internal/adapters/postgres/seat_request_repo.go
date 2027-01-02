@@ -65,3 +65,19 @@ func (r *MessagingRepo) ListOpenSeatRequests(ctx context.Context, sessionID int6
 	}
 	return requests, nil
 }
+
+func (r *MessagingRepo) recordSeatWaitOnArrival(ctx context.Context, querier Querier, statusID, messageID, sessionID int64) error {
+	if _, err := querier.Exec(ctx, `
+		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at)
+		SELECT held.crew_id, $1, held.seat_key, m.created_at
+		FROM messages m
+		JOIN sessions s ON s.id = $3
+		JOIN seat_holds held ON held.lineage_id = s.lineage_id AND held.ended_at IS NULL AND held.seat_key IS NOT NULL
+		JOIN crews c ON c.id = held.crew_id AND c.removed_at IS NULL
+		WHERE m.id = $2
+		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL DO NOTHING
+	`, statusID, messageID, sessionID); err != nil {
+		return fmt.Errorf("record receiving seat for request status %d: %w", statusID, err)
+	}
+	return nil
+}

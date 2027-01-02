@@ -44,11 +44,7 @@ func (s *Service) readSeatOpening(ctx context.Context, actor domain.Actor, creat
 	if input.TeamID != nil && *input.TeamID > 0 {
 		return domain.TemplateOpening{}, domain.RefuseSeatAddressTeam()
 	}
-	var writerSessionID int64
-	if creator.sessionID != nil {
-		writerSessionID = *creator.sessionID
-	}
-	opener, found, err := s.stores.SeatAddresses.FindAddressedCrew(ctx, seat.CrewID, ownerUserID, writerSessionID)
+	opener, found, err := s.stores.SeatAddresses.FindAddressedCrew(ctx, seat.CrewID, ownerUserID, creator.writerSession())
 	if err != nil {
 		return domain.TemplateOpening{}, err
 	}

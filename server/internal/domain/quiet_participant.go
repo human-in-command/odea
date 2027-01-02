@@ -21,7 +21,7 @@ func (facts QuietMessageFacts) CallsParticipant() bool {
 			return true
 		}
 		if wake, isOccurrence := wakeUpOccurrence(facts.Event, facts.EventData); isOccurrence {
-			if wake.Self {
+			if wake.Self || len(wake.TargetLineages) > 0 {
 				return wake.reachesLineage(facts.SessionLineageID)
 			}
 			return !facts.IsLeftToColleague && wake.reachesLineage(facts.SessionLineageID)

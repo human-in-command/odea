@@ -1,11 +1,15 @@
 package postgres_test
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	workerports "odea/server/internal/ports/worker"
 	"odea/shared/apiv3"
 )
 
@@ -83,6 +87,26 @@ func (bench *sharedSeatBench) receive(session, upto int64) {
 	}
 }
 
+func (bench *sharedSeatBench) attachAt(handoff, pred, succ int64, when time.Time) {
+	bench.t.Helper()
+	_, takeover, err := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &domain.HandoffDetail{
+		HandoffID: handoff, Predecessor: "agent@host#aaaaa", PredecessorSessionID: pred, Successor: "agent@host#ccccc", SuccessorSessionID: succ,
+	}})
+	if err != nil {
+		bench.t.Fatalf("encode the takeover line: %v", err)
+	}
+	handoffs := bench.launches()
+	if err := postgres.NewTxManager(bench.pool).WithinTx(bench.ctx, func(txCtx context.Context) error {
+		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, handoff, pred, bench.claude, succ, "relay", takeover, when)
+		if err == nil && !done {
+			err = errors.New("the handoff did not complete")
+		}
+		return err
+	}); err != nil {
+		bench.t.Fatalf("hand %d over to %d: %v", pred, succ, err)
+	}
+}
+
 func TestAMessageWakesOneSessionOfTheSeatPG(t *testing.T) {
 	for name, tried := range map[string]struct {
 		isWokenByAll           bool
@@ -142,6 +166,66 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		bench.wakes("the one being stopped", bench.elder, message, false)
 		bench.wakes("its colleague", bench.younger, message, true)
 	})
+	t.Run("the elder seat is stopping", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE seat_holds SET stops_since = $2 WHERE id = $1`, bench.elderHold, bench.now)
+		message := bench.write(bench.gemini, nil, nil)
+		bench.wakes("the seat leaving the plan", bench.elder, message, false)
+		bench.wakes("its colleague", bench.younger, message, true)
+		bench.receive(bench.younger, message)
+		if _, err := bench.messaging().LeaveThread(bench.ctx, bench.agent(bench.younger), bench.thread, "done", true); err != nil {
+			t.Fatalf("leave: %v", err)
+		}
+		pgExec(t, bench.ctx, bench.pool, `UPDATE messages SET silent = TRUE WHERE kind = 'system'`)
+		bench.wakes("the stopping seat after colleague left", bench.elder, message, false)
+	})
+	t.Run("the elder is hibernated", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		read := bench.write(bench.gemini, nil, nil)
+		bench.receive(bench.elder, read)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateHibernated))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, bench.elder, bench.now.Add(2*time.Minute))
+		bench.wakes("what the elder already had", bench.younger, read, false)
+		message := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(3*time.Minute))
+		bench.wakes("the awake younger", bench.younger, message, true)
+		if got, err := bench.launches().ReadSleepingParticipation(bench.ctx, bench.thread, handoff); err != nil || got != domain.SleepingParticipationQuiet {
+			t.Errorf("hibernated elder participation = %q, %v, want %q", got, err, domain.SleepingParticipationQuiet)
+		}
+	})
+	t.Run("the hibernated elder returns after the younger took it", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateHibernated))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, bench.elder, bench.now.Add(2*time.Minute))
+		taken := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(3*time.Minute))
+		bench.wakes("younger while elder hibernates", bench.younger, taken, true)
+		bench.receive(bench.younger, taken)
+		heir := bench.declare("ccccc")
+		returnedAt := bench.now.Add(4 * time.Minute)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, heir, returnedAt)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE handoffs SET state = 'launch', due_at = $2 WHERE id = $1`, handoff, bench.now.Add(time.Hour))
+		bench.attachAt(handoff, bench.elder, heir, returnedAt)
+		bench.wakes("returning heir skips what younger took", heir, taken, false)
+		fresh := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(5*time.Minute))
+		bench.wakes("returning heir takes the next message", heir, fresh, true)
+		bench.wakes("younger leaves the next message to heir", bench.younger, fresh, false)
+	})
+	t.Run("the relayed elder returns after the younger took it", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateLaunch))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE handoffs SET deposited_at = $2 WHERE id = $1`, handoff, bench.now.Add(2*time.Minute))
+		taken := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(3*time.Minute))
+		bench.wakes("elder in launch stays quiet", bench.elder, taken, false)
+		bench.wakes("younger while elder relays", bench.younger, taken, true)
+		bench.receive(bench.younger, taken)
+		heir := bench.declare("ccccc")
+		returnedAt := bench.now.Add(4 * time.Minute)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, heir, returnedAt)
+		bench.attachAt(handoff, bench.elder, heir, returnedAt)
+		bench.wakes("relay heir skips what younger took", heir, taken, false)
+		fresh := bench.writeAt(bench.gemini, nil, nil, bench.now.Add(5*time.Minute))
+		bench.wakes("relay heir takes the next message", heir, fresh, true)
+		bench.wakes("younger leaves the next message to relay heir", bench.younger, fresh, false)
+	})
 	t.Run("the elder ended", func(t *testing.T) {
 		bench := newSharedSeatBench(t, true)
 		read := bench.write(bench.gemini, nil, nil)
@@ -176,6 +260,52 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 			bench.thread, first, bench.elder, bench.younger)
 		bench.wakes("the elder", bench.elder, first, true)
 		bench.wakes("the younger", bench.younger, first, false)
+	})
+	t.Run("a seat wake-up prefers awake non-stopping younger and survives elder return", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		youngerLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, bench.younger)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateHibernated))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, bench.elder, bench.now.Add(2*time.Minute))
+
+		worker := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+		wantYounger := []workerports.WakeupRecipientTarget{{SessionID: bench.younger, LineageID: youngerLineage}}
+		seatRec, err := worker.ResolveWakeupRecipients(bench.ctx, workerports.WakeupRow{
+			ThreadID: bench.thread, TargetCrewID: &bench.crew, TargetSeats: []domain.SeatKey{"desk"},
+		})
+		if err != nil || !slices.Equal(seatRec.Targets, wantYounger) {
+			t.Fatalf("seat wakeup while elder hibernates = %+v, %v, want %+v", seatRec, err, wantYounger)
+		}
+		allRec, err := worker.ResolveWakeupRecipients(bench.ctx, workerports.WakeupRow{ThreadID: bench.thread})
+		if err != nil || !slices.Equal(allRec.Targets, wantYounger) {
+			t.Fatalf("standing wakeup while elder hibernates = %+v, %v, want %+v", allRec, err, wantYounger)
+		}
+
+		ringEvent, ringData, err := domain.EncodeStoredWake(domain.WakeEvent{
+			HasNumber: true, Number: 1, Seats: []domain.SeatKey{"desk"}, Text: "Check queue", What: domain.WakeWhatOccurrence,
+		}, []int64{youngerLineage})
+		if err != nil {
+			t.Fatalf("encode stored wake: %v", err)
+		}
+		ringMsg := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, created_at)
+			VALUES ($1, $2, 'system', 'Wake-up #1: Check queue', $3, $4, $5) RETURNING id`,
+			bench.thread, bench.user, ringEvent, ringData, bench.now.Add(3*time.Minute))
+
+		heir := bench.declare("ccccc")
+		returnedAt := bench.now.Add(4 * time.Minute)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, heir, returnedAt)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE handoffs SET state = 'launch', due_at = $2 WHERE id = $1`, handoff, bench.now.Add(time.Hour))
+		bench.attachAt(handoff, bench.elder, heir, returnedAt)
+
+		bench.wakes("chosen younger still wakes after elder returns", bench.younger, ringMsg, true)
+		bench.wakes("returning heir stays quiet for younger's wake-up", heir, ringMsg, false)
+
+		pgExec(t, bench.ctx, bench.pool, `UPDATE seat_holds SET stops_since = $2 WHERE id = $1`, bench.elderHold, bench.now.Add(5*time.Minute))
+		stoppingRec, err := worker.ResolveWakeupRecipients(bench.ctx, workerports.WakeupRow{
+			ThreadID: bench.thread, TargetCrewID: &bench.crew, TargetSeats: []domain.SeatKey{"desk"},
+		})
+		if err != nil || !slices.Equal(stoppingRec.Targets, wantYounger) {
+			t.Fatalf("seat wakeup while elder seat stops = %+v, %v, want %+v", stoppingRec, err, wantYounger)
+		}
 	})
 }
 
