@@ -2,7 +2,11 @@ import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { flawOf } from './structure-acts.ts';
 import { listed } from './structure-lists-pure.ts';
+import type { Crew } from './structure-lists-pure.ts';
 import { field, head } from './structure-panel.ts';
+import { archiveMode, buildRemoveBody } from './structure-removal-pure.ts';
+import type { CrewRemovalPreview } from './structure-removal-pure.ts';
+import { removalPreviewNode } from './structure-removal.ts';
 import { forgetReason } from './structure-shelf.ts';
 import { source } from './structure-source.ts';
 
@@ -13,24 +17,49 @@ const NAME_MAX = 100;
 const PURPOSE_MAX = 300;
 const REASON_MAX = 500;
 
+const archiveNotices = new Map<number, string>();
+
 export interface Archiving {
-  followers: readonly string[];
+  id: number;
+  crews: readonly Pick<Crew, 'id' | 'name'>[];
   unsaved: boolean;
-  send(reason: string): Promise<string>;
+  send(reason: string, dissolveOnlyCrew?: boolean): Promise<string>;
+  preview(crew: number): Promise<CrewRemovalPreview>;
+  graceful(crew: Pick<Crew, 'id' | 'name'>, reason: string): Promise<string>;
 }
 
-export function archiveHost(id: number, followers: readonly string[], unsaved: boolean, afterArchive: () => Promise<void>): Archiving {
+export function archiveHost(
+  id: number,
+  crews: readonly Pick<Crew, 'id' | 'name'>[],
+  unsaved: boolean,
+  afterArchive: () => Promise<void>,
+  reload: () => Promise<void> = async () => {},
+): Archiving {
+  if (crews.length === 0) archiveNotices.delete(id);
   return {
-    followers,
+    id,
+    crews,
     unsaved,
-    send: async (reason) => {
+    send: async (reason, dissolveOnlyCrew) => {
       try {
-        await source.archive(id, reason);
+        await source.archive(id, reason, dissolveOnlyCrew);
       } catch (error) {
         return flawOf(error).why;
       }
+      archiveNotices.delete(id);
       forgetReason(id);
       await afterArchive();
+      return '';
+    },
+    preview: (crew) => source.removalPreview(crew),
+    graceful: async (crew, reason) => {
+      try {
+        await source.removeCrew(crew.id, buildRemoveBody(reason, false));
+      } catch (error) {
+        return flawOf(error).why;
+      }
+      archiveNotices.set(id, tp('structures.archive_waiting_note', { crew: crew.name }));
+      await reload();
       return '';
     },
   };
@@ -38,18 +67,29 @@ export function archiveHost(id: number, followers: readonly string[], unsaved: b
 
 function archiving(on: Archiving): HTMLElement {
   const box = h('div', { class: 'st-field' }) as HTMLElement;
-  const blocked = on.followers.length ? tn('structures.archive_followed', on.followers.length, { names: listed(on.followers) })
-    : on.unsaved ? tp('structures.catalog_save_first') : '';
-  const button = (act: string, text: string, onclick: () => void, disabled = false): HTMLButtonElement =>
-    h('button', { type: 'button', class: 'btn', dataset: { act }, text: tp(text), disabled, onclick }) as HTMLButtonElement;
+  const mode = archiveMode(on.crews);
+  const blocked = on.unsaved ? tp('structures.catalog_save_first')
+    : mode === 'blocked' ? tn('structures.archive_followed', on.crews.length, { names: listed(on.crews.map((crew) => crew.name)) }) : '';
+  const button = (act: string, text: string, onclick: () => void, disabled = false, tone = ''): HTMLButtonElement =>
+    h('button', { type: 'button', class: tone ? `btn ${tone}` : 'btn', dataset: { act }, text: tp(text), disabled, onclick }) as HTMLButtonElement;
+  let token = 0;
+
   const closed = (): void => {
+    token += 1;
+    const note = archiveNotices.get(on.id) || '';
     clear(box);
-    appendAll(box, [button('archive-open', 'structures.archive', asked, !!blocked), blocked ? h('p', { class: 'st-note', text: blocked }) : null]);
+    appendAll(box, [
+      button('archive-open', mode === 'with_only_crew' ? 'structures.archive_with_crew' : 'structures.archive',
+        mode === 'with_only_crew' ? () => void askedWithCrew() : askedDirect, !!blocked),
+      blocked ? h('p', { class: 'st-note', text: blocked }) : null,
+      !blocked && note ? h('p', { class: 'st-note', role: 'status', text: note }) : null,
+    ]);
   };
-  const asked = (): void => {
+
+  const askedDirect = (): void => {
     const reason = h('input', { class: 'st-entry st-grow', type: 'text', maxlength: String(REASON_MAX), dataset: { field: 'about:archive' },
       placeholder: tp('structures.archive_example'), 'aria-label': tp('structures.archive_why') }) as HTMLInputElement;
-    const failed = h('p', { class: 'st-note', role: 'status' }) as HTMLElement;
+    const failed = h('p', { class: 'st-note st-fill-error', role: 'status' }) as HTMLElement;
     const confirm = button('archive', 'structures.archive_confirm', () => {
       confirm.disabled = true;
       failed.textContent = '';
@@ -63,6 +103,72 @@ function archiving(on: Archiving): HTMLElement {
       h('div', { class: 'st-card-acts' }, confirm, button('archive-cancel', 'common.cancel', closed)), failed]);
     reason.focus();
   };
+
+  const paintCrewArchive = (onlyCrew: Pick<Crew, 'id' | 'name'>, preview: CrewRemovalPreview): void => {
+    const reason = h('input', { class: 'st-entry st-grow', type: 'text', maxlength: String(REASON_MAX), dataset: { field: 'about:archive' },
+      placeholder: tp('structures.archive_example'), 'aria-label': tp('structures.archive_why') }) as HTMLInputElement;
+    const failed = h('p', { class: 'st-note st-fill-error', role: 'status' }) as HTMLElement;
+    const graceful = button('archive-graceful', 'structures.dissolve_graceful', () => void run('graceful'), false, 'small primary');
+    const dissolve = button('archive-dissolve', 'structures.archive_dissolve_now', () => void run('dissolve'), false, 'small danger');
+    const cancel = button('archive-cancel', 'common.cancel', closed, false, 'small');
+    const run = async (which: 'graceful' | 'dissolve'): Promise<void> => {
+      graceful.disabled = true;
+      dissolve.disabled = true;
+      cancel.disabled = true;
+      failed.textContent = '';
+      const why = which === 'graceful'
+        ? await on.graceful(onlyCrew, reason.value.trim())
+        : await on.send(reason.value.trim(), true);
+      if (!why) {
+        if (which === 'graceful') closed();
+        return;
+      }
+      failed.textContent = why;
+      graceful.disabled = false;
+      dissolve.disabled = false;
+      cancel.disabled = false;
+    };
+    clear(box);
+    appendAll(box, [
+      h('b', { text: tp('structures.archive') }),
+      removalPreviewNode(preview),
+      reason,
+      h('div', { class: 'st-card-acts' }, graceful, dissolve, cancel),
+      failed,
+    ]);
+    reason.focus();
+  };
+
+  const askedWithCrew = async (): Promise<void> => {
+    const onlyCrew = on.crews[0];
+    if (!onlyCrew) return;
+    archiveNotices.delete(on.id);
+    const current = ++token;
+    const cancel = button('archive-cancel', 'common.cancel', closed, false, 'small');
+    clear(box);
+    appendAll(box, [
+      h('b', { text: tp('structures.archive') }),
+      h('p', { class: 'st-note', role: 'status', text: tp('structures.removal_loading') }),
+      h('div', { class: 'st-card-acts' }, cancel),
+    ]);
+    cancel.focus();
+    try {
+      const preview = await on.preview(onlyCrew.id);
+      if (token !== current) return;
+      paintCrewArchive(onlyCrew, preview);
+    } catch (error) {
+      if (token !== current) return;
+      const retry = button('archive-retry', 'structures.removal_retry', () => void askedWithCrew(), false, 'small');
+      clear(box);
+      appendAll(box, [
+        h('b', { text: tp('structures.archive') }),
+        h('p', { class: 'st-note st-fill-error', role: 'status', text: flawOf(error).why }),
+        h('div', { class: 'st-card-acts' }, retry, cancel),
+      ]);
+      retry.focus();
+    }
+  };
+
   closed();
   return box;
 }

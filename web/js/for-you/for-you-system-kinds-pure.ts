@@ -182,15 +182,22 @@ function structureRequestView(card: StructureRequestCard): SystemView {
   const path = `/api/v3/ui/structure-requests/${card.id}`;
   const reason = { field: 'reason', placeholder: tp('structures.req_reason'), always: true };
   const { author } = card;
+  const choices: Choice[] = card.gesture === 'remove'
+    ? [
+      { id: 'accept', label: tp('structures.dissolve_graceful'), path: `${path}/accept`, body: { apply_now: false }, reason },
+      { id: 'accept_now', label: tp('structures.dissolve_now'), path: `${path}/accept`, body: { apply_now: true }, reason },
+      { id: 'refuse', label: tp('structures.req_no'), path: `${path}/refuse`, body: {}, reason },
+    ]
+    : [
+      { id: 'accept', label: tp('structures.req_yes'), path: `${path}/accept`, body: {}, reason },
+      { id: 'refuse', label: tp('structures.req_no'), path: `${path}/refuse`, body: {}, reason },
+    ];
   return makeView('structure', card.id, card, {
     urgent: true, yields: true, asks: true, at: card.created_at,
     who: card.structure_name, project: author ? author.role || `${author.agent}#${author.session_code}` : 'Odea',
     screen: { href: '/structures', label: tp('structures.req_see') }, title: requestTitle(card), lines: requestLines(card),
     close: { path: `${path}/close` }, partial: !card.plans, stamp: `${currentAppLanguage()}:${JSON.stringify(card)}`,
-    choices: [
-      { id: 'accept', label: tp('structures.req_yes'), path: `${path}/accept`, body: {}, reason },
-      { id: 'refuse', label: tp('structures.req_no'), path: `${path}/refuse`, body: {}, reason },
-    ],
+    choices,
   });
 }
 
