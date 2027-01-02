@@ -65,7 +65,7 @@ func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 	self := a.Bool("self")
 	if len(seats) > 0 && self {
 		return Output{}, usage("--seat and --self exclude each other",
-			"name --seat <key>, or pass --self for your session lineage alone")
+			"name --seat <key>, or pass --self for this session, or the one that takes over from it")
 	}
 	if len(seats) > 0 {
 		body.Seats = seats

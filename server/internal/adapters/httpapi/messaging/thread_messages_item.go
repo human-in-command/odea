@@ -209,6 +209,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 		if normEvent == string(domain.EventKindWake) {
 			if !d.showWakeSeats {
 				delete(normData, "seats")
+				delete(normData, "empty_seats")
 			} else {
 				item.Content = enrichEmptyWakeContent(item.Content, normData)
 			}
@@ -223,21 +224,28 @@ func enrichEmptyWakeContent(content string, normData httpx.EventData) string {
 	if what, _ := normData["what"].(string); what != string(domain.WakeWhatOccurrence) {
 		return content
 	}
+	if emptySeats := extractWakeSeatKeys(normData["empty_seats"]); len(emptySeats) > 0 {
+		return domain.FormatWakeEmptySeatsNote(content, emptySeats)
+	}
 	deliv, ok := normData["delivered_to"].(float64)
 	if !ok || deliv != 0 {
 		return content
 	}
-	rawSeats, _ := normData["seats"].([]any)
+	return domain.FormatWakeEmptySeatsNote(content, extractWakeSeatKeys(normData["seats"]))
+}
+
+func extractWakeSeatKeys(raw any) []domain.SeatKey {
+	rawSeats, _ := raw.([]any)
 	if len(rawSeats) == 0 {
-		return content
+		return nil
 	}
 	seats := make([]domain.SeatKey, 0, len(rawSeats))
-	for _, s := range rawSeats {
-		if key, ok := s.(string); ok && key != "" {
+	for _, entry := range rawSeats {
+		if key, ok := entry.(string); ok && key != "" {
 			seats = append(seats, domain.SeatKey(key))
 		}
 	}
-	return domain.FormatWakeEmptySeatsNote(content, seats)
+	return seats
 }
 
 func (d *messagesPageData) causedByHandle(actor domain.Actor, m domain.Message) string {

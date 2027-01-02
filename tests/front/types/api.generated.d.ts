@@ -8293,6 +8293,7 @@ export interface DomainWakeEvent {
   cadence?: string;
   cause?: string;
   delivered_to?: number;
+  empty_seats?: string[];
   next_fire_at?: string;
   number?: number;
   reason?: string;

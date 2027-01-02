@@ -37,8 +37,9 @@ type WakeupRecipientTarget struct {
 }
 
 type WakeupRecipients struct {
-	Targets  []WakeupRecipientTarget
-	Targeted bool
+	Targets    []WakeupRecipientTarget
+	EmptySeats []domain.SeatKey
+	Targeted   bool
 }
 
 type WakeupRepository interface {

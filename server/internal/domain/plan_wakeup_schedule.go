@@ -15,6 +15,7 @@ type PlanWakeupRecord struct {
 	FirstFireAt     time.Time
 	IntervalSeconds *int
 	Days            string
+	NextFireAt      *time.Time
 	Seats           []SeatKey
 	State           WakeupState
 }
@@ -191,4 +192,46 @@ func SettlePlanWakeups(crewID, threadID int64, crewName string, existing []PlanW
 		change.Create = append(change.Create, ScheduleStandingPlanWakeup(crewID, threadID, crewName, want, now, loc))
 	}
 	return change
+}
+
+func TransferPlanWakeups(crewID, threadID int64, crewName string, replaced []PlanWakeupRecord, desired []PlanWakeup, now time.Time, loc *time.Location) []Wakeup {
+	nowUTC := now.UTC()
+	used := make([]bool, len(replaced))
+	var out []Wakeup
+	for _, want := range desired {
+		matchIdx := -1
+		for idx, existing := range replaced {
+			if used[idx] {
+				continue
+			}
+			if existing.State != WakeupStateActive && existing.State != WakeupStateWithdrawn {
+				continue
+			}
+			if isSamePlanWakeup(existing, want, crewName, loc) {
+				matchIdx = idx
+				break
+			}
+		}
+		if matchIdx < 0 {
+			continue
+		}
+		used[matchIdx] = true
+		existing := replaced[matchIdx]
+		transferred := ScheduleStandingPlanWakeup(crewID, threadID, crewName, want, nowUTC, loc)
+		transferred.FirstFireAt = existing.FirstFireAt
+		if existing.State == WakeupStateActive {
+			if existing.NextFireAt != nil {
+				nextFire := *existing.NextFireAt
+				transferred.NextFireAt = &nextFire
+			}
+		} else {
+			finishedAt := nowUTC
+			transferred.State = string(WakeupStateWithdrawn)
+			transferred.NextFireAt = nil
+			transferred.FinishedAt = &finishedAt
+			transferred.EndReason = "withdrawn"
+		}
+		out = append(out, transferred)
+	}
+	return out
 }

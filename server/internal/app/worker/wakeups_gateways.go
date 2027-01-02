@@ -213,6 +213,7 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 	occurrence := domain.WakeEvent{
 		Actor:       setter,
 		DeliveredTo: &recipients,
+		EmptySeats:  rec.EmptySeats,
 		HasNumber:   true,
 		Number:      w.Number,
 		Seats:       w.TargetSeats,

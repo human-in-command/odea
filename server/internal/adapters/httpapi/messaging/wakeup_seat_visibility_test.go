@@ -286,6 +286,19 @@ func TestMessagesPageEnrichesEmptySeatWakeContentByCrewAudience(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, partialRaw, err := domain.EncodeEventFields(domain.WakeEvent{
+		Actor:       domain.SystemEventActor(),
+		DeliveredTo: &one,
+		EmptySeats:  []domain.SeatKey{"billing"},
+		HasNumber:   true,
+		Number:      3,
+		Seats:       []domain.SeatKey{"desk", "billing"},
+		Text:        "check",
+		What:        domain.WakeWhatOccurrence,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	page := messagingapp.MessagePage{
 		Items: []domain.Message{
 			{
@@ -306,8 +319,17 @@ func TestMessagesPageEnrichesEmptySeatWakeContentByCrewAudience(t *testing.T) {
 				EventData: deliveredRaw,
 				CreatedAt: time.Date(2026, 12, 24, 12, 1, 0, 0, time.UTC),
 			},
+			{
+				ID:        44,
+				ThreadID:  10,
+				Kind:      domain.MessageKindSystem,
+				Content:   "Wake-up #3: check",
+				Event:     string(domain.EventKindWake),
+				EventData: partialRaw,
+				CreatedAt: time.Date(2026, 12, 24, 12, 2, 0, 0, time.UTC),
+			},
 		},
-		Total: 2,
+		Total: 3,
 	}
 	for _, tc := range seatVisibilityActors() {
 		resp, err := h.buildMessagesPageJSON(t.Context(), tc.actor, 10, page)
@@ -315,14 +337,27 @@ func TestMessagesPageEnrichesEmptySeatWakeContentByCrewAudience(t *testing.T) {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
 		wantEmpty := "Wake-up #1: check"
+		wantPartial := "Wake-up #3: check"
 		if tc.want {
 			wantEmpty = "Wake-up #1: check (no one on seats: desk, billing)"
+			wantPartial = "Wake-up #3: check (no one on seat: billing)"
 		}
 		if resp.Items[0].Content != wantEmpty {
 			t.Errorf("%s: empty seat content=%q, want %q", tc.name, resp.Items[0].Content, wantEmpty)
 		}
 		if resp.Items[1].Content != "Wake-up #2: check" {
 			t.Errorf("%s: delivered seat content=%q, want unchanged", tc.name, resp.Items[1].Content)
+		}
+		if resp.Items[2].Content != wantPartial {
+			t.Errorf("%s: partial empty seat content=%q, want %q", tc.name, resp.Items[2].Content, wantPartial)
+		}
+		var partialData map[string]any
+		if err := json.Unmarshal(resp.Items[2].EventData, &partialData); err != nil {
+			t.Fatalf("%s: unmarshal partial event_data: %v", tc.name, err)
+		}
+		_, hasEmpty := partialData["empty_seats"]
+		if hasEmpty != tc.want {
+			t.Errorf("%s: has empty_seats=%v, want %v in %v", tc.name, hasEmpty, tc.want, partialData)
 		}
 	}
 }

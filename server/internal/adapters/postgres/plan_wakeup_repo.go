@@ -69,7 +69,7 @@ func (r *CrewRepo) FindCrewWakeupAccess(ctx context.Context, threadID int64, num
 func (r *CrewRepo) ListPlanWakeups(ctx context.Context, threadID int64) ([]domain.PlanWakeupRecord, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	rows, err := querier.Query(ctx, `
-		SELECT w.id, w.body, w.content_key_id, w.first_fire_at, w.interval_seconds, COALESCE(w.days, ''), w.target_seats, w.state
+		SELECT w.id, w.body, w.content_key_id, w.first_fire_at, w.interval_seconds, COALESCE(w.days, ''), w.next_fire_at, w.target_seats, w.state
 		FROM wakeups w
 		JOIN crew_wakeups cw ON cw.wakeup_id = w.id
 		WHERE w.thread_id = $1 AND w.state IN ('active', 'withdrawn', 'stopped')
@@ -88,7 +88,7 @@ func (r *CrewRepo) ListPlanWakeups(ctx context.Context, threadID int64) ([]domai
 			seats []string
 			state string
 		)
-		if err := rows.Scan(&item.ID, &item.Body, &keyID, &item.FirstFireAt, &item.IntervalSeconds, &item.Days, &seats, &state); err != nil {
+		if err := rows.Scan(&item.ID, &item.Body, &keyID, &item.FirstFireAt, &item.IntervalSeconds, &item.Days, &item.NextFireAt, &seats, &state); err != nil {
 			return nil, fmt.Errorf("scan plan wakeup: %w", err)
 		}
 		if item.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", threadID), keyID, item.Body); err != nil {

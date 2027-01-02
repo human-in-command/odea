@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
@@ -127,6 +128,11 @@ func (s *Service) applyThreadLink(ctx context.Context, ownerUserID int64, crew d
 	}, now); err != nil {
 		return err
 	}
+	if card.Replaced != nil {
+		if err := s.transferReplacedThreadPlanWakeups(ctx, crew, version, card, thread, now); err != nil {
+			return err
+		}
+	}
 	if thread.HasOwnerPresent() {
 		if err := s.threadEntries.EnterOwner(ctx, card.ThreadID, ownerUserID, now); err != nil {
 			return err
@@ -140,6 +146,27 @@ func (s *Service) applyThreadLink(ctx context.Context, ownerUserID int64, crew d
 		return err
 	}
 	return s.settleStandingThreads(ctx, ownerUserID, crew, version.Plan, version)
+}
+
+func (s *Service) transferReplacedThreadPlanWakeups(ctx context.Context, crew domain.Crew, version domain.StructureVersion,
+	card domain.ThreadLinkCard, thread domain.PlanThread, now time.Time,
+) error {
+	if s.planWakeups == nil {
+		return nil
+	}
+	replaced, err := s.planWakeups.ListPlanWakeups(ctx, card.Replaced.ID)
+	if err != nil {
+		return err
+	}
+	if err := s.planWakeups.StopCrewThreadWakeups(ctx, []int64{card.Replaced.ID}, "plan_changed", now); err != nil {
+		return err
+	}
+	transferred := domain.TransferPlanWakeups(crew.ID, card.ThreadID, crew.Name, replaced, thread.Wakeups, now, s.location)
+	origin := domain.CrewThreadOrigin{
+		ThreadID: card.ThreadID, CrewID: crew.ID, StructureID: version.StructureID, Version: version.Number,
+		Kind: domain.StructureObjectThread, Key: card.Key,
+	}
+	return s.planWakeups.CreatePlanWakeups(ctx, origin, transferred)
 }
 
 func threadToLinkRefusal(err error, threadID int64) error {

@@ -79,6 +79,7 @@ type WakeEvent struct {
 	Cadence     string     `json:"cadence,omitempty"`
 	Cause       string     `json:"cause,omitempty"`
 	DeliveredTo *int       `json:"delivered_to,omitempty"`
+	EmptySeats  []SeatKey  `json:"empty_seats,omitempty"`
 	HasNumber   bool       `json:"-"`
 	NextFireAt  string     `json:"next_fire_at,omitempty"`
 	Number      int        `json:"number,omitempty"`
@@ -109,11 +110,11 @@ func (e storedWakeTargets) reachesLineage(lineageID int64) bool {
 	return slices.Contains(e.TargetLineages, lineageID)
 }
 
-func EncodeStoredWake(ev WakeEvent, targetLineages []int64) (string, []byte, error) {
+func EncodeStoredWake(wake WakeEvent, targetLineages []int64) (string, []byte, error) {
 	if len(targetLineages) == 0 {
-		return EncodeEventFields(ev)
+		return EncodeEventFields(wake)
 	}
-	if err := ev.Required(); err != nil {
+	if err := wake.Required(); err != nil {
 		return "", nil, err
 	}
 	raw, err := json.Marshal(struct {
@@ -121,6 +122,7 @@ func EncodeStoredWake(ev WakeEvent, targetLineages []int64) (string, []byte, err
 		Cadence        string     `json:"cadence,omitempty"`
 		Cause          string     `json:"cause,omitempty"`
 		DeliveredTo    *int       `json:"delivered_to,omitempty"`
+		EmptySeats     []SeatKey  `json:"empty_seats,omitempty"`
 		NextFireAt     string     `json:"next_fire_at,omitempty"`
 		Number         int        `json:"number,omitempty"`
 		Reason         string     `json:"reason,omitempty"`
@@ -130,18 +132,19 @@ func EncodeStoredWake(ev WakeEvent, targetLineages []int64) (string, []byte, err
 		Text           string     `json:"text,omitempty"`
 		What           WakeWhat   `json:"what,omitempty"`
 	}{
-		Actor:          ev.Actor,
-		Cadence:        ev.Cadence,
-		Cause:          ev.Cause,
-		DeliveredTo:    ev.DeliveredTo,
-		NextFireAt:     ev.NextFireAt,
-		Number:         ev.Number,
-		Reason:         ev.Reason,
-		Seats:          ev.Seats,
-		Self:           ev.Self,
+		Actor:          wake.Actor,
+		Cadence:        wake.Cadence,
+		Cause:          wake.Cause,
+		DeliveredTo:    wake.DeliveredTo,
+		EmptySeats:     wake.EmptySeats,
+		NextFireAt:     wake.NextFireAt,
+		Number:         wake.Number,
+		Reason:         wake.Reason,
+		Seats:          wake.Seats,
+		Self:           wake.Self,
 		TargetLineages: targetLineages,
-		Text:           ev.Text,
-		What:           ev.What,
+		Text:           wake.Text,
+		What:           wake.What,
 	})
 	if err != nil {
 		return "", nil, fmt.Errorf("marshal wake event: %w", err)

@@ -136,11 +136,28 @@ func resolveSelfWakeupRecipients(ctx context.Context, q Querier, threadID, linea
 	return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
 }
 
-func resolveSeatWakeupRecipients(ctx context.Context, q Querier, threadID, crewID int64, seats []domain.SeatKey, standing bool) (workerports.WakeupRecipients, error) {
+func resolveSeatWakeupRecipients(ctx context.Context, querier Querier, threadID, crewID int64, seats []domain.SeatKey, standing bool) (workerports.WakeupRecipients, error) {
 	seatNames := textKeys(seats)
+	query := `
+		SELECT DISTINCT h.seat_key, s.id, COALESCE(s.lineage_id, 0)
+		FROM seat_holds h
+		JOIN session_lineages l ON l.id = h.lineage_id
+		JOIN sessions s ON s.id = l.current_session_id
+		JOIN agents a ON a.id = s.agent_id
+		JOIN thread_participants tp ON tp.thread_id = $1 AND tp.agent_id = a.id
+		     AND (tp.session_id IS NULL OR tp.session_id = s.id)
+		WHERE h.crew_id = $2
+		  AND h.seat_key = ANY($3::text[])
+		  AND h.ended_at IS NULL
+		  AND a.agent_type <> 'human'
+		  AND (s.ended_at IS NULL OR EXISTS (
+		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
+		  ))
+		ORDER BY s.id ASC, h.seat_key ASC
+	`
 	if standing {
-		targets, err := collectWakeupTargets(ctx, q, `
-			SELECT DISTINCT ON (h.seat_key) s.id, COALESCE(s.lineage_id, 0)
+		query = `
+			SELECT DISTINCT ON (h.seat_key) h.seat_key, s.id, COALESCE(s.lineage_id, 0)
 			FROM seat_holds h
 			JOIN session_lineages l ON l.id = h.lineage_id
 			JOIN sessions s ON s.id = l.current_session_id
@@ -155,27 +172,38 @@ func resolveSeatWakeupRecipients(ctx context.Context, q Querier, threadID, crewI
 			      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
 			  ))
 			ORDER BY h.seat_key, h.started_at ASC, h.id ASC
-		`, threadID, crewID, seatNames)
-		return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
+		`
 	}
-	targets, err := collectWakeupTargets(ctx, q, `
-		SELECT DISTINCT s.id, COALESCE(s.lineage_id, 0)
-		FROM seat_holds h
-		JOIN session_lineages l ON l.id = h.lineage_id
-		JOIN sessions s ON s.id = l.current_session_id
-		JOIN agents a ON a.id = s.agent_id
-		JOIN thread_participants tp ON tp.thread_id = $1 AND tp.agent_id = a.id
-		     AND (tp.session_id IS NULL OR tp.session_id = s.id)
-		WHERE h.crew_id = $2
-		  AND h.seat_key = ANY($3::text[])
-		  AND h.ended_at IS NULL
-		  AND a.agent_type <> 'human'
-		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
-		  ))
-		ORDER BY s.id ASC
-	`, threadID, crewID, seatNames)
-	return workerports.WakeupRecipients{Targets: targets, Targeted: true}, err
+	rows, err := querier.Query(ctx, query, threadID, crewID, seatNames)
+	if err != nil {
+		return workerports.WakeupRecipients{}, fmt.Errorf("resolve seat wakeup recipients: %w", err)
+	}
+	defer rows.Close()
+	reachedSeats := make(map[domain.SeatKey]bool, len(seats))
+	seenTargets := make(map[workerports.WakeupRecipientTarget]bool)
+	var targets []workerports.WakeupRecipientTarget
+	for rows.Next() {
+		var seatKey string
+		var target workerports.WakeupRecipientTarget
+		if err := rows.Scan(&seatKey, &target.SessionID, &target.LineageID); err != nil {
+			return workerports.WakeupRecipients{}, fmt.Errorf("scan seat wakeup recipient: %w", err)
+		}
+		reachedSeats[domain.SeatKey(seatKey)] = true
+		if !seenTargets[target] {
+			seenTargets[target] = true
+			targets = append(targets, target)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return workerports.WakeupRecipients{}, err
+	}
+	var emptySeats []domain.SeatKey
+	for _, seat := range seats {
+		if !reachedSeats[seat] {
+			emptySeats = append(emptySeats, seat)
+		}
+	}
+	return workerports.WakeupRecipients{Targets: targets, EmptySeats: emptySeats, Targeted: true}, nil
 }
 
 func resolveStandingCrewWakeupRecipients(ctx context.Context, q Querier, threadID, standingCrewID int64) (workerports.WakeupRecipients, error) {

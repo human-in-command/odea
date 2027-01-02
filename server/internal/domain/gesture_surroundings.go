@@ -1,6 +1,11 @@
 package domain
 
-import "slices"
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+)
 
 type GestureSurroundings struct {
 	Asked   []GestureActor
@@ -64,7 +69,7 @@ func (around GestureSurroundings) find(asked RecordedActor) GestureActor {
 	return found
 }
 
-func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int64) []AgreementTarget {
+func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int64, plan StructurePlan) []AgreementTarget {
 	var targets []AgreementTarget
 	for _, touched := range slices.Concat(asked.Targets, asked.Named) {
 		found := around.find(touched)
@@ -76,6 +81,14 @@ func (around GestureSurroundings) targetsOf(asked AskedGesture, ownerUserID int6
 			target.Address, target.IsForeign = "", true
 		}
 		targets = append(targets, target)
+	}
+	for _, seat := range asked.TargetSeats {
+		if seat == "" {
+			continue
+		}
+		targets = append(targets, AgreementTarget{
+			Address: fmt.Sprintf("seat %q", cmp.Or(strings.TrimSpace(plan.NameOfSeat(seat)), string(seat))),
+		})
 	}
 	return targets
 }

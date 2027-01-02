@@ -59,6 +59,9 @@ function stopText(d: EventDataOf<'wake'>) {
 
 function occurrenceText(d: EventDataOf<'wake'>) {
   const base = tp('ev.wakeup', { n: d.number, texte: d.text });
+  if (d.empty_seats && d.empty_seats.length > 0) {
+    return tn('ev.wakeup_empty_seat', d.empty_seats.length, { base, seats: d.empty_seats.join(', ') });
+  }
   if (d.delivered_to === 0 && d.seats && d.seats.length > 0) {
     return tn('ev.wakeup_empty_seat', d.seats.length, { base, seats: d.seats.join(', ') });
   }

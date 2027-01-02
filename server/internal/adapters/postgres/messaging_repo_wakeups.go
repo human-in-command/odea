@@ -35,9 +35,19 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 		daysParam = w.Days
 	}
 
-	sealed, err := r.crypto.sealWakeupFields(w.ThreadID, w.Body, nil)
+	var endReasonPtr *string
+	if w.EndReason != "" {
+		endReason := w.EndReason
+		endReasonPtr = &endReason
+	}
+	sealed, err := r.crypto.sealWakeupFields(w.ThreadID, w.Body, endReasonPtr)
 	if err != nil {
 		return domain.Wakeup{}, err
+	}
+
+	state := w.State
+	if state == "" {
+		state = string(domain.WakeupStateActive)
 	}
 
 	var (
@@ -53,13 +63,13 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 	err = q.QueryRow(ctx, `
 		INSERT INTO wakeups (
 			thread_id, number, body, content_key_id, first_fire_at, interval_seconds, days,
-			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state,
+			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state, end_reason, finished_at,
 			target_crew_id, target_seats, target_lineage_id
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, 'active', $13, $14, $15)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10::bigint, 0), $11, $12, $13, $14, $15, $16, $17, $18)
 		RETURNING id
 	`, w.ThreadID, nextNumber, sealed.body, sealed.keyID, w.FirstFireAt, w.IntervalSeconds, daysParam,
-		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt,
+		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt, state, sealed.endReason, w.FinishedAt,
 		targetCrewID, seatsParam, w.TargetLineageID,
 	).Scan(&id)
 	if err != nil {
@@ -322,7 +332,7 @@ func (r *MessagingRepo) FindThreadCrewPlan(ctx context.Context, threadID int64) 
 		isRemoved     bool
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT ct.thread_id, ct.crew_id, c.name, c.content_key_id, ct.structure_id, c.version_number, ct.plan_object, ct.plan_key,
+		SELECT ct.thread_id, ct.crew_id, c.name, c.content_key_id, c.structure_id, c.version_number, ct.plan_object, ct.plan_key,
 		       COALESCE(ct.opened_by_seat, ''), ct.plan_object = 'thread' AND ct.left_plan_at IS NULL,
 		       c.removed_at IS NOT NULL, st.owner_user_id, v.plan, v.content_key_id
 		FROM crew_threads ct

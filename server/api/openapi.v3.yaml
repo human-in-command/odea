@@ -47131,6 +47131,10 @@ components:
           type: string
         delivered_to:
           type: integer
+        empty_seats:
+          type: array
+          items:
+            type: string
         next_fire_at:
           type: string
         number:

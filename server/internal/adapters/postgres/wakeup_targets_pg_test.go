@@ -192,14 +192,14 @@ func TestSeatWakeupSelectsOldestHolderOnSameSeatPG(t *testing.T) {
 	rec, err := worker.ResolveWakeupRecipients(ctx, workerports.WakeupRow{
 		ThreadID:     thread,
 		TargetCrewID: &crew,
-		TargetSeats:  []domain.SeatKey{"desk"},
+		TargetSeats:  []domain.SeatKey{"desk", "billing"},
 	})
 	if err != nil {
 		t.Fatalf("ResolveWakeupRecipients seat: %v", err)
 	}
 	want := []workerports.WakeupRecipientTarget{{SessionID: older, LineageID: olderLineage}}
-	if !rec.Targeted || !slices.Equal(rec.Targets, want) {
-		t.Fatalf("seat recipients = %+v, want older holder %+v", rec, want)
+	if !rec.Targeted || !slices.Equal(rec.Targets, want) || !slices.Equal(rec.EmptySeats, []domain.SeatKey{"billing"}) {
+		t.Fatalf("seat recipients = %+v, want older holder %+v and empty [billing]", rec, want)
 	}
 }
 
