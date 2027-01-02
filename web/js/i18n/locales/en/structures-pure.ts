@@ -352,6 +352,7 @@ export const TEXTS: Record<string, string> = {
   'structures.req_field_many': 'other setting',
   'structures.req_field_other': 'other setting',
   'structures.req_added': 'added',
+  'structures.req_staying_thread': 'The thread “{thread}” leaves the crew and stays open.',
   'structures.req_removed': 'removed',
   'structures.req_edited': 'changed',
   'structures.req_per_crew': 'Agents per crew, at most',

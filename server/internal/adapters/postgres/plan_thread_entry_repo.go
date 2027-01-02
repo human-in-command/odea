@@ -18,6 +18,7 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 	var entry domain.PlanThreadEntry
 	var kind, key, seat, stored string
 	var planKeyID *string
+	var hasLeft bool
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT st.owner_user_id, ct.plan_object, ct.plan_key, v.plan, v.content_key_id, COALESCE(mine.seat_key, ''),
 		       EXISTS (
@@ -26,7 +27,7 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 			JOIN seat_holds beside ON beside.lineage_id = other.id
 			WHERE p.thread_id = ct.thread_id AND other.id <> mine.lineage_id
 			  AND beside.crew_id = c.id AND beside.seat_key = mine.seat_key AND beside.ended_at IS NULL
-		       )
+		       ), ct.left_plan_at IS NOT NULL
 		FROM crew_threads ct
 		JOIN crews c ON c.id = ct.crew_id
 		JOIN structures st ON st.id = c.structure_id
@@ -39,8 +40,8 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 			  AND held.crew_id = c.id AND held.seat_key IS NOT NULL AND held.ended_at IS NULL
 			LIMIT 1
 		) mine ON TRUE
-		WHERE ct.thread_id = $1 AND ct.left_plan_at IS NULL AND c.removed_at IS NULL
-	`, threadID, sessionID).Scan(&entry.OwnerUserID, &kind, &key, &stored, &planKeyID, &seat, &entry.HasColleague)
+		WHERE ct.thread_id = $1 AND (ct.left_plan_at IS NULL OR ct.linked_at IS NOT NULL) AND c.removed_at IS NULL
+	`, threadID, sessionID).Scan(&entry.OwnerUserID, &kind, &key, &stored, &planKeyID, &seat, &entry.HasColleague, &hasLeft)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.PlanThreadEntry{}, false, nil
 	}
@@ -59,6 +60,9 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 	}
 	if err := json.Unmarshal([]byte(opened), &entry.Plan); err != nil {
 		return domain.PlanThreadEntry{}, false, fmt.Errorf("decode the plan of thread %d: %w", threadID, err)
+	}
+	if hasLeft {
+		entry.Key = ""
 	}
 	return entry, true, nil
 }
