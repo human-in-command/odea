@@ -340,7 +340,7 @@ func TestHandleUIListDocumentsEnablesDeckInboxCache(t *testing.T) {
 			sawCache = reqcache.DeckInboxFrom(ctx) != nil
 		},
 	}
-	h := NewHandler(Deps{
+	handler := NewHandler(Deps{
 		Clock:   ports.NewFakeClock(scopeTestNow),
 		Content: bridge,
 		Reads: &httpx.ReadModel{
@@ -351,7 +351,7 @@ func TestHandleUIListDocumentsEnablesDeckInboxCache(t *testing.T) {
 		},
 	})
 	rec := httptest.NewRecorder()
-	h.HandleUIListDocumentsParity(rec, operatorRequest("/api/v3/ui/documents?view=all&limit=50"))
+	handler.HandleUIListDocumentsParity(rec, operatorRequest("/api/v3/ui/documents?view=all&limit=50"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 	}
@@ -362,13 +362,13 @@ func TestHandleUIListDocumentsEnablesDeckInboxCache(t *testing.T) {
 
 func TestForYouTightenedSQLScopeParityWithJudge(t *testing.T) {
 	t.Parallel()
-	opened := func(r *httpx.DeckInboxQueryRow) { r.OpenedAt = scopeTestTime(-time.Minute) }
-	filed := func(r *httpx.DeckInboxQueryRow) {
-		opened(r)
-		r.FiledAt = scopeTestTime(-time.Minute)
+	opened := func(row *httpx.DeckInboxQueryRow) { row.OpenedAt = scopeTestTime(-time.Minute) }
+	filed := func(row *httpx.DeckInboxQueryRow) {
+		opened(row)
+		row.FiledAt = scopeTestTime(-time.Minute)
 	}
 	roundOne := 1
-	fx := scopeTestFixtureSet{
+	fixture := scopeTestFixtureSet{
 		toReview: map[int64]int{
 			21: 1,
 			24: 1,
@@ -383,68 +383,68 @@ func TestForYouTightenedSQLScopeParityWithJudge(t *testing.T) {
 		rows: []httpx.DeckInboxQueryRow{
 			scopeTestRow(18, "read", filed),
 			scopeTestRow(19, "read", filed),
-			scopeTestRow(20, "read", func(r *httpx.DeckInboxQueryRow) {
-				filed(r)
-				r.ReadyAt = scopeTestTime(-10 * time.Second)
+			scopeTestRow(20, "read", func(row *httpx.DeckInboxQueryRow) {
+				filed(row)
+				row.ReadyAt = scopeTestTime(-10 * time.Second)
 			}),
 			scopeTestRow(21, "read", opened),
 			scopeTestRow(22, "read", opened),
 			scopeTestRow(23, "read", opened),
-			scopeTestRow(24, "read", func(r *httpx.DeckInboxQueryRow) {
-				opened(r)
-				r.DeckState = "reviewed"
-				r.ReviewedAt = scopeTestTime(-2 * time.Minute)
-				r.DismissedAt = scopeTestTime(-time.Minute)
+			scopeTestRow(24, "read", func(row *httpx.DeckInboxQueryRow) {
+				opened(row)
+				row.DeckState = "reviewed"
+				row.ReviewedAt = scopeTestTime(-2 * time.Minute)
+				row.DismissedAt = scopeTestTime(-time.Minute)
 			}),
-			scopeTestRow(25, "read", func(r *httpx.DeckInboxQueryRow) {
-				opened(r)
-				r.DeckState = "reviewed"
-				r.ReviewedAt = scopeTestTime(-2 * time.Minute)
-				r.DismissedAt = scopeTestTime(-time.Minute)
-				r.ThreadState = "closed"
-				r.ThreadClosedAt = scopeTestTime(-time.Minute)
+			scopeTestRow(25, "read", func(row *httpx.DeckInboxQueryRow) {
+				opened(row)
+				row.DeckState = "reviewed"
+				row.ReviewedAt = scopeTestTime(-2 * time.Minute)
+				row.DismissedAt = scopeTestTime(-time.Minute)
+				row.ThreadState = "closed"
+				row.ThreadClosedAt = scopeTestTime(-time.Minute)
 			}),
-			scopeTestRow(26, "decide", func(r *httpx.DeckInboxQueryRow) {
-				opened(r)
-				r.ThreadState = "closed"
-				r.ThreadClosedAt = scopeTestTime(-time.Minute)
+			scopeTestRow(26, "decide", func(row *httpx.DeckInboxQueryRow) {
+				opened(row)
+				row.ThreadState = "closed"
+				row.ThreadClosedAt = scopeTestTime(-time.Minute)
 			}),
 			scopeTestRow(27, "decide", opened),
-			scopeTestRow(28, "decide", func(r *httpx.DeckInboxQueryRow) {
-				filed(r)
-				r.DeckState = "draft"
-				r.Round = 2
-				r.AnsweredRound = &roundOne
+			scopeTestRow(28, "decide", func(row *httpx.DeckInboxQueryRow) {
+				filed(row)
+				row.DeckState = "draft"
+				row.Round = 2
+				row.AnsweredRound = &roundOne
 			}),
 		},
 	}
 
-	sqlScopeKeeps := func(r httpx.DeckInboxQueryRow) bool {
-		if r.ArchivedAt != nil || r.Audience == "agents" || (r.DeckState == "draft" && r.Round <= 1) {
+	sqlScopeKeeps := func(row httpx.DeckInboxQueryRow) bool {
+		if row.ArchivedAt != nil || row.Audience == "agents" || (row.DeckState == "draft" && row.Round <= 1) {
 			return false
 		}
-		if r.DeckState == "reviewed" {
-			takenOut := r.FiledAt == nil && r.DismissedAt != nil &&
-				(r.ReviewedAt == nil || !r.DismissedAt.Before(*r.ReviewedAt)) &&
-				(r.AnsweredRound == nil || *r.AnsweredRound != r.Round) &&
-				r.ThreadState == "open"
+		if row.DeckState == "reviewed" {
+			takenOut := row.FiledAt == nil && row.DismissedAt != nil &&
+				(row.ReviewedAt == nil || !row.DismissedAt.Before(*row.ReviewedAt)) &&
+				(row.AnsweredRound == nil || *row.AnsweredRound != row.Round) &&
+				row.ThreadState == "open"
 			if !takenOut {
 				return false
 			}
 		}
-		if r.Nature == "decide" && r.DeckState != "draft" && r.ThreadState != "open" {
+		if row.Nature == "decide" && row.DeckState != "draft" && row.ThreadState != "open" {
 			return false
 		}
-		hasNews := fx.news[r.ID].HasAny()
-		if r.FiledAt != nil {
-			newerReady := r.DeckState == "ready" && r.ReadyAt != nil && r.ReadyAt.After(*r.FiledAt)
-			if !newerReady && (r.DeckState == "draft" || !hasNews) {
+		hasNews := fixture.news[row.ID].HasAny()
+		if row.FiledAt != nil {
+			newerReady := row.DeckState == "ready" && row.ReadyAt != nil && row.ReadyAt.After(*row.FiledAt)
+			if !newerReady && (row.DeckState == "draft" || !hasNews) {
 				return false
 			}
 		}
-		if r.Nature != "decide" && r.DeckState != "draft" && r.OpenedAt != nil {
-			newerReady := r.ReadyAt != nil && r.OpenedAt.Before(*r.ReadyAt)
-			hasChoices := fx.toReview[r.ID] > 0
+		if row.Nature != "decide" && row.DeckState != "draft" && row.OpenedAt != nil {
+			newerReady := row.ReadyAt != nil && row.OpenedAt.Before(*row.ReadyAt)
+			hasChoices := fixture.toReview[row.ID] > 0
 			if !newerReady && !hasNews && !hasChoices {
 				return false
 			}
@@ -453,19 +453,19 @@ func TestForYouTightenedSQLScopeParityWithJudge(t *testing.T) {
 	}
 
 	var filtered []httpx.DeckInboxQueryRow
-	for _, r := range fx.rows {
-		if sqlScopeKeeps(r) {
-			filtered = append(filtered, r)
+	for _, row := range fixture.rows {
+		if sqlScopeKeeps(row) {
+			filtered = append(filtered, row)
 		}
 	}
-	allDocs, allDecks := scopeTestSelect(fx.rows, fx.toReview, fx.news)
-	keptDocs, keptDecks := scopeTestSelect(filtered, fx.toReview, fx.news)
+	allDocs, allDecks := scopeTestSelect(fixture.rows, fixture.toReview, fixture.news)
+	keptDocs, keptDecks := scopeTestSelect(filtered, fixture.toReview, fixture.news)
 	if !reflect.DeepEqual(allDocs, keptDocs) || !reflect.DeepEqual(allDecks, keptDecks) {
 		t.Fatalf("parity mismatch: all=(%v, %v), kept=(%v, %v)", allDocs, allDecks, keptDocs, keptDecks)
 	}
 	keptSet := map[int64]bool{}
-	for _, r := range filtered {
-		keptSet[r.ID] = true
+	for _, row := range filtered {
+		keptSet[row.ID] = true
 	}
 	for _, dropped := range []int64{18, 23, 25, 26, 28} {
 		if keptSet[dropped] {

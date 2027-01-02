@@ -119,6 +119,7 @@ func TestDeckFiledWithoutPanelsMatchesDeckReaderOf(t *testing.T) {
 		{"filed with news depends on panels", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", FiledAt: &filed, News: true}, false},
 		{"filed with newer ready", DeckReaderInput{State: DeckStateReady, Round: 2, Audience: "human", FiledAt: &filed, ReadyAt: &newerReady}, false},
 		{"auto filed", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", ThreadsClosedAt: &oldClosed}, true},
+		{"auto filed with manual filing and news depends on panels", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", FiledAt: &filed, FiledComment: "manual note", News: true, ThreadsClosedAt: &oldClosed}, false},
 		{"first draft in preparation", DeckReaderInput{State: DeckStateDraft, Round: 1, Audience: "human", FiledAt: &filed}, false},
 		{"unfiled", DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human"}, false},
 	}
@@ -135,5 +136,11 @@ func TestDeckFiledWithoutPanelsMatchesDeckReaderOf(t *testing.T) {
 				t.Errorf("%s: panel independence violated: without=%+v with=%+v", tc.name, noPanels, withPanels)
 			}
 		}
+	}
+	combined := DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", FiledAt: &filed, FiledComment: "manual note", News: true, ThreadsClosedAt: &oldClosed}
+	combinedWithPanels := combined
+	combinedWithPanels.Panels = withChoice
+	if DeckReaderOf(combined, now).Filing == DeckReaderOf(combinedWithPanels, now).Filing {
+		t.Fatal("expected auto-filed deck with manual filing and news to differ on Filing depending on panels")
 	}
 }

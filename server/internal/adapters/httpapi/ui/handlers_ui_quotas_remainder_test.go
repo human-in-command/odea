@@ -38,11 +38,11 @@ func TestComputeQuotaAccountsDerivesRemainderFromWindows(t *testing.T) {
 		},
 	}
 
-	h := NewHandler(Deps{
+	handler := NewHandler(Deps{
 		Clock: ports.NewFakeClock(now),
 		UI:    uiapp.NewService(uiapp.Stores{Quotas: repo, DataMarks: repo}, ports.NewFakeClock(now), "test"),
 	})
-	accounts, _, err := h.ComputeQuotaAccounts(context.Background(), 7, now, false)
+	accounts, _, err := handler.ComputeQuotaAccounts(context.Background(), 7, now, false)
 	if err != nil {
 		t.Fatalf("ComputeQuotaAccounts: %v", err)
 	}

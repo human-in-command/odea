@@ -368,18 +368,25 @@ func (r *ContentRepo) cachePreviewBlocksFromTurnRows(facts *reqcache.DeckInboxFa
 	if !ok {
 		return fmt.Errorf("deck inbox cache missing turn blocks for previews")
 	}
-	if facts.PreviewBlocks == nil {
-		facts.PreviewBlocks = make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
-	}
+	previewByDeck := make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
 	for _, id := range missing {
-		facts.PreviewBlocks[id] = nil
+		previewByDeck[id] = nil
 	}
 	for _, raw := range rows.rows {
 		row, err := r.decodePreviewFromTurnRaw(raw)
 		if err != nil {
 			return err
 		}
-		facts.PreviewBlocks[row.DeckID] = append(facts.PreviewBlocks[row.DeckID], row)
+		previewByDeck[row.DeckID] = append(previewByDeck[row.DeckID], row)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if facts.PreviewBlocks == nil {
+		facts.PreviewBlocks = make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
+	}
+	for _, id := range missing {
+		facts.PreviewBlocks[id] = previewByDeck[id]
 	}
 	return nil
 }

@@ -188,11 +188,11 @@ func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 	}
 	scopesSet := make(map[string]struct{})
 	for _, q := range qRows {
-		if sr, sl := domain.QuotaWindowReportsShare(q.Source, q.Utilization != nil, q.ResetsAt != nil); sr || sl {
-			if sr {
+		if hasShare, noShare := domain.QuotaWindowReportsShare(q.Source, q.Utilization != nil, q.ResetsAt != nil); hasShare || noShare {
+			if hasShare {
 				out.shareRead[q.ToolAccountID] = true
 			}
-			if sl {
+			if noShare {
 				out.shareless[q.ToolAccountID] = true
 			}
 		}
@@ -227,9 +227,9 @@ func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 func applyQuotaAccountWindowReadings(accounts []quotaAccount, shareRead, shareless map[int64]bool) {
 	for i := range accounts {
 		id := accounts[i].entry.ID
-		sr := accounts[i].shareRead || shareRead[id]
-		sl := accounts[i].shareless || shareless[id]
-		accounts[i].subscription.RemainderUnreadable = !domain.RemainderReadable(accounts[i].subscription, sr, sl)
+		hasShare := accounts[i].shareRead || shareRead[id]
+		noShare := accounts[i].shareless || shareless[id]
+		accounts[i].subscription.RemainderUnreadable = !domain.RemainderReadable(accounts[i].subscription, hasShare, noShare)
 		accounts[i].pauseCaps = domain.PauseCapabilities(accounts[i].subscription)
 	}
 }

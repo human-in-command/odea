@@ -69,10 +69,13 @@ func DeckFiledWithoutPanels(input DeckReaderInput, now time.Time) bool {
 	if input.State == DeckStateDraft && input.Round <= 1 && input.Audience != "agents" {
 		return false
 	}
+	if input.FiledAt != nil && input.News {
+		return false
+	}
 	if IsDeckFiledAutomatically(input.Audience, input.ThreadsClosedAt, input.DismissedAt, now) {
 		return true
 	}
-	if input.FiledAt == nil || input.News {
+	if input.FiledAt == nil {
 		return false
 	}
 	return input.State != DeckStateReady || input.ReadyAt == nil || !input.ReadyAt.After(*input.FiledAt)

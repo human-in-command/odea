@@ -102,6 +102,23 @@ func (r *ContentRepo) fillPrepBlocksFromCache(facts *reqcache.DeckInboxFacts, de
 		return fmt.Errorf("deck inbox cache missing turn blocks")
 	}
 	defer rows.Close()
+	prepByDeck := make(map[int64][]domain.Block, len(missing))
+	previewByDeck := make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
+	for _, id := range missing {
+		prepByDeck[id] = nil
+		previewByDeck[id] = nil
+	}
+	for rows.Next() {
+		blk, preview, err := r.scanDeckTurnBlockRow(rows)
+		if err != nil {
+			return err
+		}
+		prepByDeck[blk.DeckID] = append(prepByDeck[blk.DeckID], blk)
+		previewByDeck[blk.DeckID] = append(previewByDeck[blk.DeckID], preview)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	if facts.PrepBlocks == nil {
 		facts.PrepBlocks = make(map[int64][]domain.Block, len(missing))
 	}
@@ -109,19 +126,13 @@ func (r *ContentRepo) fillPrepBlocksFromCache(facts *reqcache.DeckInboxFacts, de
 		facts.PreviewBlocks = make(map[int64][]contentports.DeckPreviewBlockRow, len(missing))
 	}
 	for _, id := range missing {
-		facts.PrepBlocks[id] = nil
-		facts.PreviewBlocks[id] = nil
-	}
-	for rows.Next() {
-		blk, preview, err := r.scanDeckTurnBlockRow(rows)
-		if err != nil {
-			return err
+		facts.PrepBlocks[id] = prepByDeck[id]
+		facts.PreviewBlocks[id] = previewByDeck[id]
+		if len(prepByDeck[id]) > 0 {
+			out[id] = prepByDeck[id]
 		}
-		facts.PrepBlocks[blk.DeckID] = append(facts.PrepBlocks[blk.DeckID], blk)
-		facts.PreviewBlocks[blk.DeckID] = append(facts.PreviewBlocks[blk.DeckID], preview)
-		out[blk.DeckID] = append(out[blk.DeckID], blk)
 	}
-	return rows.Err()
+	return nil
 }
 
 // Every requested deck gets an entry, even with no live block or open remark.
@@ -159,6 +170,36 @@ func (r *ContentRepo) scanDeckTurnBlocks(ctx context.Context, deckIDs []int64, r
 	index := map[int64]int{}
 	facts := reqcache.DeckInboxFrom(ctx)
 	cacheBlocks := facts != nil && facts.Loaded && deckFactsCover(facts, deckIDs)
+	var (
+		previewByDeck map[int64][]contentports.DeckPreviewBlockRow
+		prepByDeck    map[int64][]domain.Block
+	)
+	if cacheBlocks {
+		previewByDeck = make(map[int64][]contentports.DeckPreviewBlockRow, len(deckIDs))
+		prepByDeck = make(map[int64][]domain.Block, len(deckIDs))
+		for _, id := range deckIDs {
+			previewByDeck[id] = nil
+			prepByDeck[id] = nil
+		}
+	}
+	for rows.Next() {
+		blk, preview, err := r.scanDeckTurnBlockRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		deck := out[blk.DeckID]
+		deck.ID = blk.DeckID
+		deck.Blocks = append(deck.Blocks, blk)
+		out[blk.DeckID] = deck
+		index[blk.ID] = len(deck.Blocks) - 1
+		if cacheBlocks {
+			previewByDeck[blk.DeckID] = append(previewByDeck[blk.DeckID], preview)
+			prepByDeck[blk.DeckID] = append(prepByDeck[blk.DeckID], blk)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if cacheBlocks {
 		if facts.PreviewBlocks == nil {
 			facts.PreviewBlocks = make(map[int64][]contentports.DeckPreviewBlockRow, len(deckIDs))
@@ -167,26 +208,11 @@ func (r *ContentRepo) scanDeckTurnBlocks(ctx context.Context, deckIDs []int64, r
 			facts.PrepBlocks = make(map[int64][]domain.Block, len(deckIDs))
 		}
 		for _, id := range deckIDs {
-			facts.PreviewBlocks[id] = nil
-			facts.PrepBlocks[id] = nil
+			facts.PreviewBlocks[id] = previewByDeck[id]
+			facts.PrepBlocks[id] = prepByDeck[id]
 		}
 	}
-	for rows.Next() {
-		b, preview, err := r.scanDeckTurnBlockRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		dk := out[b.DeckID]
-		dk.ID = b.DeckID
-		dk.Blocks = append(dk.Blocks, b)
-		out[b.DeckID] = dk
-		index[b.ID] = len(dk.Blocks) - 1
-		if cacheBlocks {
-			facts.PreviewBlocks[b.DeckID] = append(facts.PreviewBlocks[b.DeckID], preview)
-			facts.PrepBlocks[b.DeckID] = append(facts.PrepBlocks[b.DeckID], b)
-		}
-	}
-	return index, rows.Err()
+	return index, nil
 }
 
 func (r *ContentRepo) scanDeckTurnBlockRow(rows deckRowSource) (domain.Block, contentports.DeckPreviewBlockRow, error) {
