@@ -73,26 +73,26 @@ func sortedMilestoneKeysDesc(templates map[int]string) []int {
 	return keys
 }
 
-func NewDatabaseBeforeMigration(t *testing.T, beforePrefix string) *pgxpool.Pool {
-	t.Helper()
+func NewDatabaseBeforeMigration(tst *testing.T, beforePrefix string) *pgxpool.Pool {
+	tst.Helper()
 	if testing.Short() {
-		t.Skip("skipping PostgreSQL integration test in -short mode")
+		tst.Skip("skipping PostgreSQL integration test in -short mode")
 	}
 	if os.Getenv("ODEA_TEST_PG_SKIP") == "1" {
-		t.Skip("skipping PostgreSQL integration test: ODEA_TEST_PG_SKIP=1")
+		tst.Skip("skipping PostgreSQL integration test: ODEA_TEST_PG_SKIP=1")
 	}
 
 	global.ensureStarted()
 	if global.skipReason != "" {
-		SkipOrFatal(t, "%s", global.skipReason)
+		SkipOrFatal(tst, "%s", global.skipReason)
 	}
 	if global.initErr != nil {
-		t.Fatalf("testpg: shared PostgreSQL initialization failed: %v", global.initErr)
+		tst.Fatalf("testpg: shared PostgreSQL initialization failed: %v", global.initErr)
 	}
 
 	sortedNames, err := sortedMigrationNames(migrations.FS)
 	if err != nil {
-		t.Fatalf("testpg: list embedded migrations: %v", err)
+		tst.Fatalf("testpg: list embedded migrations: %v", err)
 	}
 	milestoneIdx, targetIdx := milestoneIndexFor(sortedNames, beforePrefix, milestoneStep)
 
@@ -100,13 +100,13 @@ func NewDatabaseBeforeMigration(t *testing.T, beforePrefix string) *pgxpool.Pool
 	if milestoneIdx > 0 {
 		sourceTemplate, err = global.ensureMilestone(milestoneIdx, sortedNames)
 		if err != nil {
-			t.Fatalf("testpg: prepare milestone %d for %s: %v", milestoneIdx, beforePrefix, err)
+			tst.Fatalf("testpg: prepare milestone %d for %s: %v", milestoneIdx, beforePrefix, err)
 		}
 	}
 
 	dbName := fmt.Sprintf("test_%d_%d", os.Getpid(), global.dbSeq.Add(1))
 	if err := global.createDatabaseFromTemplate(dbName, sourceTemplate); err != nil {
-		t.Fatalf("testpg: create database %s from %q: %v", dbName, sourceTemplate, err)
+		tst.Fatalf("testpg: create database %s from %q: %v", dbName, sourceTemplate, err)
 	}
 
 	dsn := global.dsnForDB(dbName)
@@ -115,10 +115,10 @@ func NewDatabaseBeforeMigration(t *testing.T, beforePrefix string) *pgxpool.Pool
 	pool, err := postgres.NewPool(ctx, dsn)
 	if err != nil {
 		global.dropDatabase(dbName)
-		t.Fatalf("testpg: connect pool for %s: %v", dbName, err)
+		tst.Fatalf("testpg: connect pool for %s: %v", dbName, err)
 	}
 
-	t.Cleanup(func() {
+	tst.Cleanup(func() {
 		pool.Close()
 		global.dropDatabase(dbName)
 	})
@@ -126,10 +126,10 @@ func NewDatabaseBeforeMigration(t *testing.T, beforePrefix string) *pgxpool.Pool
 	if targetIdx > milestoneIdx {
 		remainderFS, err := migrationSliceFS(migrations.FS, sortedNames, milestoneIdx, targetIdx)
 		if err != nil {
-			t.Fatalf("testpg: slice migrations [%d:%d] for %s: %v", milestoneIdx, targetIdx, beforePrefix, err)
+			tst.Fatalf("testpg: slice migrations [%d:%d] for %s: %v", milestoneIdx, targetIdx, beforePrefix, err)
 		}
 		if err := postgres.MigrateFromFS(ctx, pool, remainderFS); err != nil {
-			t.Fatalf("testpg: apply pre-%s migrations [%d:%d]: %v", beforePrefix, milestoneIdx, targetIdx, err)
+			tst.Fatalf("testpg: apply pre-%s migrations [%d:%d]: %v", beforePrefix, milestoneIdx, targetIdx, err)
 		}
 	}
 
