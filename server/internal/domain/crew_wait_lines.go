@@ -34,6 +34,8 @@ func (wait CrewWait) whatGoes(key SeatKey, hasPastRequests bool) string {
 		thread := findPlanThread(before.Threads, loss.Thread)
 		name := FillCrewName(thread.Name, wait.Move.Crew.Name)
 		switch {
+		case loss.Participant.Party == "" && wait.Move.staysOpen(loss.Thread):
+			lost = append(lost, fmt.Sprintf("the thread %q leaves the plan and stays open", name))
 		case loss.Participant.Party == "":
 			lost = append(lost, fmt.Sprintf("the thread %q closes", name))
 		case loss.Participant.Party == PlanPartySeat && loss.Participant.Seat == key:

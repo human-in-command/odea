@@ -15,6 +15,33 @@ type CrewMove struct {
 	IsRemoval     bool
 	Mode          CrewMode
 	TakenOver     map[SeatKey]int
+	Linked        []PlanThreadKey
+}
+
+func (move CrewMove) WithLinkedThreads(known []CrewThreadOrigin) CrewMove {
+	move.Linked = nil
+	for _, origin := range known {
+		if origin.Kind == StructureObjectThread && origin.IsKept && origin.LinkedAt != nil {
+			move.Linked = append(move.Linked, origin.Key)
+		}
+	}
+	return move
+}
+
+func (move CrewMove) staysOpen(key PlanThreadKey) bool {
+	return slices.Contains(move.Linked, key) && findPlanThread(move.After.Structure.Plan.Threads, key).Key == ""
+}
+
+func ThreadsStayingOpen(moves []CrewMove) []string {
+	names := []string{}
+	for _, move := range moves {
+		for _, thread := range move.Before.Structure.Plan.Threads {
+			if move.staysOpen(thread.Key) {
+				names = append(names, FillCrewName(thread.Name, move.Crew.Name))
+			}
+		}
+	}
+	return names
 }
 
 func (move CrewMove) NextMode() CrewMode {

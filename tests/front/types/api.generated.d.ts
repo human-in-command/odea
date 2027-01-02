@@ -8605,6 +8605,7 @@ export interface ForYouStructureRequestJSON {
   crews: StructureCrewJSON[] | null;
   held_seats: DomainCrewHeldSeats[] | null;
   open_threads: StructureOpenThreadJSON[] | null;
+  staying_threads?: string[];
   removal_preview?: CrewRemovalPreviewJSON;
 }
 

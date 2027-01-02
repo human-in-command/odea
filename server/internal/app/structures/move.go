@@ -68,6 +68,9 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 	if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, target); err != nil {
 		return nil, nil, err
 	}
+	if err := s.threadChanges.KeepDetachedReaders(ctx, next.ID, target.StructureID, move.KeptSeats()); err != nil {
+		return nil, nil, err
+	}
 	return missed, nil, s.settler.raisePending(ctx, move)
 }
 
