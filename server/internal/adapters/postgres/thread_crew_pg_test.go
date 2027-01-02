@@ -76,12 +76,12 @@ func TestEscalatedRequestStructureOriginPG(t *testing.T) {
 	seated, outsider := bench.declare("aaaaa"), bench.declare("bbbbb")
 	bench.hold(crew, "desk", seated)
 
-	escalatedMsg := bench.id(`INSERT INTO messages (thread_id, sender_agent_id, sender_session_id, kind, body) VALUES ($1, $2, $3, 'request', 'Need help') RETURNING id`, thread, bench.claude, seated)
-	escalatedRS := bench.id(`INSERT INTO request_statuses (message_id, target_agent_id, status) VALUES ($1, $2, 'pending') RETURNING id`, escalatedMsg, bench.claude)
+	escalatedMsg := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content) VALUES ($1, $2, 'request', $3, $4, 'Need help') RETURNING id`, thread, bench.user, bench.claude, seated)
+	escalatedRS := bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, escalatedMsg, bench.claude, seated)
 	pgExec(t, ctx, bench.pool, `INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, left_seats) VALUES ($1, $2, NULL, $3, ARRAY['desk'])`, crew, escalatedRS, bench.now)
 
-	waitingMsg := bench.id(`INSERT INTO messages (thread_id, sender_agent_id, sender_session_id, kind, body) VALUES ($1, $2, $3, 'request', 'Still at seat') RETURNING id`, thread, bench.claude, seated)
-	waitingRS := bench.id(`INSERT INTO request_statuses (message_id, target_agent_id, status) VALUES ($1, $2, 'pending') RETURNING id`, waitingMsg, bench.claude)
+	waitingMsg := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content) VALUES ($1, $2, 'request', $3, $4, 'Still at seat') RETURNING id`, thread, bench.user, bench.claude, seated)
+	waitingRS := bench.id(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3) RETURNING id`, waitingMsg, bench.claude, seated)
 	pgExec(t, ctx, bench.pool, `INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, left_seats) VALUES ($1, $2, 'desk', $3, '{}')`, crew, waitingRS, bench.now)
 
 	check := func(name string, actor domain.Actor, wantEscalated bool) {
@@ -106,4 +106,39 @@ func TestEscalatedRequestStructureOriginPG(t *testing.T) {
 	check("crew member", bench.agent(seated), true)
 	check("outside session", bench.agent(outsider), false)
 	check("guest", domain.Actor{Kind: domain.ActorGateway, GatewayThreadID: thread}, false)
+}
+
+func TestGetSessionSeatPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(supportPlan(""), nil)
+	seated, colleague, outsider := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	bench.hold(crew, "desk", seated)
+	bench.hold(crew, "lead", colleague)
+
+	check := func(name string, target int64, actor domain.Actor, want bool) {
+		t.Helper()
+		seat, err := bench.sessionRepo().GetSessionSeat(ctx, target, actor.SessionID)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := seat != nil && seat.Audience.Includes(actor)
+		if got != want {
+			t.Errorf("%s: visible=%v (seat=%+v), want %v", name, got, seat, want)
+		}
+	}
+	check("owner", seated, bench.owner(), true)
+	check("living target session", seated, bench.agent(seated), true)
+	check("crew colleague", seated, bench.agent(colleague), true)
+	check("outside session", seated, bench.agent(outsider), false)
+
+	successor := bench.declare("ddddd")
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = (SELECT lineage_id FROM sessions WHERE id = $1) WHERE id = $2`, seated, successor)
+	pgExec(t, ctx, bench.pool, `UPDATE session_lineages SET current_session_id = $2 WHERE id = (SELECT lineage_id FROM sessions WHERE id = $1)`, seated, successor)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET ended_at = $2 WHERE id = $1`, seated, bench.now)
+
+	check("ended predecessor after handoff", seated, bench.owner(), false)
+	check("living successor after handoff", successor, bench.agent(successor), true)
+
+	bench.remove(crew)
+	check("removed crew", successor, bench.owner(), false)
 }

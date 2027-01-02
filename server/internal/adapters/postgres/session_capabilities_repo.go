@@ -209,11 +209,13 @@ func (r *SessionRepo) GetSessionSeat(ctx context.Context, targetSessionID, viewe
 		       st.owner_user_id, `+holdsCrewSeatSQL("c.id")+`,
 		       h.seat_key
 		FROM sessions s
+		JOIN session_lineages relay ON relay.id = s.lineage_id AND relay.current_session_id = s.id
 		JOIN seat_holds h ON h.lineage_id = s.lineage_id
 		JOIN crews c ON c.id = h.crew_id
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE s.id = $1
+		  AND s.ended_at IS NULL
 		  AND h.ended_at IS NULL AND h.stops_since IS NULL AND h.seat_key IS NOT NULL
 		  AND c.removed_at IS NULL
 		ORDER BY h.id DESC

@@ -123,7 +123,7 @@ func (r *MessagingRepo) ListEscalatedRequestOrigins(ctx context.Context, message
 		JOIN request_statuses rs ON rs.id = sw.request_status_id
 		JOIN crews c ON c.id = sw.crew_id
 		JOIN structures st ON st.id = c.structure_id
-		WHERE rs.message_id = ANY($1)
+		WHERE rs.message_id = ANY($1::bigint[])
 		  AND cardinality(sw.left_seats) > 0
 		ORDER BY rs.message_id, sw.id DESC
 	`, messageIDs, sessionID); err != nil {
