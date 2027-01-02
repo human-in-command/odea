@@ -22,7 +22,7 @@ function archivedCard(line: StructureLine, shelf: Shelf, unsaved: boolean): HTML
   const { restore, duplicate } = shelf;
   const date = formatDayMonth(new Date(line.archived_at || ''));
   const reason = shelf.reasons[line.id];
-  return h('li', { class: 'st-card' },
+  return h('li', { class: 'st-card', dataset: { archived: String(line.id) } },
     h('div', { class: 'st-card-head' }, h('strong', { text: line.name }), h('span', { class: 'st-chip-state', text: tp('structures.status_archived') })),
     h('p', { class: 'st-meta', text: reason ? tp('structures.archived_why', { date, reason }) : tp('structures.archived_on', { date }) }),
     restore && duplicate ? h('div', { class: 'st-card-acts' }, gesture('restore', line.id, false, () => restore(line.id)),

@@ -27,6 +27,7 @@ import { t as tr } from '../i18n/i18n.ts';
 import { gauge, measuresText, toolIcon } from './participants-gauge.ts';
 import { addButton, attachThreadStrip, leaveStrip, participantActions, readLaunch,
   setStrip } from './participants-actions.ts';
+import { seatSign } from '../structures/structure-sign.ts';
 import { sessionsFold } from '../threads/thread-delegations.ts';
 
 export { GAUGE_THRESHOLD, gauge, measureAge, measuresText } from './participants-gauge.ts';
@@ -202,6 +203,7 @@ export function pplChip(p: Participant, codes: SpeakerCodes | null | undefined, 
       toolIcon(p.agent_type),
       h('span', { class: 'ppl-name' + (p.session_role ? ' role' : ''), text: doSessionName(p),
         style: p.session_code && p.repo ? sessionStyle(p.session_code, p.repo) : null }),
+      seatSign(p, doSessionName(p)),
       actionsList ? menuButton(doSessionName(p), () => actionsList(p)) : null),
     meta.length ? h('div', { class: 'ppl-l2' }, ...meta) : null);
 }

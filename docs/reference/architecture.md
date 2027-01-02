@@ -150,3 +150,20 @@ An owner may let Odea answer a question with its recommended option after a shor
 - A question to a human is a card in For You. A request between agents lives in the thread: `pending`, optionally `in_progress`, then `done` or `closed_without_answer`.
 - A direct reply closes the request.
 - A request is never lost silently: leaving a thread with open requests is confirmed, ending a session closes them and tells their authors, a handoff moves them to the successor.
+
+### 2.11 Structures & Crews
+
+A structure defines a versioned organization chart (seats, standing threads, temporary thread templates, wake-ups, and pinned document keys); a crew binds a structure version to a project in either `observe` or `block` mode.
+
+- **Tables** (`server/db/migrations/000162`–`000177`):
+  - **Plans and versions**: `structures`, `structure_versions`, `structure_version_documents`, `structure_positions`.
+  - **Running crews**: `crews`, `crew_threads`, `crew_wakeups`, `crew_thread_pins`, `crew_documents`.
+  - **Changes, observations, and agreements**: `structure_changes`, `structure_change_crews`, `structure_change_seats`, `structure_change_answers`, `structure_observations`, `crew_agreements`.
+- **Refusals and verdicts** (`server/internal/domain/structure_answer*.go`, `structure_refusal.go`):
+  - Pure domain checks return a `StructureAnswer` with a `StructureVerdict` and a closed `StructureAnswerReason` (`foreseen`, `never_refused`, `not_concerned`, `not_foreseen`, `forbidden`, `limit_reached`, `outside`, `crew_paused`).
+  - In `observe` mode, an unforeseen or refused gesture is recorded in `structure_observations` and allowed to proceed.
+  - In `block` mode, a hard refusal returns `409 Conflict` (`why` + `what_to_do`, naming the seat above or proposing a structure change), while an unforeseen gesture that can be agreed upon creates a `crew_agreements` record (`AskAgreement`) and waits for the approver's reply before replaying the kept gesture (`RepeatKeptGesture`).
+- **Path of a request**:
+  1. An agent gesture inside a crew (launching a session, opening a thread, inviting a participant) is checked against the crew's followed `structure_versions` plan under a per-crew lock (`LockCrew`), producing an immediate pass, an observation (`observe`), a `409` refusal (`block`), or a pending `crew_agreements` wait.
+  2. A crew request (`odea crew mode`, `replace`, `remove`) or structure proposal (`odea structure edit`, `validate`) that requires owner approval writes `structure_changes` (`structure_change_crews`), leaving the running crew unchanged until the owner records an answer (`structure_change_answers`).
+  3. A change that removes a held seat, a standing thread or one of its participants waits in `structure_change_seats` until the held seats concerned confirm `odea crew ready <crew-id>`. A seat above may answer for a seat under it with `odea crew ready <crew-id> --seat <seat-key>` once twice its answer delay has passed (or at once if none of its sessions is awake); `--confirm` marks a seat ready even when work is still left.

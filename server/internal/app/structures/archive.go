@@ -21,6 +21,7 @@ func (s *Service) shelve(ctx context.Context, actor domain.Actor, structureID in
 	if refusal != nil {
 		return StructureView{}, refusal
 	}
+	var request *domain.StructureChangeRecord
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.structures.LockStructure(txCtx, editor.OwnerUserID, structureID); err != nil {
 			return err
@@ -33,18 +34,23 @@ func (s *Service) shelve(ctx context.Context, actor domain.Actor, structureID in
 		if err != nil {
 			return err
 		}
-		if refusal := caller.AskChange(domain.StructureChangeRequest{Gesture: gesture}).ChangeRefusal(); refusal != nil {
+		answer := caller.AskChange(domain.StructureChangeRequest{Gesture: gesture})
+		if refusal := answer.ChangeRefusal(); gesture == domain.CrewChangeRestore && refusal != nil {
 			return refusal
 		}
-		archivedAt, err := s.checkShelving(txCtx, record, gesture, reason)
+		archivedAt, err := s.checkShelving(txCtx, caller, record, gesture, reason)
 		if err != nil {
+			return err
+		}
+		target := domain.StructureVersion{StructureID: structureID, Number: record.LastVersion}
+		change := crewChange{record: s.newChange(editor, gesture, target, 0, reason), target: target}
+		if gesture == domain.CrewChangeArchive {
+			request, err = s.submit(txCtx, editor, caller, answer, change, false)
 			return err
 		}
 		if err := s.structures.SetStructureArchived(txCtx, editor.OwnerUserID, structureID, archivedAt); err != nil {
 			return err
 		}
-		target := domain.StructureVersion{StructureID: structureID, Number: record.LastVersion}
-		change := crewChange{record: s.newChange(editor, gesture, target, 0, reason), target: target}
 		if _, err := s.changes.RecordStructureChange(txCtx, editor.OwnerUserID, change.record); err != nil {
 			return err
 		}
@@ -52,10 +58,10 @@ func (s *Service) shelve(ctx context.Context, actor domain.Actor, structureID in
 	}); err != nil {
 		return StructureView{}, err
 	}
-	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID}, nil)
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID}, request)
 }
 
-func (s *Service) checkShelving(ctx context.Context, record domain.StructureRecord, gesture domain.CrewChangeGesture,
+func (s *Service) checkShelving(ctx context.Context, caller domain.StructureCaller, record domain.StructureRecord, gesture domain.CrewChangeGesture,
 	reason string,
 ) (*time.Time, error) {
 	if gesture == domain.CrewChangeRestore {
@@ -75,11 +81,23 @@ func (s *Service) checkShelving(ctx context.Context, record domain.StructureReco
 	leaving := slices.DeleteFunc(followers, func(follower domain.CrewAtWork) bool {
 		return slices.ContainsFunc(crews, func(crew domain.CrewAtWork) bool { return crew.ID == follower.ID })
 	})
-	if refusal := domain.CheckStructureArchive(record, crews, leaving, reason); refusal != nil {
+	if refusal := caller.CheckStructureArchive(record, crews, leaving, reason); refusal != nil {
 		return nil, refusal
 	}
 	now := s.clock.Now()
 	return &now, nil
+}
+
+func (s *Service) archive(ctx context.Context, ownerUserID int64, change domain.StructureChangeRecord) error {
+	record, err := s.structures.GetStructure(ctx, ownerUserID, change.StructureID)
+	if err != nil {
+		return err
+	}
+	archivedAt, err := s.checkShelving(ctx, domain.StructureCaller{IsOwner: true}, record, domain.CrewChangeArchive, change.Reason)
+	if err != nil {
+		return err
+	}
+	return s.structures.SetStructureArchived(ctx, ownerUserID, change.StructureID, archivedAt)
 }
 
 func (s *Service) activeStructure(ctx context.Context, ownerUserID, structureID int64) (domain.StructureRecord, error) {

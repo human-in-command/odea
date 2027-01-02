@@ -20,6 +20,7 @@ import { emptyRail, fillHead, fillRail, headActions } from './thread-head.ts';
 import { refreshThreadStepsLang } from './thread-steps.ts';
 import { createThreadLive } from './thread-live.ts';
 import { backButton } from './thread-panels.ts';
+import { holdSigns } from '../structures/structure-sign.ts';
 import {
   accessPill,
   foldedSection,
@@ -280,6 +281,7 @@ function redrawPeople(rail: RailElement, t: ThreadDetail) {
 }
 
 async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep, tops, appScrolls, stale }: {keep: boolean, tops: Position|null, appScrolls: HTMLElement|null, stale: () => boolean}) {
+  holdSigns(t);
   const sheet = document.createDocumentFragment();
   const col = h('div', { class: 'thread-col' });
   const { rail, veil } = emptyRail();
