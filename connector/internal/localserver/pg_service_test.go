@@ -119,7 +119,7 @@ func TestBuildServerEnvAndSecrets(t *testing.T) {
 func TestServiceTemplatesAcrossThreeOS(t *testing.T) {
 	home := "/home/example"
 	layout := NewLayout(filepath.Join(home, ".odea-server"), "linux")
-	unit, err := RenderSystemdUnit(layout.ConnectorBinary, home, layout.Root)
+	unit, err := RenderSystemdUnit(filepath.ToSlash(layout.ConnectorBinary), home, filepath.ToSlash(layout.Root))
 	if err != nil {
 		t.Fatalf("RenderSystemdUnit: %v", err)
 	}

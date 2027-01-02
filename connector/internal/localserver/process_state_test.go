@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"odea/connector/internal/contract"
 )
 
 type fakeProcessReader struct {
@@ -43,11 +41,10 @@ func TestReadProcessStateNeverClaimsAnUnreadableProcess(t *testing.T) {
 		{"command line read error", fakeProcessReader{aliveAnswers: running, argvErr: errors.New("access denied")}, processUnidentified},
 		{"liveness read error", fakeProcessReader{aliveAnswers: running, aliveErr: errors.New("access denied")}, processUnidentified},
 		{"process that ends during the read", fakeProcessReader{aliveAnswers: []bool{true, false}}, processGone},
-		{"platform without command lines", fakeProcessReader{aliveAnswers: running, argvErr: contract.NotSupported("command line of a process")}, processOurs},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := readProcessState(&tc.host, 4242, postgresIdentity); got != tc.want {
+			if got := readProcessState(&tc.host, 4242, postgresIdentity(Layout{PGDataDir: "/data"})); got != tc.want {
 				t.Fatalf("state = %d, want %d", got, tc.want)
 			}
 		})
@@ -55,7 +52,7 @@ func TestReadProcessStateNeverClaimsAnUnreadableProcess(t *testing.T) {
 }
 
 func TestUnidentifiedProcessesAreLeftUntouched(t *testing.T) {
-	root := DefaultRootDir(t.TempDir())
+	root := DefaultRootDir(shortHome(t))
 	layout := NewLayout(root, "linux")
 	for _, dir := range []string{layout.RunDir, layout.PGDataDir} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {

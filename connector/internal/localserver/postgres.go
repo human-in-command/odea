@@ -223,9 +223,9 @@ func (p PostgresController) stopper() processStopper {
 func (p PostgresController) runStop(ctx context.Context, layout Layout, pid int, mode, seconds string) processState {
 	args := []string{"-w", "-t", seconds, "-D", layout.PGDataDir, "-m", mode, "stop"}
 	if _, err := p.runner(layout).Run(ctx, layout.PostgresBinary("pg_ctl"), args, serverenv.StripSecrets(os.Environ()), ""); err != nil {
-		return p.processes().State(pid, postgresIdentity)
+		return p.processes().State(pid, postgresIdentity(layout))
 	}
-	return p.stopper().waitGone(ctx, pid, postgresIdentity, 5*time.Second)
+	return p.stopper().waitGone(ctx, pid, postgresIdentity(layout), 5*time.Second)
 }
 
 func (p PostgresController) Stop(ctx context.Context, layout Layout) error {
@@ -234,7 +234,7 @@ func (p PostgresController) Stop(ctx context.Context, layout Layout) error {
 	if pid <= 0 {
 		return nil
 	}
-	state := p.processes().State(pid, postgresIdentity)
+	state := p.processes().State(pid, postgresIdentity(layout))
 	if state == processOurs {
 		state = p.runStop(ctx, layout, pid, "fast", "20")
 	}
@@ -243,7 +243,7 @@ func (p PostgresController) Stop(ctx context.Context, layout Layout) error {
 	}
 	if state == processOurs {
 		_ = p.processes().ForceKill(pid)
-		state = p.stopper().waitGone(ctx, pid, postgresIdentity, 5*time.Second)
+		state = p.stopper().waitGone(ctx, pid, postgresIdentity(layout), 5*time.Second)
 	}
 	if state != processGone {
 		return leftRunningError(state, pid, pidPath)
@@ -254,7 +254,7 @@ func (p PostgresController) Stop(ctx context.Context, layout Layout) error {
 
 func (p PostgresController) IsRunning(layout Layout) (bool, int) {
 	pid := readPIDFile(postmasterPIDPath(layout))
-	if p.processes().State(pid, postgresIdentity) == processGone {
+	if p.processes().State(pid, postgresIdentity(layout)) == processGone {
 		return false, 0
 	}
 	return true, pid

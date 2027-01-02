@@ -18,6 +18,16 @@ import (
 	"time"
 )
 
+func shortHome(t *testing.T) string {
+	t.Helper()
+	home, err := os.MkdirTemp("", "odea-")
+	if err != nil {
+		t.Fatalf("create home: %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	return home
+}
+
 type fakePortChecker struct {
 	busyAddr string
 	pgPort   int
@@ -120,8 +130,8 @@ func (s *fakeServiceController) Status(_ Layout) (ServiceStatus, string, string)
 
 type fakeProcessController struct {
 	alive             map[int]bool
-	foreign           map[int]bool
 	unidentified      map[int]bool
+	argv              map[int][]string
 	serverStopSignals []int
 	supStopSignals    []int
 	killed            []int
@@ -129,9 +139,12 @@ type fakeProcessController struct {
 	onServerStop      func()
 }
 
-func (p *fakeProcessController) State(pid int, _ processIdentity) processState {
+func (p *fakeProcessController) State(pid int, identity processIdentity) processState {
+	argv, readable := p.argv[pid]
 	switch {
-	case !p.alive[pid] || p.foreign[pid]:
+	case readable && !identity.matches(argv):
+		return processGone
+	case !p.alive[pid]:
 		return processGone
 	case p.unidentified[pid]:
 		return processUnidentified
@@ -244,7 +257,7 @@ func buildSignedFeedFixtures(t *testing.T) (map[string][]byte, map[string]ed2551
 }
 
 func TestManagerInstallRefusesFloorKeyAndPortBeforeWriting(t *testing.T) {
-	home := t.TempDir()
+	home := shortHome(t)
 	root := DefaultRootDir(home)
 	httpCalls := 0
 	client := NewReleaseHTTPClient(roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -295,7 +308,7 @@ func TestManagerInstallRefusesFloorKeyAndPortBeforeWriting(t *testing.T) {
 }
 
 func TestManagerLifecycleInstallOrphanRecoveryAndUninstall(t *testing.T) {
-	home := t.TempDir()
+	home := shortHome(t)
 	connectorDir := filepath.Join(home, ".odea")
 	if err := os.MkdirAll(connectorDir, 0o700); err != nil {
 		t.Fatalf("mkdir .odea: %v", err)

@@ -378,7 +378,7 @@ jobs:
           KEY_PEM="$WORK/ephemeral-release.pem"
           (umask 077 && openssl genpkey -algorithm ed25519 -out "$KEY_PEM")
           chmod 600 "$KEY_PEM" 2>/dev/null || true
-          PUB_B64="$("$PY_BIN" tools/release_manifest.py public-key --key "$(to_native "$KEY_PEM")" | awk -F= '$1=="public_key"{print $2}' | tr -d '\r\n')"
+          PUB_B64="$("$PY_BIN" tools/release_manifest.py public-key --key "$(to_native "$KEY_PEM")" | sed -n 's/^public_key=//p' | tr -d '\r\n')"
           test -n "$PUB_B64"
 
           SERVER_BIN="$WORK/bins/odea-server${BIN_EXT}"
@@ -469,10 +469,12 @@ jobs:
           printf 'sentinel-connector-token-99\n' > "$WORK/u/.odea/token"
 
           echo "== 1. Fail-closed without release signing key =="
-          if "$ODEA_NOKEY" server install --port 7820 --release-url "http://127.0.0.1:${FEED_PORT}"; then
+          if "$ODEA_NOKEY" server install --port 7820 --release-url "http://127.0.0.1:${FEED_PORT}" > "$WORK/nokey.log" 2>&1; then
             echo "ERROR: expected fail-closed refusal without signing key" >&2
             exit 1
           fi
+          cat "$WORK/nokey.log"
+          grep -Fq "no release signing public key configured" "$WORK/nokey.log"
           test ! -e "$WORK/u/.odea-server"
 
           echo "== 2. Occupied-port refusal before writing files =="
@@ -480,12 +482,14 @@ jobs:
           "$PY_BIN" -c 'import socket,sys,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(1); time.sleep(60)' "$BUSY_PORT" &
           BUSY_PID=$!
           sleep 1
-          if "$ODEA_SIGNED" server install --port "$BUSY_PORT" --release-url "http://127.0.0.1:${FEED_PORT}"; then
+          if "$ODEA_SIGNED" server install --port "$BUSY_PORT" --release-url "http://127.0.0.1:${FEED_PORT}" > "$WORK/busy.log" 2>&1; then
             kill "$BUSY_PID" >/dev/null 2>&1 || true
             echo "ERROR: expected occupied-port refusal" >&2
             exit 1
           fi
           kill "$BUSY_PID" >/dev/null 2>&1 || true
+          cat "$WORK/busy.log"
+          grep -Fq "already in use" "$WORK/busy.log"
           test ! -e "$WORK/u/.odea-server"
 
           echo "== 3. Full odea server install on 127.0.0.1:7820 =="

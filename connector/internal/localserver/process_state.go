@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"os"
 	"time"
-
-	"odea/connector/internal/contract"
 )
 
 type processState int
@@ -32,9 +30,6 @@ func readProcessState(host processReader, pid int, identity processIdentity) pro
 		return processGone
 	}
 	argv, err := host.CommandLine(pid)
-	if contract.IsNotSupported(err) {
-		return processOurs
-	}
 	if err == nil && len(argv) > 0 {
 		if identity.matches(argv) {
 			return processOurs
@@ -74,6 +69,14 @@ func (s processStopper) waitGone(ctx context.Context, pid int, identity processI
 }
 
 func (s processStopper) stopRecorded(ctx context.Context, pidPath string, identity processIdentity, signal func(pid int) error, grace time.Duration) error {
+	if err := s.stopKeepingRecord(ctx, pidPath, identity, signal, grace); err != nil {
+		return err
+	}
+	_ = os.Remove(pidPath)
+	return nil
+}
+
+func (s processStopper) stopKeepingRecord(ctx context.Context, pidPath string, identity processIdentity, signal func(pid int) error, grace time.Duration) error {
 	pid := readPIDFile(pidPath)
 	state := s.processes.State(pid, identity)
 	if state == processOurs {
@@ -87,6 +90,5 @@ func (s processStopper) stopRecorded(ctx context.Context, pidPath string, identi
 	if state != processGone {
 		return leftRunningError(state, pid, pidPath)
 	}
-	_ = os.Remove(pidPath)
 	return nil
 }

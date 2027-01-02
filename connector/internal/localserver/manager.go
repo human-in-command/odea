@@ -129,7 +129,7 @@ func (m Manager) Start(ctx context.Context, output io.Writer) error {
 	}
 
 	if !m.isSupervisorRunning() {
-		if err := m.cleanOrphansBeforeStart(ctx); err != nil {
+		if err := m.stopProcesses(ctx, m.hasRecordedPID()); err != nil {
 			return err
 		}
 		if err := m.portChecker().CheckAvailable(cfg.ListenAddr); err != nil {
@@ -157,6 +157,7 @@ func (m Manager) Start(ctx context.Context, output io.Writer) error {
 
 func (m Manager) Stop(ctx context.Context, output io.Writer) error {
 	out := writerOrDiscard(output)
+	recorded := m.hasRecordedPID()
 	svc := m.serviceController()
 	if svc.Available() {
 		if status, _, _ := svc.Status(m.Layout); status == ServiceInstalledRunning || status == ServiceInstalledStopped {
@@ -164,14 +165,7 @@ func (m Manager) Stop(ctx context.Context, output io.Writer) error {
 		}
 	}
 
-	procs := m.processes()
-	stopper := m.stopper()
-	err := errors.Join(
-		stopper.stopRecorded(ctx, m.Layout.SupervisorPIDPath, supervisorIdentity, procs.SignalSupervisorStop, stopWaitTimeout),
-		stopper.stopRecorded(ctx, m.Layout.ServerPIDPath, serverIdentity, procs.SignalServerStop, serverStopGracePeriod),
-		m.postgresController().Stop(ctx, m.Layout),
-	)
-	if err != nil {
+	if err := m.stopProcesses(ctx, recorded); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(out, "Odea local server stopped.")
@@ -202,7 +196,7 @@ func (m Manager) Status(ctx context.Context) StatusReport {
 	report.PGVersion = cfg.PGVersion
 
 	procs := m.processes()
-	if supPID := readPIDFile(m.Layout.SupervisorPIDPath); procs.State(supPID, supervisorIdentity) != processGone {
+	if supPID := readPIDFile(m.Layout.SupervisorPIDPath); procs.State(supPID, supervisorIdentity(m.Layout)) != processGone {
 		report.SupervisorPID = supPID
 	}
 	if srvPID := readPIDFile(m.Layout.ServerPIDPath); procs.State(srvPID, serverIdentity) != processGone {
@@ -302,10 +296,32 @@ func (m Manager) installAndStart(ctx context.Context, cfg ServerConfig, noServic
 	return serviceInstallOutcome{detail: detail + "; started directly in background"}
 }
 
-func (m Manager) cleanOrphansBeforeStart(ctx context.Context) error {
-	if err := m.stopper().stopRecorded(ctx, m.Layout.ServerPIDPath, serverIdentity, m.processes().SignalServerStop, serverStopGracePeriod); err != nil {
+func (m Manager) hasRecordedPID() bool {
+	for _, pidPath := range []string{m.Layout.SupervisorPIDPath, m.Layout.ServerPIDPath, postmasterPIDPath(m.Layout)} {
+		if readPIDFile(pidPath) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (m Manager) stopProcesses(ctx context.Context, recorded bool) error {
+	procs := m.processes()
+	stopper := m.stopper()
+	err := errors.Join(
+		stopper.stopKeepingRecord(ctx, m.Layout.SupervisorPIDPath, supervisorIdentity(m.Layout), procs.SignalSupervisorStop, stopWaitTimeout),
+		stopper.stopKeepingRecord(ctx, m.Layout.ServerPIDPath, serverIdentity, procs.SignalServerStop, serverStopGracePeriod),
+	)
+	if err != nil {
 		return err
 	}
+	if recorded {
+		if err := m.refuseWhileAnswering(ctx); err != nil {
+			return err
+		}
+	}
+	_ = os.Remove(m.Layout.SupervisorPIDPath)
+	_ = os.Remove(m.Layout.ServerPIDPath)
 	return m.postgresController().Stop(ctx, m.Layout)
 }
 
@@ -351,7 +367,7 @@ func (m Manager) waitForReady(ctx context.Context, listenAddr string, timeout ti
 
 func (m Manager) isSupervisorRunning() bool {
 	pid := readPIDFile(m.Layout.SupervisorPIDPath)
-	return m.processes().State(pid, supervisorIdentity) != processGone
+	return m.processes().State(pid, supervisorIdentity(m.Layout)) != processGone
 }
 
 func (m Manager) isAnyProcessRunning() bool {
@@ -363,6 +379,20 @@ func (m Manager) isAnyProcessRunning() bool {
 	}
 	pgRunning, _ := m.postgresController().IsRunning(m.Layout)
 	return pgRunning
+}
+
+func (m Manager) refuseWhileAnswering(ctx context.Context) error {
+	cfg, err := LoadServerConfig(m.Layout.ConfigPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("cannot check that the server is stopped, unreadable %s: %w", m.Layout.ConfigPath, err)
+	}
+	if healthy, _ := m.probeHealth(ctx, cfg.ListenAddr); healthy {
+		return fmt.Errorf("a server still answers at http://%s but none of its processes can be stopped from here; if it was started from an administrator terminal, run 'odea server stop' there, and if it is another Odea instance, stop that one first", cfg.ListenAddr)
+	}
+	return nil
 }
 
 func (m Manager) probeHost() HostFacts {

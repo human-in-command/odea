@@ -9,7 +9,7 @@ import (
 )
 
 func TestSupervisorRecoversCrashAndStopsCleanly(t *testing.T) {
-	home := t.TempDir()
+	home := shortHome(t)
 	root := DefaultRootDir(home)
 	layout := NewLayout(root, "linux")
 	if err := layout.EnsureDirectories(); err != nil {
