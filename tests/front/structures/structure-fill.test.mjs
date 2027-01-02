@@ -57,6 +57,7 @@ test('fillSeatLines formats launched seats and every closed failure reason in FR
     }
     assert.equal(lines.at(-2).detail, 'Custom refusal reason');
     assert.equal(lines.at(-1).detail, tp('structures.fill_reason_launch_failed'));
+    assert.equal(fillReasonText({ reason: 'no_project' }), 'Aucun projet choisi pour cette équipe');
   });
 
   withLang('en', () => {
@@ -67,6 +68,7 @@ test('fillSeatLines formats launched seats and every closed failure reason in FR
       assert.equal(line.detail, tp(`structures.fill_reason_${reason}`));
       assert.notEqual(line.detail, `structures.fill_reason_${reason}`);
     }
+    assert.equal(fillReasonText({ reason: 'no_project' }), 'No project chosen for this crew');
     assert.equal(fillReasonText({ reason: undefined, why: 'Fallback why' }), 'Fallback why');
   });
 });
