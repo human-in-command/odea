@@ -68,6 +68,21 @@ func (r *MessagingRepo) FindPlanThreadEntry(ctx context.Context, threadID, sessi
 }
 
 func (r *MessagingRepo) FindAgentReadsFrom(ctx context.Context, threadID, agentID, sessionID int64) (int64, error) {
-	bound, err := findThreadItemBound(ctx, QuerierFromContext(ctx, r.pool), threadID, agentID, sessionID)
-	return bound.FirstMessageID, err
+	querier := QuerierFromContext(ctx, r.pool)
+	var limit int64
+	err := querier.QueryRow(ctx, `
+		SELECT COALESCE((SELECT max(there.reads_from) FROM thread_participants there WHERE there.thread_id = linked.thread_id AND there.agent_id = $2), 0)
+		FROM crew_threads linked
+		WHERE linked.thread_id = $1 AND linked.linked_at IS NOT NULL AND linked.left_plan_at IS NOT NULL AND `+pastGuardedSQL("linked"),
+		threadID, agentID).Scan(&limit)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		bound, err := findThreadItemBound(ctx, querier, threadID, agentID, sessionID)
+		return bound.FirstMessageID, err
+	case err != nil:
+		return 0, fmt.Errorf("read the limit of agent %d in thread %d: %w", agentID, threadID, err)
+	case limit > 0:
+		return limit, nil
+	}
+	return launchedReadsFrom(ctx, querier, threadID, sessionID, 0)
 }
