@@ -281,6 +281,35 @@ func TestThreadRenameAccessAndJoinRejectionByHumanAndAgent(t *testing.T) {
 	}
 }
 
+func TestRejectJoinRequestReasonLimitsByActor(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	limitReason := strings.Repeat("é", domain.OperatorEntryRequestDecisionNoteMax)
+	tooLongReason := strings.Repeat("é", domain.OperatorEntryRequestDecisionNoteMax+1)
+
+	svc, repo := newThreadStateCase("open")
+	if _, err := svc.RejectJoinRequestByID(ctx, caseHuman, 3, tooLongReason); refusalCode(err) != apiv3.CodeInvalidField {
+		t.Fatalf("human RejectJoinRequestByID >4000 = %v, want invalid_field", err)
+	}
+	if _, err := svc.RejectJoinRequestByID(ctx, caseHuman, 3, limitReason); err != nil || repo.note == nil || *repo.note != limitReason {
+		t.Fatalf("human RejectJoinRequestByID 4000 = %v, note len %v", err, repo.note)
+	}
+
+	svc, repo = newThreadStateCase("open")
+	if _, err := svc.RejectJoinRequest(ctx, caseHuman, caseThread, "", tooLongReason); refusalCode(err) != apiv3.CodeInvalidField {
+		t.Fatalf("human RejectJoinRequest >4000 = %v, want invalid_field", err)
+	}
+	if _, err := svc.RejectJoinRequest(ctx, caseHuman, caseThread, "", limitReason); err != nil || repo.note == nil || *repo.note != limitReason {
+		t.Fatalf("human RejectJoinRequest 4000 = %v", err)
+	}
+
+	svc, repo = newThreadStateCase("open")
+	agentLongReason := strings.Repeat("é", domain.EntryRequestDecisionNoteMax+50)
+	if _, err := svc.RejectJoinRequest(ctx, caseAgent, caseThread, "", agentLongReason); err != nil || repo.note == nil || len([]rune(*repo.note)) != domain.EntryRequestDecisionNoteMax {
+		t.Fatalf("agent RejectJoinRequest compatibility = %v, note %v", err, repo.note)
+	}
+}
+
 func TestOpenThreadToTeam(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

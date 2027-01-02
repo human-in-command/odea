@@ -54,11 +54,13 @@ func (s *Service) requestCard(ctx context.Context, ownerUserID int64, request do
 			card.ModeBefore, card.ModeAfter = move.Crew.Mode, move.NextMode()
 		}
 	case domain.CrewChangeEditDraft, domain.CrewChangeValidate:
-		base, err := s.versions.GetStructureVersion(ctx, ownerUserID, request.StructureID, request.BaseVersion)
-		if err != nil {
-			return RequestCard{}, err
+		if request.BaseVersion > 0 {
+			base, err := s.versions.GetStructureVersion(ctx, ownerUserID, request.StructureID, request.BaseVersion)
+			if err != nil {
+				return RequestCard{}, err
+			}
+			before, card.Before = base.Snapshot(), &VersionRef{StructureID: request.StructureID, Number: request.BaseVersion}
 		}
-		before, card.Before = base.Snapshot(), &VersionRef{StructureID: request.StructureID, Number: request.BaseVersion}
 	}
 	card.Comparison = domain.CompareStructures(before, after)
 	card.SessionsBefore, card.SessionsAfter = before.Structure.Plan.SessionsWhenFull(), after.Structure.Plan.SessionsWhenFull()
