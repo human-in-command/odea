@@ -12,14 +12,12 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testpg"
 )
 
 func TestSharedAttachmentIsVisibleOnlyThroughALiveMessage(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	authRepo := postgres.NewAuthRepo(pool)
 	machineRepo := postgres.NewMachineRepo(pool)
 	sessionRepo := postgres.NewSessionRepo(pool)

@@ -11,16 +11,14 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestThreadStepsRepoEncryptedRoundTripAndSwapInProgress(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	threadID, agentID := seedThreadStepsThread(t, ctx, pool)
 
 	ring, err := domain.NewEphemeralSecretKeyRing("k1")
@@ -134,13 +132,10 @@ func seedThreadStepsThread(t *testing.T, ctx context.Context, pool *pgxpool.Pool
 }
 
 func TestThreadStepsRepoTwoWritersAtOnce(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	threadID, agentID := seedThreadStepsThread(t, ctx, pool)
 	repo := postgres.NewMessagingRepo(pool)
 	txMgr := postgres.NewTxManager(pool)

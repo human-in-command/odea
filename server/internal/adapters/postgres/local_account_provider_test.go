@@ -7,17 +7,14 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 // Two writers share one tool_accounts row, so both orders must converge on provider "local" (#980).
 func TestLocalAccountProviderNormalizedAtUpsert(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	var userID int64
 	if err := pool.QueryRow(ctx, `

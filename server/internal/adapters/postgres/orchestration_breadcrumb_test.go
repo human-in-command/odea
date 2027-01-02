@@ -9,15 +9,13 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 // Regression test for #444: a raw byte cut at 197 split a multi-byte character and aborted the transaction.
 func TestInsertSessionBreadcrumbUTF8BoundariesPostgres(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Now().UTC()
 
 	var userID, machineID, agentID, sessionID int64

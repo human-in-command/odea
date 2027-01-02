@@ -8,14 +8,12 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestInstallationsShareTheirSubscriptionModels(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
 	machine := func(login, name, models string, user int64) (int64, int64) {
 		if user == 0 {

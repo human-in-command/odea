@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
@@ -24,13 +25,9 @@ func testSecretHash(t *testing.T, fill byte) domain.SessionSecretHash {
 }
 
 func TestSessionSecretRepoWritesHashOnce(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	var userID, machineID, agentID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('owner83r', 'Owner', 'owner83r@example.test') RETURNING id`).Scan(&userID); err != nil {

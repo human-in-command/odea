@@ -7,15 +7,13 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestRelayLoadsAnUnreadablePaidKeyAndItsPausePG17(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	userID := pgSeedOne(t, ctx, pool, `
 		INSERT INTO users (login, display_name, email)
 		VALUES ('relay-owner', 'Alice', 'alice@example.test') RETURNING id

@@ -6,15 +6,13 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 // Guards #1020: a sleeping session keeps its place in the session list and odea pulse, whether its thread is open or closed.
 func TestSleepingSessionListingPG18(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
-	if err := postgres.Migrate(ctx, pool); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	now := time.Now().UTC().Truncate(time.Second)
 
 	var ownerID, machineID, agentID int64
