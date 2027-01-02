@@ -58,7 +58,8 @@ func (filler *fakeCrewFiller) LaunchSeatReinforcement(_ context.Context, req dom
 
 type fillWorkStore struct {
 	*agreementStore
-	paused bool
+	paused         bool
+	waitingRemoval bool
 }
 
 func (store *fillWorkStore) ReadCrewWork(_ context.Context, crewID int64, _ domain.AskedGesture) (domain.CrewWork, bool, error) {
@@ -80,11 +81,12 @@ func (store *fillWorkStore) ReadCrewWork(_ context.Context, crewID int64, _ doma
 			}
 		}
 		return domain.CrewWork{
-			CrewID:      crew.ID,
-			StructureID: crew.StructureID,
-			Version:     crew.Version,
-			Mode:        crew.Mode,
-			IsValidated: version.State() == domain.StructureVersionValidated,
+			CrewID:         crew.ID,
+			StructureID:    crew.StructureID,
+			Version:        crew.Version,
+			Mode:           crew.Mode,
+			IsValidated:    version.State() == domain.StructureVersionValidated,
+			WaitingRemoval: store.waitingRemoval,
 			Situation: domain.CrewSituation{
 				CrewID:         crew.ID,
 				Owner:          alice.UserID,
@@ -301,6 +303,29 @@ func TestFillCrewGuardsPausedNonOwnerAndConcurrentRace(t *testing.T) {
 	wantRefusal(t, "auto-paused crew fill", err, apiv3.CodeStructureRefuses)
 
 	store.crews[0].Absences = nil
+	store.seat(crewID, "desk", 99)
+	if _, err := service.Remove(ctx, alice, crewID, Decision{}); err != nil {
+		t.Fatalf("schedule waiting removal: %v", err)
+	}
+	_, err = service.FillCrew(ctx, alice, crewID)
+	wantRefusal(t, "waiting removal crew fill", err, apiv3.CodeStructureRefuses)
+	if !errors.Is(err, domain.ErrCrewFillWaitingRemoval) {
+		t.Fatalf("waiting removal fill cause = %v, want ErrCrewFillWaitingRemoval", err)
+	}
+	if _, err := service.CancelWaiting(ctx, alice, crewID); err != nil {
+		t.Fatalf("cancel waiting removal: %v", err)
+	}
+	store.crews[0].Held = map[domain.SeatKey]int{}
+	store.seatPlaces = nil
+	store.seated = nil
+
+	filler.failSeat["desk"] = domain.ErrCrewFillWaitingRemoval
+	_, err = service.FillCrew(ctx, alice, crewID)
+	wantRefusal(t, "concurrent waiting removal fill", err, apiv3.CodeStructureRefuses)
+	if !errors.Is(err, domain.ErrCrewFillWaitingRemoval) {
+		t.Fatalf("concurrent waiting removal cause = %v, want ErrCrewFillWaitingRemoval", err)
+	}
+
 	filler.failSeat["desk"] = domain.ErrCrewFillNotNeeded
 	concurrent, err := service.FillCrew(ctx, alice, crewID)
 	if err != nil {

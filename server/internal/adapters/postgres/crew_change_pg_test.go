@@ -22,6 +22,7 @@ func (bench *structureBench) service() *structuresapp.Service {
 		Agreements:  bench.crews, Relays: bench.crews, Attention: bench.crews, Readable: everyThread{},
 		Works:   postgres.NewStructureObservationRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring),
 		Waiting: bench.crews, ReadyWaits: bench.crews, Places: bench.crews, Work: bench.crews, ThreadChanges: bench.crews, Occupants: bench.crews, Releases: bench.crews,
+		RemovalPreview: bench.crews,
 	}, nil, ports.RealClock{})
 }
 
@@ -230,8 +231,11 @@ func TestASessionThatArrivesDuringAChangeIsToldPG(t *testing.T) {
 	if err := <-removed; err != nil {
 		t.Fatalf("remove the crew: %v", err)
 	}
-	if left := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND ended_at IS NULL`, crew); left != 0 {
-		t.Errorf("the removed crew holds %d places", left)
+	if left := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND ended_at IS NULL AND stops_since IS NULL`, crew); left != 0 {
+		t.Errorf("the removed crew still holds %d non-stopping places", left)
+	}
+	if stopping := bench.id(`SELECT count(*) FROM seat_holds WHERE crew_id = $1 AND ended_at IS NULL AND stops_since IS NOT NULL`, crew); stopping != 1 {
+		t.Errorf("the removed crew has %d stopping launched places, want 1", stopping)
 	}
 	bench.told(arriving, 1)
 	bench.told(lead, 1)

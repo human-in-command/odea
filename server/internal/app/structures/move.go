@@ -56,11 +56,8 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 		}
 		return missed, nil
 	}
-	if gesture == domain.CrewChangeRemove && wasPausedForWakeups && s.pauses != nil {
-		var err error
-		if missed, err = s.pauses.ResumeCrewOverdueWakeups(ctx, next.ID, s.clock.Now().UTC(), s.location); err != nil {
-			return nil, err
-		}
+	if gesture == domain.CrewChangeRemove {
+		return s.dissolve(ctx, ownerUserID, next, move, wasPausedForWakeups)
 	}
 	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
 		return nil, err
@@ -68,10 +65,46 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 	if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, target); err != nil {
 		return nil, err
 	}
-	if gesture == domain.CrewChangeRemove {
-		return missed, s.settler.dropPending(ctx, next.ID)
-	}
 	return missed, s.settler.raisePending(ctx, move)
+}
+
+func (s *Service) dissolve(ctx context.Context, ownerUserID int64, crew domain.Crew, move domain.CrewMove, wasPausedForWakeups bool) ([]domain.MissedWakeupNotice, error) {
+	now := s.clock.Now()
+	known, err := s.threads.ListStandingThreads(ctx, crew.ID)
+	if err != nil {
+		return nil, err
+	}
+	templates, err := s.threads.ListOpenTemplateThreads(ctx, crew.ID)
+	if err != nil {
+		return nil, err
+	}
+	change := domain.SettleDissolvedThreads(append(known, templates...))
+	if s.planWakeups != nil {
+		if err := s.planWakeups.StopCrewWakeups(ctx, crew.ID, "crew_removed", now); err != nil {
+			return nil, err
+		}
+	}
+	if len(change.Close) > 0 {
+		if err := s.threadChanges.CloseStandingThreads(ctx, change.Close, domain.StandingThreadClosedLine(true), now); err != nil {
+			return nil, err
+		}
+	}
+	var missed []domain.MissedWakeupNotice
+	if wasPausedForWakeups && s.pauses != nil {
+		if missed, err = s.pauses.ResumeCrewOverdueWakeups(ctx, crew.ID, now.UTC(), s.location); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.threads.LeaveStandingThreads(ctx, change.Left, now); err != nil {
+		return nil, err
+	}
+	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
+		return nil, err
+	}
+	if err := s.threadEntries.SettleCrewWakes(ctx, crew.ID); err != nil {
+		return nil, err
+	}
+	return missed, s.settler.dropPending(ctx, crew.ID)
 }
 
 func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domain.CrewMove) error {
@@ -96,19 +129,61 @@ func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domai
 		return err
 	}
 	move.TakenOver = takenOver
-	for seat, line := range move.LinesToSeats(holders, human) {
-		told := slices.Concat(stopped[seat], freed[seat])
-		if len(told) == 0 {
-			told = seated[seat]
+	return s.tellMovedSeats(ctx, move, holders, human, stopped, freed, seated)
+}
+
+func (s *Service) tellMovedSeats(ctx context.Context, move domain.CrewMove, holders map[domain.SeatKey][]string, human domain.WelcomeAskHuman,
+	stopped, freed, seated map[domain.SeatKey][]int64,
+) error {
+	kept := move.KeptSeats()
+	toldStopped := map[domain.SeatKey]bool{}
+	toldFreed := map[domain.SeatKey]bool{}
+	lines := move.LinesToSeats(holders, human)
+	for _, former := range move.Before.Structure.Plan.Seats {
+		seat := former.Key
+		if slices.Contains(kept, seat) {
+			if line := lines[seat]; line != "" {
+				if err := s.tellSessions(ctx, seated[seat], line); err != nil {
+					return err
+				}
+			}
+			continue
 		}
-		if err := s.tellSessions(ctx, told, line); err != nil {
-			return err
+		if len(stopped[seat]) > 0 {
+			toldStopped[seat] = true
+			if err := s.tellSessions(ctx, stopped[seat], move.LineToStoppedSeat(seat)); err != nil {
+				return err
+			}
+		}
+		if len(freed[seat]) > 0 {
+			toldFreed[seat] = true
+			if err := s.tellSessions(ctx, freed[seat], move.LineToFreedSeat(seat)); err != nil {
+				return err
+			}
+		}
+	}
+	for seat, sessions := range stopped {
+		if !toldStopped[seat] && len(sessions) > 0 {
+			if err := s.tellSessions(ctx, sessions, move.LineToStoppedSeat(seat)); err != nil {
+				return err
+			}
+		}
+	}
+	for seat, sessions := range freed {
+		if !toldFreed[seat] && len(sessions) > 0 {
+			if err := s.tellSessions(ctx, sessions, move.LineToFreedSeat(seat)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
 func (s *Service) stopSeats(ctx context.Context, ownerUserID int64, move domain.CrewMove) (map[domain.SeatKey][]int64, map[domain.SeatKey]int, error) {
+	if move.IsRemoval {
+		stopped, err := s.places.StopCrewLaunchedHolds(ctx, move.Crew.ID, s.clock.Now())
+		return stopped, nil, err
+	}
 	stopped := map[domain.SeatKey][]int64{}
 	leaving := move.SeatsToStop()
 	if len(leaving) == 0 {

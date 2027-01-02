@@ -25,6 +25,20 @@ func NoWaitingChange() *Refusal {
 	return Conflict(apiv3.CodeAlreadyDone, "No change waits in this crew.", "Read the crew again: the change already applies, or another one replaced it.")
 }
 
+func CheckCancelWaitingRemoval(waiting *WaitingCrewChange) *Refusal {
+	if waiting == nil {
+		return Conflict(apiv3.CodeStructureRefuses,
+			"No removal is waiting in this crew.",
+			"Read the crew again: the removal already completed, was cancelled, or was never scheduled.")
+	}
+	if waiting.Gesture != CrewChangeRemove {
+		return Conflict(apiv3.CodeStructureRefuses,
+			"The change waiting in this crew is not a removal.",
+			"Only a waiting crew removal can be cancelled here.")
+	}
+	return nil
+}
+
 func (waiting WaitingCrewChange) line(followed int64) string {
 	var change string
 	switch {

@@ -7,17 +7,18 @@ import (
 )
 
 type CrewWork struct {
-	CrewID       int64
-	StructureID  int64
-	Version      int
-	Mode         CrewMode
-	IsValidated  bool
-	Situation    CrewSituation
-	Choices      []LevelModelChoice
-	RepeatedSeat SeatKey
-	StartedAt    time.Time
-	Answers      []CrewAnswer
-	IsRemoved    bool
+	CrewID         int64
+	StructureID    int64
+	Version        int
+	Mode           CrewMode
+	IsValidated    bool
+	Situation      CrewSituation
+	Choices        []LevelModelChoice
+	RepeatedSeat   SeatKey
+	StartedAt      time.Time
+	Answers        []CrewAnswer
+	IsRemoved      bool
+	WaitingRemoval bool
 }
 
 func (work *CrewWork) PlaceOpenThreads(origins []CrewThreadOrigin, openingID int64) {

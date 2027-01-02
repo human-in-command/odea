@@ -13,7 +13,10 @@ import (
 
 var _ structuresports.StandingThreadChangeRepository = (*CrewRepo)(nil)
 
-func (r *CrewRepo) CloseStandingThreads(ctx context.Context, threadIDs []int64, now time.Time) error {
+func (r *CrewRepo) CloseStandingThreads(ctx context.Context, threadIDs []int64, line string, now time.Time) error {
+	if line == "" {
+		line = domain.StandingThreadClosedLine(false)
+	}
 	messaging := &MessagingRepo{pool: r.pool, crypto: r.crypto}
 	for _, threadID := range threadIDs {
 		var ownerUserID *int64
@@ -37,10 +40,13 @@ func (r *CrewRepo) CloseStandingThreads(ctx context.Context, threadIDs []int64, 
 		if err := messaging.CancelPendingAgentInvitesForThread(ctx, threadID, now); err != nil {
 			return err
 		}
+		if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM crew_thread_pins WHERE thread_id = $1`, threadID); err != nil {
+			return fmt.Errorf("unpin the documents of closed thread %d: %w", threadID, err)
+		}
 		if _, err := messaging.StopActiveWakeupsForThread(ctx, threadID, "thread_closed", now); err != nil {
 			return err
 		}
-		if err := r.tellStandingThread(ctx, threadID, ownerUserID, "Thread closed: the structure of its crew no longer has it.",
+		if err := r.tellStandingThread(ctx, threadID, ownerUserID, line,
 			domain.ClosedEvent{Actor: domain.SystemEventActor()}, now); err != nil {
 			return err
 		}
