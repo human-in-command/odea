@@ -260,6 +260,15 @@ export function threadFacts(t: ThreadDetail) {
   if (t.archived_at) row(tp('fil.archived'), when(t.archived_at));
   if (t.refers_to) row(tp('fil.follows'), h('button', { class: 'link', type: 'button', text: tp('ev.thread_n', { n: t.refers_to }),
     onclick: () => { navigate(`/threads/${t.refers_to}`); } }));
+  if (t.structure_agreements?.length) {
+    row(tp('fil.agreements'), ...t.structure_agreements.map((ag, i) => {
+      const line = tp('fil.agreement_line', {
+        asked: ag.asked_by ? humanAgent(ag.asked_by) : tp('pt.an_agent'),
+        accepted: ag.accepted_by ? humanAgent(ag.accepted_by) : tp('pt.an_agent'),
+      });
+      return i ? [', ', line] : line;
+    }).flat());
+  }
 
   const { historique: historyList } = splitThreadDecisions(t.decisions || []);
   const journal = historyList.length ? h('div', { class: 'facts-journal' },

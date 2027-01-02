@@ -190,3 +190,68 @@
 .thread-permission .pt-compact-line:first-child {
   margin-top: 0;
 }
+
+.thread-agreements[hidden],
+.thread-agreement .pt-compact-actions[hidden],
+.thread-agreement-refuse[hidden] {
+  display: none;
+}
+
+#thread-main .thread-agreements {
+  padding: 0 6px;
+}
+
+.thread-agreement {
+  border-left: 2px solid var(--warn);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.thread-agreement-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.thread-agreement-title {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--text-strong);
+}
+
+.thread-agreement-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.thread-agreement .pt-compact-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.thread-agreement .pt-compact-actions,
+.thread-agreement-refuse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+  .thread-agreement {
+    padding: 12px;
+  }
+
+  .thread-agreement-refuse .pt-permission-reason {
+    flex: 1 1 100%;
+  }
+}
