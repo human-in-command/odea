@@ -33246,7 +33246,7 @@ components:
           items:
             type: string
         scopes:
-          description: 'Scopes: the systemd scopes no living session owns, on the caller''s own machines only.'
+          description: Scopes (unowned systemd scopes) and Linger (user systemd linger) are served on the caller's own machines only.
           $ref: '#/components/schemas/Apiv3MachineScopes'
         sessions:
           type:
