@@ -91,7 +91,7 @@ var awaitedRequestsSQL = `
 	SELECT rs.id, m.id, m.thread_id, m.created_at, rs.started_at, rs.eta_minutes,
 	       COALESCE(CASE WHEN held.stops_since IS NOT NULL THEN held.counts_for_key END, wait.seat_key, held.seat_key, held.counts_for_key, ''),
 	       COALESCE(wait.asked_at, GREATEST(m.created_at, held.started_at), m.created_at),
-	       wait.reminded_at, COALESCE(wait.has_announced, FALSE) OR rs.eta_minutes IS NOT NULL, COALESCE(wait.left_seats, '{}'),
+	       wait.reminded_at, COALESCE(wait.has_announced, FALSE) OR rs.eta_minutes IS NOT NULL, COALESCE(wait.is_at_requester, FALSE), COALESCE(wait.left_seats, '{}'),
 	       held.stops_since IS NOT NULL, held.id IS NULL AND ` + goneSessionSQL("hs") + `,
 	       EXISTS (
 	           SELECT 1 FROM crew_threads linked
@@ -167,7 +167,7 @@ func scanAwaitedRequest(rows pgx.Rows) (domain.AwaitedRequest, error) {
 	var announced *int
 	columns := []any{
 		&request.StatusID, &request.Request.MessageID, &request.Request.ThreadID, &request.Request.PostedAt, &startedAt, &announced,
-		&seat, &request.Wait.AskedAt, &remindedAt, &request.Wait.HasAnnounced, &left, &request.IsStopping, &request.IsHolderGone,
+		&seat, &request.Wait.AskedAt, &remindedAt, &request.Wait.HasAnnounced, &request.Wait.IsAtRequester, &left, &request.IsStopping, &request.IsHolderGone,
 		&request.Past.IsBeforeLink, &approved, &request.Past.ReaderLineages,
 	}
 	columns = append(append(columns, holder.columns()...), &request.HolderPause.IsWaiting, &holderResumed)
@@ -230,12 +230,13 @@ func (r *CrewRepo) markSeatWake(ctx context.Context, statusID int64, wakes bool)
 
 func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, wait domain.SeatWait) error {
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
-		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, reminded_at, has_announced, left_seats)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, reminded_at, has_announced, is_at_requester, left_seats)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL
 		DO UPDATE SET crew_id = EXCLUDED.crew_id, seat_key = EXCLUDED.seat_key, asked_at = EXCLUDED.asked_at,
-		              reminded_at = EXCLUDED.reminded_at, has_announced = EXCLUDED.has_announced, left_seats = EXCLUDED.left_seats
-	`, crewID, statusID, nonEmptyStringPtr(string(wait.Seat)), wait.AskedAt, timeOrNull(wait.RemindedAt), wait.HasAnnounced, seatTexts(wait.LeftSeats)); err != nil {
+		              reminded_at = EXCLUDED.reminded_at, has_announced = EXCLUDED.has_announced,
+		              is_at_requester = EXCLUDED.is_at_requester, left_seats = EXCLUDED.left_seats
+	`, crewID, statusID, nonEmptyStringPtr(string(wait.Seat)), wait.AskedAt, timeOrNull(wait.RemindedAt), wait.HasAnnounced, wait.IsAtRequester, seatTexts(wait.LeftSeats)); err != nil {
 		return fmt.Errorf("keep since when crew %d waits for request status %d: %w", crewID, statusID, err)
 	}
 	return nil

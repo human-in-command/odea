@@ -154,11 +154,11 @@ func TestAPassedRequestCountsAgainForWhoeverReceivesIt(t *testing.T) {
 	later := seatWaitStart.Add(4 * time.Hour)
 	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: seatWaitStart.Add(2 * time.Hour)}
 	above := wait.PassedTo(RequestReceiver{CrewMember: waitRequester(20, "office")}, later)
-	if above.Seat != "office" || !above.AskedAt.Equal(later) || !above.RemindedAt.IsZero() || !slices.Equal(above.LeftSeats, []SeatKey{"billing"}) {
+	if above.Seat != "office" || !above.AskedAt.Equal(later) || !above.RemindedAt.IsZero() || above.IsAtRequester || !slices.Equal(above.LeftSeats, []SeatKey{"billing"}) {
 		t.Errorf("moved up: %+v", above)
 	}
 	colleague := wait.PassedTo(RequestReceiver{CrewMember: waitRequester(11, "billing")}, later)
-	if colleague.Seat != "billing" || !colleague.AskedAt.Equal(later) || !colleague.RemindedAt.IsZero() || len(colleague.LeftSeats) != 0 {
+	if colleague.Seat != "billing" || !colleague.AskedAt.Equal(later) || !colleague.RemindedAt.IsZero() || colleague.IsAtRequester || len(colleague.LeftSeats) != 0 {
 		t.Errorf("passed to a colleague: %+v", colleague)
 	}
 }
@@ -185,7 +185,7 @@ func TestTheSeatThatAskedIsAStepOfTheWayUp(t *testing.T) {
 	hour := func(hours int) time.Time { return seatWaitStart.Add(time.Duration(hours) * time.Hour) }
 	wait := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: hour(2)}
 	back := wait.PassedTo(crew.ReceiverAbove(wait, requester, nil), hour(4))
-	if back.Seat != "office" || !back.RemindedAt.Equal(hour(4)) || crew.Plan.NextWaitStep(back, hour(5)) != SeatWaitNothing {
+	if back.Seat != "office" || !back.IsAtRequester || !back.RemindedAt.Equal(hour(4)) || crew.Plan.NextWaitStep(back, hour(5)) != SeatWaitNothing {
 		t.Fatalf("back to the seat that asked: %+v", back)
 	}
 	wrote := back
@@ -200,17 +200,20 @@ func TestTheSeatThatAskedIsAStepOfTheWayUp(t *testing.T) {
 	if want := (RequestReceiver{CrewMember: waitRequester(30, "lead")}); above != want {
 		t.Errorf("above the seat that asked: %+v, want %+v", above, want)
 	}
-	if next := back.PassedTo(above, hour(6)); !slices.Equal(next.LeftSeats, []SeatKey{"billing", "office"}) || next.Seat != "lead" || !next.RemindedAt.IsZero() {
+	if next := back.PassedTo(above, hour(6)); !slices.Equal(next.LeftSeats, []SeatKey{"billing", "office"}) || next.Seat != "lead" || next.IsAtRequester || !next.RemindedAt.IsZero() {
 		t.Errorf("then: %+v", next)
 	}
 	colleague := crew.ReceiverWhenSessionLeaves(back, 10, RequestMoveSessionEnded, requester, nil)
-	if kept := back.PassedTo(colleague, hour(5)); colleague.Lineage != 11 || kept.Seat != "office" || !kept.RemindedAt.Equal(hour(4)) {
+	if kept := back.PassedTo(colleague, hour(5)); colleague.Lineage != 11 || kept.Seat != "office" || !kept.IsAtRequester || !kept.RemindedAt.Equal(hour(4)) {
 		t.Errorf("a colleague takes it over meanwhile: %+v, %+v", colleague, kept)
 	}
 	crew.Sessions = crew.Sessions[1:]
 	again := crew.ReceiverWhenSessionLeaves(back, 11, RequestMoveSessionEnded, requester, nil)
-	if kept := back.PassedTo(again, hour(5)); !again.IsRequester || kept.Seat != "office" || slices.Contains(kept.LeftSeats, "office") || !kept.RemindedAt.Equal(hour(5)) {
+	if kept := back.PassedTo(again, hour(5)); !again.IsRequester || kept.Seat != "office" || !kept.IsAtRequester || slices.Contains(kept.LeftSeats, "office") || !kept.RemindedAt.Equal(hour(5)) {
 		t.Errorf("nobody holds it any more: %+v, %+v", again, kept)
+	}
+	if ownerBack := wait.PassedTo(RequestReceiver{CrewMember: CrewMember{Party: PlanPartyOwner, Account: 1}, IsRequester: true}, hour(4)); ownerBack.IsAtRequester {
+		t.Errorf("back at the owner is not waiting at a requester seat: %+v", ownerBack)
 	}
 }
 

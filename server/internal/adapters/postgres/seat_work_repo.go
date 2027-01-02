@@ -130,8 +130,8 @@ func (r *CrewRepo) PassRequests(ctx context.Context, pass domain.SeatRequestPass
 
 func restartSeatWaits(ctx context.Context, querier Querier, messageIDs []int64, pass domain.SeatRequestPass, now time.Time) error {
 	if _, err := querier.Exec(ctx, `
-		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, has_announced, left_seats, wakes_holder)
-		SELECT receiving.crew_id, rs.id, receiving.seat_key, $4::timestamptz, rs.eta_minutes IS NOT NULL,
+		INSERT INTO seat_waits (crew_id, request_status_id, seat_key, asked_at, has_announced, is_at_requester, left_seats, wakes_holder)
+		SELECT receiving.crew_id, rs.id, receiving.seat_key, $4::timestamptz, rs.eta_minutes IS NOT NULL, FALSE,
 		       array_remove(ARRAY[NULLIF(leaving.seat_key, receiving.seat_key)], NULL), TRUE
 		FROM request_statuses rs
 		JOIN messages m ON m.id = rs.message_id
@@ -142,7 +142,8 @@ func restartSeatWaits(ctx context.Context, querier Querier, messageIDs []int64, 
 		WHERE rs.message_id = ANY($1::bigint[]) AND rs.session_id = ANY($2::bigint[]) AND `+openRequestRowSQL("m", "rs")+`
 		ON CONFLICT (request_status_id) WHERE request_status_id IS NOT NULL
 		DO UPDATE SET crew_id = EXCLUDED.crew_id, seat_key = EXCLUDED.seat_key, asked_at = EXCLUDED.asked_at, reminded_at = NULL, wakes_holder = TRUE,
-		              has_announced = seat_waits.has_announced OR EXCLUDED.has_announced, left_seats = seat_waits.left_seats || EXCLUDED.left_seats
+		              has_announced = seat_waits.has_announced OR EXCLUDED.has_announced, is_at_requester = FALSE,
+		              left_seats = seat_waits.left_seats || EXCLUDED.left_seats
 	`, messageIDs, pass.FromSessions, pass.ToSession, now); err != nil {
 		return fmt.Errorf("count again the time of the requests passed to session %d: %w", pass.ToSession, err)
 	}

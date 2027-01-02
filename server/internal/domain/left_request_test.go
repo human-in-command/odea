@@ -112,10 +112,65 @@ func TestARequestThatCannotBeHandedClosesWithASeatThatLeft(t *testing.T) {
 		t.Errorf("it keeps its seat: %+v", kept)
 	}
 	back := followedRequest(10, 30, "lead", "billing", "lead")
-	back.Wait.LeftSeats = []SeatKey{"billing"}
+	back.Wait.IsAtRequester, back.Wait.LeftSeats = true, []SeatKey{"billing"}
 	move.Request = back
-	if kept := move.WaitWithoutReceiver(); kept.Seat != "billing" || !slices.Equal(kept.LeftSeats, []SeatKey{"billing"}) {
+	if kept := move.WaitWithoutReceiver(); kept.Seat != "billing" || kept.IsAtRequester || !slices.Equal(kept.LeftSeats, []SeatKey{"billing"}) {
 		t.Errorf("back at the seat that asked, it keeps the seat that holds it: %+v", kept)
+	}
+}
+
+func TestARequestHandedToAColleagueOfTheRequesterDoesNotTurnBack(t *testing.T) {
+	t.Parallel()
+	alice, bob, clara, billing := waitSession(30, "lead"), waitSession(31, "lead"), waitSession(32, "lead"), waitSession(10, "billing")
+	escalated := SeatWait{Seat: "billing", AskedAt: seatWaitStart, RemindedAt: seatWaitStart.Add(2 * time.Hour)}.
+		PassedTo(waitSituation(billing, bob).ReceiverAbove(SeatWait{Seat: "billing"}, CrewMember{Party: PlanPartyOutside, Lineage: alice.Lineage}, nil), seatWaitStart)
+	if escalated.Seat != "lead" || escalated.IsAtRequester || !slices.Equal(escalated.LeftSeats, []SeatKey{"billing"}) {
+		t.Fatalf("escalated to colleague on lead: %+v", escalated)
+	}
+	fromLower := followedRequest(bob.Lineage, alice.Lineage, "lead", "", "lead")
+	fromLower.Wait = escalated
+	fromLower.RequesterPause.IsWaiting = true
+
+	aloneWithAlice := CrewWork{CrewID: 7, Situation: waitSituation(alice, billing)}
+	if got := aloneWithAlice.FollowRequest(fromLower, map[int64]int{}, seatWaitStart.Add(2*time.Hour)); got != (RequestFollow{Step: SeatWaitRemind, Cause: RequestMoveUnanswered}) {
+		t.Errorf("freed colleague while requester waits on owner: %+v, want reminder for the holder", got)
+	}
+
+	withClara := CrewWork{CrewID: 7, Situation: waitSituation(alice, clara, billing)}
+	if got := withClara.FollowRequest(fromLower, map[int64]int{}, seatWaitStart); got != (RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSeatFreed}) {
+		t.Fatalf("a third colleague takes the seat: %+v, want move up on seat freed", got)
+	}
+	toClara := RequestMove{Work: withClara, Request: fromLower, Open: map[int64]int{}, Cause: RequestMoveSeatFreed}.Receiver()
+	if toClara.Lineage != clara.Lineage || toClara.Seat != "lead" || toClara.IsRequester {
+		t.Fatalf("receiver with third colleague = %+v, want clara on lead", toClara)
+	}
+	if handed := fromLower.Wait.PassedTo(toClara, seatWaitStart); handed.Seat != "lead" || handed.IsAtRequester || !slices.Equal(handed.LeftSeats, []SeatKey{"billing"}) {
+		t.Errorf("handed to third colleague: %+v", handed)
+	}
+
+	ended := fromLower
+	ended.IsHolderGone = true
+	if got := aloneWithAlice.FollowRequest(ended, map[int64]int{}, seatWaitStart); got != (RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}) {
+		t.Fatalf("freed colleague ends with nobody above: %+v, want move up on session end", got)
+	}
+	endMove := RequestMove{Work: aloneWithAlice, Request: ended, Open: map[int64]int{}, Cause: RequestMoveSessionEnded}
+	if receiver := endMove.Receiver(); receiver.Party != PlanPartyOwner || receiver.IsRequester {
+		t.Fatalf("ended freed colleague goes to %+v, want owner", receiver)
+	}
+	kept := endMove.WaitWithoutReceiver()
+	if kept.Seat != "lead" || kept.IsAtRequester || !slices.Equal(kept.LeftSeats, []SeatKey{"billing", "lead"}) {
+		t.Fatalf("owner cannot take it: %+v, want kept on lead without returning to billing", kept)
+	}
+	waiting := ended
+	waiting.Wait = kept
+	if got := aloneWithAlice.FollowRequest(waiting, map[int64]int{}, seatWaitStart.Add(50*time.Hour)); got != (RequestFollow{Step: SeatWaitNothing}) {
+		t.Errorf("seat it already left is held: %+v, want nothing", got)
+	}
+	if got := withClara.FollowRequest(waiting, map[int64]int{}, seatWaitStart); got != (RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSessionEnded}) {
+		t.Errorf("third colleague arrives later: %+v, want handoff on session end", got)
+	}
+	if taken := waiting.Wait.PassedTo(RequestMove{Work: withClara, Request: waiting, Cause: RequestMoveSessionEnded}.Receiver(), seatWaitStart); taken.Seat != "lead" || taken.IsAtRequester || !slices.Equal(taken.LeftSeats, []SeatKey{"billing"}) {
+		t.Errorf("third colleague takes left request: %+v", taken)
 	}
 }
 

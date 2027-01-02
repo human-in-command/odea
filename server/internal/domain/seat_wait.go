@@ -16,6 +16,7 @@ type SeatWait struct {
 	ResumedAt      time.Time
 	IsOnHold       bool
 	HasAnnounced   bool
+	IsAtRequester  bool
 	LeftSeats      []SeatKey
 }
 
@@ -42,6 +43,7 @@ func (wait SeatWait) PassedTo(receiver RequestReceiver, moment time.Time) SeatWa
 	}
 	if receiver.IsRequester {
 		passed.RemindedAt = moment
+		passed.IsAtRequester = receiver.Party == PlanPartySeat
 	}
 	return passed
 }

@@ -23,7 +23,10 @@ func TestARequestIsFollowedWithTheDelayOfTheSeatThatHoldsIt(t *testing.T) {
 	waiting, stopping := reminded, reminded
 	waiting.HolderPause.IsWaiting, stopping.IsStopping = true, true
 	back := followedRequest(10, 20, "office", "billing", "office")
-	back.Wait.RemindedAt, back.Wait.LeftSeats = seatWaitStart, []SeatKey{"billing"}
+	back.Wait.RemindedAt, back.Wait.IsAtRequester, back.Wait.LeftSeats = seatWaitStart, true, []SeatKey{"billing"}
+	backGonePlanned, backGoneUnplanned := back, back
+	backGonePlanned.IsHolderGone, backGonePlanned.Holder.Hold.Seat = true, ""
+	backGoneUnplanned.IsHolderGone, backGoneUnplanned.Holder.Hold.Seat, backGoneUnplanned.Wait.Seat = true, "", "gone"
 	wrote, holderWaits := back, back
 	wrote.RequesterPause.ResumedAt, holderWaits.HolderPause.IsWaiting = seatWaitStart.Add(4*time.Hour), true
 	freed := followedRequest(40, 20, "billing", "", "office")
@@ -38,6 +41,8 @@ func TestARequestIsFollowedWithTheDelayOfTheSeatThatHoldsIt(t *testing.T) {
 		{"its holder waits for the owner", waiting, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
 		{"its session is being stopped", stopping, RequestFollow{Step: SeatWaitNothing}},
 		{"back at the seat that asked, which does nothing", back, RequestFollow{SeatWaitMoveUp, RequestMoveUnanswered}},
+		{"back at the seat that asked, holder ended while requester seat stays in plan", backGonePlanned, RequestFollow{SeatWaitMoveUp, RequestMoveUnanswered}},
+		{"back at the seat that asked, holder ended after requester seat left plan", backGoneUnplanned, RequestFollow{SeatWaitMoveUp, RequestMoveSessionEnded}},
 		{"back at the seat that asked, which wrote", wrote, RequestFollow{SeatWaitNothing, RequestMoveUnanswered}},
 		{"only the pause of the awaited seat counts", holderWaits, RequestFollow{SeatWaitMoveUp, RequestMoveUnanswered}},
 		{"kept by a freed session, and the seat is taken again", freed, RequestFollow{SeatWaitMoveUp, RequestMoveSeatFreed}},
