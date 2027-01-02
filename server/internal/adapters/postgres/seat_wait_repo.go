@@ -73,7 +73,14 @@ var awaitedRequestsSQL = `
 	       COALESCE(wait.asked_at, GREATEST(m.created_at, held.started_at), m.created_at),
 	       wait.reminded_at, COALESCE(wait.has_announced, FALSE) OR rs.eta_minutes IS NOT NULL, COALESCE(wait.left_seats, '{}'),
 	       held.stops_since IS NOT NULL, held.id IS NULL AND ` + goneSessionSQL("hs") + `,
-	       ` + askedBeforeLinkSQL("m") + `,
+	       EXISTS (
+	           SELECT 1 FROM crew_threads linked
+	           WHERE linked.thread_id = m.thread_id AND m.created_at < linked.linked_at
+	             AND NOT (linked.crew_id <> $1 AND linked.left_plan_at IS NULL AND EXISTS (
+	                 SELECT 1 FROM crew_thread_readers approved
+	                 WHERE approved.thread_id = linked.thread_id AND approved.party = 'owner_agents'
+	             ))
+	       ),
 	       COALESCE((
 	           SELECT array_agg(approved.seat_key ORDER BY approved.seat_key)
 	           FROM crew_threads linked
