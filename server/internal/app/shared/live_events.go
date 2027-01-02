@@ -51,7 +51,7 @@ func PublishUserEvent(ctx context.Context, bus ports.EventBus, clock ports.Clock
 }
 
 func PublishThreadEvent(ctx context.Context, bus ports.EventBus, clock ports.Clock, threadID int64, live domain.LiveEvent) {
-	if bus == nil {
+	if bus == nil || threadID <= 0 {
 		return
 	}
 	event, err := ports.NewEvent(live, "", clock.Now().UTC())

@@ -49,16 +49,22 @@ func (s *Service) advance(ctx context.Context, change domain.WaitingCrewChange) 
 	if !seen.wait.IsOver() && len(seen.wait.PlacesToAsk()) == 0 {
 		return s.followReady(ctx, change, *seen)
 	}
-	return true, s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+	var missed []domain.MissedWakeupNotice
+	err = s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		held, err := s.lockWait(txCtx, change.OwnerUserID, change.CrewID)
 		if err != nil {
 			return err
 		}
 		if held.wait.IsOver() {
-			return s.finish(txCtx, change.OwnerUserID, *held)
+			missed, err = s.finish(txCtx, change.OwnerUserID, *held)
+			return err
 		}
 		return s.askSeats(txCtx, held.waiting.ChangeID, held.wait)
 	})
+	if err == nil {
+		publishMissedWakeups(ctx, s.bus, s.clock, change.OwnerUserID, missed)
+	}
+	return true, err
 }
 
 func (s *Service) stopLeavingSessions(ctx context.Context) (int, error) {

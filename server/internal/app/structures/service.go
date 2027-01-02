@@ -37,6 +37,7 @@ type Service struct {
 	threadChanges structuresports.StandingThreadChangeRepository
 	occupants     structuresports.SeatOccupantRepository
 	releases      structuresports.SeatReleaseRepository
+	pauses        structuresports.CrewPauseRepository
 	stopper       structuresports.SessionStopper
 	bus           ports.EventBus
 	clock         ports.Clock
@@ -62,3 +63,7 @@ func (s *Service) SetLocation(loc *time.Location) {
 }
 
 func (s *Service) SetSessionStopper(stopper structuresports.SessionStopper) { s.stopper = stopper }
+
+func (s *Service) SetCrewPauses(pauses structuresports.CrewPauseRepository, location *time.Location) {
+	s.pauses, s.location = pauses, location
+}

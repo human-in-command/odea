@@ -31,17 +31,18 @@ type ExpiredSession struct {
 }
 
 type ActiveHandoff struct {
-	ID            int64
-	SessionID     int64
-	AgentID       int64
-	State         string
-	ActionID      *int64
-	ActionState   string
-	ActionResult  []byte
-	SessionEnded  bool
-	DueAt         *time.Time
-	TriggerKind   string
-	NoteDeposited bool
+	ID               int64
+	SessionID        int64
+	AgentID          int64
+	State            string
+	ActionID         *int64
+	ActionState      string
+	ActionResult     []byte
+	SessionEnded     bool
+	SessionEndReason domain.SessionEndReason
+	DueAt            *time.Time
+	TriggerKind      string
+	NoteDeposited    bool
 }
 
 type PendingHandoffEnd struct {

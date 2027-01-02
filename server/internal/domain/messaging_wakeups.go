@@ -41,6 +41,13 @@ type Wakeup struct {
 	TargetCrewID       *int64
 	TargetSeats        []SeatKey
 	TargetLineageID    *int64
+	PausedAt           *time.Time
+	PausedBySeat       SeatKey
+	MissedDueAt        *time.Time
+}
+
+func (w Wakeup) IsPaused() bool {
+	return w.PausedAt != nil
 }
 
 func (w Wakeup) SetByHandle() string {

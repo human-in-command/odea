@@ -150,7 +150,7 @@ func TestAnExpiredNoteWaitsForAModelWithinTheLevels(t *testing.T) {
 func TestARecentWaitIsNotSignalled(t *testing.T) {
 	svc, repo, sess := levelWaitService(t, levelsOutOfReach["below the minimum"])
 	now := svc.clock.Now()
-	svc.signalLongWait(context.Background(), sess, domain.Handoff{ID: 7, RequestedAt: now.Add(-time.Minute)}, now)
+	svc.signalLongWait(context.Background(), sess, domain.Handoff{ID: 7, RequestedAt: now.Add(-time.Minute)}, domain.HandoffWaitNoModel, now)
 	if len(repo.signals) != 0 {
 		t.Fatalf("signalled after a minute: %v", repo.signals)
 	}

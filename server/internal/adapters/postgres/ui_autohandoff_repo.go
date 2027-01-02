@@ -116,8 +116,10 @@ func listOverdueWakeupsForResume(ctx context.Context, q Querier, userID int64, n
 		WHERE `+wakeupOwnerUserIDSQL+` = $1
 		  AND w.state = 'active'
 		  AND t.state = 'open'
+		  AND w.paused_at IS NULL
 		  AND w.next_fire_at IS NOT NULL
 		  AND w.next_fire_at <= $2
+		  AND NOT `+wakeupBlockedByPausedCrewSQL("w")+`
 		ORDER BY w.next_fire_at ASC, w.id ASC
 		FOR UPDATE OF w
 	`, userID, now)

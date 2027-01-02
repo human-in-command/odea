@@ -187,7 +187,11 @@ func (crew StructureSheetCrew) lines() []string {
 	if crew.Crew.RepositoryID != nil {
 		head += fmt.Sprintf(", project #%d", *crew.Crew.RepositoryID)
 	}
-	lines := []string{fmt.Sprintf("%s, version %d, %s", head, crew.Crew.Version, crew.Crew.Mode)}
+	status := fmt.Sprintf("%s, version %d, %s", head, crew.Crew.Version, crew.Crew.Mode)
+	if crew.Crew.IsPaused() {
+		status += ", paused"
+	}
+	lines := []string{status}
 	for _, seat := range crew.Plan.Seats {
 		held := "nobody"
 		if holders := crew.Holders[seat.Key]; len(holders) > 0 {
@@ -291,6 +295,14 @@ func RenderStructureInstalled(sheet StructureSheet) string {
 
 func RenderCrewReady(sheet StructureSheet) string {
 	return "Noted: the seat is ready.\n\n" + sheet.doneText()
+}
+
+func RenderCrewPaused(sheet StructureSheet) string {
+	return "The crew is paused.\n\n" + sheet.doneText()
+}
+
+func RenderCrewResumed(sheet StructureSheet) string {
+	return "The crew has resumed.\n\n" + sheet.doneText()
 }
 
 func (sheet StructureSheet) doneText() string {

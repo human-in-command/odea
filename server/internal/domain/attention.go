@@ -16,4 +16,5 @@ type Attention struct {
 	Count         int
 	Gesture       StructureGestureKind
 	Constraint    string
+	WaitCause     HandoffWaitCause
 }

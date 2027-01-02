@@ -26,8 +26,9 @@ func (s *Service) movesTo(ctx context.Context, ownerUserID int64, crews []domain
 	return moves, nil
 }
 
-func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.CrewChangeGesture, move domain.CrewMove, target domain.StructureVersion) error {
+func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.CrewChangeGesture, move domain.CrewMove, target domain.StructureVersion) ([]domain.MissedWakeupNotice, error) {
 	next := move.Crew.Crew
+	wasPausedForWakeups := move.Crew.Mode == domain.CrewBlocks && move.Crew.IsPaused()
 	switch gesture {
 	case domain.CrewChangeSwitchMode:
 		next.Mode = move.NextMode()
@@ -37,19 +38,40 @@ func (s *Service) move(ctx context.Context, ownerUserID int64, gesture domain.Cr
 	default:
 		next.StructureID, next.Version = target.StructureID, target.Number
 	}
-	if err := s.crews.UpdateCrew(ctx, next); err != nil || gesture == domain.CrewChangeSwitchMode {
-		return err
+	if err := s.crews.UpdateCrew(ctx, next); err != nil {
+		return nil, err
+	}
+	var missed []domain.MissedWakeupNotice
+	if gesture == domain.CrewChangeSwitchMode {
+		if next.Mode == domain.CrewObserves && s.pauses != nil {
+			if err := s.pauses.ClearCrewPause(ctx, next.ID); err != nil {
+				return nil, err
+			}
+			if wasPausedForWakeups {
+				var err error
+				if missed, err = s.pauses.ResumeCrewOverdueWakeups(ctx, next.ID, s.clock.Now().UTC(), s.location); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return missed, nil
+	}
+	if gesture == domain.CrewChangeRemove && wasPausedForWakeups && s.pauses != nil {
+		var err error
+		if missed, err = s.pauses.ResumeCrewOverdueWakeups(ctx, next.ID, s.clock.Now().UTC(), s.location); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.settleSeats(ctx, ownerUserID, move); err != nil {
-		return err
+		return nil, err
 	}
 	if err := s.settleStandingThreads(ctx, ownerUserID, next, move.Before.Structure.Plan, target); err != nil {
-		return err
+		return nil, err
 	}
 	if gesture == domain.CrewChangeRemove {
-		return s.settler.dropPending(ctx, next.ID)
+		return missed, s.settler.dropPending(ctx, next.ID)
 	}
-	return s.settler.raisePending(ctx, move)
+	return missed, s.settler.raisePending(ctx, move)
 }
 
 func (s *Service) settleSeats(ctx context.Context, ownerUserID int64, move domain.CrewMove) error {
