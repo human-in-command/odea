@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/domain"
 	runtimeports "odea/server/internal/ports/runtime"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 func reinforcementPlan(threshold, atMost int) domain.StructurePlan {
@@ -265,9 +266,10 @@ func TestSeatReinforcementArrivalHandsCallingRequestAndScopesOriginPG(t *testing
 
 func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
-	crew := bench.validatedBlockingCrew(reinforcementPlan(1, 3))
+	crew := bench.validatedBlockingCrew(reinforcementPlan(1, 5))
 	standing := bench.standing(crew)
-	desk := bench.declare("bbbbb")
+	lead, desk := bench.declare("aaaaa"), bench.declare("bbbbb")
+	bench.hold(crew, "lead", lead)
 	bench.hold(crew, "desk", desk)
 	bench.asked(standing, nil, desk)
 	calling := bench.asked(standing, nil, desk)
@@ -300,7 +302,7 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 	}
 
 	mark := bench.now
-	if err := bench.crews.SetReinforcementIdleSince(ctx, actionID, &mark); err != nil {
+	if err := bench.crews.SetReinforcementIdleSince(ctx, candidates[0].HoldID, &mark); err != nil {
 		t.Fatalf("set idle_since: %v", err)
 	}
 	candidates, err = bench.crews.ListReinforcementIdleCandidates(ctx, crew, bench.now.Add(-10*time.Minute))
@@ -323,6 +325,168 @@ func TestSeatReinforcementIdleAndThreadlessExclusionPG(t *testing.T) {
 	}
 	if slices.ContainsFunc(threadless, func(item workerports.ThreadlessSession) bool { return item.SessionID == reinforcement }) {
 		t.Errorf("active reinforcement session must be excluded from ListThreadlessSessions")
+	}
+
+	later := bench.now.Add(5 * time.Minute)
+	if _, err := bench.sessionRepo().CloseSession(ctx, reinforcement, apiv3.SessionEndSessionLeft, later); err != nil {
+		t.Fatalf("close reinforcement involuntarily: %v", err)
+	}
+	returned := bench.resume(reinforcement, "cc222", later.Add(time.Minute))
+	afterReturn, err := bench.crews.ListReinforcementIdleCandidates(ctx, crew, bench.now.Add(-10*time.Minute))
+	if err != nil || !slices.ContainsFunc(afterReturn, func(item domain.ReinforcementIdleCandidate) bool {
+		return item.SessionID == returned && item.Seat == "desk"
+	}) {
+		t.Fatalf("involuntary return on same seat must stay tracked: %+v, %v", afterReturn, err)
+	}
+	holdsAfterReturn, err := bench.crews.ListSeatHolds(ctx, bench.user, crew)
+	if err != nil || !slices.ContainsFunc(holdsAfterReturn, func(hold domain.SeatHold) bool {
+		return hold.SessionID != nil && *hold.SessionID == returned && hold.EndedAt == nil &&
+			hold.StructureOrigin != nil && hold.StructureOrigin.Constraint == string(domain.SeatConstraintReinforcement)
+	}) {
+		t.Errorf("ListSeatHolds after involuntary return lost structure origin: %+v, %v", holdsAfterReturn, err)
+	}
+
+	var returnedHoldID int64
+	for _, item := range afterReturn {
+		if item.SessionID == returned {
+			returnedHoldID = item.HoldID
+		}
+	}
+	if err := bench.crews.EndSeatHold(ctx, bench.user, returnedHoldID, domain.SeatHoldFreedByOwner, later.Add(2*time.Minute)); err != nil {
+		t.Fatalf("free reinforcement hold by owner: %v", err)
+	}
+	bench.hold(crew, "desk", returned)
+	afterOwnerRehold, err := bench.crews.ListReinforcementIdleCandidates(ctx, crew, bench.now.Add(-10*time.Minute))
+	if err != nil {
+		t.Fatalf("idle candidates after owner re-hold: %v", err)
+	}
+	if slices.ContainsFunc(afterOwnerRehold, func(item domain.ReinforcementIdleCandidate) bool { return item.SessionID == returned }) {
+		t.Errorf("reinforcement freed and placed back by owner must not be auto-stopped: %+v", afterOwnerRehold)
+	}
+
+	colleagueAction, _ := bench.launchInto(desk, "desk")
+	colleague := bench.arrive(colleagueAction, "ddddd")
+	pgExec(t, ctx, bench.pool, `UPDATE actions SET target_session_id = $2, result_session_id = $2, state = 'done', finished_at = $3 WHERE id = $1`, colleagueAction, colleague, bench.now)
+	leadAction, _ := bench.launchInto(lead, "desk")
+	fromLead := bench.arrive(leadAction, "eeee1")
+	pgExec(t, ctx, bench.pool, `UPDATE actions SET target_session_id = $2, result_session_id = $2, state = 'done', finished_at = $3 WHERE id = $1`, leadAction, fromLead, bench.now)
+	ownerAct := bench.ownerAction()
+	if _, err := bench.ownerLaunch(crew, ownerAct, "desk"); err != nil {
+		t.Fatalf("owner launch into desk: %v", err)
+	}
+	fromOwner := bench.arrive(ownerAct, "ffff1")
+	pgExec(t, ctx, bench.pool, `UPDATE actions SET target_session_id = $2, result_session_id = $2, state = 'done', finished_at = $3 WHERE id = $1`, ownerAct, fromOwner, bench.now)
+
+	withColleague, err := bench.crews.ListReinforcementIdleCandidates(ctx, crew, bench.now.Add(-10*time.Minute))
+	if err != nil {
+		t.Fatalf("idle candidates with colleague, lead, and owner launches: %v", err)
+	}
+	if !slices.ContainsFunc(withColleague, func(item domain.ReinforcementIdleCandidate) bool {
+		return item.SessionID == colleague && item.Seat == "desk"
+	}) {
+		t.Errorf("same-seat colleague must be tracked for idle stop: %+v", withColleague)
+	}
+	if slices.ContainsFunc(withColleague, func(item domain.ReinforcementIdleCandidate) bool {
+		return item.SessionID == fromLead || item.SessionID == fromOwner
+	}) {
+		t.Errorf("sessions launched by lead or owner must not be auto-stopped: %+v", withColleague)
+	}
+	if colOrigins, err := bench.crews.ListSessionLaunchOrigins(ctx, []int64{colleague}, 0); err != nil || len(colOrigins) != 0 {
+		t.Errorf("same-seat colleague must not carry structure origin: %+v, %v", colOrigins, err)
+	}
+}
+
+func TestSeatReinforcementLinkedThreadReadsFromAndTeamTemplatePG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.validatedBlockingCrew(reinforcementPlan(1, 4))
+	standing := bench.standing(crew)
+	desk := bench.declare("bbbbb")
+	bench.hold(crew, "desk", desk)
+
+	beforeLink := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
+		VALUES ($1, $2, 'message', $3, 'before link', $4) RETURNING id`, standing, bench.user, bench.gemini, bench.now.Add(-time.Hour))
+	pgExec(t, ctx, bench.pool, `UPDATE crew_threads SET linked_at = $2 WHERE crew_id = $1 AND thread_id = $3`, crew, bench.now.Add(-10*time.Minute), standing)
+
+	bench.asked(standing, nil, desk)
+	calling := bench.asked(standing, nil, desk)
+
+	actionID := bench.odeaReinforcementAction()
+	if _, err := bench.launches().ReserveLaunchedSeat(ctx, domain.SeatLaunch{
+		ActionID:      actionID,
+		OwnerUserID:   bench.user,
+		CrewID:        crew,
+		Seat:          "desk",
+		Reinforcement: &domain.ReinforcementLaunch{CallingRequestID: &calling},
+	}, bench.now); err != nil {
+		t.Fatalf("reserve reinforcement for linked thread: %v", err)
+	}
+	reinforcement := bench.arrive(actionID, "ccccc")
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, reinforcement, actionID)
+	if err := bench.launches().EnterSeatThreads(ctx, reinforcement, bench.now); err != nil {
+		t.Fatalf("enter linked standing thread: %v", err)
+	}
+
+	bench.openAt("linked thread calling request handed", calling, reinforcement, true)
+	var readsFrom, receipt int64
+	if err := bench.pool.QueryRow(ctx, `SELECT reads_from FROM thread_participants WHERE session_id = $1 AND thread_id = $2`, reinforcement, standing).Scan(&readsFrom); err != nil {
+		t.Fatalf("read linked thread reads_from: %v", err)
+	}
+	if readsFrom != calling || readsFrom <= beforeLink || readsFrom == 0 {
+		t.Errorf("linked thread reads_from = %d, want %d (> pre-link %d and non-zero)", readsFrom, calling, beforeLink)
+	}
+	if err := bench.pool.QueryRow(ctx, `SELECT received_upto FROM thread_receipts WHERE session_id = $1 AND thread_id = $2`, reinforcement, standing).Scan(&receipt); err != nil {
+		t.Fatalf("read linked thread receipt: %v", err)
+	}
+	if receipt >= calling {
+		t.Errorf("linked thread receipt = %d, want < %d", receipt, calling)
+	}
+	pending, err := bench.launches().ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
+		{SessionID: reinforcement, AgentID: bench.claude, AfterMsgID: 0, AfterBCID: 0},
+	})
+	if err != nil || !pending[reinforcement] {
+		t.Errorf("reinforcement should be pending on linked thread: pending=%+v, err=%v", pending, err)
+	}
+
+	orgID := bench.id(`INSERT INTO organizations (name) VALUES ('Support Org') RETURNING id`)
+	teamID := bench.id(`INSERT INTO teams (organization_id, name) VALUES ($1, 'Support Team') RETURNING id`, orgID)
+	teamThread := bench.id(`INSERT INTO threads (subject, created_by, scope, team_id) VALUES ('Ticket', $1, 'team', $2) RETURNING id`, bench.claude, teamID)
+	var structureID int64
+	if err := bench.pool.QueryRow(ctx, `SELECT structure_id FROM crews WHERE id = $1`, crew).Scan(&structureID); err != nil {
+		t.Fatalf("read structure_id: %v", err)
+	}
+	pgExec(t, ctx, bench.pool, `INSERT INTO crew_threads (thread_id, crew_id, structure_id, version_number, plan_object, plan_key, opened_by_seat)
+		VALUES ($1, $2, $3, 1, 'template', 'ticket', 'desk')`, teamThread, crew, structureID)
+	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
+		teamThread, bench.claude, desk, bench.now)
+
+	bench.asked(teamThread, nil, desk)
+	teamCalling := bench.asked(teamThread, nil, desk)
+	teamAction := bench.odeaReinforcementAction()
+	if _, err := bench.launches().ReserveLaunchedSeat(ctx, domain.SeatLaunch{
+		ActionID:      teamAction,
+		OwnerUserID:   bench.user,
+		CrewID:        crew,
+		Seat:          "desk",
+		Reinforcement: &domain.ReinforcementLaunch{CallingRequestID: &teamCalling},
+	}, bench.now); err != nil {
+		t.Fatalf("reserve reinforcement for team template thread: %v", err)
+	}
+	teamReinforcement := bench.arrive(teamAction, "ddddd")
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, teamReinforcement, teamAction)
+	if err := bench.launches().EnterSeatThreads(ctx, teamReinforcement, bench.now); err != nil {
+		t.Fatalf("enter team template thread: %v", err)
+	}
+
+	bench.openAt("team template calling request handed", teamCalling, teamReinforcement, true)
+	bench.openAt("team template former holder relieved", teamCalling, desk, false)
+	if got := bench.id(`SELECT reads_from FROM thread_participants WHERE session_id = $1 AND thread_id = $2`, teamReinforcement, teamThread); got != teamCalling {
+		t.Errorf("team template reads_from = %d, want %d", got, teamCalling)
+	}
+	if grants := bench.id(`SELECT count(*) FROM thread_agent_grants WHERE thread_id = $1 AND agent_id = $2 AND revoked_at IS NULL`, teamThread, bench.claude); grants != 1 {
+		t.Errorf("team template active grants = %d, want 1", grants)
+	}
+	if got := bench.id(`SELECT received_upto FROM thread_receipts WHERE session_id = $1 AND thread_id = $2`, teamReinforcement, teamThread); got >= teamCalling {
+		t.Errorf("team template receipt = %d, want < %d", got, teamCalling)
 	}
 }
 
@@ -352,5 +516,42 @@ func TestSeatReinforcementUnvalidatedAndObserveBlockedPG(t *testing.T) {
 	}
 	if got := work.SeatReinforcements(awaited, nil); len(got) != 0 {
 		t.Errorf("unvalidated structure must not reinforce: %+v", got)
+	}
+
+	validatedStructure := bench.create(reinforcementPlan(1, 3), nil)
+	pgExec(t, ctx, bench.pool, `UPDATE structure_versions SET validated_at = $2 WHERE structure_id = $1 AND number = 1`, validatedStructure, bench.now)
+	observeCrew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{
+		StructureID: validatedStructure, Version: 1, Name: "Observe Crew", Mode: domain.CrewObserves, CreatedAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create observe crew: %v", err)
+	}
+	obsDesk := bench.declare("eeeee")
+	bench.hold(observeCrew, "desk", obsDesk)
+	obsThread := bench.personal()
+	bench.asked(obsThread, nil, obsDesk)
+	calling := bench.asked(obsThread, nil, obsDesk)
+	obsWork, ok, err := obs.ReadCrewWork(ctx, observeCrew, domain.AskedGesture{})
+	if err != nil || !ok || !obsWork.IsValidated {
+		t.Fatalf("observe crew work = (ok=%t, validated=%t, err=%v)", ok, obsWork.IsValidated, err)
+	}
+	obsAwaited, err := bench.crews.ListAwaitedRequests(ctx, observeCrew)
+	if err != nil {
+		t.Fatalf("list observe awaited: %v", err)
+	}
+	decisions := obsWork.SeatReinforcements(obsAwaited, nil)
+	if len(decisions) != 1 || decisions[0].Step != domain.ReinforcementStepObserve {
+		t.Fatalf("observe decisions = %+v, want observe", decisions)
+	}
+	recorded, err := bench.crews.RecordReinforcementObservation(ctx, decisions[0].Observation(obsWork, bench.now), calling)
+	if err != nil || !recorded {
+		t.Fatalf("first observe record = (%t, %v), want (true, nil)", recorded, err)
+	}
+	recordedAgain, err := bench.crews.RecordReinforcementObservation(ctx, decisions[0].Observation(obsWork, bench.now), calling)
+	if err != nil || recordedAgain {
+		t.Fatalf("duplicate observe record = (%t, %v), want (false, nil)", recordedAgain, err)
+	}
+	if count := bench.id(`SELECT count(*) FROM structure_observations WHERE crew_id = $1 AND gesture = 'launch_session' AND verdict = 'yes' AND reason = 'foreseen' AND seat_constraint = 'reinforce_at' AND author_party = 'seat' AND author_seat_key = 'desk'`, observeCrew); count != 1 {
+		t.Errorf("recorded observe rows = %d, want 1", count)
 	}
 }

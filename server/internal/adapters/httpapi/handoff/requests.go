@@ -44,7 +44,7 @@ func (h *handler) handleDepositHandoffNote(w http.ResponseWriter, r *http.Reques
 		Line:    line,
 	}
 	if act.ID > 0 {
-		actJSON := httpx.ActionToJSON(act)
+		actJSON := httpx.ActionToJSONFor(actor, act)
 		resp.Action = &actJSON
 	}
 	httpx.WriteJSON(w, http.StatusOK, resp)

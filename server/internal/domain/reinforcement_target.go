@@ -52,6 +52,9 @@ func OrderReinforcementTargets(crewRepo string, holders []ReinforcementHolder, m
 		if seen[machine.MachineID] {
 			continue
 		}
+		if fallbackRepo != "" && !machine.DeclaresRepo(fallbackRepo) {
+			continue
+		}
 		seen[machine.MachineID] = true
 		targets = append(targets, ReinforcementTarget{
 			MachineID:   machine.MachineID,

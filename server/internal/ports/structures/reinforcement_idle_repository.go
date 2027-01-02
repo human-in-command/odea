@@ -9,5 +9,5 @@ import (
 
 type ReinforcementIdleRepository interface {
 	ListReinforcementIdleCandidates(ctx context.Context, crewID int64, askedBefore time.Time) ([]domain.ReinforcementIdleCandidate, error)
-	SetReinforcementIdleSince(ctx context.Context, actionID int64, idleSince *time.Time) error
+	SetReinforcementIdleSince(ctx context.Context, holdID int64, idleSince *time.Time) error
 }

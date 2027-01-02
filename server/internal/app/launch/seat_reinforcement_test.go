@@ -155,3 +155,52 @@ func TestStopSeatSessionUsesCustomReason(t *testing.T) {
 		t.Errorf("terminate reason = %q, want %q", params.Reason, domain.ReinforcementStopReason)
 	}
 }
+
+func TestReinforcementRefusesMaxOnlyAndUnregisteredRepository(t *testing.T) {
+	service, _, _ := reliefEnv(t, reliefParams, nil)
+	_, err := service.LaunchSeatReinforcement(context.Background(), domain.ReinforcementLaunchRequest{
+		OwnerUserID: 1,
+		CrewID:      7,
+		Seat:        "desk",
+		Levels:      domain.SeatLevels{Lowest: domain.CognitiveLevelMax, Highest: domain.CognitiveLevelMax},
+		Level:       domain.CognitiveLevelMax,
+		Role:        "Technical",
+		Brief:       "Reinforcement",
+		Target:      domain.ReinforcementTarget{MachineName: "workstation"},
+	})
+	if !errors.Is(err, domain.ErrOutsideLevels) {
+		t.Fatalf("max-only reinforcement: err = %v, want ErrOutsideLevels", err)
+	}
+
+	insts := []domain.Installation{{
+		ID:           1,
+		MachineID:    10,
+		Tool:         "claude-code",
+		Capabilities: []byte(`{"repositories":[{"name":"shop-repo","path":"/srv/shop-repo"}]}`),
+	}}
+	if !hasReinforcementRepository("shop-repo", "", insts, nil, nil) {
+		t.Error("declared repository should be accepted")
+	}
+	if hasReinforcementRepository("missing-repo", "", insts, nil, nil) {
+		t.Error("undeclared repository on fallback machine must be rejected")
+	}
+	choices := []domain.InventoryChoice{{Kind: "repository", Key: "/srv/confirmed-repo", State: "confirmed"}}
+	if !hasReinforcementRepository("confirmed-repo", "", insts, nil, choices) {
+		t.Error("confirmed repository path should be accepted")
+	}
+}
+
+func TestActionStructureOriginHiddenFromConnector(t *testing.T) {
+	act := domain.Action{
+		ID:              88,
+		Type:            domain.ActionTypeSessionSpawn,
+		StructureOrigin: &domain.StructureOrigin{CrewID: 7, StructureID: 3, Version: 2, Kind: domain.StructureObjectSeat, Key: "desk", Constraint: string(domain.SeatConstraintReinforcement)},
+		OriginAudience:  domain.CrewAudience{OwnerUserID: 1},
+	}
+	if got := act.WithOriginFor(domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10}); got.StructureOrigin != nil {
+		t.Errorf("machine actor must not see action structure origin: %+v", got.StructureOrigin)
+	}
+	if got := act.WithOriginFor(domain.Actor{Kind: domain.ActorOperator, UserID: 1}); got.StructureOrigin == nil || got.StructureOrigin.Key != "desk" {
+		t.Errorf("owner operator should see action structure origin: %+v", got.StructureOrigin)
+	}
+}

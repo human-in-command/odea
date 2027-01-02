@@ -51,14 +51,31 @@ func TestSeatReinforcementsMigration000184(t *testing.T) {
 	pgExec(t, ctx, pool, insertLaunch, action, crew, structure, 1, "seat", "desk", "reinforce_at", request)
 	refused("duplicate action_id", insertLaunch, action, crew, structure, 1, "seat", "desk", "reinforce_at", request)
 
-	insertAlert := `INSERT INTO seat_reinforcement_alerts (crew_id, seat_key, reason, told_at, told_session_id) VALUES ($1, $2, $3, now(), $4)`
-	refused("bad alert reason", insertAlert, crew, "desk", "unknown", session)
-	refused("empty alert seat", insertAlert, crew, "", "no_place", session)
-	pgExec(t, ctx, pool, insertAlert, crew, "desk", "no_place", session)
-	pgExec(t, ctx, pool, `INSERT INTO seat_reinforcement_alerts (crew_id, seat_key, reason, told_at, told_session_id)
-		VALUES ($1, 'desk', 'no_agent', now(), $2)
-		ON CONFLICT (crew_id, seat_key) DO UPDATE SET reason = EXCLUDED.reason, told_at = EXCLUDED.told_at`, crew, session)
-	if count := seed.id(`SELECT count(*) FROM seat_reinforcement_alerts WHERE crew_id = $1 AND seat_key = 'desk' AND reason = 'no_agent'`, crew); count != 1 {
+	insertAlert := `INSERT INTO seat_reinforcement_alerts (crew_id, seat_key, reason, told_at, told_session_id, last_request_id) VALUES ($1, $2, $3, now(), $4, $5)`
+	refused("bad alert reason", insertAlert, crew, "desk", "unknown", session, request)
+	refused("empty alert seat", insertAlert, crew, "", "no_place", session, request)
+	pgExec(t, ctx, pool, insertAlert, crew, "desk", "no_place", session, request)
+	pgExec(t, ctx, pool, `INSERT INTO seat_reinforcement_alerts (crew_id, seat_key, reason, told_at, told_session_id, last_request_id)
+		VALUES ($1, 'desk', 'observed', now(), NULL, $2)
+		ON CONFLICT (crew_id, seat_key) DO UPDATE SET reason = EXCLUDED.reason, told_at = EXCLUDED.told_at, last_request_id = EXCLUDED.last_request_id`, crew, request)
+	if count := seed.id(`SELECT count(*) FROM seat_reinforcement_alerts WHERE crew_id = $1 AND seat_key = 'desk' AND reason = 'observed' AND last_request_id = $2`, crew, request); count != 1 {
 		t.Errorf("updated alert count = %d, want 1", count)
+	}
+
+	hold := seed.id(`INSERT INTO seat_holds (crew_id, seat_key, action_id, started_at, idle_since) VALUES ($1, 'desk', $2, now(), now()) RETURNING id`, crew, action)
+	if hold <= 0 {
+		t.Errorf("expected seat_holds.idle_since insert to succeed")
+	}
+
+	for _, name := range []string{
+		"chk_crew_launches_plan_object",
+		"chk_crew_launches_plan_key",
+		"chk_crew_launches_plan_constraint",
+		"chk_seat_reinforcement_alerts_seat_key",
+		"chk_seat_reinforcement_alerts_reason",
+	} {
+		if count := seed.id(`SELECT count(*) FROM pg_constraint WHERE conname = $1`, name); count != 1 {
+			t.Errorf("constraint %s count = %d, want 1", name, count)
+		}
 	}
 }

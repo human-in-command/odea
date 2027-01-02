@@ -67,8 +67,15 @@ func TestSeatReinforcementsThresholdAndStartingSessions(t *testing.T) {
 	}
 
 	requests = append(requests, deskAwaited(7, 20, 104, 6, base.Add(3*time.Minute)))
+	waitingOnOwner := deskAwaited(7, 20, 108, 6, base.Add(4*time.Minute))
+	waitingOnOwner.HolderPause = OwnerPause{IsWaiting: true}
+	decisions = work.SeatReinforcements(append(slices.Clone(requests[:3]), waitingOnOwner), nil)
+	if len(decisions) != 1 || decisions[0].Step != ReinforcementStepNothing || decisions[0].OpenCount != 3 {
+		t.Fatalf("request waiting on owner must not count toward overload: got %+v", decisions)
+	}
+
 	decisions = work.SeatReinforcements(requests, nil)
-	if len(decisions) != 1 || decisions[0].Step != ReinforcementStepLaunch || decisions[0].CallingRequest.Request.MessageID != 104 {
+	if len(decisions) != 1 || decisions[0].Step != ReinforcementStepLaunch || decisions[0].CallingRequest.Request.MessageID != 104 || decisions[0].PeakRequestID != 104 {
 		t.Fatalf("at 4/3: got %+v, want launch for request 104", decisions)
 	}
 	origin := decisions[0].Origin(work)
@@ -116,8 +123,21 @@ func TestSeatReinforcementsBlockedStatesAndLimits(t *testing.T) {
 
 	observe := reinforcementWork(1, PlanCount{AtMost: 2}, nil, sessions)
 	observe.Mode = CrewObserves
-	if got := observe.SeatReinforcements(requests, nil); len(got) != 0 {
-		t.Errorf("observe mode: got %+v, want empty", got)
+	gotObserve := observe.SeatReinforcements(requests, nil)
+	if len(gotObserve) != 1 || gotObserve[0].Step != ReinforcementStepObserve || gotObserve[0].CallingRequest.Request.MessageID != 102 {
+		t.Errorf("observe mode under validated structure: got %+v, want observe for 102", gotObserve)
+	} else {
+		obs := gotObserve[0].Observation(observe, base)
+		if obs.Gesture != StructureGestureLaunchSession || obs.Verdict != StructureVerdictYes || obs.Reason != StructureReasonForeseen ||
+			obs.Ground.Seat != SeatConstraintReinforcement || obs.AuthorParty != PlanPartySeat || obs.AuthorSeat != "desk" || obs.ThreadID != 5 {
+			t.Errorf("observe observation = %+v", obs)
+		}
+	}
+
+	maxOnly := reinforcementWork(1, PlanCount{AtMost: 2}, nil, sessions)
+	maxOnly.Situation.Plan.Seats[1].Levels = SeatLevels{Lowest: CognitiveLevelMax, Highest: CognitiveLevelMax}
+	if got := maxOnly.SeatReinforcements(requests, nil); len(got) != 1 || got[0].Step != ReinforcementStepTellAbove || got[0].Reason != ReinforcementNoAgent {
+		t.Errorf("max-only seat: got %+v, want tell_above no_agent", got)
 	}
 
 	unvalidated := reinforcementWork(1, PlanCount{AtMost: 2}, nil, sessions)
@@ -197,9 +217,10 @@ func TestOrderReinforcementTargetsAndLevels(t *testing.T) {
 			{MachineID: 2, MachineName: "holder-box", Repo: "holder-repo", CWD: "/work/holder"},
 		},
 		[]ReinforcementMachine{
-			{MachineID: 1, MachineName: "offline-box", ConnectorSeenAt: &stale},
-			{MachineID: 2, MachineName: "holder-box", ConnectorSeenAt: &recent},
-			{MachineID: 3, MachineName: "other-box", SessionSeenAt: &recent},
+			{MachineID: 1, MachineName: "offline-box", ConnectorSeenAt: &stale, DeclaredRepos: []string{"shop-repo"}},
+			{MachineID: 2, MachineName: "holder-box", ConnectorSeenAt: &recent, DeclaredRepos: []string{"holder-repo"}},
+			{MachineID: 3, MachineName: "other-box", SessionSeenAt: &recent, DeclaredRepos: []string{"/srv/shop-repo"}},
+			{MachineID: 4, MachineName: "unrelated-box", ConnectorSeenAt: &recent, DeclaredRepos: []string{"other-repo"}},
 		},
 		now,
 	)
@@ -214,12 +235,22 @@ func TestOrderReinforcementTargetsAndLevels(t *testing.T) {
 		"basic cap":      {SeatLevels{Highest: CognitiveLevelBasic}, CognitiveLevelBasic},
 		"standard range": {SeatLevels{Lowest: CognitiveLevelStandard, Highest: CognitiveLevelAdvanced}, CognitiveLevelStandard},
 		"advanced floor": {SeatLevels{Lowest: CognitiveLevelAdvanced, Highest: CognitiveLevelExpert}, CognitiveLevelAdvanced},
-		"max only":       {SeatLevels{Lowest: CognitiveLevelMax, Highest: CognitiveLevelMax}, CognitiveLevelMax},
+		"expert to max":  {SeatLevels{Lowest: CognitiveLevelExpert, Highest: CognitiveLevelMax}, CognitiveLevelExpert},
+		"max only":       {SeatLevels{Lowest: CognitiveLevelMax, Highest: CognitiveLevelMax}, ""},
 	} {
 		reinforcement := SeatReinforcement{Seat: Seat{Levels: tc.levels}}
 		if got := reinforcement.PreferredLevel(); got != tc.want {
 			t.Errorf("%s: preferred level = %q, want %q", name, got, tc.want)
 		}
+	}
+	if capped, ok := (SeatLevels{Lowest: CognitiveLevelExpert, Highest: CognitiveLevelMax}).WithoutMax(); !ok || capped.Highest != CognitiveLevelExpert {
+		t.Errorf("WithoutMax(expert..max) = (%+v, %t)", capped, ok)
+	}
+	if capped, ok := (SeatLevels{}).WithoutMax(); !ok || capped.Highest != CognitiveLevelExpert {
+		t.Errorf("WithoutMax(unbounded) = (%+v, %t)", capped, ok)
+	}
+	if _, ok := (SeatLevels{Lowest: CognitiveLevelMax, Highest: CognitiveLevelMax}).WithoutMax(); ok {
+		t.Error("WithoutMax(max..max) must be false")
 	}
 
 	longSeat := SeatReinforcement{Seat: Seat{Key: "desk", Name: strings.Repeat("Support ", 30)}, OpenCount: 9, Holders: 2}
@@ -252,6 +283,28 @@ func TestSessionOriginReadingAudienceAndColleagueLaunch(t *testing.T) {
 	reading.Audience.HoldsSeat = true
 	if got := reading.ShownTo(Actor{Kind: ActorSession, UserID: 1, SessionID: 55}); got == nil || got.Constraint != string(SeatConstraintReinforcement) {
 		t.Errorf("seated colleague should see origin: got %+v", got)
+	}
+
+	action := Action{
+		StructureOrigin: &StructureOrigin{CrewID: 7, StructureID: 3, Version: 2, Kind: StructureObjectSeat, Key: "desk", Constraint: string(SeatConstraintReinforcement)},
+		OriginAudience:  CrewAudience{OwnerUserID: 1, HoldsSeat: false},
+	}
+	if action.WithOriginFor(Actor{Kind: ActorOperator, UserID: 1}).StructureOrigin == nil {
+		t.Error("owner should see action structure origin")
+	}
+	for label, forbidden := range map[string]Actor{
+		"machine":          {Kind: ActorMachine, UserID: 1, MachineID: 9},
+		"other user":       {Kind: ActorOperator, UserID: 2},
+		"unseated session": {Kind: ActorSession, UserID: 1, SessionID: 55},
+		"gateway":          {Kind: ActorGateway, UserID: 1},
+	} {
+		if action.WithOriginFor(forbidden).StructureOrigin != nil {
+			t.Errorf("%s must not see action structure origin", label)
+		}
+	}
+	action.OriginAudience.HoldsSeat = true
+	if action.WithOriginFor(Actor{Kind: ActorSession, UserID: 1, SessionID: 55}).StructureOrigin == nil {
+		t.Error("seated colleague should see action structure origin")
 	}
 
 	work := reinforcementWork(2, PlanCount{AtMost: 3}, nil, []CrewSession{{Lineage: 20, Seat: "desk", CanAnswer: true}})
@@ -300,5 +353,14 @@ func TestReinforcementEnumsAndAlerts(t *testing.T) {
 	}
 	if !unheard.NeedsTell(ReinforcementNoPlace, true) {
 		t.Error("new holder above arriving should be told once")
+	}
+	peak := int64(103)
+	noAgent := ReinforcementAlert{CrewID: 7, Seat: "desk", Reason: ReinforcementNoAgent, LastRequestID: &peak}
+	if !noAgent.BlocksRetry(103) || noAgent.BlocksRetry(104) {
+		t.Errorf("BlocksRetry mismatch for peak 103/104")
+	}
+	observed := ReinforcementAlert{CrewID: 7, Seat: "desk", Reason: ReinforcementObserved, LastRequestID: &peak}
+	if !observed.AlreadyObserved(103) || observed.AlreadyObserved(104) || observed.BlocksRetry(103) {
+		t.Errorf("AlreadyObserved/BlocksRetry mismatch for observed alert")
 	}
 }
