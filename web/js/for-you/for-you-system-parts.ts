@@ -4,6 +4,7 @@ import { gauge } from '../participants/participants.ts';
 import { formatDiffValue, formatPreflightField } from '../projects/repositories-pure.ts';
 import { invitationMessage } from '../threads/gateway-pure.ts';
 import { formatShortDateTime } from '../core/formats-pure.ts';
+import { removalPreviewNode } from '../structures/structure-removal.ts';
 import { gatewayProposalView } from './for-you-sections-pure.ts';
 import { isFirstValidation, plansMissing, requestRows, structureOverview } from './for-you-structure-request-pure.ts';
 import type { OverviewSeat, StructureRequestCard } from './for-you-structure-request-pure.ts';
@@ -66,6 +67,7 @@ function changeNodes(card: StructureRequestCard): Node {
   return h('div', { class: 'pt-structure' },
     h('p', { class: 'pt-structure-why' }, h('b', { text: tp('structures.req_why') }), h('span', { text: card.reason })),
     overviewNode(card),
+    card.gesture === 'remove' && card.removal_preview ? removalPreviewNode(card.removal_preview) : null,
     changeDetail(card));
 }
 

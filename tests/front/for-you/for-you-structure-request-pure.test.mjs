@@ -56,8 +56,8 @@ const one = [{ id: 1, name: 'Shop' }];
 test('one crew and several crews are each said in their own number', () => {
   assert.match(first({ gesture: 'replace', crews: one }), /The crew Shop would move to “Support”\. If you accept, it follows/);
   assert.match(first({ gesture: 'replace' }), /The crews Shop and Desk would move to “Support”\. If you accept, they follow/);
-  assert.equal(first({ gesture: 'remove', crews: one }), 'Shop: crew removed. If you accept, its agents go on, without a structure.');
-  assert.equal(first({ gesture: 'remove' }), 'Shop and Desk: crews removed. If you accept, their agents go on, without a structure.');
+  assert.equal(first({ gesture: 'remove', crews: one }), 'Shop: crew removed. If you accept, sessions launched for the crew stop and its threads close while remaining readable.');
+  assert.equal(first({ gesture: 'remove' }), 'Shop and Desk: crews removed. If you accept, sessions launched for these crews stop and their threads close while remaining readable.');
   assert.match(first({ crews: one }), /the crew Shop follows version 3/);
 });
 
@@ -181,6 +181,16 @@ test('the card answers on its own routes, a reason always offered', () => {
     '/api/v3/ui/structure-requests/3/accept', '/api/v3/ui/structure-requests/3/refuse']);
   assert.ok(view.choices.every((choice) => choice.reason.always));
   assert.equal(view.close.path, '/api/v3/ui/structure-requests/3/close');
+});
+
+test('a remove request offers graceful dissolution, immediate dissolution, and refusal', () => {
+  const [view] = systemViews({ structure_requests: [card({ gesture: 'remove', crews: one })] }, { session: (p) => p.role, agent: (a) => a });
+  assert.deepEqual(view.choices.map((choice) => [choice.id, choice.path, choice.body]), [
+    ['accept', '/api/v3/ui/structure-requests/3/accept', { apply_now: false }],
+    ['accept_now', '/api/v3/ui/structure-requests/3/accept', { apply_now: true }],
+    ['refuse', '/api/v3/ui/structure-requests/3/refuse', {}],
+  ]);
+  assert.ok(view.choices.every((choice) => choice.reason.always));
 });
 
 const answer = async (first) => {

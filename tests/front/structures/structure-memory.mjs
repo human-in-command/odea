@@ -18,7 +18,9 @@ Object.assign(source, {
   versions: async () => [],
   figures: async (_, days) => ({ days, total: { agents: 0, waiting_requests: 0, current: { requests: 0, answers: 0, launches: 0, refusals: 0 }, previous: { requests: 0, answers: 0, launches: 0, refusals: 0 } }, seats: [] }),
   repositories: async () => ({}),
-  archive: async (id, reason) => { server.calls.push(`archive ${id} ${reason}`); },
+  archive: async (id, reason, dissolveOnlyCrew) => {
+    server.calls.push(dissolveOnlyCrew ? `archive ${id} ${reason} dissolve` : `archive ${id} ${reason}`);
+  },
   restore: async (id) => { server.calls.push(`restore ${id}`); },
   archiveReason: async () => '',
   library: async () => [],
@@ -34,6 +36,34 @@ Object.assign(source, {
     const nextId = Math.max(0, ...(server.view.crews || []).map((crew) => crew.id)) + 1;
     const added = { id: nextId, name: install.name, version: install.version, mode: install.mode, holders: {}, ...(install.repository_id !== undefined ? { repository_id: install.repository_id } : {}) };
     server.view = { ...server.view, crews: [...(server.view.crews || []), added] };
+    return server.view;
+  },
+  removalPreview: async (crew) => {
+    server.calls.push(`removal-preview ${crew}`);
+    const found = (server.view.crews || []).find((item) => item.id === crew);
+    return {
+      crew_id: crew,
+      crew_name: found?.name || `#${crew}`,
+      structure_id: server.view.id,
+      structure_name: server.view.structure.name,
+      active_crew_count: (server.view.crews || []).length,
+      waiting_removal: found?.waiting_change?.gesture === 'remove',
+      stopping_sessions: [],
+      freed_sessions: [],
+      closing_threads: [],
+      detached_threads: [],
+      pending_agreements: 0,
+      open_requests: 0,
+      scheduled_wakeups: 0,
+      offline_machines: [],
+    };
+  },
+  removeCrew: async (crew, body) => {
+    server.calls.push(`remove ${crew} ${Boolean(body?.apply_now)}`);
+    return server.view;
+  },
+  cancelWaiting: async (crew) => {
+    server.calls.push(`cancel-waiting ${crew}`);
     return server.view;
   },
   resumeCrew: async (crew, liftAbsence) => { server.calls.push(`resume ${crew} ${Boolean(liftAbsence)}`); },
