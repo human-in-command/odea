@@ -1,16 +1,20 @@
 package postgres
 
-const sessionIsStoppingSQL = `EXISTS (
+func sessionIsStoppingSQL(lineAlias, actionTypeParam string) string {
+	return `EXISTS (
 	SELECT 1 FROM actions act
-	WHERE act.target_session_id = line.current_session_id AND act.type = $2 AND act.state IN ('requested', 'in_progress')
+	WHERE act.target_session_id = ` + lineAlias + `.current_session_id AND act.type = ` + actionTypeParam + ` AND act.state IN ('requested', 'in_progress')
 )`
+}
 
-const sessionIsAwaySQL = `(EXISTS (
-	SELECT 1 FROM sessions cur WHERE cur.id = line.current_session_id AND cur.ended_at IS NOT NULL
+func sessionIsAwaySQL(lineAlias string) string {
+	return `(EXISTS (
+	SELECT 1 FROM sessions cur WHERE cur.id = ` + lineAlias + `.current_session_id AND cur.ended_at IS NOT NULL
 ) OR EXISTS (
 	SELECT 1 FROM handoffs away
-	WHERE away.session_id = line.current_session_id AND away.state IN ('hibernated', 'launch')
+	WHERE away.session_id = ` + lineAlias + `.current_session_id AND away.state IN ('hibernated', 'launch')
 ))`
+}
 
 const lineageWasAwayAtMessageSQL = `NOT EXISTS (
 	SELECT 1 FROM sessions relay
@@ -38,7 +42,7 @@ const lineageWasStoppingActionAtMessageSQL = `EXISTS (
 	  AND (act.finished_at IS NULL OR act.finished_at > m.created_at)
 )`
 
-const seatColleagueTakesSQL = `EXISTS (
+var seatColleagueTakesSQL = `EXISTS (
 	SELECT 1
 	FROM crew_threads ct
 	JOIN seat_holds mine ON mine.crew_id = ct.crew_id AND mine.lineage_id = s.lineage_id
@@ -47,8 +51,8 @@ const seatColleagueTakesSQL = `EXISTS (
 	     AND (held.ended_at IS NULL OR m.created_at <= held.ended_at)
 	CROSS JOIN LATERAL (
 	    SELECT (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = line.id) AS since,
-	           (mine.stops_since IS NOT NULL OR ` + sessionIsStoppingSQL + `) AS is_stopping,
-	           ` + sessionIsAwaySQL + ` AS is_away,
+	           (mine.stops_since IS NOT NULL OR ` + sessionIsStoppingSQL("line", "$2") + `) AS is_stopping,
+	           ` + sessionIsAwaySQL("line") + ` AS is_away,
 	           ((mine.stops_since IS NOT NULL AND mine.stops_since <= m.created_at) OR ` + lineageWasStoppingActionAtMessageSQL + `) AS was_stopping_at,
 	           ` + lineageWasAwayAtMessageSQL + ` AS was_away_at
 	    FROM session_lineages line
@@ -56,8 +60,8 @@ const seatColleagueTakesSQL = `EXISTS (
 	) me
 	CROSS JOIN LATERAL (
 	    SELECT (SELECT min(relay.started_at) FROM sessions relay WHERE relay.lineage_id = line.id) AS since,
-	           (held.stops_since IS NOT NULL OR ` + sessionIsStoppingSQL + `) AS is_stopping,
-	           ` + sessionIsAwaySQL + ` AS is_away,
+	           (held.stops_since IS NOT NULL OR ` + sessionIsStoppingSQL("line", "$2") + `) AS is_stopping,
+	           ` + sessionIsAwaySQL("line") + ` AS is_away,
 	           ((held.stops_since IS NOT NULL AND held.stops_since <= m.created_at) OR ` + lineageWasStoppingActionAtMessageSQL + `) AS was_stopping_at,
 	           ` + lineageWasAwayAtMessageSQL + ` AS was_away_at,
 	           held.ended_at IS NULL AND EXISTS (
@@ -85,8 +89,8 @@ const seatColleagueTakesSQL = `EXISTS (
 	  AND (
 	      (colleague.is_aimed_at AND (colleague.is_there OR colleague.has_it))
 	      OR (held.started_at <= m.created_at AND (
-	          (colleague.is_there AND (colleague.is_stopping, colleague.is_away, colleague.since, held.id) < (me.is_stopping, me.is_away, me.since, mine.id))
-	          OR (colleague.has_it AND (colleague.was_stopping_at, colleague.was_away_at, colleague.since, held.id) < (me.was_stopping_at, me.was_away_at, me.since, mine.id))
+	          (colleague.is_there AND (colleague.is_stopping, colleague.is_away, colleague.since, held.started_at, held.id) < (me.is_stopping, me.is_away, me.since, mine.started_at, mine.id))
+	          OR (colleague.has_it AND (colleague.was_stopping_at, colleague.was_away_at, colleague.since, held.started_at, held.id) < (me.was_stopping_at, me.was_away_at, me.since, mine.started_at, mine.id))
 	      ))
 	  )
 )`

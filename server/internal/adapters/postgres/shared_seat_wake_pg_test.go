@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	workerports "odea/server/internal/ports/worker"
 	"odea/shared/apiv3"
 )
 
@@ -252,6 +253,52 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 			bench.thread, first, bench.elder, bench.younger)
 		bench.wakes("the elder", bench.elder, first, true)
 		bench.wakes("the younger", bench.younger, first, false)
+	})
+	t.Run("a seat wake-up prefers awake non-stopping younger and survives elder return", func(t *testing.T) {
+		bench := newSharedSeatBench(t, true)
+		youngerLineage := bench.id(`SELECT lineage_id FROM sessions WHERE id = $1`, bench.younger)
+		handoff := bench.pending(bench.elder, string(domain.HandoffStateHibernated))
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'hibernated' WHERE id = $1`, bench.elder, bench.now.Add(2*time.Minute))
+
+		worker := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+		wantYounger := []workerports.WakeupRecipientTarget{{SessionID: bench.younger, LineageID: youngerLineage}}
+		seatRec, err := worker.ResolveWakeupRecipients(bench.ctx, workerports.WakeupRow{
+			ThreadID: bench.thread, TargetCrewID: &bench.crew, TargetSeats: []domain.SeatKey{"desk"},
+		})
+		if err != nil || !slices.Equal(seatRec.Targets, wantYounger) {
+			t.Fatalf("seat wakeup while elder hibernates = %+v, %v, want %+v", seatRec, err, wantYounger)
+		}
+		allRec, err := worker.ResolveWakeupRecipients(bench.ctx, workerports.WakeupRow{ThreadID: bench.thread})
+		if err != nil || !slices.Equal(allRec.Targets, wantYounger) {
+			t.Fatalf("standing wakeup while elder hibernates = %+v, %v, want %+v", allRec, err, wantYounger)
+		}
+
+		ringEvent, ringData, err := domain.EncodeStoredWake(domain.WakeEvent{
+			HasNumber: true, Number: 1, Seats: []domain.SeatKey{"desk"}, Text: "Check queue", What: domain.WakeWhatOccurrence,
+		}, []int64{youngerLineage})
+		if err != nil {
+			t.Fatalf("encode stored wake: %v", err)
+		}
+		ringMsg := bench.id(`INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, created_at)
+			VALUES ($1, $2, 'system', 'Wake-up #1: Check queue', $3, $4, $5) RETURNING id`,
+			bench.thread, bench.user, ringEvent, ringData, bench.now.Add(3*time.Minute))
+
+		heir := bench.declare("ccccc")
+		returnedAt := bench.now.Add(4 * time.Minute)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE sessions SET started_at = $2 WHERE id = $1`, heir, returnedAt)
+		pgExec(t, bench.ctx, bench.pool, `UPDATE handoffs SET state = 'launch', due_at = $2 WHERE id = $1`, handoff, bench.now.Add(time.Hour))
+		bench.attachAt(handoff, bench.elder, heir, returnedAt)
+
+		bench.wakes("chosen younger still wakes after elder returns", bench.younger, ringMsg, true)
+		bench.wakes("returning heir stays quiet for younger's wake-up", heir, ringMsg, false)
+
+		pgExec(t, bench.ctx, bench.pool, `UPDATE seat_holds SET stops_since = $2 WHERE id = $1`, bench.elderHold, bench.now.Add(5*time.Minute))
+		stoppingRec, err := worker.ResolveWakeupRecipients(bench.ctx, workerports.WakeupRow{
+			ThreadID: bench.thread, TargetCrewID: &bench.crew, TargetSeats: []domain.SeatKey{"desk"},
+		})
+		if err != nil || !slices.Equal(stoppingRec.Targets, wantYounger) {
+			t.Fatalf("seat wakeup while elder seat stops = %+v, %v, want %+v", stoppingRec, err, wantYounger)
+		}
 	})
 }
 
