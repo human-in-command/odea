@@ -848,7 +848,7 @@ def main():
         m_ag1 = re.search(r"Agreement (\d+)", out_ren1)
         assert m_ag1 is not None, out_ren1
         owner("POST", f"/api/v3/agreements/{m_ag1.group(1)}/answer", {"answer": "yes"})
-        assert sql(f"SELECT subject FROM threads WHERE id = {ext_tid}") == "Detached Linked Block"
+        assert call("GET", f"/api/v3/threads/{ext_tid}")["subject"] == "Detached Linked Block"
         odea_cli(watch, "close", str(ext_tid), "Close detached linked in block", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
 
@@ -858,7 +858,7 @@ def main():
         m_ag2 = re.search(r"Agreement (\d+)", out_ren2)
         assert m_ag2 is not None, out_ren2
         owner("POST", f"/api/v3/agreements/{m_ag2.group(1)}/answer", {"answer": "yes"})
-        assert sql(f"SELECT subject FROM threads WHERE id = {shift_tid}") == "Detached Crew Block"
+        assert call("GET", f"/api/v3/threads/{shift_tid}")["subject"] == "Detached Crew Block"
         odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in block", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
 
@@ -880,7 +880,7 @@ def main():
         assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "closed"
 
         owner("POST", f"/api/v3/admin/threads/{shift_tid}/rename", {"subject": "Detached Crew Observe"})
-        assert sql(f"SELECT subject FROM threads WHERE id = {shift_tid}") == "Detached Crew Observe"
+        assert call("GET", f"/api/v3/threads/{shift_tid}")["subject"] == "Detached Crew Observe"
         odea_cli(watch, "close", str(shift_tid), "Close reopened crew thread in observe", "--confirm")
         assert sql(f"SELECT state FROM threads WHERE id = {shift_tid}") == "closed"
 
