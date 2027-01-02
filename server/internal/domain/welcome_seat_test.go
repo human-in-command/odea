@@ -101,16 +101,39 @@ func TestWelcomeSheetWithoutASeatIsUnchanged(t *testing.T) {
 
 func TestWelcomeSeatTemplatesNotesAfterAnswer(t *testing.T) {
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
-	plan := welcomeSeatPlan()
-	plan.Templates[0].End = PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"lead"}, Owner: true}
-	data := baseTestWelcomeData(now)
-	data.BaseRules = WelcomeBaseRules()
-	data.QuestionHuman = WelcomeAskHuman{Handle: ptrStr("alice@odea"), Name: ptrStr("Alice")}
-	ApplyWelcomeSeat(&data, &WelcomeSeat{Structure: "Support", Crew: "Shop", Plan: plan, Seat: "desk"})
-	sheet := RenderWelcomeSheet(data, now)
-	want := `from "Case of Shop" (--template case, 2 at most, closes after a reply to a request (odea request) from lead, Alice)`
-	if !strings.Contains(sheet, want) {
-		t.Errorf("after_answer note missing (%q):\n%s", want, sheet)
+	for name, tc := range map[string]struct {
+		end  PlanThreadEnd
+		want string
+	}{
+		"seats only": {
+			end:  PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"desk", "lead", "top", "lead"}},
+			want: `from "Case of Shop" (--template case, 2 at most, closes after an odea request answered by "Lead" or "Direction")`,
+		},
+		"owner only": {
+			end:  PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Owner: true},
+			want: `from "Case of Shop" (--template case, 2 at most, closes after an odea ask answered by Alice)`,
+		},
+		"mixed": {
+			end:  PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"lead"}, Owner: true},
+			want: `from "Case of Shop" (--template case, 2 at most, closes after an odea request or odea ask answered by "Lead" or Alice)`,
+		},
+		"opener only": {
+			end:  PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"desk"}},
+			want: `from "Case of Shop" (--template case, 2 at most, closes only by the owner)`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			plan := welcomeSeatPlan()
+			plan.Templates[0].End = tc.end
+			data := baseTestWelcomeData(now)
+			data.BaseRules = WelcomeBaseRules()
+			data.QuestionHuman = WelcomeAskHuman{Handle: ptrStr("alice@odea"), Name: ptrStr("Alice")}
+			ApplyWelcomeSeat(&data, &WelcomeSeat{Structure: "Support", Crew: "Shop", Plan: plan, Seat: "desk"})
+			sheet := RenderWelcomeSheet(data, now)
+			if !strings.Contains(sheet, tc.want) {
+				t.Errorf("after_answer note missing (%q):\n%s", tc.want, sheet)
+			}
+		})
 	}
 }
 

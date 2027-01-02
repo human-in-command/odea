@@ -95,7 +95,7 @@ func welcomeSeatOpening(opening *SeatThreadOpening, held *WelcomeSeat, humanName
 }
 
 func welcomeSeatTemplates(entries []SeatThreadTemplate, held *WelcomeSeat, humanName string) []string {
-	templates := make([]string, 0, len(entries))
+	var templates []string
 	for _, entry := range entries {
 		tpl := findPlanThread(held.Plan.Templates, entry.Template)
 		name := FillCrewName(tpl.Name, held.Crew)
@@ -106,24 +106,42 @@ func welcomeSeatTemplates(entries []SeatThreadTemplate, held *WelcomeSeat, human
 		if entry.AtMost != nil {
 			limit = fmt.Sprintf(", %d at most", *entry.AtMost)
 		}
-		endNote := ""
-		if tpl.End.Kind == PlanThreadEndsAfterAnswer {
-			names := make([]string, 0, len(tpl.End.Seats)+1)
-			for _, seat := range tpl.End.Seats {
-				names = append(names, string(seat))
-			}
-			if tpl.End.Owner {
-				names = append(names, humanName)
-			}
-			if len(names) > 0 {
-				endNote = ", closes after a reply to a request (odea request) from " + strings.Join(names, ", ")
-			} else {
-				endNote = ", closes after a reply to a request (odea request)"
-			}
-		}
+		endNote := welcomeSeatTemplateEndNote(tpl.End, held, humanName)
 		templates = append(templates, fmt.Sprintf("%q (--template %s%s%s)", name, entry.Template, limit, endNote))
 	}
 	return templates
+}
+
+func welcomeSeatTemplateEndNote(end PlanThreadEnd, held *WelcomeSeat, humanName string) string {
+	if end.Kind != PlanThreadEndsAfterAnswer {
+		return ""
+	}
+	var seatNames []string
+	seen := make(map[SeatKey]struct{})
+	for _, seat := range end.Seats {
+		if seat == held.Seat {
+			continue
+		}
+		if _, ok := seen[seat]; ok {
+			continue
+		}
+		seen[seat] = struct{}{}
+		seatNames = append(seatNames, fmt.Sprintf("%q", cmp.Or(strings.TrimSpace(held.Plan.NameOfSeat(seat)), string(seat))))
+	}
+	ownerName := ""
+	if end.Owner {
+		ownerName = cmp.Or(strings.TrimSpace(humanName), "the owner")
+	}
+	switch {
+	case len(seatNames) > 0 && ownerName != "":
+		return ", closes after an odea request or odea ask answered by " + strings.Join(append(seatNames, ownerName), " or ")
+	case len(seatNames) > 0:
+		return ", closes after an odea request answered by " + strings.Join(seatNames, " or ")
+	case ownerName != "":
+		return ", closes after an odea ask answered by " + ownerName
+	default:
+		return ", closes only by the owner"
+	}
 }
 
 func welcomeLimit(count PlanCount, word string) string {
