@@ -100,10 +100,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0 14px;
   border-radius: 999px;
   font: 700 12px var(--mono);
   letter-spacing: .1em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: default;
 }
 
@@ -120,35 +122,26 @@
 
 #view-structures .st-thread .st-goal { max-width: 92%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 10.5px; line-height: 1.2; }
 
-#view-structures .st-signs {
-  display: flex;
-  gap: 8px;
-  max-width: 92%;
-  overflow: hidden;
-  color: var(--muted);
-  font: 10.5px var(--mono);
-}
+#view-structures .st-signs { display: flex; gap: 8px; max-width: 92%; overflow: hidden; color: var(--muted); font: 10.5px var(--mono); }
+#view-structures .st-signs > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #view-structures [data-level="near"] .st-signs { font-size: 9.5px; }
 
-#view-structures .st-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px 5px;
-}
+#view-structures .st-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 8px 12px 5px; }
 
 #view-structures .st-head .st-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 700 13px var(--mono);
-  letter-spacing: .06em;
+  white-space: normal;
+  overflow-wrap: break-word;
+  font: 700 13px/1.2 var(--mono);
+  letter-spacing: .04em;
   text-transform: uppercase;
 }
 
-#view-structures .st-pips { display: flex; gap: 3px; }
+#view-structures .st-pips { display: flex; flex: none; gap: 3px; margin-top: 2px; }
 #view-structures .st-pips i { width: 9px; height: 13px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 2px; }
 #view-structures .st-pips i.full { background: var(--text); border-color: var(--text); }
 
@@ -211,7 +204,7 @@
 #view-structures [data-level="far"] .st-seat strong { font: 700 48px/1 var(--mono); }
 #view-structures [data-level="far"] .st-thread { border-width: 2px; }
 #view-structures [data-level="far"] .st-thread .st-name { font: 600 16px var(--sans); letter-spacing: 0; text-transform: none; }
-#view-structures [data-level="far"] .st-party { font-size: 20px; }
+#view-structures [data-level="far"] .st-party { font-size: 16px; letter-spacing: .05em; }
 
 #view-structures .st-title,
 #view-structures .st-zoom,
@@ -247,6 +240,7 @@
 #view-structures .st-chip-state { flex: none; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
 #view-structures .st-chip-state.st-strong { border-color: var(--text); color: var(--text); }
 #view-structures .st-chip-state.st-paused { border-color: var(--warn); color: var(--warn-strong); }
+#view-structures .st-title .st-paused { background: var(--panel); pointer-events: auto; cursor: pointer; }
 #view-structures .st-card-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 #view-structures .st-crew-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 #view-structures .st-meta { margin: 4px 0 0; color: var(--muted); font: 11px var(--mono); }

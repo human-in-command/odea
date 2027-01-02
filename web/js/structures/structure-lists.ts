@@ -9,8 +9,9 @@ import type { Crew, VersionEntry } from './structure-lists-pure.ts';
 import { buildInstallInput, CREW_NAME_MAX, hasEmptySeat, sortedRepositories } from './structure-fill-pure.ts';
 import { fillOutcomeNode } from './structure-fill.ts';
 import type { FillOutcome, FillResults, InstallCrew } from './structure-fill.ts';
+import { crewDocumentKeys, documentsBlock, replaceBlock, type CrewExtraActions } from './structure-crew-actions.ts';
 import { field, head } from './structure-panel.ts';
-import type { Plan } from './structure-model-pure.ts';
+import type { Documents, Plan } from './structure-model-pure.ts';
 import { dissolveBlock } from './structure-removal.ts';
 import type { CrewRemovalActions } from './structure-removal.ts';
 import { source, type Loaded } from './structure-source.ts';
@@ -251,7 +252,8 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
   onChoose: (id: number) => void, onClose: () => void, plan: Plan,
   planVersion: number | null, apply: ApplyWaiting | null,
   fill: FillCrew | null = null, fills: FillResults = new Map(), install: InstallCrew | null = null,
-  remove: CrewRemovalActions | null = null, controls: CrewControls | null = null): void {
+  remove: CrewRemovalActions | null = null, controls: CrewControls | null = null,
+  structureId = 0, planDocs: Documents = {}, extra: CrewExtraActions | null = null): void {
   const most = teamCeiling(plan);
   clear(panel);
   appendAll(panel, [
@@ -270,6 +272,8 @@ export function paintCrews(panel: HTMLElement, crews: readonly Crew[], chosen: n
       crewControlsBlock(crew, controls),
       crew.waiting_change && apply ? applyNow(crew, apply, remove?.cancelWaiting || null) : null,
       fillBlock(crew, fill, fills.get(crew.id)),
+      replaceBlock(crew, structureId, extra),
+      crewDocumentKeys(plan, planDocs, crew).length ? documentsBlock(crew, plan, planDocs, extra) : null,
       dissolveBlock(crew, remove)))),
     installBlock(repositories, install),
     crews.length > 1 ? h('p', { class: 'st-note', text: tp('structures.crews_note') }) : null,

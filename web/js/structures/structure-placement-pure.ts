@@ -14,6 +14,8 @@ export type SheetNode = Box & { id: string; kind: NodeKind; key: string };
 
 const CARD: Size = { width: 270, height: 166 };
 const PARTY: Size = { width: 130, height: 34 };
+const partySize = (party: Exclude<PlanParty, 'seat'>, level: ZoomLevel): Size =>
+  (party === 'owner_agents' ? { width: level === 'far' ? 280 : 210, height: PARTY.height } : PARTY);
 const THREAD: Record<ZoomLevel, { plain: Size; closing: Size }> = {
   far: { plain: { width: 184, height: 38 }, closing: { width: 184, height: 38 } },
   mid: { plain: { width: 224, height: 48 }, closing: { width: 270, height: 60 } },
@@ -140,17 +142,20 @@ function seatPoints(plan: SheetPlan, layout: SheetLayout | undefined, pinned: re
   return points;
 }
 
-function partyNodes(plan: SheetPlan, seats: ReadonlyMap<string, Point>, taken: Box[]): SheetNode[] {
+function partyNodes(plan: SheetPlan, seats: ReadonlyMap<string, Point>, taken: Box[], level: ZoomLevel): SheetNode[] {
   const named = new Set(sheetThreads(plan).flatMap(({ thread }) => thread.participants.map((participant) => participant.party)));
   const tops = plan.seats.filter((seat) => !seat.above || !seats.has(seat.above));
   const top = seats.get(tops[0]?.key ?? '') || { x: 0, y: 0 };
   const highest = Math.min(top.y, ...[...seats.values()].map((point) => point.y));
   const y = highest - CARD.height / 2 - GAP_Y - PARTY.height / 2;
   const parties = (['owner', 'owner_agents', 'outside'] as const).filter((party) => party === 'owner' || named.has(party));
-  return parties.map((party, index) => {
-    const point = freeSpot({ x: top.x + index * (PARTY.width + GAP_X), y }, PARTY, taken);
-    taken.push({ ...point, ...PARTY });
-    return { id: nodeId(party), kind: party, key: '', ...point, ...PARTY };
+  let cursor = top.x - PARTY.width / 2;
+  return parties.map((party) => {
+    const size = partySize(party, level);
+    const point = freeSpot({ x: cursor + size.width / 2, y }, size, taken);
+    taken.push({ ...point, ...size });
+    cursor = point.x + size.width / 2 + GAP_X;
+    return { id: nodeId(party), kind: party, key: '', ...point, ...size };
   });
 }
 
@@ -189,7 +194,7 @@ export function placeSheet(plan: SheetPlan, layout?: SheetLayout, level: ZoomLev
     return point ? [{ id: nodeId('seat', seat.key), kind: 'seat' as const, key: seat.key, ...point, ...CARD }] : [];
   });
   const taken: Box[] = [...seats, ...pinned];
-  const parties = partyNodes(plan, points, taken);
+  const parties = partyNodes(plan, points, taken, level);
   const ends = new Map<string, SheetNode>([...seats, ...parties].map((node) => [node.id, node]));
   const span = (thread: SheetThread): number => {
     const across = thread.participants.flatMap((participant) => ends.get(participantNodeId(participant)) || []);
