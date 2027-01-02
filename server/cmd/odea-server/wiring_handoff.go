@@ -28,6 +28,7 @@ func newHandoffService(
 		AutoHandoffQueue:   repos.orchestration,
 		AutoHandoffNotices: repos.orchestration,
 		WarmHibernate:      repos.orchestration,
+		WakeWaits:          repos.orchestration,
 		Sleeping:           repos.orchestration,
 		Launches:           repos.orchestration,
 		Actions:            repos.orchestration,
@@ -41,6 +42,7 @@ func newHandoffService(
 		Authz:              repos.orchestration,
 	}, repos.session, messagingSvc, infra.eventBus, clk, launchSvc)
 	launchSvc.SetHandoffs(handoffSvc)
+	launchSvc.ToolAccounts().SetHibernatedWakeRetrier(handoffSvc)
 	messagingSvc.SetHibernatedHandoffWaker(handoffSvc)
 	handoffSvc.SetSecretKeys(infra.secretKeys)
 	handoffSvc.SetConductRepository(repos.conduct)

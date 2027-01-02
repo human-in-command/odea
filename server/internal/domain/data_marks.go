@@ -367,7 +367,7 @@ func NoCreditForProject(p ProjectMarks, provider string, w QuotaWindow) *Refusal
 		CodeClientZDRRequired,
 		fmt.Sprintf("%s works for a client under zero data retention, and the ZDR subscription it runs on (%s) has no credit left. Odea does not fall back to another one.", p.label(), provider),
 		wait+", or ask the owner to mark another subscription as ZDR in Subscriptions.",
-	)
+	).WithCause(ErrNoCredit)
 }
 
 const ClientZDRWaits = "Its project works for a client under zero data retention: Odea moves it to no subscription that is not marked as ZDR. Wait for the credit, or mark another subscription as ZDR in Subscriptions."

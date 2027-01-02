@@ -277,18 +277,20 @@ func handoffSelectColumns(alias string) string {
 		` + p + `end_action_id, ` + p + `reason, ` + p + `requested_at, ` + p + `due_at, ` + p + `deposited_at, ` + p + `done_at,
 		` + p + `abandoned_at, ` + p + `seen_at, ` + p + `trigger_kind, ` + p + `trigger_context, ` + p + `trigger_threshold,
 		` + p + `wait_ends_at, ` + p + `note_signal_bc_id, ` + p + `note_signal_acked_at, ` + p + `note_reminded_at,
+		` + p + `wake_wait_cause, ` + p + `wake_waiting_since, ` + p + `wake_thread_id,
 		` + p + `content_key_id, ` + handoffOwnerUserIDSQL(alias)
 }
 
 func (c contentCrypto) scanHandoffRow(row rowScanner) (domain.Handoff, error) {
 	var (
-		out         domain.Handoff
-		reqName     *string
-		note        *string
-		endMode     *string
-		reason      *string
-		keyID       *string
-		ownerUserID int64
+		out           domain.Handoff
+		reqName       *string
+		note          *string
+		endMode       *string
+		reason        *string
+		wakeWaitCause *string
+		keyID         *string
+		ownerUserID   int64
 	)
 	if err := row.Scan(
 		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
@@ -297,9 +299,13 @@ func (c contentCrypto) scanHandoffRow(row rowScanner) (domain.Handoff, error) {
 		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
 		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
 		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
+		&wakeWaitCause, &out.WakeWaitingSince, &out.WakeThreadID,
 		&keyID, &ownerUserID,
 	); err != nil {
 		return domain.Handoff{}, err
+	}
+	if wakeWaitCause != nil {
+		out.WakeWaitCause = domain.WakeWaitCause(*wakeWaitCause)
 	}
 	var err error
 	if note, err = c.openHandoffOptText(ownerUserID, "handoff_note", keyID, note); err != nil {

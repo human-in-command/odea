@@ -74,6 +74,8 @@ export const TEXTS: Record<string, string> = {
   'ev.handoff_note_deposited': '{qui} a déposé sa passation',
   'ev.handoff_hibernating': 'veille automatique, réveil automatique au prochain message',
   'ev.handoff_launch_requested': 'Relève lancée pour {qui}',
+  'ev.handoff_wake_waiting': 'Le réveil de {qui} attend le retour du crédit : aucun abonnement utilisable n’est libre ; il repartira automatiquement dès son retour',
+  'ev.handoff_wake_waiting_seat_levels': 'Le réveil de {qui} attend le retour du crédit : aucun modèle permis par le poste n’est libre ; il repartira automatiquement dès qu’un abonnement autorisé sera libre',
   'ev.handoff_successor_waiting': 'La relève de {qui} attend : aucun modèle permis par le poste n’est libre',
   'ev.handoff_successor_cancelled': 'Relève de {qui} annulée : la session a été fermée avant son lancement ; la passation est gardée',
   'ev.account_switch': 'changement d’abonnement',

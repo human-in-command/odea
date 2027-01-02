@@ -420,6 +420,25 @@ func (a Arbiter) IsSaturatedModel(m AvailableModel, accounts map[string]QuotaAcc
 	return a.isSaturatedModel(m, accounts)
 }
 
+func (a Arbiter) HasCreditBlockedModel(models []AvailableModel, accounts map[string]QuotaAccount) bool {
+	for _, m := range models {
+		if m.LevelsServed.Computed() && !m.ServesAny() {
+			continue
+		}
+		if a.hasFlag(a.Suspended, m) || a.hasFlag(a.UnusableKey, m) || a.hasFlag(a.ManualOnly, m) ||
+			a.hasFlag(a.BillsAtZero, m) || a.hasFlag(a.Supervised, m) || a.zdrExcluded(m) {
+			continue
+		}
+		if a.quotaPaused(m) || a.isSaturatedModel(m, accounts) {
+			return true
+		}
+		if loc := a.localUnavailableOf(m); loc == "local_busy" || loc == "local_full" {
+			return true
+		}
+	}
+	return false
+}
+
 func NoticeTrail(lastActivity *time.Time, warnedAt time.Time, activeWindow time.Duration) bool {
 	if activeWindow <= 0 {
 		activeWindow = EndWithoutThreadActiveWindow

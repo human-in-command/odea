@@ -46103,6 +46103,11 @@ components:
           type: string
         trigger:
           type: string
+        wait_cause:
+          type: string
+          enum:
+            - no_credit
+            - seat_levels
     DomainInviteApprovedEvent:
       type: object
       required:

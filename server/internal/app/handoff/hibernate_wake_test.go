@@ -93,6 +93,9 @@ func (r *hibernateWakeTestRepo) ClaimHibernatedHandoffForLaunch(_ context.Contex
 		if h.ID == handoffID && h.State == domain.HandoffStateHibernated {
 			h.State = domain.HandoffStateLaunch
 			h.DueAt = &dueAt
+			h.WakeWaitCause = ""
+			h.WakeWaitingSince = nil
+			h.WakeThreadID = nil
 			r.handoffs[sid] = h
 			return h, nil
 		}
@@ -194,7 +197,7 @@ func newWakeTestHarness(t *testing.T, model, reasoning string, adapt ...func(*te
 	stores.HandoffInventory = repo.levelChainRepo
 	stores.Actions = repo
 	stores.accounts.LevelOverrides, stores.accounts.Levels, stores.launches.Actions, stores.accounts.Actions = repo, repo, repo, repo
-	stores.WarmHibernate, stores.Sleeping = repo, repo
+	stores.WarmHibernate, stores.WakeWaits, stores.Sleeping = repo, repo, repo
 	for _, change := range adapt {
 		change(&stores, repo)
 	}

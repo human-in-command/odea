@@ -194,6 +194,9 @@ type Handoff struct {
 	NoteSignalBCID     *int64
 	NoteSignalAckedAt  *time.Time
 	NoteRemindedAt     *time.Time
+	WakeWaitCause      WakeWaitCause
+	WakeWaitingSince   *time.Time
+	WakeThreadID       *int64
 }
 
 type HandoffTransferredThread struct {

@@ -7129,6 +7129,7 @@ export interface DomainHandoffDetail {
   threshold?: number;
   tool?: string;
   trigger?: string;
+  wait_cause?: DomainWakeWaitCause;
 }
 
 /** Go: odea/server/internal/domain.HealthStatus */
@@ -8335,6 +8336,9 @@ export interface DomainWakeFailDetail {
   sign_in?: boolean;
   tool?: string;
 }
+
+/** Go: odea/server/internal/domain.WakeWaitCause */
+export type DomainWakeWaitCause = 'no_credit' | 'seat_levels';
 
 /** Go: odea/server/internal/domain.WakeWhat */
 export type DomainWakeWhat = 'occurrence' | 'set' | 'stop';

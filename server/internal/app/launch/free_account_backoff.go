@@ -93,6 +93,7 @@ func (s *Service) liftAccountPauseOnSuccess(
 		s.deferredLogger().Warn("account pause not lifted", "action_id", act.ID, "error", err)
 		return
 	}
+	anyLifted := false
 	for _, acc := range ran.Pausable() {
 		caps, lifted := domain.LiftPausesOnSuccess(acc.Capabilities, ran.QuotaOf(acc), ran.Shared, afterTurn, now.UTC())
 		if !lifted {
@@ -100,7 +101,12 @@ func (s *Service) liftAccountPauseOnSuccess(
 		}
 		if err := s.accounts.SaveAccountCapabilities(ctx, acc, caps); err != nil {
 			s.deferredLogger().Warn("account pause not lifted", "account_id", acc.ID, "provider", acc.Provider, "error", err)
+			continue
 		}
+		anyLifted = true
+	}
+	if anyLifted {
+		s.accounts.NotifyCreditAvailable(ctx, ownerUserID)
 	}
 }
 

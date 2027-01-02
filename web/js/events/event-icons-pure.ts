@@ -146,7 +146,7 @@ export function eventIconKind(m: ThreadLine, rendering: EventRendering): EventIc
   }
   if (ev === 'invited') {
     if (d.cause === 'handoff') {
-      if (d.handoff?.stage === 'successor_waiting') return 'waiting_turn';
+      if (d.handoff?.stage === 'successor_waiting' || d.handoff?.stage === 'wake_waiting') return 'waiting_turn';
       return d.handoff?.stage === 'note_deposited' || d.handoff?.stage === 'successor_cancelled' ? 'handoff_note' : 'handoff_relais';
     }
     if (d.cause === 'turn_cut_wait') return 'waiting_turn';
