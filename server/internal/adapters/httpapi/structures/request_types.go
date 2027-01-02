@@ -74,11 +74,12 @@ type removeCrewBody struct {
 }
 
 type acceptStructureRequestBody struct {
-	decisionBody
+	Reason   string `json:"reason" api:"max=4000"`
+	ApplyNow bool   `json:"apply_now"`
 }
 
 type refuseStructureRequestBody struct {
-	Reason string `json:"reason" api:"max=500"`
+	Reason string `json:"reason" api:"max=4000"`
 }
 
 type switchCrewModeBody struct {
@@ -99,5 +100,9 @@ func (body draftBody) draft() (structuresapp.Draft, *domain.Refusal) {
 }
 
 func (body decisionBody) decision() structuresapp.Decision {
+	return structuresapp.Decision{Reason: body.Reason, IsAppliedNow: body.ApplyNow}
+}
+
+func (body acceptStructureRequestBody) decision() structuresapp.Decision {
 	return structuresapp.Decision{Reason: body.Reason, IsAppliedNow: body.ApplyNow}
 }

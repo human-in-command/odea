@@ -65,7 +65,7 @@ func (s *Service) answer(ctx context.Context, actor domain.Actor, requestID int6
 	if refusal := domain.CheckStructureAnswerer(editor); refusal != nil {
 		return refusal
 	}
-	if refusal := domain.CheckStructureReason(reason); refusal != nil {
+	if refusal := domain.CheckStructureAnswerReason(reason); refusal != nil {
 		return refusal
 	}
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {

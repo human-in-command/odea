@@ -49,6 +49,18 @@ func TestThreadEntryAndDecisionLengthValidators(t *testing.T) {
 	if got := NormalizeEntryRequestDecisionNote(strings.Repeat("é", EntryRequestDecisionNoteMax+50)); got == nil || utf8.RuneCountInString(*got) != EntryRequestDecisionNoteMax {
 		t.Errorf("NormalizeEntryRequestDecisionNote len = %v", got)
 	}
+	operator := Actor{Kind: ActorOperator, UserID: 1}
+	session := Actor{Kind: ActorSession, UserID: 1, SessionID: 2}
+	maxHumanNote := strings.Repeat("é", OperatorEntryRequestDecisionNoteMax)
+	if reason, note, refusal := PrepareEntryRequestRejectionReason(operator, " "+maxHumanNote+" "); refusal != nil || reason != maxHumanNote || note == nil || *note != maxHumanNote {
+		t.Fatalf("PrepareEntryRequestRejectionReason operator 4000 = (%d, %v, %v)", utf8.RuneCountInString(reason), note != nil, refusal)
+	}
+	if _, _, refusal := PrepareEntryRequestRejectionReason(operator, strings.Repeat("é", OperatorEntryRequestDecisionNoteMax+1)); refusal == nil {
+		t.Error("PrepareEntryRequestRejectionReason operator >4000 should fail")
+	}
+	if _, note, refusal := PrepareEntryRequestRejectionReason(session, strings.Repeat("é", EntryRequestDecisionNoteMax+50)); refusal != nil || note == nil || utf8.RuneCountInString(*note) != EntryRequestDecisionNoteMax {
+		t.Fatalf("PrepareEntryRequestRejectionReason session = (%v, %v)", note, refusal)
+	}
 
 	if _, ref := ValidateMandateLine("line1\nline2"); ref == nil {
 		t.Error("ValidateMandateLine multiline should fail")

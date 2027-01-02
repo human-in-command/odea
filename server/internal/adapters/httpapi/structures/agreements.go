@@ -46,7 +46,7 @@ func (handler agreementHandler) handleAnswer(resp http.ResponseWriter, req *http
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	answer, refusal := domain.ReadAgreementAnswer(body.Answer, body.Reason)
+	answer, refusal := domain.ReadAgreementAnswer(actor, body.Answer, body.Reason)
 	if refusal != nil {
 		httpx.WriteError(resp, req, handler.logger, refusal)
 		return

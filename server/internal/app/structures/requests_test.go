@@ -139,6 +139,34 @@ func TestTheOwnerAcceptsARequest(t *testing.T) {
 	wantRefusal(t, "a second answer", service.Refuse(ctx, alice, 3, ""), apiv3.CodeAlreadyResolved)
 }
 
+func TestOwnerStructureDecisionReasonAccepts4000RunesAndRejects4001WhileAgentStays500(t *testing.T) {
+	ctx := context.Background()
+	limitReason := strings.Repeat("é", domain.StructureAnswerReasonMax)
+	tooLongReason := strings.Repeat("é", domain.StructureAnswerReasonMax+1)
+
+	service, store := benchWithARequest(t)
+	_, err := service.Accept(ctx, alice, 3, Decision{Reason: tooLongReason})
+	wantRefusal(t, "accept >4000", err, apiv3.CodeInvalidField)
+	if _, err := service.Accept(ctx, alice, 3, Decision{Reason: limitReason}); err != nil {
+		t.Fatalf("accept 4000 runes: %v", err)
+	}
+	if store.changes[2].Answer == nil || store.changes[2].Answer.Reason != limitReason {
+		t.Fatalf("stored accept reason len = %d", len(store.changes[2].Answer.Reason))
+	}
+
+	refuseService, refuseStore := benchWithARequest(t)
+	wantRefusal(t, "refuse >4000", refuseService.Refuse(ctx, alice, 3, tooLongReason), apiv3.CodeInvalidField)
+	if err := refuseService.Refuse(ctx, alice, 3, limitReason); err != nil {
+		t.Fatalf("refuse 4000 runes: %v", err)
+	}
+	if refuseStore.changes[2].Answer == nil || refuseStore.changes[2].Answer.Reason != limitReason {
+		t.Fatalf("stored refuse reason len = %d", len(refuseStore.changes[2].Answer.Reason))
+	}
+
+	_, err = refuseService.Validate(ctx, helper, 1, 1, 0, Decision{Reason: strings.Repeat("é", domain.StructureReasonMax+1)})
+	wantRefusal(t, "agent validate >500", err, apiv3.CodeInvalidField)
+}
+
 func TestARefusedOrClosedRequestChangesNoCrew(t *testing.T) {
 	for state, answer := range map[domain.StructureChangeState]func(*Service) error{
 		domain.StructureChangeRefused: func(service *Service) error { return service.Refuse(context.Background(), alice, 3, "Too many") },
