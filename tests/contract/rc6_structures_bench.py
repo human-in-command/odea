@@ -74,6 +74,31 @@ def call(method, path, body=None, raw=None, session=None, machine=False, anonymo
     return (status, payload) if not ok else payload
 
 
+def odea_cli(sid, *args, stdin=None, ok=True, as_json=False):
+    env = {
+        "HOME": str(HOME),
+        "PATH": f"{ODEA / 'bin'}:/usr/bin:/bin",
+        "ODEA_SOCKET": str(HOME / "s.sock"),
+        "ODEA_URL": BASE,
+        "ODEA_SESSION_ID": str(sid),
+    }
+    cmd = [str(ODEA / "bin/odea"), *args]
+    if as_json and "--json" not in cmd:
+        cmd.append("--json")
+    done = subprocess.run(cmd, cwd=REPO, env=env, input=(stdin if stdin is not None else ""), capture_output=True, text=True, timeout=60)
+    combined = (done.stdout or "") + (done.stderr or "")
+    print(f"CLI(sid={sid}) {' '.join(args)} -> rc={done.returncode} {combined.strip()[:400]}", flush=True)
+    if ok and done.returncode != 0:
+        raise AssertionError(f"odea {' '.join(args)} -> rc={done.returncode}: {combined[:400]}")
+    if as_json and done.returncode == 0:
+        out = done.stdout.strip()
+        start = out.find("{")
+        if start < 0:
+            raise AssertionError(f"expected JSON from odea {' '.join(args)}, got: {out[:300]}")
+        return json.loads(out[start:])
+    return (done.returncode, combined) if not ok else combined
+
+
 def await_(what, ready_fn, timeout=120):
     deadline = time.monotonic() + timeout
     while True:
@@ -258,38 +283,29 @@ def as_session(sid, path, body, method="POST"):
     return got
 
 
-def run_in(witness, session, name, lines):
-    (STATE / f"run-{name}.sh").write_text("".join(line + "\n" for line in lines))
-    since = mark()
-    thread = as_session(witness, "/api/v3/threads", {"subject": name, "participants": ["#" + session["code"]]})["id"]
-    as_session(witness, f"/api/v3/threads/{thread}/requests",
-               {"content": f"E2E-RUN:{name}", "recipients": ["#" + session["code"]]})
-    await_(f"the commands {name}", lambda: f"ran {name} sid=" in turns(since), 240)
-    got = turns(since)
-    got = got[got.index(f"run {name} sid="):got.index(f"ran {name} sid=")]
-    print(f"::group::{name}, session {session['sid']}")
-    print(got)
-    print("::endgroup::")
-    return got
-
-
-def find_thread_id(subject):
+def find_thread_id(subject, exclude=()):
     got = owner("GET", "/api/v3/threads")
     items = got.get("items") or got.get("threads") or []
     for item in items:
-        if item.get("subject") == subject:
+        if item.get("subject") == subject and item["id"] not in exclude:
             return item["id"]
-    raise AssertionError(f"thread {subject!r} not found in {[i.get('subject') for i in items]}")
+    raise AssertionError(f"thread {subject!r} not found in {[(i.get('id'), i.get('subject')) for i in items]}")
 
 
-def seat_ids(structure_id, seat_key):
+def seat_ids(structure_id, crew_id, seat_key):
     view = owner("GET", f"/api/v3/ui/structures/{structure_id}")
-    seated = view["crews"][0].get("seated") or {}
+    crew_obj = next(c for c in view["crews"] if c["id"] == crew_id)
+    seated = crew_obj.get("seated") or {}
     return [s["id"] for s in (seated.get(seat_key) or [])]
 
 
-def request_status_sids(viewer_sid, thread_id, msg_id):
-    reqs = call("GET", f"/api/v3/threads/{thread_id}/requests", session=viewer_sid)
+def crew_of(structure_id, crew_id):
+    view = call("GET", f"/api/v3/ui/structures/{structure_id}")
+    return next(c for c in view["crews"] if c["id"] == crew_id)
+
+
+def request_status_sids(thread_id, msg_id):
+    reqs = call("GET", f"/api/v3/ui/threads/{thread_id}/requests")
     for item in reqs.get("items") or []:
         if item["id"] == msg_id:
             return [st.get("session_id") for st in ((item.get("request") or {}).get("statuses") or [])]
@@ -336,8 +352,6 @@ def main():
         {"tool": "vibe", "provider": "", "rank": 30, "model_id": "e2e-large"},
         {"tool": "vibe", "provider": "", "rank": 40, "model_id": "e2e-large"},
     ]})
-
-    witness, _ = declare("witness")
 
     plant_fair = {
         "name": "Plant Fair",
@@ -425,33 +439,27 @@ def main():
     orders_req_ids: list[int] = []
 
     def ask_empty_seat_refused():
-        status, got = call("POST", f"/api/v3/threads/{pf_orders_tid}/requests", session=desk["sid"], ok=False, body={
-            "content": "Empty packing seat request",
-            "recipients": [f"crew:{crew}/packing"],
-        })
-        assert status in (404, 409, 422), f"expected refusal on empty seat in thread, got {status} {got}"
-        return f"HTTP {status}: {str(got)[:180]}"
+        rc, out = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/packing",
+                           stdin="Empty packing seat request", ok=False)
+        assert rc != 0, f"expected refusal on empty seat in thread, got rc=0: {out}"
+        return out.strip().splitlines()[-1][:200]
 
     check("#2607 requesting empty seat in thread is refused without joining", ask_empty_seat_refused)
 
     def ask_self_alone_refused():
-        status, got = call("POST", f"/api/v3/threads/{pf_orders_tid}/requests", session=orders1["sid"], ok=False, body={
-            "content": "Orders asking itself",
-            "recipients": [f"crew:{crew}/orders"],
-        })
-        assert status == 409 and got.get("error") == "self_target", f"expected 409 self_target, got {status} {got}"
-        return f"409 self_target: {got.get('why', '')[:160]}"
+        rc, out = odea_cli(orders1["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+                           stdin="Orders asking itself", ok=False)
+        assert rc != 0 and "self_target" in out, f"expected self_target refusal, got rc={rc}: {out}"
+        return out.strip().splitlines()[-1][:200]
 
     check("#2607 sole holder addressing own seat refused with 409 self_target", ask_self_alone_refused)
 
     def ask_orders_seat_works():
-        res = as_session(desk["sid"], f"/api/v3/threads/{pf_orders_tid}/requests", {
-            "content": "Order #1 via seat address",
-            "recipients": [f"crew:{crew}/orders"],
-        })
+        res = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+                       stdin="Order #1 via seat address", as_json=True)
         msg_id = (res.get("message") or res)["id"]
         orders_req_ids.append(msg_id)
-        sids = request_status_sids(desk["sid"], pf_orders_tid, msg_id)
+        sids = request_status_sids(pf_orders_tid, msg_id)
         assert sids == [orders1["sid"]], f"expected [{orders1['sid']}], got {sids}"
         wait_seat = sql(f"SELECT seat_key FROM seat_waits sw JOIN request_statuses rs ON rs.id = sw.request_status_id WHERE rs.message_id = {msg_id} LIMIT 1")
         assert wait_seat == "orders", f"seat_waits missing orders for msg {msg_id}: {wait_seat!r}"
@@ -464,15 +472,13 @@ def main():
 
     def trigger_reinforcement():
         since = mark()
-        res = as_session(desk["sid"], f"/api/v3/threads/{pf_orders_tid}/requests", {
-            "content": "Order #2 triggering automatic reinforcement",
-            "recipients": [f"crew:{crew}/orders"],
-        })
+        res = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+                       stdin="Order #2 triggering automatic reinforcement", as_json=True)
         msg_id = (res.get("message") or res)["id"]
         orders_req_ids.append(msg_id)
 
         def reinforced():
-            ids = seat_ids(structure, "orders")
+            ids = seat_ids(structure, crew, "orders")
             return ids if len(ids) == 2 else None
 
         ids = await_("automatic reinforcement session in seat orders", reinforced, 150)
@@ -480,28 +486,25 @@ def main():
         orders2_box["sid"] = new_sid
         await_("reinforcement first turn", lambda: f"turn end sid={new_sid}\n" in turns(since), 90)
         sids_after = await_("request handed to reinforcement", lambda: (
-            new_sid in request_status_sids(desk["sid"], pf_orders_tid, msg_id) and True), 60)
+            new_sid in request_status_sids(pf_orders_tid, msg_id) and True), 60)
         assert sids_after
         return f"reinforcement sid={new_sid} launched into orders ({ids}) and received req #{msg_id}"
 
     check("#3517 2nd open request triggers automatic reinforcement into orders", trigger_reinforcement)
 
     def multi_holder_single_target():
-        res1 = as_session(desk["sid"], f"/api/v3/threads/{pf_orders_tid}/requests", {
-            "content": "Order #3 to multi-holder seat address",
-            "recipients": [f"crew:{crew}/orders"],
-        })
+        res1 = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+                        stdin="Order #3 to multi-holder seat address", as_json=True)
         m1 = (res1.get("message") or res1)["id"]
         orders_req_ids.append(m1)
-        sids1 = request_status_sids(desk["sid"], pf_orders_tid, m1)
+        sids1 = request_status_sids(pf_orders_tid, m1)
         assert len(sids1) == 1 and sids1[0] in (orders1["sid"], orders2_box["sid"]), f"expected 1 orders holder, got {sids1}"
 
-        res2 = as_session(desk["sid"], f"/api/v3/threads/{pf_orders_tid}/requests", {
-            "content": "Order #4 standing thread broadcast spares seat colleague",
-        })
+        res2 = odea_cli(desk["sid"], "request", str(pf_orders_tid),
+                        stdin="Order #4 standing thread broadcast spares seat colleague", as_json=True)
         m2 = (res2.get("message") or res2)["id"]
         orders_req_ids.append(m2)
-        sids2 = request_status_sids(desk["sid"], pf_orders_tid, m2)
+        sids2 = request_status_sids(pf_orders_tid, m2)
         assert len(sids2) == 1 and sids2[0] in (orders1["sid"], orders2_box["sid"]), f"expected 1 orders holder, got {sids2}"
         return f"explicit seat req #{m1}->{sids1}, standing req #{m2}->{sids2}"
 
@@ -518,12 +521,10 @@ def main():
     ctx["phase"] = "C. #2608 figures and seat load"
 
     def answer_request(req_id, label):
-        sids = request_status_sids(desk["sid"], pf_orders_tid, req_id)
+        sids = request_status_sids(pf_orders_tid, req_id)
         assert sids, f"no assignee for req #{req_id}"
-        as_session(sids[0], f"/api/v3/threads/{pf_orders_tid}/messages", {
-            "content": f"Answered {label}",
-            "reply_to": req_id,
-        })
+        odea_cli(sids[0], "write", str(pf_orders_tid), "--reply-to", str(req_id),
+                 stdin=f"Answered {label}", as_json=True)
 
     def figures_under_five():
         for idx, rid in enumerate(orders_req_ids[:4], start=1):
@@ -539,10 +540,8 @@ def main():
     check("#2608 figures with 4 answers hide median_answer_seconds", figures_under_five, needs=len(orders_req_ids) >= 4)
 
     def figures_five_and_more():
-        res = as_session(desk["sid"], f"/api/v3/threads/{pf_orders_tid}/requests", {
-            "content": "Order #5 for median threshold",
-            "recipients": [f"crew:{crew}/orders"],
-        })
+        res = odea_cli(desk["sid"], "request", str(pf_orders_tid), "--to", f"crew:{crew}/orders",
+                       stdin="Order #5 for median threshold", as_json=True)
         m5 = (res.get("message") or res)["id"]
         answer_request(m5, "r5")
         fig = owner("GET", f"/api/v3/ui/structures/{structure}/figures?days=7")
@@ -560,15 +559,13 @@ def main():
     wake_nums: dict = {}
 
     def create_seat_and_self_wakeups():
-        w_self = as_session(desk["sid"], f"/api/v3/threads/{pf_morning_tid}/wakeups", {
-            "in": "1m", "self": True, "body": "SELF-WAKE-PING",
-        })
-        w_seat = as_session(desk["sid"], f"/api/v3/threads/{pf_morning_tid}/wakeups", {
-            "in": "1m", "seats": ["orders"], "body": "SEAT-WAKE-PING",
-        })
+        w_self = odea_cli(desk["sid"], "wake", str(pf_morning_tid), "--in", "1m", "--self",
+                          "SELF-WAKE-PING", as_json=True)
+        w_seat = odea_cli(desk["sid"], "wake", str(pf_morning_tid), "--in", "1m", "--seat", "orders",
+                          "SEAT-WAKE-PING", as_json=True)
         wake_nums["self"] = (w_self.get("wakeup") or w_self)["number"]
         wake_nums["seat"] = (w_seat.get("wakeup") or w_seat)["number"]
-        listed = call("GET", f"/api/v3/threads/{pf_morning_tid}/wakeups", session=desk["sid"])
+        listed = owner("GET", f"/api/v3/ui/threads/{pf_morning_tid}/wakeups")
         items = listed.get("items") or []
         by_num = {it["number"]: it for it in items}
         assert wake_nums["self"] in by_num and wake_nums["seat"] in by_num, by_num
@@ -580,20 +577,20 @@ def main():
 
     def pause_and_resume_wakeup():
         num = wake_nums["seat"]
-        paused = as_session(desk["sid"], f"/api/v3/threads/{pf_morning_tid}/wakeups/{num}/pause", {})
+        paused = owner("POST", f"/api/v3/ui/threads/{pf_morning_tid}/wakeups/{num}/pause", {})
         assert (paused.get("wakeup") or {}).get("paused") is True, paused
-        resumed = as_session(desk["sid"], f"/api/v3/threads/{pf_morning_tid}/wakeups/{num}/resume", {})
+        resumed = owner("POST", f"/api/v3/ui/threads/{pf_morning_tid}/wakeups/{num}/resume", {})
         assert (resumed.get("wakeup") or {}).get("paused") is not True, resumed
         return f"wakeup #{num} paused and resumed via API"
 
     check("#1860 p2 / #3008 pause and resume individual seat wakeup", pause_and_resume_wakeup, needs="seat" in wake_nums)
 
     def standing_thread_reopen_restores_plan_wakeup():
-        before = call("GET", f"/api/v3/threads/{pf_morning_tid}/wakeups", session=desk["sid"]).get("items") or []
+        before = owner("GET", f"/api/v3/ui/threads/{pf_morning_tid}/wakeups").get("items") or []
         assert any("Morning status check." in (it.get("body") or "") for it in before), before
-        owner("POST", f"/api/v3/threads/{pf_morning_tid}/close", {"reason": "test reopen"})
-        owner("POST", f"/api/v3/threads/{pf_morning_tid}/reopen", {"reason": "reopen for plan wakeups"})
-        after = call("GET", f"/api/v3/threads/{pf_morning_tid}/wakeups", session=desk["sid"]).get("items") or []
+        owner("POST", f"/api/v3/ui/threads/{pf_morning_tid}/close", {"conclusion": "test reopen"})
+        owner("POST", f"/api/v3/ui/threads/{pf_morning_tid}/reopen", {"reason": "reopen for plan wakeups"})
+        after = owner("GET", f"/api/v3/ui/threads/{pf_morning_tid}/wakeups").get("items") or []
         assert any("Morning status check." in (it.get("body") or "") for it in after), after
         return f"plan wakeup restored after owner close/reopen (active={len(after)})"
 
@@ -601,29 +598,35 @@ def main():
 
     ctx["phase"] = "E. #1860 p2 crew pause, wakeup pause & level absence"
 
+    crew2_view = owner("POST", f"/api/v3/ui/structures/{structure}/crews", {"name": "South Stall", "version": 1, "mode": "observe"})
+    crew2 = next(c["id"] for c in crew2_view["crews"] if c["name"] == "South Stall")
+    owner("POST", f"/api/v3/ui/crews/{crew2}/mode", {"mode": "block", "reason": "rc.6 second crew + perf"})
+    perf_desk_sid, perf_desk_code = declare("perf-desk")
+    perf_orders_sid, perf_orders_code = declare("perf-orders")
+    owner("POST", f"/api/v3/ui/crews/{crew2}/seats/desk/sessions", {"session_id": perf_desk_sid})
+    owner("POST", f"/api/v3/ui/crews/{crew2}/seats/orders/sessions", {"session_id": perf_orders_sid})
+    pf2_orders_tid = find_thread_id("PF Orders", exclude={pf_orders_tid})
+
     def manual_pause_and_self_wakeup():
         since = mark()
-        ws = as_session(desk["sid"], f"/api/v3/threads/{pf_orders_tid}/wakeups", {
-            "in": "1m", "self": True, "body": "PAUSE-SELF-WAKE",
-        })
-        wt = as_session(desk["sid"], f"/api/v3/threads/{pf_orders_tid}/wakeups", {
-            "in": "1m", "seats": ["orders"], "body": "PAUSE-SEAT-WAKE",
-        })
+        ws = odea_cli(desk["sid"], "wake", str(pf_orders_tid), "--in", "1m", "--self",
+                      "PAUSE-SELF-WAKE", as_json=True)
+        wt = odea_cli(desk["sid"], "wake", str(pf_orders_tid), "--in", "1m", "--seat", "orders",
+                      "PAUSE-SEAT-WAKE", as_json=True)
         paused_view = owner("POST", f"/api/v3/ui/crews/{crew}/pause", {})
-        c0 = paused_view["crews"][0]
+        c0 = next(c for c in paused_view["crews"] if c["id"] == crew)
         assert c0.get("paused") is True and c0.get("paused_manually") is True, c0
 
-        st, got = call("POST", "/api/v3/threads", session=desk["sid"], ok=False, body={
-            "subject": "Blocked during pause", "template": "task-thread", "participants": ["#" + orders1["code"]],
-        })
-        assert st == 409 and got.get("error") == "structure_refuses", f"expected 409 during pause, got {st} {got}"
-        assert "pause" in str(got.get("why", "")).lower(), f"expected pause reason, got {got}"
+        rc, out = odea_cli(desk["sid"], "open", "--template", "task-thread",
+                           "--with", "#" + orders1["code"], "Blocked during pause", ok=False)
+        assert rc != 0 and "structure_refuses" in out and "pause" in out.lower(), f"expected pause refusal, got rc={rc}: {out}"
 
         await_("self wakeup firing during pause", lambda: "PAUSE-SELF-WAKE" in turns(since), 120)
         assert "PAUSE-SEAT-WAKE" not in turns(since), "seat wakeup fired while crew was paused!"
 
         resumed_view = owner("POST", f"/api/v3/ui/crews/{crew}/resume", {})
-        assert not resumed_view["crews"][0].get("paused"), resumed_view["crews"][0]
+        c0_after = next(c for c in resumed_view["crews"] if c["id"] == crew)
+        assert not c0_after.get("paused"), c0_after
         return f"manual pause refused open (409), self wake #{(ws.get('wakeup') or ws)['number']} fired during pause, seat wake #{(wt.get('wakeup') or wt)['number']} held"
 
     check("#1860 p2 manual pause blocks open, --self wake fires, --seat wake held", manual_pause_and_self_wakeup)
@@ -633,39 +636,40 @@ def main():
             {"tool": "vibe", "provider": "", "rank": 40, "model_id": ""},
             {"tool": "vibe", "provider": "mistral", "rank": 40, "model_id": ""},
         ]})
-        def is_auto_paused():
-            view = call("GET", f"/api/v3/ui/structures/{structure}")
-            c0 = view["crews"][0]
-            return c0 if c0.get("paused") and not c0.get("paused_manually") else None
+        def both_auto_paused():
+            c1, c2 = crew_of(structure, crew), crew_of(structure, crew2)
+            return (c1, c2) if (c1.get("paused") and not c1.get("paused_manually") and c2.get("paused") and not c2.get("paused_manually")) else None
 
-        c0 = await_("automatic crew pause for missing expert level on empty packing", is_auto_paused, 120)
+        await_("automatic crew pause for missing expert level on empty packing", both_auto_paused, 120)
 
-        st, got = call("POST", f"/api/v3/crews/{crew}/resume", session=desk["sid"], ok=False, body={"lift_absence": True})
+        st, got = call("POST", f"/api/v3/crews/{crew2}/resume", session=perf_desk_sid, ok=False, body={"lift_absence": True})
         assert st == 403, f"expected 403 for agent lift_absence, got {st} {got}"
 
-        lifted = owner("POST", f"/api/v3/ui/crews/{crew}/resume", {"lift_absence": True})
-        assert not lifted["crews"][0].get("paused"), lifted["crews"][0]
+        for cid in (crew, crew2):
+            lifted = owner("POST", f"/api/v3/ui/crews/{cid}/resume", {"lift_absence": True})
+            c_after = next(c for c in lifted["crews"] if c["id"] == cid)
+            assert not c_after.get("paused"), c_after
 
         owner("PUT", "/api/v3/ui/model-selection/levels", {"choices": [
             {"tool": "vibe", "provider": "", "rank": 40, "model_id": "e2e-large"},
             {"tool": "vibe", "provider": "mistral", "rank": 40, "model_id": None},
         ]})
-        return f"auto-paused on missing expert ({c0.get('paused')}), agent lift_absence -> 403, owner lift_absence -> resumed"
+        return "both crews auto-paused on missing expert, agent lift_absence -> 403, owner lift_absence -> resumed"
 
     check("#1860 p2 auto-pause on missing expert level, agent 403, owner lift_absence", auto_pause_missing_level_and_lift)
 
     ctx["phase"] = "F. Section J latency benchmark (<= 20 ms p95, 1x vs 10x)"
 
     def run_latency_bench():
-        free_a, free_a_code = declare("free-a")
-        free_b, free_b_code = declare("free-b")
+        free_a, _ = declare("free-a")
+        _, free_b_code = declare("free-b")
         free_tid = as_session(free_a, "/api/v3/threads", {
             "subject": "perf-free-thread", "participants": ["#" + free_b_code],
         })["id"]
         stop_daemon()
         time.sleep(1)
 
-        N = 60
+        n_iter = 60
         counter = {"i": 0}
 
         def post_msg_free():
@@ -674,7 +678,7 @@ def main():
 
         def post_msg_struct():
             counter["i"] += 1
-            call("POST", f"/api/v3/threads/{pf_orders_tid}/messages", session=desk["sid"], body={"content": f"struct msg {counter['i']}"})
+            call("POST", f"/api/v3/threads/{pf2_orders_tid}/messages", session=perf_desk_sid, body={"content": f"struct msg {counter['i']}"})
 
         def post_req_free():
             counter["i"] += 1
@@ -684,8 +688,8 @@ def main():
 
         def post_req_struct():
             counter["i"] += 1
-            call("POST", f"/api/v3/threads/{pf_orders_tid}/requests", session=desk["sid"], body={
-                "content": f"struct req {counter['i']}", "recipients": [f"crew:{crew}/orders"],
+            call("POST", f"/api/v3/threads/{pf2_orders_tid}/requests", session=perf_desk_sid, body={
+                "content": f"struct req {counter['i']}", "recipients": [f"crew:{crew2}/orders"],
             })
 
         def open_close_free():
@@ -693,35 +697,35 @@ def main():
             tid = call("POST", "/api/v3/threads", session=free_a, body={
                 "subject": f"perf-f-{counter['i']}", "participants": ["#" + free_b_code],
             })["id"]
-            call("POST", f"/api/v3/threads/{tid}/close", session=free_a, body={"reason": "perf"})
+            call("POST", f"/api/v3/threads/{tid}/close", session=free_a, body={"conclusion": "perf"})
 
         def open_close_struct():
             counter["i"] += 1
-            tid = call("POST", "/api/v3/threads", session=desk["sid"], body={
-                "subject": f"perf-s-{counter['i']}", "template": "task-thread", "participants": ["#" + orders1["code"]],
+            tid = call("POST", "/api/v3/threads", session=perf_desk_sid, body={
+                "subject": f"perf-s-{counter['i']}", "template": "task-thread", "participants": ["#" + perf_orders_code],
             })["id"]
-            call("POST", f"/api/v3/threads/{tid}/close", session=desk["sid"], body={"reason": "perf"})
+            call("POST", f"/api/v3/threads/{tid}/close", session=perf_desk_sid, body={"conclusion": "perf"})
 
         def figures_call():
             call("GET", f"/api/v3/ui/structures/{structure}/figures?days=7")
 
         base = {
-            "POST message": measure_ms(post_msg_free, N),
-            "POST request": measure_ms(post_req_free, N),
+            "POST message": measure_ms(post_msg_free, n_iter),
+            "POST request": measure_ms(post_req_free, n_iter),
             "open+close thread": measure_ms(open_close_free, 30),
         }
         s1x = {
-            "POST message": measure_ms(post_msg_struct, N),
-            "POST request": measure_ms(post_req_struct, N),
+            "POST message": measure_ms(post_msg_struct, n_iter),
+            "POST request": measure_ms(post_req_struct, n_iter),
             "open+close thread": measure_ms(open_close_struct, 30),
             "GET figures (7d)": measure_ms(figures_call, 30),
         }
 
-        agent_id = sql(f"SELECT agent_id FROM sessions WHERE id = {orders1['sid']}")
+        agent_id = sql(f"SELECT agent_id FROM sessions WHERE id = {perf_orders_sid}")
         seed_sql = f"""
         WITH ins_s AS (
             INSERT INTO sessions (agent_id, code, role, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)
-            SELECT {agent_id}, 'z' || lpad(to_hex(g), 4, '0'), 'past-order', 'vibe', 'push',
+            SELECT {agent_id}, 'z' || lpad(to_hex(g), 4, '0'), 'past-order', 'claude-code', 'push',
                    now() - ((g % 40) || ' days')::interval,
                    now() - ((g % 40) || ' days')::interval,
                    now() - ((g % 40) || ' days')::interval + interval '5 minutes',
@@ -737,22 +741,22 @@ def main():
             RETURNING s.id
         )
         INSERT INTO seat_holds (crew_id, seat_key, lineage_id, started_at, ended_at, end_reason)
-        SELECT {crew}, 'orders', l.id, s.started_at, s.ended_at, 'stopped'
+        SELECT {crew2}, 'orders', l.id, s.started_at, s.ended_at, 'stopped'
         FROM ins_l l JOIN ins_s s ON s.id = l.current_session_id;
         ANALYZE sessions; ANALYZE session_lineages; ANALYZE seat_holds;
         """
         sql(seed_sql)
-        total_holds = sql(f"SELECT count(*) FROM seat_holds WHERE crew_id = {crew}")
-        print(f"seeded finished sessions/holds: total seat_holds for crew {crew} = {total_holds}", flush=True)
+        total_holds = sql(f"SELECT count(*) FROM seat_holds WHERE crew_id = {crew2}")
+        print(f"seeded finished sessions/holds: total seat_holds for crew {crew2} = {total_holds}", flush=True)
 
         base10 = {
-            "POST message": measure_ms(post_msg_free, N),
-            "POST request": measure_ms(post_req_free, N),
+            "POST message": measure_ms(post_msg_free, n_iter),
+            "POST request": measure_ms(post_req_free, n_iter),
             "open+close thread": measure_ms(open_close_free, 30),
         }
         s10x = {
-            "POST message": measure_ms(post_msg_struct, N),
-            "POST request": measure_ms(post_req_struct, N),
+            "POST message": measure_ms(post_msg_struct, n_iter),
+            "POST request": measure_ms(post_req_struct, n_iter),
             "open+close thread": measure_ms(open_close_struct, 30),
             "GET figures (7d)": measure_ms(figures_call, 30),
         }
@@ -777,7 +781,7 @@ def main():
             f"p50={s10x['GET figures (7d)'][0]:.1f} / p95={s10x['GET figures (7d)'][1]:.1f} ms",
         ))
         assert not failures, "; ".join(failures)
-        return f"all gestures <= 20 ms p95 added (1x and +2000 finished holds)"
+        return "all gestures <= 20 ms p95 added (1x and +2000 finished holds)"
 
     check("p95 overhead <= 20 ms/gesture at 1x and 10x (+2000 finished seat_holds)", run_latency_bench)
 

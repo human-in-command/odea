@@ -2,7 +2,9 @@ name: trial of rc.6 final structures wave and latency
 
 on:
   pull_request:
-    paths: [.github/workflows/rc6-structures-bench.yml]
+    paths:
+      - .github/workflows/rc6-structures-bench.yml
+      - tests/contract/rc6_structures_bench.py
 
 permissions:
   contents: read
