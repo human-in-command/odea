@@ -156,58 +156,58 @@ jobs:
           (cd "$SRC" && sha256sum -c "${TARBALL}.sha256")
           echo "${PG_SOURCE_SHA256}  $SRC/$TARBALL" | sha256sum -c -
 
-          docker run --rm \
+          docker run --rm -i \
             -v "$SRC:/src:ro" \
             -v "$OUT:/out" \
             -e PG_VERSION="$PG_VERSION" \
             almalinux:8 \
-            bash -euo pipefail -c '
-              dnf install -y -q gcc make bison flex perl zlib-devel bzip2 tar gzip findutils binutils
-              mkdir -p /tmp/build
-              tar -xjf "/src/postgresql-${PG_VERSION}.tar.bz2" -C /tmp/build --strip-components=1
-              cd /tmp/build
-              EXTRA_LDFLAGS=""
-              if [ "$(uname -m)" = "x86_64" ]; then
-                EXTRA_LDFLAGS="-Wl,-z,max-page-size=0x1000"
-              fi
-              ./configure \
-                --prefix=/opt/odea-pg \
-                --without-icu \
-                --without-readline \
-                --with-zlib \
-                --disable-nls \
-                CFLAGS="-O2" \
-                LDFLAGS="$EXTRA_LDFLAGS"
-              make -j"$(nproc)"
-              make -C contrib/unaccent -j"$(nproc)"
-              make install
-              make -C contrib/unaccent install
+            bash -euo pipefail <<'CONTAINER_EOF'
+          dnf install -y -q gcc make bison flex perl zlib-devel bzip2 tar gzip findutils binutils
+          mkdir -p /tmp/build
+          tar -xjf "/src/postgresql-${PG_VERSION}.tar.bz2" -C /tmp/build --strip-components=1
+          cd /tmp/build
+          EXTRA_LDFLAGS=""
+          if [ "$(uname -m)" = "x86_64" ]; then
+            EXTRA_LDFLAGS="-Wl,-z,max-page-size=0x1000"
+          fi
+          ./configure \
+            --prefix=/opt/odea-pg \
+            --without-icu \
+            --without-readline \
+            --with-zlib \
+            --disable-nls \
+            CFLAGS="-O2" \
+            LDFLAGS="$EXTRA_LDFLAGS"
+          make -j"$(nproc)"
+          make -C contrib/unaccent -j"$(nproc)"
+          make install
+          make -C contrib/unaccent install
 
-              mkdir -p /opt/odea-pg/licenses
-              cp /tmp/build/COPYRIGHT /opt/odea-pg/licenses/POSTGRESQL-COPYRIGHT
-              ZLIB_LIC="$(rpm -qL zlib 2>/dev/null | head -n 1 || true)"
-              if [ -n "$ZLIB_LIC" ] && [ -s "$ZLIB_LIC" ]; then
-                cp "$ZLIB_LIC" /opt/odea-pg/licenses/ZLIB-LICENSE
-              else
-                awk 'NR<=30{print} /\*\//{exit}' /usr/include/zlib.h > /opt/odea-pg/licenses/ZLIB-LICENSE
-              fi
-              grep -q "Jean-loup Gailly" /opt/odea-pg/licenses/ZLIB-LICENSE
+          mkdir -p /opt/odea-pg/licenses
+          cp /tmp/build/COPYRIGHT /opt/odea-pg/licenses/POSTGRESQL-COPYRIGHT
+          ZLIB_LIC="$(rpm -qL zlib 2>/dev/null | head -n 1 || true)"
+          if [ -n "$ZLIB_LIC" ] && [ -s "$ZLIB_LIC" ]; then
+            cp "$ZLIB_LIC" /opt/odea-pg/licenses/ZLIB-LICENSE
+          else
+            awk 'NR<=30{print} /\*\//{exit}' /usr/include/zlib.h > /opt/odea-pg/licenses/ZLIB-LICENSE
+          fi
+          grep -q "Jean-loup Gailly" /opt/odea-pg/licenses/ZLIB-LICENSE
 
-              cd /opt/odea-pg
-              cp -L /lib64/libz.so.1 ./lib/libz.so.1
-              rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
-              rm -f lib/*.a
-              mkdir -p bin.keep
-              for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
-                mv "bin/$b" "bin.keep/$b"
-              done
-              rm -rf bin && mv bin.keep bin
-              while IFS= read -r f; do
-                strip --strip-unneeded "$f" 2>/dev/null || true
-              done < <(find bin lib -type f)
-              tar -czf /out/odea-pg-raw.tar.gz -C /opt/odea-pg .
-              chmod 644 /out/odea-pg-raw.tar.gz
-            '
+          cd /opt/odea-pg
+          cp -L /lib64/libz.so.1 ./lib/libz.so.1
+          rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
+          rm -f lib/*.a
+          mkdir -p bin.keep
+          for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
+            mv "bin/$b" "bin.keep/$b"
+          done
+          rm -rf bin && mv bin.keep bin
+          while IFS= read -r f; do
+            strip --strip-unneeded "$f" 2>/dev/null || true
+          done < <(find bin lib -type f)
+          tar -czf /out/odea-pg-raw.tar.gz -C /opt/odea-pg .
+          chmod 644 /out/odea-pg-raw.tar.gz
+          CONTAINER_EOF
 
           sudo apt-get update -qq
           sudo apt-get install -y -qq patchelf
@@ -291,7 +291,7 @@ jobs:
           done
           for f in "$PREFIX"/lib/postgresql/*.so; do
             if otool -L "$f" | grep -q "$LIBPQ_OLD"; then
-              install_name_tool -change "$LIBPQ_OLD" "@loader_path/../lib/libpq.5.dylib" "$f"
+              install_name_tool -change "$LIBPQ_OLD" "@loader_path/../libpq.5.dylib" "$f"
             fi
           done
 
@@ -620,6 +620,7 @@ jobs:
           if ver > (2, 28):
               raise SystemExit(f"ERROR: {raw} exceeds maximum allowed GLIBC_2.28")
           PY
+            PG_LIB_REAL="$(readlink -f "$PG_ROOT/lib")"
             for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
               LDD_OUT="$(ldd "$BIN_DIR/$b")"
               if printf '%s\n' "$LDD_OUT" | grep -q "not found"; then
@@ -627,12 +628,20 @@ jobs:
                 printf '%s\n' "$LDD_OUT" >&2
                 exit 1
               fi
-              if printf '%s\n' "$LDD_OUT" | grep -q "libpq.so.5"; then
-                printf '%s\n' "$LDD_OUT" | grep "libpq.so.5" | grep -q "$PG_ROOT/lib/"
-              fi
-              if printf '%s\n' "$LDD_OUT" | grep -q "libz.so.1"; then
-                printf '%s\n' "$LDD_OUT" | grep "libz.so.1" | grep -q "$PG_ROOT/lib/"
-              fi
+              for lib in libpq.so.5 libz.so.1; do
+                if printf '%s\n' "$LDD_OUT" | grep -q "$lib"; then
+                  LIB_PATH="$(printf '%s\n' "$LDD_OUT" | awk -v target="$lib" '$1 == target {print $3; exit}')"
+                  test -n "$LIB_PATH"
+                  LIB_REAL="$(readlink -f "$LIB_PATH")"
+                  case "$LIB_REAL" in
+                    "${PG_LIB_REAL}/"*) ;;
+                    *)
+                      echo "ERROR: $b resolved $lib outside ${PG_LIB_REAL}: $LIB_PATH ($LIB_REAL)" >&2
+                      exit 1
+                      ;;
+                  esac
+                fi
+              done
             done
             ABI_NOTE="max ${MAX_GLIBC} (<= 2.28)"
           elif [ "${{ runner.os }}" = "macOS" ]; then

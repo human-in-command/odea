@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -118,7 +120,9 @@ def _run_openssl(*args: str) -> bytes:
 
 
 def check_private_key_file(key_path: Path) -> None:
-    """Ensure the Ed25519 private key file exists and is not group/world readable on POSIX."""
+    """Ensure the Ed25519 private key file exists, is not a symlink, and is not group/world readable on POSIX."""
+    if key_path.is_symlink():
+        raise ManifestError(f"signing key must not be a symlink: {key_path}")
     if not key_path.is_file():
         raise ManifestError(f"signing key not found: {key_path}")
     if os.name == "posix":
@@ -442,6 +446,8 @@ def verify_manifest_files(
         raise ManifestError("manifest JSON is not in canonical form")
     if manifest["signing"]["key_id"] != key_id_of(expected_public_key_raw):
         raise ManifestError("manifest signing key_id does not match expected public key")
+    if decode_public_key_b64(manifest["signing"]["public_key"]) != expected_public_key_raw:
+        raise ManifestError("manifest signing public_key does not match expected public key")
     if expected_kind and manifest["kind"] != expected_kind:
         raise ManifestError(f"expected manifest kind {expected_kind!r}, got {manifest['kind']!r}")
     if expected_tag and manifest["release_tag"] != expected_tag:
@@ -529,19 +535,20 @@ def pack_server_bundle(
                 info.external_attr = (mode & 0xFFFF) << 16
                 zf.writestr(info, src_path.read_bytes())
     else:
-        with tarfile.open(output_path, "w:gz", format=tarfile.PAX_FORMAT) as tf:
-            for src_path, arcname, mode in entries:
-                info = tarfile.TarInfo(name=arcname)
-                data = src_path.read_bytes()
-                info.size = len(data)
-                info.mode = mode
-                info.mtime = FIXED_MTIME
-                info.uid = 0
-                info.gid = 0
-                info.uname = ""
-                info.gname = ""
-                with src_path.open("rb") as fh:
-                    tf.addfile(info, fh)
+        with output_path.open("wb") as raw_fh:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=raw_fh, mtime=FIXED_MTIME) as gz_fh:
+                with tarfile.open(fileobj=gz_fh, mode="w", format=tarfile.PAX_FORMAT) as tf:
+                    for src_path, arcname, mode in entries:
+                        info = tarfile.TarInfo(name=arcname)
+                        data = src_path.read_bytes()
+                        info.size = len(data)
+                        info.mode = mode
+                        info.mtime = FIXED_MTIME
+                        info.uid = 0
+                        info.gid = 0
+                        info.uname = ""
+                        info.gname = ""
+                        tf.addfile(info, io.BytesIO(data))
     return output_path
 
 

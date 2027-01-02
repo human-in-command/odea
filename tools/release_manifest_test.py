@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import struct
 import subprocess
 import sys
 import tarfile
@@ -213,7 +214,18 @@ class ReleaseManifestTest(unittest.TestCase):
             with self.assertRaises(release_manifest.ManifestError):
                 release_manifest.public_raw_from_private_pem(key_path)
 
-    def test_pack_server_bundle_posix_and_windows(self) -> None:
+    def test_rejects_symlink_private_key(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            key_path = tmp / "real.pem"
+            _generate_ed25519_key(key_path)
+            symlink_path = tmp / "link.pem"
+            symlink_path.symlink_to(key_path)
+            with self.assertRaises(release_manifest.ManifestError) as sym_ctx:
+                release_manifest.public_raw_from_private_pem(symlink_path)
+            self.assertIn("symlink", str(sym_ctx.exception))
+
+    def test_pack_server_bundle_posix_and_windows_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             web_dir = tmp / "web"
@@ -229,18 +241,23 @@ class ReleaseManifestTest(unittest.TestCase):
             license_file = tmp / "LICENSE"
             license_file.write_text("AGPL-3.0\n", encoding="utf-8")
 
-            tar_out = tmp / "odea-server-1.6.0-linux-amd64.tar.gz"
-            release_manifest.pack_server_bundle(
-                target="linux-amd64",
-                version="1.6.0",
-                server_bin=server_bin,
-                connector_bin=connector_bin,
-                web_dir=web_dir,
-                license_file=license_file,
-                pin_file=PIN_PATH,
-                output_path=tar_out,
-            )
-            with tarfile.open(tar_out, "r:gz") as tf:
+            tar_out_1 = tmp / "a" / "odea-server-1.6.0-linux-amd64.tar.gz"
+            tar_out_2 = tmp / "b" / "odea-server-1.6.0-linux-amd64.tar.gz"
+            for out in (tar_out_1, tar_out_2):
+                release_manifest.pack_server_bundle(
+                    target="linux-amd64",
+                    version="1.6.0",
+                    server_bin=server_bin,
+                    connector_bin=connector_bin,
+                    web_dir=web_dir,
+                    license_file=license_file,
+                    pin_file=PIN_PATH,
+                    output_path=out,
+                )
+            tar_bytes_1 = tar_out_1.read_bytes()
+            self.assertEqual(tar_bytes_1, tar_out_2.read_bytes())
+            self.assertEqual(struct.unpack_from("<I", tar_bytes_1, 4)[0], release_manifest.FIXED_MTIME)
+            with tarfile.open(tar_out_1, "r:gz") as tf:
                 names = tf.getnames()
                 self.assertEqual(
                     names,
@@ -249,18 +266,21 @@ class ReleaseManifestTest(unittest.TestCase):
                 self.assertEqual(tf.getmember("odea-server").mode, 0o755)
                 self.assertEqual(tf.getmember("odea").mode, 0o755)
 
-            zip_out = tmp / "odea-server-1.6.0-windows-arm64.zip"
-            release_manifest.pack_server_bundle(
-                target="windows-arm64",
-                version="1.6.0",
-                server_bin=server_bin,
-                connector_bin=connector_bin,
-                web_dir=web_dir,
-                license_file=license_file,
-                pin_file=PIN_PATH,
-                output_path=zip_out,
-            )
-            with zipfile.ZipFile(zip_out, "r") as zf:
+            zip_out_1 = tmp / "a" / "odea-server-1.6.0-windows-arm64.zip"
+            zip_out_2 = tmp / "b" / "odea-server-1.6.0-windows-arm64.zip"
+            for out in (zip_out_1, zip_out_2):
+                release_manifest.pack_server_bundle(
+                    target="windows-arm64",
+                    version="1.6.0",
+                    server_bin=server_bin,
+                    connector_bin=connector_bin,
+                    web_dir=web_dir,
+                    license_file=license_file,
+                    pin_file=PIN_PATH,
+                    output_path=out,
+                )
+            self.assertEqual(zip_out_1.read_bytes(), zip_out_2.read_bytes())
+            with zipfile.ZipFile(zip_out_1, "r") as zf:
                 self.assertEqual(
                     zf.namelist(),
                     [

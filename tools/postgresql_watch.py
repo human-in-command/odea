@@ -91,6 +91,8 @@ def build_alert_body(
         "- **For whom**: users installing standalone Odea without Docker.\n"
         f"- **What changes**: update the pinned PostgreSQL 17 archive to `{latest_version}` "
         f"(`{next_tag}`) and publish refreshed signed archives for all 6 targets.\n\n"
+        "### Does it change a screen?\n\n"
+        "No\n\n"
         "### Problem or need\n\n"
         f"Upstream PostgreSQL `{latest_version}` is available:\n\n"
         f"- Source archive: `{source_url}`\n"
