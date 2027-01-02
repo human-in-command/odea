@@ -44,6 +44,82 @@ jobs:
           name: odea-binaries
           path: connector/dist/*
 
+  build-server-bundles:
+    name: Cross-Compile & Pack Server Bundles (6 targets)
+    needs: [build-binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Download compiled connector binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: odea-binaries
+          path: connector-dist
+
+      - name: Validate pinned PostgreSQL 17 archive digests
+        run: |
+          python3 tools/postgresql_pin.py validate \
+            packaging/postgresql-pin.json \
+            --require-published
+
+      - name: Cross-compile odea-server and pack 6 target bundles
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          BIN_STAGE="$RUNNER_TEMP/server-bins"
+          BUNDLE_DIST="$RUNNER_TEMP/server-bundles"
+          mkdir -p "$BIN_STAGE" "$BUNDLE_DIST"
+
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            slug="${os}-${arch}"
+            bin_ext=""
+            arc_ext="tar.gz"
+            if [ "$os" = "windows" ]; then
+              bin_ext=".exe"
+              arc_ext="zip"
+            fi
+
+            (
+              cd server
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+                -ldflags "-s -w -X main.ServerVersion=${VERSION} -X main.ServerCommit=${GITHUB_SHA}" \
+                -o "${BIN_STAGE}/odea-server-${slug}${bin_ext}" ./cmd/odea-server
+            )
+
+            python3 tools/release_manifest.py pack-server-bundle \
+              --target "$slug" \
+              --version "$VERSION" \
+              --server-bin "${BIN_STAGE}/odea-server-${slug}${bin_ext}" \
+              --connector-bin "connector-dist/odea-${slug}${bin_ext}" \
+              --web-dir web \
+              --license LICENSE \
+              --pin packaging/postgresql-pin.json \
+              --output "${BUNDLE_DIST}/odea-server-${VERSION}-${slug}.${arc_ext}"
+          done
+
+      - name: Upload server bundles
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: odea-server-bundles
+          path: ${{ runner.temp }}/server-bundles/odea-server-*
+          if-no-files-found: error
+
   smoke-binaries:
     name: Native Binary Smoke Test (${{ matrix.binary }})
     needs: [build-binaries]
@@ -74,6 +150,110 @@ jobs:
           chmod +x "$BIN" 2>/dev/null || true
           "$BIN" version --verifier
           "$BIN" --help > /dev/null
+
+  smoke-server-bundles:
+    name: Native Server Bundle Smoke Test (${{ matrix.target }})
+    needs: [build-server-bundles]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-amd64
+            ext: tar.gz
+            bin_ext: ""
+          - os: macos-latest
+            target: darwin-arm64
+            ext: tar.gz
+            bin_ext: ""
+          - os: windows-latest
+            target: windows-amd64
+            ext: zip
+            bin_ext: ".exe"
+    steps:
+      - name: Set up Python (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Download server bundles
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: odea-server-bundles
+          path: bundles
+
+      - name: Extract and smoke-test server bundle natively
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+          BIN_EXT: ${{ matrix.bin_ext }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          RTEMP="$RUNNER_TEMP"
+          IS_WIN=false
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RTEMP="$(cygpath -u "$RUNNER_TEMP")"; IS_WIN=true ;; esac
+          EXTRACT="$RTEMP/server-bundle-smoke"
+          mkdir -p "$EXTRACT"
+
+          ARCHIVE="bundles/odea-server-${VERSION}-${TARGET}.${EXT}"
+          test -s "$ARCHIVE"
+          if [ "$EXT" = "zip" ]; then
+            python -m zipfile -e "$(cygpath -w "$ARCHIVE")" "$(cygpath -w "$EXTRACT")"
+          else
+            tar -xzf "$ARCHIVE" -C "$EXTRACT"
+          fi
+
+          SERVER_BIN="$EXTRACT/odea-server${BIN_EXT}"
+          CONN_BIN="$EXTRACT/odea${BIN_EXT}"
+          test -f "$SERVER_BIN"
+          test -f "$CONN_BIN"
+          test -s "$EXTRACT/web/index.html"
+          test -s "$EXTRACT/LICENSE"
+          test -s "$EXTRACT/postgresql-pin.json"
+          if [ "$IS_WIN" = false ]; then
+            chmod +x "$SERVER_BIN" "$CONN_BIN"
+          fi
+
+          "$CONN_BIN" version --verifier
+          "$CONN_BIN" --help > /dev/null
+
+          WEB_DIR="$EXTRACT/web"
+          [ "$IS_WIN" = true ] && WEB_DIR="$(cygpath -m "$WEB_DIR")"
+          LOG_FILE="$RTEMP/odea-server-smoke.log"
+          "$SERVER_BIN" --listen 127.0.0.1:17829 --static-dir "$WEB_DIR" > "$LOG_FILE" 2>&1 &
+          SRV_PID=$!
+
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ] && [ -f "$LOG_FILE" ]; then
+              cat "$LOG_FILE" >&2
+            fi
+            if [ "$IS_WIN" = true ]; then
+              taskkill //F //T //PID "$SRV_PID" >/dev/null 2>&1 || true
+            else
+              kill "$SRV_PID" >/dev/null 2>&1 || true
+            fi
+            wait "$SRV_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          for i in $(seq 1 30); do
+            if HEALTH="$(curl -fsS http://127.0.0.1:17829/healthz 2>/dev/null)"; then
+              echo "$HEALTH"
+              printf '%s\n' "$HEALTH" | grep -q "\"version\":\"${VERSION}\""
+              curl -fsS http://127.0.0.1:17829/ | grep -qi "<html"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "ERROR: odea-server bundle failed to respond healthy on ${TARGET}" >&2
+          exit 1
 
   e2e-scenario:
     name: End-to-End Scenario
@@ -137,13 +317,15 @@ jobs:
           retention-days: 7
 
   go-binaries:
-    name: Publish Go Host Binaries
-    needs: [build-binaries, smoke-binaries, e2e-scenario]
+    name: Publish Go Host Binaries & Signed Server Bundles
+    needs: [build-binaries, smoke-binaries, build-server-bundles, smoke-server-bundles, e2e-scenario]
     runs-on: ubuntu-latest
     permissions:
       contents: write
       issues: write
       pull-requests: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -158,6 +340,60 @@ jobs:
         with:
           name: odea-binaries
           path: dist
+
+      - name: Download server bundles
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: odea-server-bundles
+          path: dist
+
+      - name: Build, sign, and verify canonical release manifest
+        env:
+          ODEA_RELEASE_SIGNING_KEY: ${{ secrets.ODEA_RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ODEA_RELEASE_SIGNING_KEY}" ]; then
+            echo "::error::ODEA_RELEASE_SIGNING_KEY repository secret is required to publish signed Odea releases"
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/release-signing.pem"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && printf '%s\n' "$ODEA_RELEASE_SIGNING_KEY" > "$KEY")
+          chmod 600 "$KEY"
+
+          python3 tools/release_manifest.py build-release \
+            --pin packaging/postgresql-pin.json \
+            --dist dist \
+            --key "$KEY" \
+            --tag "${GITHUB_REF_NAME}" \
+            --output-manifest dist/release-manifest.json \
+            --output-sig dist/release-manifest.json.sig \
+            --output-sha256sums dist/SHA256SUMS
+
+          (cd dist && sha256sum -c SHA256SUMS)
+
+          python3 tools/release_manifest.py verify \
+            --manifest dist/release-manifest.json \
+            --sig dist/release-manifest.json.sig \
+            --dist dist \
+            --key "$KEY" \
+            --expect-tag "${GITHUB_REF_NAME}" \
+            --expect-kind odea-release
+
+      - name: Ensure signing key file is removed
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release-signing.pem"
+
+      - name: Attest build provenance (SLSA OIDC)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/odea-linux-*
+            dist/odea-darwin-*
+            dist/odea-windows-*
+            dist/odea-server-*.tar.gz
+            dist/odea-server-*.zip
+            dist/release-manifest.json
 
       - name: Generate changelog.json and apply PR release labels
         id: notes
