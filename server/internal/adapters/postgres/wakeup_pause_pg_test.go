@@ -17,6 +17,7 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 	lead, dev := bench.declare("aaaaa"), bench.declare("bbbbb")
 	bench.hold(crewID, "lead", lead)
 	bench.hold(crewID, "desk", dev)
+	pgExec(t, ctx, bench.pool, `UPDATE crews SET mode = $2 WHERE id = $1`, crewID, string(domain.CrewBlocks))
 
 	sharedThread := bench.personal()
 	pgExec(t, ctx, bench.pool, `INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4), ($1, $2, $5, 'member', $4)`,
@@ -134,6 +135,9 @@ func TestCrewAndIndividualWakeupPauseMissedAndSelfWakeupPG(t *testing.T) {
 		t.Fatalf("PauseWakeup = (%+v, %v)", pausedWk, err)
 	}
 	claimedIndiv, err := worker.ClaimDueWakeups(ctx, indivDue.Add(5*time.Minute), 10)
+	if err != nil {
+		t.Fatalf("claim beside a paused wakeup: %v", err)
+	}
 	for _, c := range claimedIndiv {
 		if c.ID == indivWk.ID {
 			t.Fatalf("individually paused wakeup %d must not be claimed", indivWk.ID)
