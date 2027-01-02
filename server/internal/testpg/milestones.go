@@ -75,20 +75,7 @@ func sortedMilestoneKeysDesc(templates map[int]string) []int {
 
 func NewDatabaseBeforeMigration(tst *testing.T, beforePrefix string) *pgxpool.Pool {
 	tst.Helper()
-	if testing.Short() {
-		tst.Skip("skipping PostgreSQL integration test in -short mode")
-	}
-	if os.Getenv("ODEA_TEST_PG_SKIP") == "1" {
-		tst.Skip("skipping PostgreSQL integration test: ODEA_TEST_PG_SKIP=1")
-	}
-
-	global.ensureStarted()
-	if global.skipReason != "" {
-		SkipOrFatal(tst, "%s", global.skipReason)
-	}
-	if global.initErr != nil {
-		tst.Fatalf("testpg: shared PostgreSQL initialization failed: %v", global.initErr)
-	}
+	ensureServerReady(tst)
 
 	sortedNames, err := sortedMigrationNames(migrations.FS)
 	if err != nil {

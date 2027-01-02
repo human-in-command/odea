@@ -118,22 +118,27 @@ func NewEmptyDatabase(t *testing.T) (*pgxpool.Pool, string) {
 	return newDatabase(t, false)
 }
 
-func newDatabase(t *testing.T, migrated bool) (*pgxpool.Pool, string) {
-	t.Helper()
+func ensureServerReady(tst *testing.T) {
+	tst.Helper()
 	if testing.Short() {
-		t.Skip("skipping PostgreSQL integration test in -short mode")
+		tst.Skip("skipping PostgreSQL integration test in -short mode")
 	}
 	if os.Getenv("ODEA_TEST_PG_SKIP") == "1" {
-		t.Skip("skipping PostgreSQL integration test: ODEA_TEST_PG_SKIP=1")
+		tst.Skip("skipping PostgreSQL integration test: ODEA_TEST_PG_SKIP=1")
 	}
 
 	global.ensureStarted()
 	if global.skipReason != "" {
-		SkipOrFatal(t, "%s", global.skipReason)
+		SkipOrFatal(tst, "%s", global.skipReason)
 	}
 	if global.initErr != nil {
-		t.Fatalf("testpg: shared PostgreSQL initialization failed: %v", global.initErr)
+		tst.Fatalf("testpg: shared PostgreSQL initialization failed: %v", global.initErr)
 	}
+}
+
+func newDatabase(t *testing.T, migrated bool) (*pgxpool.Pool, string) {
+	t.Helper()
+	ensureServerReady(t)
 
 	dbName := fmt.Sprintf("test_%d_%d", os.Getpid(), global.dbSeq.Add(1))
 
