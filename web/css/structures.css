@@ -122,8 +122,11 @@
 
 #view-structures .st-thread .st-goal { max-width: 92%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 10.5px; line-height: 1.2; }
 
-#view-structures .st-signs { display: flex; gap: 8px; max-width: 92%; overflow: hidden; color: var(--muted); font: 10.5px var(--mono); }
-#view-structures .st-signs > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-structures .st-signs { display: flex; align-items: center; gap: 8px; max-width: 92%; overflow: hidden; color: var(--muted); font: 10.5px var(--mono); }
+#view-structures .st-signs > span { flex: 0 0 auto; white-space: nowrap; }
+#view-structures .st-signs > span.st-f-wake { display: inline-flex; align-items: center; gap: 3px; flex: 0 1 auto; min-width: 0; }
+#view-structures .st-wake-name, #view-structures .st-signs > span.st-end { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-structures .st-wake-more { flex: 0 0 auto; white-space: nowrap; }
 
 #view-structures [data-level="near"] .st-signs { font-size: 9.5px; }
 

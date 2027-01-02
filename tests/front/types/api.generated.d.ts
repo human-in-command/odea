@@ -175,6 +175,7 @@ export interface Apiv3Agreement {
   act: string;
   why: string;
   asked_by?: string;
+  asker_role?: string;
   asker_seat?: string;
   approver: Apiv3AgreementParty;
   approver_seat?: string;
@@ -182,6 +183,7 @@ export interface Apiv3Agreement {
   thread_id?: number;
   thread_subject?: string;
   targets?: string[];
+  target_roles?: string[];
   new_subject?: string;
   new_goal?: string;
   answer_reason?: string;

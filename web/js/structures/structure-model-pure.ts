@@ -86,11 +86,17 @@ export function partyName(participant: SheetParticipant, plan: Plan): string {
   return plan.seats.find((seat) => seat.key === participant.seat)?.name || participant.seat || '';
 }
 
-export function woken(thread: PlanThread, plan: Plan): { short: string; full: string } | null {
+export function wokenParts(thread: PlanThread, plan: Plan): { first: string; more: string; short: string; full: string } | null {
   const names = thread.participants.filter((participant) => participant.woken_by_all).map((participant) => partyName(participant, plan));
   const [first, ...others] = names;
   if (first === undefined) return null;
-  return { short: others.length ? `${first} +${others.length}` : first, full: tp('structures.wakes', { names: names.join(', ') }) };
+  const more = others.length ? `+${others.length}` : '';
+  return { first, more, short: more ? `${first} ${more}` : first, full: tp('structures.wakes', { names: names.join(', ') }) };
+}
+
+export function woken(thread: PlanThread, plan: Plan): { short: string; full: string } | null {
+  const parts = wokenParts(thread, plan);
+  return parts ? { short: parts.short, full: parts.full } : null;
 }
 
 export function closing(thread: PlanThread, plan: Plan): string {

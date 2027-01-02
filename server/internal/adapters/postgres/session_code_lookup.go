@@ -27,6 +27,10 @@ func sessionIDsByCodesSQL(param string) string {
 		ORDER BY s.code, ` + sessionIsCurrentRelaySQL + ` DESC, s.id DESC`
 }
 
+func sessionAddressInSQL(param string) string {
+	return "(a.name || '@' || m.name || '#' || s.code) = ANY(" + param + "::text[])"
+}
+
 func lineageAddressSQL(param string) string {
 	return `EXISTS (
 		SELECT 1 FROM sessions rel
