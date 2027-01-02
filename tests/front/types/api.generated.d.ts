@@ -2155,6 +2155,9 @@ export interface Apiv3LevelFallbackDetail {
   line: string;
 }
 
+/** Go: odea/shared/apiv3.LingerState */
+export type Apiv3LingerState = 'active' | 'inactive' | 'not_applicable';
+
 /** Go: odea/shared/apiv3.ListWakeupsResponse */
 export interface Apiv3ListWakeupsResponse {
   thread_id: number;
@@ -2309,6 +2312,7 @@ export interface Apiv3MachineOverview {
   launches_elsewhere?: boolean;
   unread?: Apiv3UnreadPart[];
   scopes?: Apiv3MachineScopes;
+  linger?: Apiv3LingerState;
   load?: Apiv3MachineLoad;
   pending_project_commands?: number;
 }

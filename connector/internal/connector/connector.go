@@ -116,6 +116,7 @@ type Connector struct {
 	account accountOutage
 
 	ScopeList      func() ([]machine.ScopeFacts, apiv3.ScopesState)
+	LingerRead     func() apiv3.LingerState
 	reportedScopes map[string]bool
 
 	Stop func()
