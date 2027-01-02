@@ -262,14 +262,16 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		return launchFinalized{}, errRef
 	}
 	return launchFinalized{
-		sel:           sel,
-		levelFallback: levelFallback,
-		approvedBy:    approvedBy,
-		warning:       warning,
-		resolvedRepo:  resolvedRepo,
-		resolvedCWD:   resolvedCWD,
-		level:         domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
-		confirmMajor:  confirmMajor,
+		sel:            sel,
+		levelFallback:  levelFallback,
+		approvedBy:     approvedBy,
+		warning:        warning,
+		resolvedRepo:   resolvedRepo,
+		resolvedCWD:    resolvedCWD,
+		level:          domain.LaunchedLevel(sel.Tool, sel.Model, sel.effort, rank, choices, legacy),
+		finalModelRank: finalModelRank,
+		unknownModel:   unknownModel,
+		confirmMajor:   confirmMajor,
 	}, nil
 }
 
@@ -422,6 +424,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 	}
 	if seat != nil && seat.StructureOrigin != nil {
 		createdAction.StructureOrigin = seat.StructureOrigin
+		createdAction.OriginAudience = domain.CrewAudience{OwnerUserID: input.ownerUserID}
 	}
 	return launchCreationResult{action: createdAction, briefMsgIDPtr: briefMsgIDPtr, attachedDocs: attachedDocs, seat: seat}, nil
 }

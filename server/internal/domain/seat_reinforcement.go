@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 var (
@@ -18,13 +19,28 @@ type SeatReinforcement struct {
 	Step           ReinforcementStep
 	Reason         ReinforcementReason
 	CallingRequest AwaitedRequest
+	PeakRequestID  int64
 	OpenCount      int
 	Holders        int
 	AboveSeats     []SeatKey
 }
 
+func (levels SeatLevels) WithoutMax() (SeatLevels, bool) {
+	if levels.Lowest == CognitiveLevelMax {
+		return SeatLevels{}, false
+	}
+	capped := levels
+	if capped.Highest == "" || capped.Highest == CognitiveLevelMax {
+		capped.Highest = CognitiveLevelExpert
+	}
+	return capped, true
+}
+
 func (work CrewWork) SeatReinforcements(awaited []AwaitedRequest, claimed map[int64]bool) []SeatReinforcement {
-	if work.IsRemoved || work.Mode != CrewBlocks || !work.IsValidated || work.Situation.IsPaused() {
+	if work.IsRemoved || !work.IsValidated || work.Situation.IsPaused() {
+		return nil
+	}
+	if work.Mode != CrewBlocks && work.Mode != CrewObserves {
 		return nil
 	}
 	var decisions []SeatReinforcement
@@ -36,11 +52,12 @@ func (work CrewWork) SeatReinforcements(awaited []AwaitedRequest, claimed map[in
 		total := work.Situation.heldBy(seat.Key)
 		requests := seatOpenRequests(work.CrewID, seat.Key, awaited)
 		decision := SeatReinforcement{
-			Seat:       seat,
-			Step:       ReinforcementStepNothing,
-			OpenCount:  len(requests),
-			Holders:    total,
-			AboveSeats: work.Situation.Plan.seatsAbove(seat.Key),
+			Seat:          seat,
+			Step:          ReinforcementStepNothing,
+			PeakRequestID: maxRequestMessageID(requests),
+			OpenCount:     len(requests),
+			Holders:       total,
+			AboveSeats:    work.Situation.Plan.seatsAbove(seat.Key),
 		}
 		if arrived == 0 {
 			decisions = append(decisions, decision)
@@ -52,8 +69,18 @@ func (work CrewWork) SeatReinforcements(awaited []AwaitedRequest, claimed map[in
 			continue
 		}
 		if !work.Situation.HasFreePlace(seat.Key, "") {
-			decision.Step = ReinforcementStepTellAbove
-			decision.Reason = ReinforcementNoPlace
+			if work.Mode == CrewBlocks {
+				decision.Step = ReinforcementStepTellAbove
+				decision.Reason = ReinforcementNoPlace
+			}
+			decisions = append(decisions, decision)
+			continue
+		}
+		if _, canAuto := seat.Levels.WithoutMax(); !canAuto {
+			if work.Mode == CrewBlocks {
+				decision.Step = ReinforcementStepTellAbove
+				decision.Reason = ReinforcementNoAgent
+			}
 			decisions = append(decisions, decision)
 			continue
 		}
@@ -62,8 +89,12 @@ func (work CrewWork) SeatReinforcements(awaited []AwaitedRequest, claimed map[in
 			decisions = append(decisions, decision)
 			continue
 		}
-		decision.Step = ReinforcementStepLaunch
 		decision.CallingRequest = calling
+		if work.Mode == CrewObserves {
+			decision.Step = ReinforcementStepObserve
+		} else {
+			decision.Step = ReinforcementStepLaunch
+		}
 		decisions = append(decisions, decision)
 	}
 	return decisions
@@ -95,7 +126,7 @@ func (work CrewWork) AboveLineages(seat SeatKey) []int64 {
 func seatOpenRequests(crewID int64, seat SeatKey, awaited []AwaitedRequest) []AwaitedRequest {
 	var matched []AwaitedRequest
 	for _, request := range awaited {
-		if request.IsStopping || request.IsHolderGone {
+		if request.IsStopping || request.IsHolderGone || request.HolderPause.IsWaiting {
 			continue
 		}
 		if request.Holder.memberOf(crewID).Seat != seat {
@@ -120,6 +151,16 @@ func seatOpenRequests(crewID int64, seat SeatKey, awaited []AwaitedRequest) []Aw
 		unique = append(unique, request)
 	}
 	return unique
+}
+
+func maxRequestMessageID(requests []AwaitedRequest) int64 {
+	var peak int64
+	for _, request := range requests {
+		if request.Request.MessageID > peak {
+			peak = request.Request.MessageID
+		}
+	}
+	return peak
 }
 
 func pickCallingRequest(requests []AwaitedRequest, bearable int, claimed map[int64]bool) (AwaitedRequest, bool) {
@@ -147,9 +188,29 @@ func (reinforcement SeatReinforcement) Origin(work CrewWork) StructureOrigin {
 	}
 }
 
+func (reinforcement SeatReinforcement) Observation(work CrewWork, now time.Time) StructureObservation {
+	return StructureObservation{
+		CrewID:      work.CrewID,
+		StructureID: work.StructureID,
+		Version:     work.Version,
+		Gesture:     StructureGestureLaunchSession,
+		Verdict:     StructureVerdictYes,
+		Reason:      StructureReasonForeseen,
+		Ground:      StructureGround{Seat: SeatConstraintReinforcement},
+		AuthorParty: PlanPartySeat,
+		AuthorSeat:  reinforcement.Seat.Key,
+		ThreadID:    reinforcement.CallingRequest.Request.ThreadID,
+		At:          now,
+	}
+}
+
 func (reinforcement SeatReinforcement) PreferredLevel() CognitiveLevel {
-	base := cmp.Or(reinforcement.Seat.Levels.Lowest, CognitiveLevelStandard)
-	return reinforcement.Seat.Levels.Within(base)
+	capped, ok := reinforcement.Seat.Levels.WithoutMax()
+	if !ok {
+		return ""
+	}
+	base := cmp.Or(capped.Lowest, CognitiveLevelStandard)
+	return capped.Within(base)
 }
 
 func (reinforcement SeatReinforcement) LaunchRole() string {

@@ -15,20 +15,21 @@ import (
 
 type reinforcementTestStore struct {
 	followedStore
-	work       domain.CrewWork
-	claimed    map[int64]bool
-	crewRepo   string
-	holders    []domain.ReinforcementHolder
-	machines   []domain.ReinforcementMachine
-	alerts     map[domain.SeatKey]domain.ReinforcementAlert
-	cleared    []domain.SeatKey
-	candidates []domain.ReinforcementIdleCandidate
-	idleMarks  map[int64]*time.Time
-	told       map[int64][]string
-	launched   []domain.ReinforcementLaunchRequest
-	launchErrs map[string]error
-	stopped    []domain.StoppingSession
-	aboveID    int64
+	work         domain.CrewWork
+	claimed      map[int64]bool
+	crewRepo     string
+	holders      []domain.ReinforcementHolder
+	machines     []domain.ReinforcementMachine
+	alerts       map[domain.SeatKey]domain.ReinforcementAlert
+	cleared      []domain.SeatKey
+	observations []domain.StructureObservation
+	candidates   []domain.ReinforcementIdleCandidate
+	idleMarks    map[int64]*time.Time
+	told         map[int64][]string
+	launched     []domain.ReinforcementLaunchRequest
+	launchErrs   map[string]error
+	stopped      []domain.StoppingSession
+	aboveID      int64
 }
 
 func (store *reinforcementTestStore) ReadCrewWork(context.Context, int64, domain.AskedGesture) (domain.CrewWork, bool, error) {
@@ -70,15 +71,30 @@ func (store *reinforcementTestStore) ClearReinforcementAlert(_ context.Context, 
 	return nil
 }
 
+func (store *reinforcementTestStore) RecordReinforcementObservation(_ context.Context, observed domain.StructureObservation, lastRequestID int64) (bool, error) {
+	if store.alerts == nil {
+		store.alerts = map[domain.SeatKey]domain.ReinforcementAlert{}
+	}
+	if existing, found := store.alerts[observed.AuthorSeat]; found && existing.AlreadyObserved(lastRequestID) {
+		return false, nil
+	}
+	store.observations = append(store.observations, observed)
+	last := lastRequestID
+	store.alerts[observed.AuthorSeat] = domain.ReinforcementAlert{
+		CrewID: observed.CrewID, Seat: observed.AuthorSeat, Reason: domain.ReinforcementObserved, ToldAt: observed.At, LastRequestID: &last,
+	}
+	return true, nil
+}
+
 func (store *reinforcementTestStore) ListReinforcementIdleCandidates(context.Context, int64, time.Time) ([]domain.ReinforcementIdleCandidate, error) {
 	return store.candidates, nil
 }
 
-func (store *reinforcementTestStore) SetReinforcementIdleSince(_ context.Context, actionID int64, idleSince *time.Time) error {
+func (store *reinforcementTestStore) SetReinforcementIdleSince(_ context.Context, holdID int64, idleSince *time.Time) error {
 	if store.idleMarks == nil {
 		store.idleMarks = map[int64]*time.Time{}
 	}
-	store.idleMarks[actionID] = idleSince
+	store.idleMarks[holdID] = idleSince
 	return nil
 }
 
@@ -181,8 +197,8 @@ func TestSeatFollowerLaunchesReinforcementWithMachineFallback(t *testing.T) {
 		crewRepo: "shop-repo",
 		holders:  []domain.ReinforcementHolder{{MachineID: 1, MachineName: "box-a", Repo: "shop-repo", CWD: "/work/shop"}},
 		machines: []domain.ReinforcementMachine{
-			{MachineID: 1, MachineName: "box-a", ConnectorSeenAt: &recent},
-			{MachineID: 2, MachineName: "box-b", ConnectorSeenAt: &recent},
+			{MachineID: 1, MachineName: "box-a", ConnectorSeenAt: &recent, DeclaredRepos: []string{"shop-repo"}},
+			{MachineID: 2, MachineName: "box-b", ConnectorSeenAt: &recent, DeclaredRepos: []string{"shop-repo"}},
 		},
 		launchErrs: map[string]error{"box-a": outside},
 	}
@@ -290,6 +306,24 @@ func TestSeatFollowerAlertsNoAgentOnceAndHandlesConcurrentDedup(t *testing.T) {
 
 	recent := now.Add(-10 * time.Second)
 	store.machines = []domain.ReinforcementMachine{{MachineID: 1, MachineName: "box-a", ConnectorSeenAt: &recent}}
+	outside := domain.Conflict(apiv3.CodeStructureRefuses, "no model of level", "configure one")
+	outside.Cause = domain.ErrOutsideLevels
+	store.launchErrs = map[string]error{"box-a": outside}
+	count, err = follower.FollowSeatWaits(t.Context())
+	if err != nil || count != 0 || len(store.launched) != 0 {
+		t.Fatalf("same peak after NoAgent must not retry launch: count=%d, err=%v, launched=%d", count, err, len(store.launched))
+	}
+
+	store.requests = append(store.requests, deskAwaitedFixture(104, 5, 20, now.Add(3*time.Minute)))
+	count, err = follower.FollowSeatWaits(t.Context())
+	if err != nil || count != 0 || len(store.launched) != 1 || len(store.told[10]) != 1 {
+		t.Fatalf("new request 104 should retry once without re-alerting above: count=%d, err=%v, launched=%d, told=%+v", count, err, len(store.launched), store.told)
+	}
+	count, err = follower.FollowSeatWaits(t.Context())
+	if err != nil || count != 0 || len(store.launched) != 1 {
+		t.Fatalf("repeat tick at 104 must not retry again: launched=%d", len(store.launched))
+	}
+
 	store.launchErrs = map[string]error{"box-a": domain.ErrReinforcementNotNeeded}
 	store.alerts = nil
 	count, err = follower.FollowSeatWaits(t.Context())
@@ -300,6 +334,38 @@ func TestSeatFollowerAlertsNoAgentOnceAndHandlesConcurrentDedup(t *testing.T) {
 	store.launchErrs = map[string]error{"box-a": errors.New("database unreachable")}
 	if _, err := follower.FollowSeatWaits(t.Context()); err == nil {
 		t.Fatal("unexpected backend error should be returned, not masked as no_agent")
+	}
+}
+
+func TestSeatFollowerObserveModeRecordsOncePerCallingRequest(t *testing.T) {
+	now := time.Date(2027, 1, 2, 10, 0, 0, 0, time.UTC)
+	work := newReinforcementWorkFixture(2, 3, []domain.CrewSession{
+		{Lineage: 10, Seat: "lead", CanAnswer: true},
+		{Lineage: 20, Seat: "desk", CanAnswer: true},
+	})
+	work.Mode = domain.CrewObserves
+	store := &reinforcementTestStore{
+		followedStore: followedStore{
+			followed: []domain.FollowedCrew{{ID: 7, Owner: 1}},
+			requests: []domain.AwaitedRequest{
+				deskAwaitedFixture(101, 5, 20, now),
+				deskAwaitedFixture(102, 5, 20, now.Add(time.Minute)),
+				deskAwaitedFixture(103, 6, 20, now.Add(2*time.Minute)),
+			},
+		},
+		work:    work,
+		aboveID: 10,
+	}
+	follower := NewSeatFollower(store, store, store, store, ports.NewFakeClock(now))
+	follower.SetReinforcer(store, store, store, store, store)
+
+	count, err := follower.FollowSeatWaits(t.Context())
+	if err != nil || count != 1 || len(store.observations) != 1 || len(store.launched) != 0 || len(store.told) != 0 {
+		t.Fatalf("first observe tick = (%d, %v), obs=%+v, launched=%d, told=%+v", count, err, store.observations, len(store.launched), store.told)
+	}
+	count, err = follower.FollowSeatWaits(t.Context())
+	if err != nil || count != 0 || len(store.observations) != 1 {
+		t.Fatalf("second observe tick must deduplicate: (%d, %v), obs=%d", count, err, len(store.observations))
 	}
 }
 
@@ -322,7 +388,7 @@ func TestSeatFollowerIdleLifecycleMarksClearsAndStopsReinforcement(t *testing.T)
 	if count, err := follower.FollowSeatWaits(t.Context()); err != nil || count != 0 {
 		t.Fatalf("first idle tick = (%d, %v)", count, err)
 	}
-	marked := store.idleMarks[90]
+	marked := store.idleMarks[1]
 	if marked == nil || !marked.Equal(base) {
 		t.Fatalf("expected idle mark at %v, got %v", base, marked)
 	}
@@ -333,8 +399,8 @@ func TestSeatFollowerIdleLifecycleMarksClearsAndStopsReinforcement(t *testing.T)
 	if _, err := follower.FollowSeatWaits(t.Context()); err != nil {
 		t.Fatalf("busy clear tick: %v", err)
 	}
-	if store.idleMarks[90] != nil {
-		t.Fatalf("expected idle mark cleared when thread active, got %v", store.idleMarks[90])
+	if store.idleMarks[1] != nil {
+		t.Fatalf("expected idle mark cleared when thread active, got %v", store.idleMarks[1])
 	}
 
 	store.candidates[0].HasActiveThread = false

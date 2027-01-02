@@ -19,18 +19,13 @@ var (
 	_ workerports.DeckFilingRepository        = (*WorkerRepo)(nil)
 )
 
-const activeReinforcementHoldSQL = `EXISTS (
-	SELECT 1 FROM seat_holds sh
-	WHERE sh.lineage_id = s.lineage_id AND sh.ended_at IS NULL AND sh.stops_since IS NULL
-	  AND EXISTS (
-	      SELECT 1 FROM crew_launches cl
-	      WHERE cl.action_id = sh.action_id
-	         OR EXISTS (
-	             SELECT 1 FROM seat_holds prev
-	             WHERE prev.crew_id = sh.crew_id AND prev.lineage_id = sh.lineage_id AND prev.action_id = cl.action_id
-	         )
-	  )
-)`
+func activeReinforcementHoldSQL() string {
+	return `EXISTS (
+		SELECT 1 FROM seat_holds sh
+		WHERE sh.lineage_id = s.lineage_id AND sh.ended_at IS NULL AND sh.stops_since IS NULL
+		  AND ` + autoManagedHoldSQL("sh") + `
+	)`
+}
 
 // A sleeping session (ended, with a hibernated handoff) follows the same rule as an open one (#1020).
 func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.ThreadlessSession, error) {
@@ -120,7 +115,7 @@ func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.
 		      JOIN threads t ON t.id = tp.thread_id
 		      WHERE tp.session_id = s.id AND t.state = 'open'
 		  )
-		  AND NOT `+activeReinforcementHoldSQL+`
+		  AND NOT `+activeReinforcementHoldSQL()+`
 		ORDER BY s.id ASC
 	`, domain.ActionTypeSessionSpawn, domain.ActionTypeSessionTerminate)
 	if err != nil {

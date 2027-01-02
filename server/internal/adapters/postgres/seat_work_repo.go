@@ -215,10 +215,10 @@ func enterForRequests(ctx context.Context, querier Querier, crypto contentCrypto
 			RETURNING thread_id, reads_from
 		), granted AS (
 			INSERT INTO thread_agent_grants (thread_id, agent_id, granted_by, granted_at)
-			SELECT t.id, entrant.agent_id, st.owner_user_id, $3::timestamptz
+			SELECT DISTINCT t.id, entrant.agent_id, st.owner_user_id, $3::timestamptz
 			FROM entered CROSS JOIN entrant
 			JOIN threads t ON t.id = entered.thread_id AND t.scope = 'team'
-			JOIN crew_threads ct ON ct.thread_id = t.id
+			JOIN crew_threads ct ON ct.thread_id = t.id AND ct.plan_object = 'template'
 			JOIN structures st ON st.id = ct.structure_id
 			ON CONFLICT (thread_id, agent_id) WHERE revoked_at IS NULL DO NOTHING
 		)

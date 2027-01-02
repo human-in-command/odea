@@ -12,4 +12,5 @@ type SeatReinforcementRepository interface {
 	GetReinforcementAlert(ctx context.Context, crewID int64, seat domain.SeatKey) (*domain.ReinforcementAlert, error)
 	SaveReinforcementAlert(ctx context.Context, alert domain.ReinforcementAlert) error
 	ClearReinforcementAlert(ctx context.Context, crewID int64, seat domain.SeatKey) error
+	RecordReinforcementObservation(ctx context.Context, observed domain.StructureObservation, lastRequestID int64) (bool, error)
 }

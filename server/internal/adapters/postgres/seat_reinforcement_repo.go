@@ -1,19 +1,19 @@
 package postgres
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
 	structuresports "odea/server/internal/ports/structures"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -22,6 +22,64 @@ var (
 	_ sessionports.SessionOriginRepository        = (*CrewRepo)(nil)
 	_ uiports.SessionOriginRepository             = (*CrewRepo)(nil)
 )
+
+func seatHoldEndsGivingBackSQL() string {
+	ends := domain.SeatHoldEndsGivingBack()
+	quoted := make([]string, len(ends))
+	for index, end := range ends {
+		quoted[index] = "'" + string(end) + "'"
+	}
+	return "(" + strings.Join(quoted, ", ") + ")"
+}
+
+func holdLaunchActionIDSQL(holdAlias string) string {
+	givingBack := seatHoldEndsGivingBackSQL()
+	return `COALESCE(` + holdAlias + `.action_id, (
+		SELECT prev.action_id
+		FROM seat_holds prev
+		WHERE prev.crew_id = ` + holdAlias + `.crew_id
+		  AND prev.lineage_id = ` + holdAlias + `.lineage_id
+		  AND prev.seat_key = ` + holdAlias + `.seat_key
+		  AND prev.id < ` + holdAlias + `.id
+		  AND prev.action_id IS NOT NULL
+		  AND prev.end_reason IN ` + givingBack + `
+		  AND NOT EXISTS (
+		      SELECT 1 FROM seat_holds between_hold
+		      WHERE between_hold.lineage_id = ` + holdAlias + `.lineage_id
+		        AND between_hold.id > prev.id
+		        AND between_hold.id < ` + holdAlias + `.id
+		        AND (between_hold.crew_id IS DISTINCT FROM ` + holdAlias + `.crew_id
+		             OR between_hold.seat_key IS DISTINCT FROM ` + holdAlias + `.seat_key
+		             OR between_hold.end_reason IS NULL
+		             OR between_hold.end_reason NOT IN ` + givingBack + `)
+		  )
+		ORDER BY prev.id DESC
+		LIMIT 1
+	))`
+}
+
+func autoManagedHoldSQL(holdAlias string) string {
+	launchActionID := holdLaunchActionIDSQL(holdAlias)
+	return `(
+		EXISTS (
+			SELECT 1 FROM crew_launches cl
+			WHERE cl.action_id = ` + launchActionID + `
+			  AND cl.plan_object = 'seat'
+			  AND cl.plan_constraint = '` + string(domain.SeatConstraintReinforcement) + `'
+		)
+		OR EXISTS (
+			SELECT 1 FROM actions launch_act
+			JOIN sessions req ON req.id = launch_act.requester_session_id
+			JOIN seat_holds lh ON lh.crew_id = ` + holdAlias + `.crew_id
+			  AND lh.seat_key = ` + holdAlias + `.seat_key
+			  AND lh.lineage_id = req.lineage_id
+			WHERE launch_act.id = ` + launchActionID + `
+			  AND launch_act.requester_session_id IS NOT NULL
+			  AND lh.started_at <= launch_act.requested_at
+			  AND (lh.ended_at IS NULL OR lh.ended_at > launch_act.requested_at)
+		)
+	)`
+}
 
 func (r *CrewRepo) ListClaimedCallingRequests(ctx context.Context, crewID int64) (map[int64]bool, error) {
 	return listClaimedCallingRequests(ctx, QuerierFromContext(ctx, r.pool), crewID)
@@ -62,6 +120,18 @@ func (r *CrewRepo) ReadReinforcementSources(ctx context.Context, ownerUserID, cr
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, nil, fmt.Errorf("read repository of crew %d: %w", crewID, err)
 	}
+	holders, err := readReinforcementHolders(ctx, querier, crewID, seat)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	machines, err := readReinforcementMachines(ctx, querier, ownerUserID)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	return crewRepo, holders, machines, nil
+}
+
+func readReinforcementHolders(ctx context.Context, querier Querier, crewID int64, seat domain.SeatKey) ([]domain.ReinforcementHolder, error) {
 	var holders []domain.ReinforcementHolder
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var holder domain.ReinforcementHolder
@@ -81,14 +151,20 @@ func (r *CrewRepo) ReadReinforcementSources(ctx context.Context, ownerUserID, cr
 		  AND m.retired_at IS NULL
 		ORDER BY relay.ended_at IS NULL DESC, h.started_at, h.id
 	`, crewID, string(seat)); err != nil {
-		return "", nil, nil, fmt.Errorf("list holders of seat %s in crew %d: %w", seat, crewID, err)
+		return nil, fmt.Errorf("list holders of seat %s in crew %d: %w", seat, crewID, err)
 	}
+	return holders, nil
+}
+
+func readReinforcementMachines(ctx context.Context, querier Querier, ownerUserID int64) ([]domain.ReinforcementMachine, error) {
 	var machines []domain.ReinforcementMachine
+	byID := map[int64]int{}
 	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
 		var machine domain.ReinforcementMachine
 		if err := rows.Scan(&machine.MachineID, &machine.MachineName, &machine.ConnectorSeenAt, &machine.SessionSeenAt); err != nil {
 			return err
 		}
+		byID[machine.MachineID] = len(machines)
 		machines = append(machines, machine)
 		return nil
 	}, `
@@ -100,19 +176,80 @@ func (r *CrewRepo) ReadReinforcementSources(ctx context.Context, ownerUserID, cr
 		WHERE m.owner_user_id = $1 AND m.kind = 'machine' AND NOT m.is_interface AND m.retired_at IS NULL
 		ORDER BY m.id
 	`, ownerUserID); err != nil {
-		return "", nil, nil, fmt.Errorf("list machines for reinforcement of owner %d: %w", ownerUserID, err)
+		return nil, fmt.Errorf("list machines for reinforcement of owner %d: %w", ownerUserID, err)
 	}
-	return crewRepo, holders, machines, nil
+	if len(machines) == 0 {
+		return machines, nil
+	}
+	machineIDs := make([]int64, len(machines))
+	for index, machine := range machines {
+		machineIDs[index] = machine.MachineID
+	}
+	if err := attachMachineDeclaredRepos(ctx, querier, machineIDs, machines, byID); err != nil {
+		return nil, err
+	}
+	return machines, nil
+}
+
+func attachMachineDeclaredRepos(ctx context.Context, querier Querier, machineIDs []int64, machines []domain.ReinforcementMachine, byID map[int64]int) error {
+	appendRepo := func(machineID int64, raw string) {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			return
+		}
+		if idx, found := byID[machineID]; found {
+			machines[idx].DeclaredRepos = append(machines[idx].DeclaredRepos, trimmed)
+		}
+	}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var machineID int64
+		var rawCaps []byte
+		if err := rows.Scan(&machineID, &rawCaps); err != nil {
+			return err
+		}
+		for _, item := range domain.ReadCapabilities(rawCaps).RepositoryEntries() {
+			repo, text := apiv3.DecodeStoredRepository(item)
+			if text != "" {
+				appendRepo(machineID, text)
+				continue
+			}
+			appendRepo(machineID, repo.Name)
+			appendRepo(machineID, repo.Path)
+		}
+		return nil
+	}, `
+		SELECT machine_id, capabilities
+		FROM installations
+		WHERE machine_id = ANY($1::bigint[]) AND capabilities IS NOT NULL
+	`, machineIDs); err != nil {
+		return fmt.Errorf("read installation repositories for reinforcement: %w", err)
+	}
+	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
+		var machineID int64
+		var key string
+		if err := rows.Scan(&machineID, &key); err != nil {
+			return err
+		}
+		appendRepo(machineID, key)
+		return nil
+	}, `
+		SELECT machine_id, key
+		FROM inventory_choices
+		WHERE machine_id = ANY($1::bigint[]) AND kind = 'repository' AND state = 'confirmed'
+	`, machineIDs); err != nil {
+		return fmt.Errorf("read confirmed repository paths for reinforcement: %w", err)
+	}
+	return nil
 }
 
 func (r *CrewRepo) GetReinforcementAlert(ctx context.Context, crewID int64, seat domain.SeatKey) (*domain.ReinforcementAlert, error) {
 	var alert domain.ReinforcementAlert
 	var reason string
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT reason, told_at, told_session_id
+		SELECT reason, told_at, told_session_id, last_request_id
 		FROM seat_reinforcement_alerts
 		WHERE crew_id = $1 AND seat_key = $2
-	`, crewID, string(seat)).Scan(&reason, &alert.ToldAt, &alert.ToldSessionID)
+	`, crewID, string(seat)).Scan(&reason, &alert.ToldAt, &alert.ToldSessionID, &alert.LastRequestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -125,11 +262,12 @@ func (r *CrewRepo) GetReinforcementAlert(ctx context.Context, crewID int64, seat
 
 func (r *CrewRepo) SaveReinforcementAlert(ctx context.Context, alert domain.ReinforcementAlert) error {
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
-		INSERT INTO seat_reinforcement_alerts (crew_id, seat_key, reason, told_at, told_session_id)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO seat_reinforcement_alerts (crew_id, seat_key, reason, told_at, told_session_id, last_request_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (crew_id, seat_key)
-		DO UPDATE SET reason = EXCLUDED.reason, told_at = EXCLUDED.told_at, told_session_id = EXCLUDED.told_session_id
-	`, alert.CrewID, string(alert.Seat), string(alert.Reason), alert.ToldAt, alert.ToldSessionID); err != nil {
+		DO UPDATE SET reason = EXCLUDED.reason, told_at = EXCLUDED.told_at,
+		              told_session_id = EXCLUDED.told_session_id, last_request_id = EXCLUDED.last_request_id
+	`, alert.CrewID, string(alert.Seat), string(alert.Reason), alert.ToldAt, alert.ToldSessionID, alert.LastRequestID); err != nil {
 		return fmt.Errorf("save reinforcement alert for seat %s in crew %d: %w", alert.Seat, alert.CrewID, err)
 	}
 	return nil
@@ -142,6 +280,43 @@ func (r *CrewRepo) ClearReinforcementAlert(ctx context.Context, crewID int64, se
 		return fmt.Errorf("clear reinforcement alert for seat %s in crew %d: %w", seat, crewID, err)
 	}
 	return nil
+}
+
+func (r *CrewRepo) RecordReinforcementObservation(ctx context.Context, observed domain.StructureObservation, lastRequestID int64) (bool, error) {
+	recorded := false
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		querier := QuerierFromContext(txCtx, r.pool)
+		var existingReason string
+		var existingLast *int64
+		err := querier.QueryRow(txCtx, `
+			SELECT reason, last_request_id
+			FROM seat_reinforcement_alerts
+			WHERE crew_id = $1 AND seat_key = $2
+			FOR UPDATE
+		`, observed.CrewID, string(observed.AuthorSeat)).Scan(&existingReason, &existingLast)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read reinforcement observation mark for seat %s in crew %d: %w", observed.AuthorSeat, observed.CrewID, err)
+		}
+		if err == nil && domain.ReinforcementReason(existingReason) == domain.ReinforcementObserved && existingLast != nil && lastRequestID <= *existingLast {
+			return nil
+		}
+		obsRepo := StructureObservationRepo{pool: r.pool, crypto: r.crypto}
+		if err := obsRepo.RecordObservations(txCtx, []domain.StructureObservation{observed}); err != nil {
+			return err
+		}
+		if _, err := querier.Exec(txCtx, `
+			INSERT INTO seat_reinforcement_alerts (crew_id, seat_key, reason, told_at, told_session_id, last_request_id)
+			VALUES ($1, $2, $3, $4, NULL, $5)
+			ON CONFLICT (crew_id, seat_key)
+			DO UPDATE SET reason = EXCLUDED.reason, told_at = EXCLUDED.told_at,
+			              told_session_id = NULL, last_request_id = EXCLUDED.last_request_id
+		`, observed.CrewID, string(observed.AuthorSeat), string(domain.ReinforcementObserved), observed.At, positiveInt64Ptr(&lastRequestID)); err != nil {
+			return fmt.Errorf("mark reinforcement observation for seat %s in crew %d: %w", observed.AuthorSeat, observed.CrewID, err)
+		}
+		recorded = true
+		return nil
+	})
+	return recorded, err
 }
 
 func (r *CrewRepo) ListReinforcementIdleCandidates(ctx context.Context, crewID int64, askedBefore time.Time) ([]domain.ReinforcementIdleCandidate, error) {
@@ -160,7 +335,7 @@ func (r *CrewRepo) ListReinforcementIdleCandidates(ctx context.Context, crewID i
 		candidates = append(candidates, candidate)
 		return nil
 	}, `
-		SELECT h.id, cl.action_id, h.crew_id, st.owner_user_id, h.seat_key, relay.id, h.lineage_id, cl.idle_since,
+		SELECT h.id, COALESCE(h.action_id, 0), h.crew_id, st.owner_user_id, h.seat_key, relay.id, h.lineage_id, h.idle_since,
 		       EXISTS (
 		           SELECT 1
 		           FROM request_statuses rs
@@ -192,23 +367,13 @@ func (r *CrewRepo) ListReinforcementIdleCandidates(ctx context.Context, crewID i
 		           WHERE said.kind <> 'system' AND said.deleted_at IS NULL
 		       )
 		FROM seat_holds h
-		JOIN LATERAL (
-		    SELECT cl.action_id, cl.idle_since
-		    FROM crew_launches cl
-		    WHERE cl.action_id = h.action_id
-		       OR EXISTS (
-		           SELECT 1 FROM seat_holds prev
-		           WHERE prev.crew_id = h.crew_id AND prev.lineage_id = h.lineage_id AND prev.action_id = cl.action_id
-		       )
-		    ORDER BY cl.action_id DESC
-		    LIMIT 1
-		) cl ON TRUE
 		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
 		JOIN structures st ON st.id = c.structure_id
 		JOIN session_lineages l ON l.id = h.lineage_id
 		JOIN sessions relay ON relay.id = l.current_session_id
 		WHERE h.crew_id = $1 AND h.lineage_id IS NOT NULL AND h.seat_key IS NOT NULL
 		  AND h.ended_at IS NULL AND h.stops_since IS NULL
+		  AND `+autoManagedHoldSQL("h")+`
 		  AND (relay.ended_at IS NULL OR EXISTS (
 		      SELECT 1 FROM handoffs asleep WHERE asleep.session_id = relay.id AND asleep.state = 'hibernated'
 		  ))
@@ -224,11 +389,11 @@ func (r *CrewRepo) ListReinforcementIdleCandidates(ctx context.Context, crewID i
 	return candidates, nil
 }
 
-func (r *CrewRepo) SetReinforcementIdleSince(ctx context.Context, actionID int64, idleSince *time.Time) error {
+func (r *CrewRepo) SetReinforcementIdleSince(ctx context.Context, holdID int64, idleSince *time.Time) error {
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
-		UPDATE crew_launches SET idle_since = $2 WHERE action_id = $1
-	`, actionID, idleSince); err != nil {
-		return fmt.Errorf("update idle mark of reinforcement launch %d: %w", actionID, err)
+		UPDATE seat_holds SET idle_since = $2 WHERE id = $1
+	`, holdID, idleSince); err != nil {
+		return fmt.Errorf("update idle mark of reinforcement hold %d: %w", holdID, err)
 	}
 	return nil
 }
@@ -278,199 +443,4 @@ func (r *CrewRepo) ListSessionLaunchOrigins(ctx context.Context, sessionIDs []in
 		return nil, fmt.Errorf("read launch structure origins for sessions: %w", err)
 	}
 	return origins, nil
-}
-
-func (r *OrchestrationRepo) reserveReinforcementSeat(ctx context.Context, querier Querier, launch domain.SeatLaunch, now time.Time) (*domain.LaunchedSeat, error) {
-	if err := lockOwnedCrew(ctx, querier, launch.OwnerUserID, launch.CrewID); err != nil {
-		return nil, err
-	}
-	observations := StructureObservationRepo{pool: r.pool, crypto: r.crypto, levels: r}
-	work, isWorking, err := observations.ReadCrewWork(ctx, launch.CrewID, domain.AskedGesture{})
-	if err != nil {
-		return nil, err
-	}
-	if !isWorking {
-		return nil, domain.ErrReinforcementNotNeeded
-	}
-	crews := &CrewRepo{pool: r.pool, crypto: r.crypto}
-	awaited, err := crews.ListAwaitedRequests(ctx, launch.CrewID)
-	if err != nil {
-		return nil, err
-	}
-	claimed, err := listClaimedCallingRequests(ctx, querier, launch.CrewID)
-	if err != nil {
-		return nil, err
-	}
-	var decision *domain.SeatReinforcement
-	decisions := work.SeatReinforcements(awaited, claimed)
-	for index := range decisions {
-		if decisions[index].Seat.Key == launch.Seat {
-			decision = &decisions[index]
-			break
-		}
-	}
-	if decision == nil || decision.Step == domain.ReinforcementStepNothing {
-		return nil, domain.ErrReinforcementNotNeeded
-	}
-	if decision.Step == domain.ReinforcementStepTellAbove {
-		return nil, domain.ErrReinforcementNoPlace
-	}
-	callingID := decision.CallingRequest.Request.MessageID
-	if launch.Reinforcement.CallingRequestID != nil && *launch.Reinforcement.CallingRequestID > 0 {
-		preferred := *launch.Reinforcement.CallingRequestID
-		if !claimed[preferred] {
-			for _, request := range awaited {
-				if request.Request.MessageID == preferred && !request.IsStopping && !request.IsHolderGone &&
-					request.Holder.Hold.CrewID == launch.CrewID && request.Holder.Hold.Seat == launch.Seat {
-					callingID = preferred
-					break
-				}
-			}
-		}
-	}
-	origin := decision.Origin(work)
-	reserved := &domain.LaunchedSeat{SeatHold: domain.SeatHold{
-		CrewID: launch.CrewID, Seat: launch.Seat, ActionID: &launch.ActionID, StructureOrigin: &origin, StartedAt: now,
-	}}
-	holdID, err := insertSeatHold(ctx, querier, reserved.SeatHold)
-	if err != nil {
-		return nil, err
-	}
-	reserved.ID = holdID
-	if _, err := querier.Exec(ctx, `
-		INSERT INTO crew_launches (action_id, crew_id, structure_id, version_number, plan_object, plan_key, plan_constraint, calling_request_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	`, launch.ActionID, origin.CrewID, origin.StructureID, origin.Version, string(origin.Kind), origin.Key, origin.Constraint, positiveInt64Ptr(&callingID)); err != nil {
-		return nil, fmt.Errorf("record structure origin of reinforcement launch %d: %w", launch.ActionID, err)
-	}
-	if _, err := querier.Exec(ctx, `
-		DELETE FROM seat_reinforcement_alerts WHERE crew_id = $1 AND seat_key = $2
-	`, launch.CrewID, string(launch.Seat)); err != nil {
-		return nil, fmt.Errorf("clear reinforcement alert for seat %s in crew %d: %w", launch.Seat, launch.CrewID, err)
-	}
-	return reserved, nil
-}
-
-func handCallingRequest(ctx context.Context, pool *pgxpool.Pool, querier Querier, crypto contentCrypto, sessionID int64, now time.Time) error {
-	var crewID, ownerUserID, callingRequestID, threadID int64
-	var seatText, sessionAddress string
-	err := querier.QueryRow(ctx, `
-		SELECT h.crew_id, st.owner_user_id, h.seat_key, cl.calling_request_id, m.thread_id,
-		       a.name || '@' || mach.name || '#' || s.code
-		FROM sessions s
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines mach ON mach.id = a.machine_id
-		JOIN session_lineages l ON l.id = s.lineage_id AND l.current_session_id = s.id
-		JOIN seat_holds h ON h.lineage_id = l.id AND h.seat_key IS NOT NULL AND h.ended_at IS NULL
-		JOIN crew_launches cl ON cl.action_id = h.action_id AND cl.calling_request_id IS NOT NULL
-		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
-		JOIN structures st ON st.id = c.structure_id
-		JOIN messages m ON m.id = cl.calling_request_id AND m.kind = 'request' AND m.deleted_at IS NULL AND m.withdrawn_at IS NULL
-		JOIN threads t ON t.id = m.thread_id AND t.state = 'open' AND t.archived_at IS NULL
-		WHERE s.id = $1 AND s.ended_at IS NULL
-		  AND NOT EXISTS (SELECT 1 FROM sessions earlier WHERE earlier.lineage_id = s.lineage_id AND earlier.id < s.id)
-		LIMIT 1
-	`, sessionID).Scan(&crewID, &ownerUserID, &seatText, &callingRequestID, &threadID, &sessionAddress)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read calling request for reinforcement session %d: %w", sessionID, err)
-	}
-	var fromSessions []int64
-	if err := eachRow(ctx, querier, func(rows pgx.Rows) error {
-		var holderSessionID int64
-		if err := rows.Scan(&holderSessionID); err != nil {
-			return err
-		}
-		fromSessions = append(fromSessions, holderSessionID)
-		return nil
-	}, `
-		SELECT DISTINCT rs.session_id
-		FROM request_statuses rs
-		JOIN messages m ON m.id = rs.message_id
-		JOIN sessions holder ON holder.id = rs.session_id
-		JOIN seat_holds held ON held.crew_id = $2 AND held.seat_key = $3 AND held.lineage_id = holder.lineage_id AND held.ended_at IS NULL
-		WHERE rs.message_id = $1 AND rs.session_id IS NOT NULL AND rs.session_id <> $4
-		  AND rs.left_at IS NULL AND `+openRequestRowSQL("m", "rs")+`
-		ORDER BY rs.session_id
-	`, callingRequestID, crewID, seatText, sessionID); err != nil {
-		return fmt.Errorf("find current holders of calling request %d: %w", callingRequestID, err)
-	}
-	if len(fromSessions) == 0 {
-		return nil
-	}
-	crews := &CrewRepo{pool: pool, crypto: crypto}
-	passed, err := crews.PassRequests(ctx, domain.SeatRequestPass{
-		OwnerUserID:  ownerUserID,
-		MessageIDs:   []int64{callingRequestID},
-		FromSessions: fromSessions,
-		ToSession:    sessionID,
-	}, now)
-	if err != nil || len(passed) == 0 {
-		return err
-	}
-	if _, err := querier.Exec(ctx, `
-		UPDATE thread_receipts
-		SET received_upto = LEAST(received_upto, $3)
-		WHERE session_id = $1 AND thread_id = $2 AND received_upto >= $4
-	`, sessionID, threadID, callingRequestID-1, callingRequestID); err != nil {
-		return fmt.Errorf("rewind standing thread receipt for calling request %d: %w", callingRequestID, err)
-	}
-	seat, _, err := readCrewSeat(ctx, querier, crypto, ownerUserID, crewID, domain.SeatKey(seatText))
-	if err != nil {
-		return err
-	}
-	seatName := cmp.Or(seat.Name, seatText)
-	if err := signalCurrentRelay(ctx, querier, crypto, sessionID, domain.ReinforcementReceivedLine(seatName, callingRequestID, threadID), now); err != nil {
-		return err
-	}
-	handedLine := domain.ReinforcementHandedLine(sessionAddress, callingRequestID, threadID)
-	for _, formerID := range fromSessions {
-		if err := signalRelay(ctx, querier, crypto, formerID, keepsItsPlaceSQL, handedLine, now); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (r *OrchestrationRepo) attachActionStructureOrigins(ctx context.Context, actions ...*domain.Action) error {
-	if len(actions) == 0 {
-		return nil
-	}
-	ids := make([]int64, 0, len(actions))
-	byID := make(map[int64][]*domain.Action, len(actions))
-	for _, act := range actions {
-		if act == nil || act.ID <= 0 {
-			continue
-		}
-		if _, seen := byID[act.ID]; !seen {
-			ids = append(ids, act.ID)
-		}
-		byID[act.ID] = append(byID[act.ID], act)
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
-		var actionID int64
-		var origin domain.StructureOrigin
-		var kind string
-		if err := rows.Scan(&actionID, &origin.CrewID, &origin.StructureID, &origin.Version, &kind, &origin.Key, &origin.Constraint); err != nil {
-			return err
-		}
-		origin.Kind = domain.StructureObject(kind)
-		for _, target := range byID[actionID] {
-			copied := origin
-			target.StructureOrigin = &copied
-		}
-		return nil
-	}, `
-		SELECT action_id, crew_id, structure_id, version_number, plan_object, plan_key, plan_constraint
-		FROM crew_launches
-		WHERE action_id = ANY($1::bigint[])
-	`, ids); err != nil {
-		return fmt.Errorf("read structure origins of launch actions: %w", err)
-	}
-	return nil
 }
