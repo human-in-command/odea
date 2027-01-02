@@ -101,6 +101,7 @@ func TestARequestKeepsTheSeatThatReceivedItPG(t *testing.T) {
 	review := plan.Seats[1]
 	review.Key, review.Name, review.AnswerWithin = "review", "Review", domain.PlanDuration(6*time.Hour)
 	plan.Seats = append(plan.Seats, review)
+	plan.Threads[0].Participants = append(plan.Threads[0].Participants, domain.PlanParticipant{Party: domain.PlanPartySeat, Seat: "review", Entry: domain.PlanParticipantPresent})
 	crew := bench.install(plan, nil)
 	removedCrew := bench.install(ledPlan(true), nil)
 	lead, mover, leaver, outside, inRemoved := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc"), bench.declare("ddddd"), bench.declare("eeeee")

@@ -89,9 +89,15 @@ func (bench *sharedSeatBench) receive(session, upto int64) {
 
 func (bench *sharedSeatBench) attachAt(handoff, pred, succ int64, when time.Time) {
 	bench.t.Helper()
+	_, takeover, err := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &domain.HandoffDetail{
+		HandoffID: handoff, PredecessorSessionID: pred, SuccessorSessionID: succ,
+	}})
+	if err != nil {
+		bench.t.Fatalf("encode the takeover line: %v", err)
+	}
 	handoffs := bench.launches()
 	if err := postgres.NewTxManager(bench.pool).WithinTx(bench.ctx, func(txCtx context.Context) error {
-		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, handoff, pred, bench.claude, succ, "relay", nil, when)
+		done, _, err := handoffs.CompleteHandoffAttachment(txCtx, handoff, pred, bench.claude, succ, "relay", takeover, when)
 		if err == nil && !done {
 			err = errors.New("the handoff did not complete")
 		}
@@ -170,6 +176,7 @@ func TestTheSeatKeepsOneSessionToWakePG(t *testing.T) {
 		if _, err := bench.messaging().LeaveThread(bench.ctx, bench.agent(bench.younger), bench.thread, "done", true); err != nil {
 			t.Fatalf("leave: %v", err)
 		}
+		pgExec(t, bench.ctx, bench.pool, `UPDATE messages SET silent = TRUE WHERE kind = 'system'`)
 		bench.wakes("the stopping seat after colleague left", bench.elder, message, false)
 	})
 	t.Run("the elder is hibernated", func(t *testing.T) {
