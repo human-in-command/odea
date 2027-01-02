@@ -125,9 +125,11 @@ test('first validation omits empty purpose, threads, and templates', async (dom)
     },
   });
   const card = (await mountCard(dom, minimal)).card();
-  const labels = card.querySelectorAll('.pt-structure-ov-row dt').map((node) => node.textContent);
+  const overview = card.querySelector('.pt-structure-overview');
+  assert.deepEqual(overview.children.map((node) => node.tagName), ['DT', 'DD', 'DT', 'DD']);
+  const labels = overview.querySelectorAll('dt').map((node) => node.textContent);
   assert.deepEqual(labels, ['Agents at most', 'Seats']);
-  assert.match(card.querySelector('.pt-structure-overview').textContent, /unlimited/);
+  assert.match(overview.textContent, /unlimited/);
 });
 
 test('first validation shows req_unread when plans fail to load and completes in place when plans arrive late', async (dom) => {

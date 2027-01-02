@@ -12,10 +12,8 @@ export type SystemView = import('./for-you-system-pure.ts').SystemView;
 
 const MAX_SEAT_DEPTH = 5;
 
-function overviewRow(label: string, value: Node | string): HTMLElement {
-  return h('div', { class: 'pt-structure-ov-row' },
-    h('dt', { text: label }),
-    h('dd', {}, value));
+function overviewPair(label: string, value: Node | string): [HTMLElement, HTMLElement] {
+  return [h('dt', { text: label }), h('dd', {}, value)];
 }
 
 function overviewSeatNode(seat: OverviewSeat): HTMLElement {
@@ -39,18 +37,18 @@ function overviewNode(card: StructureRequestCard): Node | null {
       ? h('p', { class: 'pt-structure-missing', text: tp('structures.req_unread') })
       : null;
   }
-  const rows: HTMLElement[] = [];
-  if (overview.purpose) rows.push(overviewRow(tp('structures.goal'), overview.purpose));
-  rows.push(overviewRow(tp('structures.req_overview_agents'), overview.maxAgents));
+  const items: HTMLElement[] = [];
+  if (overview.purpose) items.push(...overviewPair(tp('structures.goal'), overview.purpose));
+  items.push(...overviewPair(tp('structures.req_overview_agents'), overview.maxAgents));
   if (overview.seats.length) {
-    rows.push(overviewRow(
+    items.push(...overviewPair(
       tp('structures.req_overview_seats'),
       h('ul', { class: 'pt-structure-seats' }, ...overview.seats.map(overviewSeatNode)),
     ));
   }
-  if (overview.threads.length) rows.push(overviewRow(tp('structures.req_overview_threads'), overviewNamesNode(overview.threads)));
-  if (overview.templates.length) rows.push(overviewRow(tp('structures.temporary_threads_title'), overviewNamesNode(overview.templates)));
-  return h('dl', { class: 'pt-structure-overview' }, ...rows);
+  if (overview.threads.length) items.push(...overviewPair(tp('structures.req_overview_threads'), overviewNamesNode(overview.threads)));
+  if (overview.templates.length) items.push(...overviewPair(tp('structures.temporary_threads_title'), overviewNamesNode(overview.templates)));
+  return h('dl', { class: 'pt-structure-overview' }, ...items);
 }
 
 function changeDetail(card: StructureRequestCard): Node | null {
