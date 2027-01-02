@@ -587,6 +587,7 @@ def main():
         posted = int(sql(f"SELECT count(*) FROM messages WHERE author_session IN ({d_sid}, {o_sid}) AND kind IN ('message', 'request')"))
         assert posted == 0, f"expected 0 msgs from South Stall desk+orders, got {posted}"
 
+        owner("POST", f"/api/v3/ui/crews/{crew2}/mode", {"mode": "block", "reason": "Switch to block to verify pause blocks fill"})
         owner("POST", f"/api/v3/ui/crews/{crew2}/pause", {})
         st, got = call("POST", f"/api/v3/ui/crews/{crew2}/fill", {}, ok=False)
         assert st == 409 and got.get("error") == "structure_refuses", f"expected 409 structure_refuses on paused fill, got {st} {got}"
