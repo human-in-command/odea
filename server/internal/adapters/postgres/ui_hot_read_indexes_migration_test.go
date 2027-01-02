@@ -31,7 +31,7 @@ func TestUIHotReadIndexesMigration000190(t *testing.T) {
 	`, thread, now.Add(time.Hour), now.Add(24*time.Hour), seed.claude)
 	account := seed.id(`
 		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key)
-		VALUES ($1, 'anthropic', 'Alice Key', 'api_key', 'alice-key-000190')
+		VALUES ($1, 'anthropic', 'Alice Key', 'api', 'alice-key-000190')
 		RETURNING id
 	`, seed.user)
 	entrustment := seed.id(`
