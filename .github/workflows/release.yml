@@ -235,10 +235,12 @@ jobs:
               cat "$LOG_FILE" >&2
             fi
             if [ "$IS_WIN" = true ]; then
-              taskkill //F //T //PID "$SRV_PID" >/dev/null 2>&1 || true
-            else
-              kill "$SRV_PID" >/dev/null 2>&1 || true
+              WIN_PID="$(cat "/proc/${SRV_PID}/winpid" 2>/dev/null || true)"
+              if [ -n "$WIN_PID" ]; then
+                taskkill //F //T //PID "$WIN_PID" >/dev/null 2>&1 || true
+              fi
             fi
+            kill "$SRV_PID" >/dev/null 2>&1 || true
             wait "$SRV_PID" >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
@@ -246,7 +248,7 @@ jobs:
           for i in $(seq 1 30); do
             if HEALTH="$(curl -fsS http://127.0.0.1:17829/healthz 2>/dev/null)"; then
               echo "$HEALTH"
-              printf '%s\n' "$HEALTH" | grep -q "\"version\":\"${VERSION}\""
+              printf '%s\n' "$HEALTH" | grep -Fq "\"version\":\"${VERSION}\""
               curl -fsS http://127.0.0.1:17829/ | grep -qi "<html"
               exit 0
             fi

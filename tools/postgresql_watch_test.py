@@ -82,6 +82,8 @@ class PostgresqlWatchTest(unittest.TestCase):
         self.assertIn("[postgresql-watch]", created["title"])
         self.assertIn("odea-postgresql-watch:latest=17.13", created["body"])
         self.assertIn("### Does it change a screen?\n\nNo\n\n", created["body"])
+        self.assertIn("No example: scheduled upstream PostgreSQL version alert, no UI screen change.", created["body"])
+        self.assertIn("```bash\npython3 tools/postgresql_pin.py apply-manifest", created["body"])
 
         existing = [{"number": 4001, "title": created["title"], "body": created["body"]}]
         deduped = postgresql_watch.decide_alert_action(

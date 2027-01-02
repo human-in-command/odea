@@ -239,7 +239,7 @@ def validate_manifest(data: Any) -> dict[str, Any]:
     """Validate either a 'postgresql' or 'odea-release' manifest object."""
     if not isinstance(data, dict):
         raise ManifestError("manifest must be a JSON object")
-    if data.get("format") != MANIFEST_FORMAT:
+    if isinstance(data.get("format"), bool) or data.get("format") != MANIFEST_FORMAT:
         raise ManifestError(f"format: expected {MANIFEST_FORMAT}")
     published_at = data.get("published_at")
     if not isinstance(published_at, str) or not RE_ISO_UTC.match(published_at):

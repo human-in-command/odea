@@ -225,6 +225,10 @@ class ReleaseManifestTest(unittest.TestCase):
                 release_manifest.public_raw_from_private_pem(symlink_path)
             self.assertIn("symlink", str(sym_ctx.exception))
 
+    def test_rejects_boolean_manifest_format(self) -> None:
+        with self.assertRaises(release_manifest.ManifestError):
+            release_manifest.validate_manifest({"format": True})
+
     def test_pack_server_bundle_posix_and_windows_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)

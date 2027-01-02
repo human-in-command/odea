@@ -58,6 +58,12 @@ class PostgresqlPinTest(unittest.TestCase):
         with self.assertRaises(postgresql_pin.PinError):
             postgresql_pin.validate_pin(bad_tag)
 
+    def test_rejects_boolean_format(self) -> None:
+        bad_fmt = _sample_published_pin()
+        bad_fmt["format"] = True
+        with self.assertRaises(postgresql_pin.PinError):
+            postgresql_pin.validate_pin(bad_fmt)
+
     def test_rejects_non_official_source_url_and_bad_sha(self) -> None:
         bad_url = _sample_published_pin()
         bad_url["source"]["url"] = "https://example.invalid/postgresql-17.12.tar.bz2"

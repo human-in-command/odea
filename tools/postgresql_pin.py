@@ -73,7 +73,7 @@ def validate_pin(data: Any, *, require_published: bool = False) -> dict[str, Any
     """Validate the full postgresql-pin.json object and return it."""
     if not isinstance(data, dict):
         raise PinError("pin document must be a JSON object")
-    if data.get("format") != PIN_FORMAT:
+    if isinstance(data.get("format"), bool) or data.get("format") != PIN_FORMAT:
         raise PinError(f"format: expected {PIN_FORMAT}, got {data.get('format')!r}")
 
     version = data.get("version")

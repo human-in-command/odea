@@ -196,7 +196,7 @@ jobs:
           cd /opt/odea-pg
           cp -L /lib64/libz.so.1 ./lib/libz.so.1
           rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
-          rm -f lib/*.a
+          rm -f lib/*.a lib/libecpg* lib/libpgtypes*
           mkdir -p bin.keep
           for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
             mv "bin/$b" "bin.keep/$b"
@@ -275,7 +275,7 @@ jobs:
 
           cd "$PREFIX"
           rm -rf include lib/pgxs lib/pkgconfig share/doc share/man
-          rm -f lib/*.a
+          rm -f lib/*.a lib/libecpg* lib/libpgtypes*
           mkdir -p bin.keep
           for b in postgres initdb pg_ctl pg_dump pg_restore pg_isready psql; do
             mv "bin/$b" "bin.keep/$b"
@@ -547,7 +547,8 @@ jobs:
           cp "$ZLIB_SRC/LICENSE" "$PREFIX/licenses/ZLIB-LICENSE"
 
           rm -rf "$PREFIX/include" "$PREFIX/lib/pgxs" "$PREFIX/lib/pkgconfig" "$PREFIX/share/doc" "$PREFIX/share/man"
-          rm -f "$PREFIX"/lib/*.lib "$PREFIX"/lib/*.a
+          rm -f "$PREFIX"/lib/*.lib "$PREFIX"/lib/*.a "$PREFIX"/lib/libecpg* "$PREFIX"/lib/libpgtypes*
+          rm -f "$PREFIX"/bin/libecpg*.dll "$PREFIX"/bin/libpgtypes*.dll
           mkdir -p "$PREFIX/bin.keep"
           for b in postgres.exe initdb.exe pg_ctl.exe pg_dump.exe pg_restore.exe pg_isready.exe psql.exe; do
             mv "$PREFIX/bin/$b" "$PREFIX/bin.keep/$b"
