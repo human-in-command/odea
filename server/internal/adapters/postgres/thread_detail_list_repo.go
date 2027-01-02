@@ -175,6 +175,8 @@ func (r *MessagingRepo) ListThreadVisibleToNames(ctx context.Context, threadID i
 				WHERE tp.thread_id = $1
 				  AND a.agent_type <> 'human'
 				  AND tp.session_id IS NOT NULL
+				UNION
+				`+crewOwnerVisibleTeamThreadUserIDsSQL+`
 			)
 			ORDER BY 1 ASC
 		`, threadID)

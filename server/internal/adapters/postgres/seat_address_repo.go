@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,6 +13,36 @@ import (
 )
 
 var _ messagingports.SeatAddressRepository = (*CrewRepo)(nil)
+
+const crewOwnerSeesTeamThreadSQL = `EXISTS (
+	SELECT 1
+	FROM crew_threads cth
+	JOIN structures str ON str.id = cth.structure_id
+	JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = str.owner_user_id
+	JOIN teams team ON team.id = tm.team_id
+	LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+	WHERE cth.thread_id = t.id
+	  AND cth.plan_object = 'template'
+	  AND str.owner_user_id = $1
+	  AND COALESCE(mb.role, 'member') <> 'guest'
+)`
+
+const crewOwnerVisibleTeamThreadUserIDsSQL = `SELECT str.owner_user_id
+	FROM crew_threads cth
+	JOIN threads t ON t.id = cth.thread_id
+	JOIN structures str ON str.id = cth.structure_id
+	JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = str.owner_user_id
+	JOIN teams team ON team.id = tm.team_id
+	LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+	WHERE cth.thread_id = $1
+	  AND cth.plan_object = 'template'
+	  AND t.scope = 'team'
+	  AND t.team_id IS NOT NULL
+	  AND COALESCE(mb.role, 'member') <> 'guest'`
+
+func crewOwnerSeesTeamThreadParamSQL(userParam string) string {
+	return strings.ReplaceAll(crewOwnerSeesTeamThreadSQL, "$1", userParam)
+}
 
 func sharingTeamsSQL(writerUserSQL, ownerUserSQL string) string {
 	return `

@@ -108,6 +108,17 @@ func (bench *addressBench) inThread(thread int64, sessions ...int64) int64 {
 	return bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = ANY($2::bigint[])`, thread, sessions)
 }
 
+func (bench *addressBench) ringWakeups(at time.Time) int {
+	bench.t.Helper()
+	repo := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+	worker := testworker.New(postgres.NewTxManager(bench.pool), repo, nil, nil, ports.NewFakeClock(at), slog.New(slog.NewTextHandler(io.Discard, nil)), workerapp.DefaultConfig())
+	rung, err := worker.RunWakeupsTick(bench.ctx)
+	if err != nil {
+		bench.t.Fatalf("run wake-ups: %v", err)
+	}
+	return rung
+}
+
 func (bench *addressBench) refused(moment, address string, want apiv3.RefusalCode) string {
 	bench.t.Helper()
 	before := bench.id(`SELECT count(*) FROM threads`)
@@ -123,7 +134,7 @@ func (bench *addressBench) refused(moment, address string, want apiv3.RefusalCod
 }
 
 func TestAnotherAccountOpensAThreadAtASeatPG(t *testing.T) {
-	ctx, bench := newAddressBench(t, domain.PlanCount{Unlimited: true})
+	_, bench := newAddressBench(t, domain.PlanCount{Unlimited: true})
 	thread := bench.opened()
 	if set := bench.id(`SELECT count(*) FROM threads WHERE id = $1 AND scope = 'team' AND team_id = $2 AND team_visibility = 'participants' AND access = 'invitation' AND owner_user_id IS NULL`, thread, bench.support); set != 1 {
 		t.Error("the thread is not one of the shared team, on invitation and for its participants")
@@ -139,10 +150,8 @@ func TestAnotherAccountOpensAThreadAtASeatPG(t *testing.T) {
 		t.Errorf("%d lines do not carry the team", without)
 	}
 
-	repo := postgres.NewWorkerRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
-	worker := testworker.New(postgres.NewTxManager(bench.pool), repo, nil, nil, ports.NewFakeClock(bench.now.Add(2*time.Hour)), slog.New(slog.NewTextHandler(io.Discard, nil)), workerapp.DefaultConfig())
-	if rung, err := worker.RunWakeupsTick(ctx); err != nil || rung != 1 {
-		t.Errorf("%d wake-ups rang, %v, want one", rung, err)
+	if rung := bench.ringWakeups(bench.now.Add(2 * time.Hour)); rung != 1 {
+		t.Errorf("%d wake-ups rang, want one", rung)
 	}
 	if heard := bench.id(`SELECT count(*) FROM messages m JOIN wakeups w ON w.last_message_id = m.id WHERE m.thread_id = $1 AND m.team_id = $2`, thread, bench.support); heard != 1 {
 		t.Errorf("%d rings carry the team, want one", heard)
@@ -172,11 +181,27 @@ func TestTheOutsideBringsNoOtherSessionOfTheCrewPG(t *testing.T) {
 	ctx, bench := newAddressBench(t, domain.PlanCount{Unlimited: true})
 	thread := bench.opened()
 	before := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1`, thread)
-	for _, address := range []string{"web-claude@laptop#bbbbb", "web-claude@laptop"} {
-		_, err := bench.templates().InviteParticipant(ctx, bench.outside(), messagingapp.InviteParticipantInput{ThreadID: thread, AgentRef: address})
+	invite := func(address string) *domain.Refusal {
+		t.Helper()
+		_, err := bench.templates().InviteParticipant(ctx, bench.outside(), messagingapp.InviteParticipantInput{
+			ThreadID: thread, AgentRef: address, Reason: "need another view",
+		})
 		var refusal *domain.Refusal
-		if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeUnknownAgent {
-			t.Errorf("inviting %s: %v, want an unknown agent", address, err)
+		if !errors.As(err, &refusal) {
+			t.Fatalf("inviting %s: %v, want a refusal", address, err)
+		}
+		return refusal
+	}
+	for _, tried := range []struct {
+		address, absent, from, to string
+		want                      apiv3.RefusalCode
+	}{
+		{"web-claude@laptop#bbbbb", "web-claude@laptop#zzzzz", "zzzzz", "bbbbb", apiv3.CodeUnknownSession},
+		{"web-claude@laptop", "nobody@laptop", "nobody", "web-claude", apiv3.CodeUnknownAgent},
+	} {
+		got, missing := invite(tried.address), invite(tried.absent)
+		if got.Code != tried.want || got.Error() != strings.ReplaceAll(missing.Error(), tried.from, tried.to) {
+			t.Errorf("inviting %s: %v, want %s (%v)", tried.address, got, tried.want, missing)
 		}
 	}
 	if after := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1`, thread); after != before {
@@ -266,16 +291,36 @@ func TestAThreadOpenedFromOutsideIsForItsParticipantsPG(t *testing.T) {
 	pgExec(t, ctx, bench.pool, `INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)`, bench.support, member)
 	thread := bench.opened()
 	for account, want := range map[int64]bool{member: false, bench.user: true, bench.stranger: true} {
+		operator := domain.Actor{Kind: domain.ActorOperator, UserID: account}
 		if _, err := bench.templates().LoadVisibleThread(ctx, account, thread); (err == nil) != want {
 			t.Errorf("account %d reads the thread by its number: %v, want %v", account, err, want)
 		}
-		listed, err := bench.templates().OwnerThreadIDs(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: account})
+		if _, err := bench.templates().GetThread(ctx, operator, thread); (err == nil) != want {
+			t.Errorf("account %d gets the thread: %v, want %v", account, err, want)
+		}
+		listed, err := bench.templates().OwnerThreadIDs(ctx, operator)
 		if err != nil || slices.Contains(listed, thread) != want {
 			t.Errorf("account %d lists and searches %v, %v, want thread %d there %v", account, listed, err, thread, want)
 		}
+		if seen, err := postgres.NewContentRepo(bench.pool).IsUserThreadMember(ctx, thread, account); err != nil || seen != want {
+			t.Errorf("account %d sees the documents of the thread: %v, %v, want %v", account, seen, err, want)
+		}
+	}
+	if names, err := bench.messages().ListThreadVisibleToNames(ctx, thread); err != nil || !slices.Equal(names, []string{"Alice", "Bob"}) {
+		t.Errorf("visible to %v, %v, want Alice and Bob only", names, err)
 	}
 	if owner, team, err := postgres.NewUIRepo(bench.pool).GetThreadEventTargets(ctx, thread); err != nil || owner != nil || team != nil {
 		t.Errorf("events go to account %v and team %v, %v, want the participants only", owner, team, err)
+	}
+	organization := bench.id(`SELECT organization_id FROM teams WHERE id = $1`, bench.support)
+	pgExec(t, ctx, bench.pool, `INSERT INTO memberships (organization_id, user_id, role) VALUES ($1, $2, 'guest')`, organization, bench.user)
+	if _, err := bench.templates().LoadVisibleThread(ctx, bench.user, thread); err == nil {
+		t.Error("the owner of the crew reads the team thread while a guest")
+	}
+	pgExec(t, ctx, bench.pool, `DELETE FROM memberships WHERE organization_id = $1 AND user_id = $2`, organization, bench.user)
+	pgExec(t, ctx, bench.pool, `UPDATE thread_agent_grants SET revoked_at = now(), revoked_by = granted_by WHERE thread_id = $1`, thread)
+	if _, err := bench.templates().LoadVisibleThread(ctx, bench.user, thread); err != nil {
+		t.Errorf("the owner of the crew loses the thread once grants are revoked: %v", err)
 	}
 }
 
@@ -315,6 +360,9 @@ func TestARequestFromOutsideClimbsPG(t *testing.T) {
 	bench.hold(bench.crew, "lead", bench.lead)
 	thread := bench.opened()
 	request := bench.askTheDesk(thread)
+	if rung := bench.ringWakeups(bench.now.Add(2 * time.Hour)); rung != 1 {
+		t.Fatalf("%d wake-ups rang, want one", rung)
+	}
 	bench.sweep(bench.now.Add(100 * time.Hour))
 	bench.isOpen(thread, true)
 	if entered := bench.id(`SELECT count(*) FROM thread_participants WHERE thread_id = $1 AND session_id = $2 AND reads_from = $3`, thread, bench.lead, request-1); entered != 1 {

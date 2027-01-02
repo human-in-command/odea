@@ -161,6 +161,7 @@ const uiUserSeesThreadSQL = `(
 				  AND tp.session_id IS NOT NULL
 				  AND COALESCE(mb.role, 'member') <> 'guest'
 			)
+			OR ` + crewOwnerSeesTeamThreadSQL + `
 		)
 	)
 )`

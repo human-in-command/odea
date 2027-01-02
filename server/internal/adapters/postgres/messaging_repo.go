@@ -315,6 +315,14 @@ func (r *MessagingRepo) UserHasAdmittedAgentInThread(ctx context.Context, thread
 				)
 			  )
 		)
+		OR EXISTS (
+			SELECT 1
+			FROM threads t
+			WHERE t.id = $1
+			  AND t.scope = 'team'
+			  AND t.team_id IS NOT NULL
+			  AND `+crewOwnerSeesTeamThreadParamSQL("$2")+`
+		)
 	`, threadID, userID).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("check admitted agent in thread (%d, %d): %w", threadID, userID, err)
