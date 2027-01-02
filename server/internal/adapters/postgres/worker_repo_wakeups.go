@@ -171,7 +171,7 @@ func resolveSeatWakeupRecipients(ctx context.Context, q Querier, threadID, crewI
 		  AND h.ended_at IS NULL
 		  AND a.agent_type <> 'human'
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
 		  ))
 		ORDER BY s.id ASC
 	`, threadID, crewID, seatNames)
@@ -206,7 +206,7 @@ func resolveStandingCrewWakeupRecipients(ctx context.Context, q Querier, threadI
 		  AND a.agent_type <> 'human'
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		  AND (s.ended_at IS NULL OR EXISTS (
-		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state = 'hibernated'
+		      SELECT 1 FROM handoffs hf WHERE hf.session_id = s.id AND hf.state IN ('hibernated', 'launch')
 		  ))
 		  AND NOT EXISTS (
 		      SELECT 1 FROM seat_holds h
