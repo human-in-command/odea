@@ -9,13 +9,13 @@ import (
 	"testing"
 )
 
-func TestSameFolderFollowsLinks(t *testing.T) {
+func TestSamePathFollowsLinks(t *testing.T) {
 	folder := t.TempDir()
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(folder, link); err != nil {
 		t.Fatalf("symlink: %v", err)
 	}
-	if !sameFolder(link, folder, runtime.GOOS) {
+	if !samePath(link, folder, runtime.GOOS) {
 		t.Fatal("a linked data folder must be recognised as ours")
 	}
 }

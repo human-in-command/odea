@@ -5,22 +5,26 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"odea/connector/internal/testhome"
 )
 
 func TestProcessIdentityMatchesOnlyItsOwnProgram(t *testing.T) {
-	t.Setenv("HOME", "/home/alice")
-	t.Setenv("USERPROFILE", "/home/alice")
+	testhome.Set(t, "/home/alice")
 	home := NewLayout("/home/alice/.odea-server", "linux")
 	custom := NewLayout("/srv/odea", "linux")
-	windows := Layout{GOOS: "windows", Root: `C:\Users\Alice\.odea-server`, PGDataDir: `C:\Users\Alice\.odea-server\pgdata`}
+	windows := Layout{GOOS: "windows", ServerBinary: `C:\Users\Alice\.odea-server\bin\odea-server.exe`, Root: `C:\Users\Alice\.odea-server`, PGDataDir: `C:\Users\Alice\.odea-server\pgdata`}
 	cases := []struct {
 		name     string
 		identity processIdentity
 		argv     []string
 		want     bool
 	}{
-		{"server on Unix", serverIdentity, []string{"/home/alice/.odea-server/bin/odea-server"}, true},
-		{"server on Windows", serverIdentity, []string{`C:\Users\Alice\.odea-server\bin\odea-server.EXE`}, true},
+		{"server on Unix", serverIdentity(home), []string{"/home/alice/.odea-server/bin/odea-server"}, true},
+		{"server on Windows", serverIdentity(windows), []string{`c:\users\Alice\.odea-server\bin\odea-server.EXE`}, true},
+		{"another odea-server", serverIdentity(home), []string{"/srv/odea/bin/odea-server"}, false},
+		{"another odea-server on Windows", serverIdentity(windows), []string{`D:\odea\bin\odea-server.exe`}, false},
+		{"odea-server found through PATH", serverIdentity(home), []string{"odea-server"}, false},
 		{"postmaster", postgresIdentity(home), []string{"/home/alice/.odea-server/pg/bin/postgres", "-D", "/home/alice/.odea-server/pgdata"}, true},
 		{"postmaster with a trailing slash", postgresIdentity(home), []string{"postgres", "-D/home/alice/.odea-server/pgdata/"}, true},
 		{"postmaster on Windows", postgresIdentity(windows), []string{"postgres.exe", "-D", "c:/users/alice/.odea-server/pgdata"}, true},

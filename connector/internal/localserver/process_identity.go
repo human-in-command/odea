@@ -12,6 +12,7 @@ import (
 
 type processIdentity struct {
 	program       string
+	binary        string
 	args          []string
 	folderOption  string
 	folder        string
@@ -19,7 +20,9 @@ type processIdentity struct {
 	goos          string
 }
 
-var serverIdentity = processIdentity{program: "odea-server"}
+func serverIdentity(layout Layout) processIdentity {
+	return processIdentity{binary: layout.ServerBinary, goos: layout.GOOS}
+}
 
 func postgresIdentity(layout Layout) processIdentity {
 	return processIdentity{program: "postgres", folderOption: "-D", folder: layout.PGDataDir, goos: layout.GOOS}
@@ -45,6 +48,9 @@ func (i processIdentity) matches(argv []string) bool {
 			return false
 		}
 	}
+	if i.binary != "" && !samePath(argv[0], i.binary, i.goos) {
+		return false
+	}
 	if len(argv) <= len(i.args) || !slices.Equal(argv[1:1+len(i.args)], i.args) {
 		return false
 	}
@@ -55,7 +61,7 @@ func (i processIdentity) matches(argv []string) bool {
 	if given == "" {
 		given = i.defaultFolder
 	}
-	return given != "" && sameFolder(given, i.folder, i.goos)
+	return given != "" && samePath(given, i.folder, i.goos)
 }
 
 func optionValue(args []string, option string) string {
@@ -73,16 +79,16 @@ func optionValue(args []string, option string) string {
 	return value
 }
 
-func folderKey(folder, goos string) string {
-	folder = filepath.ToSlash(folder)
+func pathKey(given, goos string) string {
+	given = filepath.ToSlash(given)
 	if goos == "windows" {
-		folder = strings.ToLower(strings.ReplaceAll(folder, `\`, "/"))
+		given = strings.ToLower(strings.ReplaceAll(given, `\`, "/"))
 	}
-	return path.Clean(folder)
+	return path.Clean(given)
 }
 
-func sameFolder(given, own, goos string) bool {
-	if folderKey(given, goos) == folderKey(own, goos) {
+func samePath(given, own, goos string) bool {
+	if pathKey(given, goos) == pathKey(own, goos) {
 		return true
 	}
 	if !filepath.IsAbs(given) {

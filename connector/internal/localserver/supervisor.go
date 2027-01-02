@@ -91,7 +91,7 @@ func (s Supervisor) ensureRunDirs() error {
 func (s Supervisor) cleanOrphans(ctx context.Context, postgres PostgresController) error {
 	procs := s.processes()
 	stopper := processStopper{processes: procs, sleep: s.sleep, now: s.Deps.resolvedNow}
-	if err := stopper.stopRecorded(ctx, s.Layout.ServerPIDPath, serverIdentity, procs.SignalServerStop, serverStopGracePeriod); err != nil {
+	if err := stopper.stopRecorded(ctx, s.Layout.ServerPIDPath, serverIdentity(s.Layout), procs.SignalServerStop, serverStopGracePeriod); err != nil {
 		return err
 	}
 	return postgres.Stop(ctx, s.Layout)
@@ -129,7 +129,7 @@ func (s Supervisor) superviseLoop(ctx context.Context, postgres PostgresControll
 		_ = writePIDFile(s.Layout.ServerPIDPath, serverPID)
 
 		stoppedByCtx := s.watchChild(ctx, postgres, cfg, serverPID, exitCh, &notifiedReady)
-		if s.processes().State(serverPID, serverIdentity) == processGone {
+		if s.processes().State(serverPID, serverIdentity(s.Layout)) == processGone {
 			_ = os.Remove(s.Layout.ServerPIDPath)
 		}
 		if stoppedByCtx {
@@ -201,7 +201,7 @@ func (s Supervisor) stopChildGracefully(serverPID int, exitCh <-chan struct{}) {
 		return
 	case <-graceCtx.Done():
 	}
-	if procs.State(serverPID, serverIdentity) == processOurs {
+	if procs.State(serverPID, serverIdentity(s.Layout)) == processOurs {
 		_ = procs.ForceKill(serverPID)
 	}
 	killCtx, killCancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -199,7 +199,7 @@ func (m Manager) Status(ctx context.Context) StatusReport {
 	if supPID := readPIDFile(m.Layout.SupervisorPIDPath); procs.State(supPID, supervisorIdentity(m.Layout)) != processGone {
 		report.SupervisorPID = supPID
 	}
-	if srvPID := readPIDFile(m.Layout.ServerPIDPath); procs.State(srvPID, serverIdentity) != processGone {
+	if srvPID := readPIDFile(m.Layout.ServerPIDPath); procs.State(srvPID, serverIdentity(m.Layout)) != processGone {
 		report.ServerPID = srvPID
 	}
 	if pgRunning, pgPID := m.postgresController().IsRunning(m.Layout); pgRunning {
@@ -310,7 +310,7 @@ func (m Manager) stopProcesses(ctx context.Context, recorded bool) error {
 	stopper := m.stopper()
 	err := errors.Join(
 		stopper.stopKeepingRecord(ctx, m.Layout.SupervisorPIDPath, supervisorIdentity(m.Layout), procs.SignalSupervisorStop, stopWaitTimeout),
-		stopper.stopKeepingRecord(ctx, m.Layout.ServerPIDPath, serverIdentity, procs.SignalServerStop, serverStopGracePeriod),
+		stopper.stopKeepingRecord(ctx, m.Layout.ServerPIDPath, serverIdentity(m.Layout), procs.SignalServerStop, serverStopGracePeriod),
 	)
 	if err != nil {
 		return err
@@ -374,7 +374,7 @@ func (m Manager) isAnyProcessRunning() bool {
 	if m.isSupervisorRunning() {
 		return true
 	}
-	if srvPID := readPIDFile(m.Layout.ServerPIDPath); m.processes().State(srvPID, serverIdentity) != processGone {
+	if srvPID := readPIDFile(m.Layout.ServerPIDPath); m.processes().State(srvPID, serverIdentity(m.Layout)) != processGone {
 		return true
 	}
 	pgRunning, _ := m.postgresController().IsRunning(m.Layout)

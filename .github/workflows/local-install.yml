@@ -250,7 +250,7 @@ jobs:
             for f in "$PREFIX"/bin/*; do patchelf --set-rpath '$ORIGIN/../lib' "$f"; done
             for f in "$PREFIX"/lib/*.so*; do [ -f "$f" ] && [ ! -L "$f" ] && patchelf --set-rpath '$ORIGIN' "$f"; done
             for f in "$PREFIX"/lib/postgresql/*.so; do [ -f "$f" ] && patchelf --set-rpath '$ORIGIN/..' "$f"; done
-            tar -czf "$ARCHIVE" -C "$PREFIX" .
+            tar --hard-dereference -czf "$ARCHIVE" -C "$PREFIX" .
           elif [ "${RUNNER_OS:-}" = "macOS" ]; then
             tar -xjf "$SRC/$TARBALL" -C "$BUILD" --strip-components=1
             cd "$BUILD"
@@ -270,15 +270,23 @@ jobs:
             rm -rf bin && mv bin.keep bin
             LIBPQ_OLD="$PREFIX/lib/libpq.5.dylib"
             install_name_tool -id "@loader_path/libpq.5.dylib" "$PREFIX/lib/libpq.5.dylib"
-            for f in "$PREFIX"/bin/* "$PREFIX"/lib/postgresql/*.so; do
+            for f in "$PREFIX"/bin/*; do
               if otool -L "$f" | grep -q "$LIBPQ_OLD"; then
                 install_name_tool -change "$LIBPQ_OLD" "@loader_path/../lib/libpq.5.dylib" "$f"
+              fi
+            done
+            for f in "$PREFIX"/lib/postgresql/*.so; do
+              if otool -L "$f" | grep -q "$LIBPQ_OLD"; then
+                install_name_tool -change "$LIBPQ_OLD" "@loader_path/../libpq.5.dylib" "$f"
               fi
             done
             for f in "$PREFIX"/bin/* "$PREFIX"/lib/*.dylib "$PREFIX"/lib/postgresql/*.so; do
               [ -f "$f" ] && [ ! -L "$f" ] && codesign --force --sign - "$f"
             done
-            tar -czf "$ARCHIVE" -C "$PREFIX" .
+            rm -rf "$RTEMP/pg-no-hard-links"
+            cp -R "$PREFIX" "$RTEMP/pg-no-hard-links"
+            tar -czf "$ARCHIVE" -C "$RTEMP/pg-no-hard-links" .
+            rm -rf "$RTEMP/pg-no-hard-links"
           else
             ZLIB_SRC="$RTEMP/zlib-src"
             WFB="$RTEMP/wfb"
@@ -345,6 +353,7 @@ jobs:
           test -s "$ARCHIVE"
 
       - name: Prove 3-OS odea server lifecycle, crash recovery, hardening, and uninstall
+        timeout-minutes: 12
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
@@ -440,8 +449,15 @@ jobs:
           cp "$REL_DIST/release-manifest.json.sig" "$WORK/feed/latest/download/release-manifest.json.sig"
 
           FEED_PORT="$("$PY_BIN" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
-          "$PY_BIN" -m http.server "$FEED_PORT" --bind 127.0.0.1 --directory "$(to_native "$WORK/feed")" > "$WORK/feed.log" 2>&1 &
+          "$PY_BIN" -u -m http.server "$FEED_PORT" --bind 127.0.0.1 --directory "$(to_native "$WORK/feed")" > "$WORK/feed.log" 2>&1 &
           FEED_PID=$!
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 2 "http://127.0.0.1:${FEED_PORT}/latest/download/release-manifest.json" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS --max-time 5 "http://127.0.0.1:${FEED_PORT}/latest/download/release-manifest.json" >/dev/null
 
           export HOME="$WORK/u"
           if [ "$IS_WIN" = true ]; then
@@ -546,7 +562,7 @@ jobs:
           sec = json.load(open(os.path.join(root, "secrets.json"), encoding="utf-8"))
           ext = ".exe" if runner_os == "Windows" else ""
           psql = os.path.join(root, "pg", "bin", "psql" + ext)
-          base_args = [psql, "--no-psqlrc", "-t", "-A", "-U", cfg["pg_app_role"], "-d", cfg["pg_database"]]
+          base_args = [psql, "--no-psqlrc", "--no-password", "-t", "-A", "-U", cfg["pg_app_role"], "-d", cfg["pg_database"]]
           if runner_os == "Windows":
               if "listen_addresses = '127.0.0.1'" not in conf:
                   raise SystemExit("Windows odea.conf must bind 127.0.0.1")
@@ -557,14 +573,16 @@ jobs:
               base_args += ["-h", os.path.join(root, "run", "pg")]
 
           env_no_pw = {k: v for k, v in os.environ.items() if k.upper() != "PGPASSWORD"}
-          r_nopw = subprocess.run(base_args + ["-c", "SELECT 1"], env=env_no_pw, capture_output=True, text=True)
+          r_nopw = subprocess.run(base_args + ["-c", "SELECT 1"], env=env_no_pw, capture_output=True, text=True, timeout=60)
           if r_nopw.returncode == 0:
               raise SystemExit("PostgreSQL accepted connection without password")
+          if "no password supplied" not in r_nopw.stderr:
+              raise SystemExit(f"PostgreSQL did not ask for a password: {r_nopw.stderr.strip()!r}")
 
           env_pw = dict(env_no_pw, PGPASSWORD=sec["pg_app_password"])
           r_role = subprocess.run(
               base_args + ["-c", "SELECT rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname = current_user"],
-              env=env_pw, capture_output=True, text=True, check=True,
+              env=env_pw, capture_output=True, text=True, check=True, timeout=60,
           )
           if r_role.stdout.strip() != "f|f|f":
               raise SystemExit(f"odea_app role privileges unexpected: {r_role.stdout.strip()!r}")
@@ -576,7 +594,7 @@ jobs:
           root, runner_os = sys.argv[1], sys.argv[2]
 
           def out(args):
-              return subprocess.run(args, capture_output=True, text=True, errors="replace").stdout
+              return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=90).stdout
 
           def powershell(script):
               return out(["powershell", "-NoProfile", "-Command", script])
