@@ -289,3 +289,61 @@ func seatAuthorizesWakeupPause(plan StructurePlan, seat Seat, targetSeats []Seat
 	}
 	return true
 }
+
+func CrewResumeWakeupTargets(plan StructurePlan, seatSessions map[SeatKey][]int64, excludeSessionID int64) []int64 {
+	var topTargets []int64
+	topHeld := false
+	for _, seat := range plan.Seats {
+		if seat.Above == "" && len(seatSessions[seat.Key]) > 0 {
+			topHeld = true
+			topTargets = appendUniqueSessionIDs(topTargets, seatSessions[seat.Key], excludeSessionID)
+		}
+	}
+	if topHeld {
+		return topTargets
+	}
+	var targets []int64
+	for _, seat := range plan.Seats {
+		if len(seatSessions[seat.Key]) == 0 || hasHeldAncestor(plan, seat, seatSessions) {
+			continue
+		}
+		targets = appendUniqueSessionIDs(targets, seatSessions[seat.Key], excludeSessionID)
+	}
+	return targets
+}
+
+func hasHeldAncestor(plan StructurePlan, seat Seat, seatSessions map[SeatKey][]int64) bool {
+	cur := seat.Above
+	for range len(plan.Seats) {
+		if cur == "" {
+			return false
+		}
+		parent, found := plan.seat(cur)
+		if !found {
+			return false
+		}
+		if len(seatSessions[parent.Key]) > 0 {
+			return true
+		}
+		cur = parent.Above
+	}
+	return false
+}
+
+func appendUniqueSessionIDs(dst, src []int64, excludeSessionID int64) []int64 {
+	for _, sessionID := range src {
+		if sessionID <= 0 || sessionID == excludeSessionID || slices.Contains(dst, sessionID) {
+			continue
+		}
+		dst = append(dst, sessionID)
+	}
+	return dst
+}
+
+func CrewResumeWakeupLine(crewName string) string {
+	name := OneLine(crewName, 80)
+	if name == "" {
+		name = "crew"
+	}
+	return `Crew "` + name + `" has resumed. Continue any work held by the pause; if nothing was waiting, stay quiet.`
+}

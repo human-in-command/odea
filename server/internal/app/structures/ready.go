@@ -17,18 +17,22 @@ func (s *Service) ApplyWaiting(ctx context.Context, actor domain.Actor, crewID i
 	}
 	var shownID int64
 	var missed []domain.MissedWakeupNotice
+	var resumed *resumedCrewNotice
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		held, err := s.lockWait(txCtx, editor.OwnerUserID, crewID)
 		if err != nil {
 			return err
 		}
 		shownID = held.target.StructureID
-		missed, err = s.finish(txCtx, editor.OwnerUserID, *held)
+		missed, resumed, err = s.finish(txCtx, editor.OwnerUserID, *held)
 		return err
 	}); err != nil {
 		return StructureView{}, err
 	}
 	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
+	if resumed != nil {
+		s.tellResumedCrews(ctx, []resumedCrewNotice{*resumed}, s.clock.Now().UTC())
+	}
 	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: shownID}, nil)
 }
 
@@ -89,68 +93,72 @@ func (s *Service) ReadyForAgent(ctx context.Context, actor domain.Actor, crewID 
 	return s.changeForAgent(ctx, actor, func(editor domain.StructureEditor) (StructureView, error) {
 		var shownID int64
 		var missed []domain.MissedWakeupNotice
+		var resumed *resumedCrewNotice
 		if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 			var err error
-			shownID, missed, err = s.sayReady(txCtx, actor, editor, crewID, seat, isConfirmed)
+			shownID, missed, resumed, err = s.sayReady(txCtx, actor, editor, crewID, seat, isConfirmed)
 			return err
 		}); err != nil {
 			return StructureView{}, err
 		}
 		publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
+		if resumed != nil {
+			s.tellResumedCrews(ctx, []resumedCrewNotice{*resumed}, s.clock.Now().UTC())
+		}
 		return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: shownID}, nil)
 	})
 }
 
-func (s *Service) sayReady(ctx context.Context, actor domain.Actor, editor domain.StructureEditor, crewID int64, seat domain.SeatKey, isConfirmed bool) (int64, []domain.MissedWakeupNotice, error) {
+func (s *Service) sayReady(ctx context.Context, actor domain.Actor, editor domain.StructureEditor, crewID int64, seat domain.SeatKey, isConfirmed bool) (int64, []domain.MissedWakeupNotice, *resumedCrewNotice, error) {
 	caller, err := s.callerOf(ctx, editor)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	crew, err := s.crews.GetCrewAtWork(ctx, editor.OwnerUserID, crewID)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	if !caller.Sees(crew) {
-		return 0, nil, domain.ErrNotFound
+		return 0, nil, nil, domain.ErrNotFound
 	}
 	held, err := s.lockWait(ctx, editor.OwnerUserID, crewID)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	wait := held.wait
 	if refusal := wait.IsOfCaller(caller); refusal != nil {
-		return 0, nil, refusal
+		return 0, nil, nil, refusal
 	}
 	if seat == "" {
 		seat = caller.Seat
 	}
 	if refusal := wait.CheckReady(caller, seat, s.clock.Now()); refusal != nil {
-		return 0, nil, refusal
+		return 0, nil, nil, refusal
 	}
 	work, err := s.workLeft(ctx, caller, wait, seat)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	if !isConfirmed {
 		if work, err = s.readableWork(ctx, actor, work); err != nil {
-			return 0, nil, err
+			return 0, nil, nil, err
 		}
 	}
 	if refusal := work.CheckNothingLeft(crewID, seat, wait.Move.Before.Structure.Plan.NameOfSeat(seat), seat == caller.Seat, isConfirmed); refusal != nil {
-		return 0, nil, refusal
+		return 0, nil, nil, refusal
 	}
 	said := wait.SayReady(caller, seat, editor.SessionID, s.clock.Now())
 	if err := s.waiting.SaveReadiness(ctx, held.waiting.ChangeID, crewID, said); err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	held.wait.Asked = append(said, slices.DeleteFunc(slices.Clone(wait.Asked), func(asked domain.SeatReadiness) bool {
 		return slices.ContainsFunc(said, func(ready domain.SeatReadiness) bool { return ready.HoldID == asked.HoldID })
 	})...)
 	if !held.wait.IsOver() {
-		return wait.Move.Crew.StructureID, nil, nil
+		return wait.Move.Crew.StructureID, nil, nil, nil
 	}
-	missed, err := s.finish(ctx, editor.OwnerUserID, *held)
-	return held.target.StructureID, missed, err
+	missed, resumed, err := s.finish(ctx, editor.OwnerUserID, *held)
+	return held.target.StructureID, missed, resumed, err
 }
 
 func (s *Service) readableWork(ctx context.Context, actor domain.Actor, work domain.SeatWork) (domain.SeatWork, error) {

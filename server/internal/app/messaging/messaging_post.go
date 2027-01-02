@@ -122,12 +122,7 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
-		if in.AuthorParticipant && part == nil {
-			if err := s.observeGesture(txCtx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor)); err != nil {
-				return err
-			}
-		}
-		if err := s.addPostAuthorParticipant(txCtx, actor, th, author, part, in.AuthorParticipant, now); err != nil {
+		if err := s.observeEnterThreadIfNeeded(shared.DeferObservation(txCtx), th, actor, in, part); err != nil {
 			return err
 		}
 		threadOwnerID = th.OwnerUserID
@@ -143,11 +138,17 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		isReq := kind == domain.MessageKindRequest
+		if err := s.observeWakeIfNeeded(shared.DeferObservation(txCtx), th, actor, isReq, in, recipients); err != nil {
+			return err
+		}
+		if err := s.validatePostQuestionPreflights(txCtx, actor, th, in, humanRecipientIDs); err != nil {
+			return err
+		}
 		timing, err := s.preparePostQuestionTiming(txCtx, actor, th, author, in, humanRecipientIDs, now)
 		if err != nil {
 			return err
 		}
-		isReq := kind == domain.MessageKindRequest
 		conductReminders, err := s.keptPostConduct(txCtx, actor, th, author, kind, isReq, in, humanRecipientIDs, firstHumanHandle, content, summary, now, &conductCapture)
 		if err != nil {
 			return err
@@ -159,10 +160,14 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err := s.checkPostGoalReview(txCtx, actor, th, author, kind, replyTo, replyToDefaulted, now); err != nil {
 			return err
 		}
-		if isReq && !in.Announcement {
-			if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...); err != nil {
-				return err
-			}
+		if err := s.observeEnterThreadIfNeeded(txCtx, th, actor, in, part); err != nil {
+			return err
+		}
+		if err := s.addPostAuthorParticipant(txCtx, actor, th, author, part, in.AuthorParticipant, now); err != nil {
+			return err
+		}
+		if err := s.observeWakeIfNeeded(txCtx, th, actor, isReq, in, recipients); err != nil {
+			return err
 		}
 		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, answerMode, card, timing, in, recipients, now)
 		if err != nil {
@@ -200,24 +205,6 @@ func (s *Service) keptPostConduct(txCtx context.Context, actor domain.Actor, th 
 	}
 	*kept = capture
 	return reminders, nil
-}
-
-// Must run before the message audience is computed. An existing participation is kept as is.
-func (s *Service) addPostAuthorParticipant(txCtx context.Context, actor domain.Actor, thread domain.Thread, author resolvedActorIdentity, present *domain.ThreadParticipant, add bool, now time.Time) error {
-	if !add {
-		return nil
-	}
-	if _, superseded, err := s.supersededThreadParticipant(txCtx, actor, thread.ID, present); err != nil || superseded {
-		return err
-	}
-	_, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
-		ThreadID:  thread.ID,
-		AgentID:   author.agentID,
-		Role:      "member",
-		JoinedAt:  now,
-		ReadsFrom: 0,
-	})
-	return err
 }
 
 func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, msg domain.Message, in PostMessageInput, recipients []resolvedTarget, conductReminders []domain.ConductReminder, pendingDelivery []string, pendingDeliveryTotal int, conductCapture *shared.PostConductCapture, now time.Time) (domain.Message, []int64, []int64, *domain.RequestStatus, error) {

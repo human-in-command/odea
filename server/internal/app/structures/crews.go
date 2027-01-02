@@ -32,9 +32,10 @@ func (s *Service) Replace(ctx context.Context, actor domain.Actor, crewID, struc
 func (s *Service) Remove(ctx context.Context, actor domain.Actor, crewID int64, decision Decision) (StructureView, error) {
 	return s.changeCrew(ctx, actor, crewID, 0, decision, func(txCtx context.Context, held heldCrew) (*domain.StructureChangeRecord, error) {
 		change := crewChange{
-			record:   s.newChange(held.editor, domain.CrewChangeRemove, held.version, 0, decision.Reason),
-			moves:    []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot(), IsRemoval: true}},
-			onMissed: held.onMissed,
+			record:    s.newChange(held.editor, domain.CrewChangeRemove, held.version, 0, decision.Reason),
+			moves:     []domain.CrewMove{{Crew: held.crew, Before: held.version.Snapshot(), IsRemoval: true}},
+			onMissed:  held.onMissed,
+			onResumed: held.onResumed,
 		}
 		answer := held.caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeRemove})
 		return s.submit(txCtx, held.editor, held.caller, answer, change, decision.IsAppliedNow)
@@ -48,10 +49,11 @@ func (s *Service) SwitchMode(ctx context.Context, actor domain.Actor, crewID int
 		}
 		followed := held.version.Snapshot()
 		change := crewChange{
-			record:   s.newChange(held.editor, domain.CrewChangeSwitchMode, held.version, 0, reason),
-			target:   held.version,
-			moves:    []domain.CrewMove{{Crew: held.crew, Before: followed, After: followed, Mode: mode}},
-			onMissed: held.onMissed,
+			record:    s.newChange(held.editor, domain.CrewChangeSwitchMode, held.version, 0, reason),
+			target:    held.version,
+			moves:     []domain.CrewMove{{Crew: held.crew, Before: followed, After: followed, Mode: mode}},
+			onMissed:  held.onMissed,
+			onResumed: held.onResumed,
 		}
 		answer := held.caller.AskChange(domain.StructureChangeRequest{Gesture: domain.CrewChangeSwitchMode})
 		return s.submit(txCtx, held.editor, held.caller, answer, change, false)
@@ -71,6 +73,7 @@ func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, ta
 	shownID := targetID
 	var request *domain.StructureChangeRecord
 	var missed []domain.MissedWakeupNotice
+	var resumed []resumedCrewNotice
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		crew, err := s.lockCrew(txCtx, editor.OwnerUserID, crewID, targetID)
 		if err != nil {
@@ -91,11 +94,12 @@ func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, ta
 			return err
 		}
 		request, err = change(txCtx, heldCrew{
-			editor:   editor,
-			caller:   caller,
-			crew:     crew,
-			version:  version,
-			onMissed: func(items []domain.MissedWakeupNotice) { missed = append(missed, items...) },
+			editor:    editor,
+			caller:    caller,
+			crew:      crew,
+			version:   version,
+			onMissed:  func(items []domain.MissedWakeupNotice) { missed = append(missed, items...) },
+			onResumed: func(items []resumedCrewNotice) { resumed = append(resumed, items...) },
 		})
 		if err != nil {
 			return err
@@ -109,6 +113,7 @@ func (s *Service) changeCrew(ctx context.Context, actor domain.Actor, crewID, ta
 		return StructureView{}, err
 	}
 	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
+	s.tellResumedCrews(ctx, resumed, s.clock.Now().UTC())
 	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: shownID}, request)
 }
 

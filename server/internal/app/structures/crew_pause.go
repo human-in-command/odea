@@ -3,6 +3,8 @@ package structures
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"time"
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
@@ -49,24 +51,45 @@ func (s *Service) ResumeCrew(ctx context.Context, actor domain.Actor, crewID int
 	if s.pauses == nil {
 		return StructureView{}, domain.Unavailable(errors.New("crew pause is not configured"))
 	}
-	var structureID int64
-	var missed []domain.MissedWakeupNotice
 	now := s.clock.Now().UTC()
-	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
+	outcome, err := s.resumeCrewInTx(ctx, editor, crewID, liftAbsence, now)
+	if err != nil {
+		return StructureView{}, err
+	}
+	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, outcome.missed)
+	if outcome.resumed {
+		excludeSessionID := int64(0)
+		if actor.Kind == domain.ActorSession {
+			excludeSessionID = actor.SessionID
+		}
+		s.tellResumedCrew(ctx, crewID, outcome.crewName, outcome.plan, excludeSessionID, now)
+	}
+	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: outcome.structureID}, nil)
+}
+
+type resumeCrewOutcome struct {
+	structureID int64
+	missed      []domain.MissedWakeupNotice
+	resumed     bool
+	crewName    string
+	plan        domain.StructurePlan
+}
+
+func (s *Service) resumeCrewInTx(ctx context.Context, editor domain.StructureEditor, crewID int64, liftAbsence bool, now time.Time) (resumeCrewOutcome, error) {
+	var out resumeCrewOutcome
+	err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
 		crew, caller, plan, err := s.lockCrewToPause(txCtx, editor, crewID)
 		if err != nil {
 			return err
 		}
 		hasUnlifted := len(crew.PausingSeats()) > 0
-		wasPausedForWakeups := crew.Mode == domain.CrewBlocks && crew.IsPaused()
-		wantsLift := liftAbsence
-		if !caller.IsOwner && crew.PausedAt == nil && hasUnlifted {
-			wantsLift = true
-		}
+		wasPaused := crew.IsPaused()
+		wasPausedForWakeups := crew.Mode == domain.CrewBlocks && wasPaused
+		wantsLift := liftAbsence || (!caller.IsOwner && crew.PausedAt == nil && hasUnlifted)
 		if refusal := domain.CheckCrewPauseAuthority(caller, plan, crew.Crew, true, wantsLift); refusal != nil {
 			return refusal
 		}
-		structureID = crew.StructureID
+		out.structureID = crew.StructureID
 		if crew.PausedAt != nil {
 			if err := s.pauses.SetCrewManualPause(txCtx, crewID, nil, ""); err != nil {
 				return err
@@ -79,16 +102,16 @@ func (s *Service) ResumeCrew(ctx context.Context, actor domain.Actor, crewID int
 			hasUnlifted = false
 		}
 		stillPaused := hasUnlifted
+		if wasPaused && !stillPaused {
+			out.resumed, out.crewName, out.plan = true, crew.Name, plan
+		}
 		if wasPausedForWakeups && !stillPaused {
-			missed, err = s.pauses.ResumeCrewOverdueWakeups(txCtx, crewID, now, s.location)
+			out.missed, err = s.pauses.ResumeCrewOverdueWakeups(txCtx, crewID, now, s.location)
 			return err
 		}
 		return nil
-	}); err != nil {
-		return StructureView{}, err
-	}
-	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
-	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID}, nil)
+	})
+	return out, err
 }
 
 func (s *Service) lockCrewToPause(ctx context.Context, editor domain.StructureEditor, crewID int64) (domain.CrewAtWork, domain.StructureCaller, domain.StructurePlan, error) {
@@ -133,4 +156,49 @@ func publishMissedWakeups(ctx context.Context, bus ports.EventBus, clock ports.C
 		shared.PublishUserEvent(ctx, bus, clock, ownerUserID, stopEv)
 		shared.PublishThreadEvent(ctx, bus, clock, notice.ThreadID, stopEv)
 	}
+}
+
+type resumedCrewNotice struct {
+	crewID   int64
+	crewName string
+	plan     domain.StructurePlan
+}
+
+type sessionWakeTeller interface {
+	ListSeatSessions(ctx context.Context, crewID int64) (map[domain.SeatKey][]int64, error)
+	TellSession(ctx context.Context, sessionID int64, line string, now time.Time) error
+}
+
+func (s *Service) tellResumedCrews(ctx context.Context, notices []resumedCrewNotice, now time.Time) {
+	for _, notice := range notices {
+		s.tellResumedCrew(ctx, notice.crewID, notice.crewName, notice.plan, 0, now)
+	}
+}
+
+func (s *Service) tellResumedCrew(ctx context.Context, crewID int64, crewName string, plan domain.StructurePlan, excludeSessionID int64, now time.Time) {
+	if s.seats == nil {
+		return
+	}
+	if err := tellResumedCrewSessions(ctx, s.seats, crewID, crewName, plan, excludeSessionID, now); err != nil {
+		slog.WarnContext(ctx, "resume crew wakeup signal failed", slog.Int64("crew_id", crewID), slog.Any("error", err))
+	}
+}
+
+func tellResumedCrewSessions(ctx context.Context, teller sessionWakeTeller, crewID int64, crewName string, plan domain.StructurePlan, excludeSessionID int64, now time.Time) error {
+	seatSessions, err := teller.ListSeatSessions(ctx, crewID)
+	if err != nil {
+		return err
+	}
+	targets := domain.CrewResumeWakeupTargets(plan, seatSessions, excludeSessionID)
+	if len(targets) == 0 {
+		return nil
+	}
+	line := domain.CrewResumeWakeupLine(crewName)
+	var failures []error
+	for _, sessionID := range targets {
+		if err := teller.TellSession(ctx, sessionID, line, now); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
 }

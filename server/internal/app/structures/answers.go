@@ -12,6 +12,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 	var isOutdated bool
 	var shownID int64
 	var missed []domain.MissedWakeupNotice
+	var resumed []resumedCrewNotice
 	var installed *domain.Crew
 	err := s.answer(ctx, actor, requestID, domain.StructureChangeApplied, decision.Reason,
 		func(txCtx context.Context, editor domain.StructureEditor, target domain.StructureRecord, request domain.StructureChangeRecord, stands bool) error {
@@ -29,6 +30,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 				return err
 			}
 			missed = append(missed, change.missed...)
+			resumed = append(resumed, change.resumed...)
 			shownID = change.record.ShownStructure()
 			return s.tellAuthor(txCtx, target, change.record)
 		})
@@ -52,6 +54,7 @@ func (s *Service) Accept(ctx context.Context, actor domain.Actor, requestID int6
 		}
 	}
 	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
+	s.tellResumedCrews(ctx, resumed, s.clock.Now().UTC())
 	shown, err := s.viewWritten(ctx, editor, domain.StructureVersion{StructureID: shownID})
 	shown.Installed = installed
 	shown.Fill = fill

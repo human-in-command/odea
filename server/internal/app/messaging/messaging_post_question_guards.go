@@ -52,3 +52,35 @@ func (s *Service) validatePostSelfContainedQuestion(input PostMessageInput, thre
 	}
 	return nil
 }
+
+func (s *Service) observeWakeIfNeeded(ctx context.Context, th domain.Thread, actor domain.Actor, isReq bool, in PostMessageInput, recipients []resolvedTarget) error {
+	if !isReq || in.Announcement {
+		return nil
+	}
+	return s.observeTowards(ctx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...)
+}
+
+func (s *Service) observeEnterThreadIfNeeded(ctx context.Context, th domain.Thread, actor domain.Actor, in PostMessageInput, part *domain.ThreadParticipant) error {
+	if !in.AuthorParticipant || part != nil {
+		return nil
+	}
+	return s.observeGesture(ctx, domain.AskGesture(domain.StructureGestureEnterThread, th.ID, actor))
+}
+
+// Must run before the message audience is computed. An existing participation is kept as is.
+func (s *Service) addPostAuthorParticipant(txCtx context.Context, actor domain.Actor, thread domain.Thread, author resolvedActorIdentity, present *domain.ThreadParticipant, add bool, now time.Time) error {
+	if !add {
+		return nil
+	}
+	if _, superseded, err := s.supersededThreadParticipant(txCtx, actor, thread.ID, present); err != nil || superseded {
+		return err
+	}
+	_, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
+		ThreadID:  thread.ID,
+		AgentID:   author.agentID,
+		Role:      "member",
+		JoinedAt:  now,
+		ReadsFrom: 0,
+	})
+	return err
+}
