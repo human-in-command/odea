@@ -113,7 +113,7 @@ func TestGetSessionSeatPG(t *testing.T) {
 	pgExec(t, ctx, bench.pool, `UPDATE sessions SET lineage_id = $2 WHERE id = $1`, successor, seatedLineage)
 	pgExec(t, ctx, bench.pool, `DELETE FROM session_lineages WHERE id = $1`, oldLineage)
 	pgExec(t, ctx, bench.pool, `UPDATE session_lineages SET current_session_id = $2 WHERE id = $1`, seatedLineage, successor)
-	pgExec(t, ctx, bench.pool, `UPDATE sessions SET ended_at = $2 WHERE id = $1`, seated, bench.now)
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET ended_at = $2, end_reason = 'handoff' WHERE id = $1`, seated, bench.now)
 
 	check("ended predecessor after handoff", seated, bench.owner(), false)
 	check("living successor after handoff", successor, bench.agent(successor), true)
