@@ -98,7 +98,7 @@ func TestCLIPermission(t *testing.T) {
 	if readRaw(t, path) != after {
 		t.Fatal("deuxième fusion : le fichier a été réécrit")
 	}
-	if st2, _ := os.Stat(path); !st2.ModTime().Equal(st.ModTime()) || st2.Mode().Perm() != 0o640 {
+	if st2, _ := os.Stat(path); !st2.ModTime().Equal(st.ModTime()) || (runtime.GOOS != "windows" && st2.Mode().Perm() != 0o640) {
 		t.Fatal("deuxième fusion : date ou droits changés")
 	}
 	if n := backupCount(t, saved); n != 1 {
@@ -140,7 +140,7 @@ func TestCLIPermission(t *testing.T) {
 	if root.Keys()[0] != "authInfo" || compactJSON(t, root.Get("version")) != "1" {
 		t.Fatal("ordre ou version perdu au retrait")
 	}
-	if st, _ := os.Stat(path); st.Mode().Perm() != 0o640 {
+	if st, _ := os.Stat(path); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 {
 		t.Fatalf("droits après retrait : %v", st.Mode().Perm())
 	}
 	bytesList := readRaw(t, path)

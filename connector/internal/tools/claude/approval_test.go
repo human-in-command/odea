@@ -81,7 +81,13 @@ func leftovers(t *testing.T, d string) []string {
 }
 
 func TestApprovalWrittenStaysIdentical(t *testing.T) {
-	d, f := writeConfig(t, configBefore)
+	cfg := configBefore
+	refused := "/home/x/projects/refuse"
+	if runtime.GOOS == "windows" {
+		cfg = strings.ReplaceAll(cfg, "/home/x/projects", "C:/home/x/projects")
+		refused = `C:\home\x\projects\refuse`
+	}
+	d, f := writeConfig(t, cfg)
 	folder := filepath.Join(d, "depot")
 	if err := os.Mkdir(folder, 0o755); err != nil {
 		t.Fatal(err)
@@ -91,7 +97,7 @@ func TestApprovalWrittenStaysIdentical(t *testing.T) {
 	if err != nil || !written || key != wantKey {
 		t.Fatalf("%q %v %v (want %q)", key, written, err, wantKey)
 	}
-	expected := strings.Replace(configBefore, `        "a.go"
+	expected := strings.Replace(cfg, `        "a.go"
       ]
     }
   },`, `        "a.go"
@@ -114,7 +120,6 @@ func TestApprovalWrittenStaysIdentical(t *testing.T) {
 		t.Error("relu : pas approuvé")
 	}
 
-	refused := "/home/x/projects/refuse"
 	before := read(t, f)
 	if _, written, err := ApproveFolder(f, refused); err != nil || !written {
 		t.Fatalf("%v %v", written, err)
