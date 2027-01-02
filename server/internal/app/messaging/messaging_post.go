@@ -127,7 +127,7 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 				return err
 			}
 		}
-		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
+		if err := s.addPostAuthorParticipant(txCtx, actor, th, author, part, in.AuthorParticipant, now); err != nil {
 			return err
 		}
 		threadOwnerID = th.OwnerUserID
@@ -203,9 +203,12 @@ func (s *Service) keptPostConduct(txCtx context.Context, actor domain.Actor, th 
 }
 
 // Must run before the message audience is computed. An existing participation is kept as is.
-func (s *Service) addPostAuthorParticipant(txCtx context.Context, thread domain.Thread, author resolvedActorIdentity, add bool, now time.Time) error {
+func (s *Service) addPostAuthorParticipant(txCtx context.Context, actor domain.Actor, thread domain.Thread, author resolvedActorIdentity, present *domain.ThreadParticipant, add bool, now time.Time) error {
 	if !add {
 		return nil
+	}
+	if _, superseded, err := s.supersededThreadParticipant(txCtx, actor, thread.ID, present); err != nil || superseded {
+		return err
 	}
 	_, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  thread.ID,

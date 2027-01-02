@@ -111,6 +111,10 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 	if err := closeEndedSessionRequests(ctx, q, sess.SessionID, sess.AgentID, apiv3.SessionEndExpired, now); err != nil {
 		return nil, err
 	}
+	lineageID, handedOver, err := readEndedSessionSuccession(ctx, q, sess.SessionID)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := q.Query(ctx, `
 		WITH gone AS (
 			DELETE FROM thread_participants
@@ -136,6 +140,10 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 		return nil, err
 	}
 
+	unsupersededIDs, err := filterUnsupersededExpiredThreads(ctx, q, tids, sess.SessionID, lineageID, handedOver)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := q.Exec(ctx, `
 		UPDATE threads
 		SET mandate_mode = 'floating',
@@ -146,7 +154,13 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 	`, sess.SessionID); err != nil {
 		return nil, fmt.Errorf("lift mandate for expired session %d: %w", sess.SessionID, err)
 	}
+	return r.emitExpiredSessionLeftMessages(ctx, q, unsupersededIDs, sess, now)
+}
 
+func (r *WorkerRepo) emitExpiredSessionLeftMessages(ctx context.Context, querier Querier, threadIDs []int64, sess workerports.ExpiredSession, now time.Time) ([]int64, error) {
+	if len(threadIDs) == 0 {
+		return nil, nil
+	}
 	label := fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code)
 	if sess.Role != "" {
 		label = fmt.Sprintf("%s (%s)", label, sess.Role)
@@ -162,18 +176,18 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 	}
 	content := fmt.Sprintf("%s left the thread (session expired after inactivity).", label)
 	var openTids []int64
-	for _, tid := range tids {
+	for _, threadID := range threadIDs {
 		var state string
-		if err := q.QueryRow(ctx, `SELECT state FROM threads WHERE id = $1`, tid).Scan(&state); err != nil {
+		if err := querier.QueryRow(ctx, `SELECT state FROM threads WHERE id = $1`, threadID).Scan(&state); err != nil {
 			continue
 		}
 		if state != domain.ThreadStateOpen {
 			continue
 		}
-		if _, ok, err := r.InsertSystemMessage(ctx, tid, content, leftEvent, data, &sess.AgentID, &sess.SessionID, now); err != nil {
+		if _, ok, err := r.InsertSystemMessage(ctx, threadID, content, leftEvent, data, &sess.AgentID, &sess.SessionID, now); err != nil {
 			return nil, err
 		} else if ok {
-			openTids = append(openTids, tid)
+			openTids = append(openTids, threadID)
 		}
 	}
 	return openTids, nil

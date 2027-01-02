@@ -46,6 +46,7 @@ type stubEntryReceiptRepo struct {
 	agents         map[string]domain.Agent
 	handles        map[int64]string
 	liveSessions   map[int64][]domain.SessionDetail
+	successors     map[int64]domain.SessionDetail
 	pendingInvites map[int64]domain.PendingAgentInvite
 	teamMembers    map[int64]bool
 }
@@ -58,9 +59,15 @@ func newStubEntryReceiptRepo(th domain.Thread) *stubEntryReceiptRepo {
 		agents:         make(map[string]domain.Agent),
 		handles:        make(map[int64]string),
 		liveSessions:   make(map[int64][]domain.SessionDetail),
+		successors:     make(map[int64]domain.SessionDetail),
 		pendingInvites: make(map[int64]domain.PendingAgentInvite),
 		teamMembers:    make(map[int64]bool),
 	}
+}
+
+func (r *stubEntryReceiptRepo) ResolveHandoffSuccessor(_ context.Context, _ int64, sessionID int64) (domain.SessionDetail, bool, error) {
+	detail, ok := r.successors[sessionID]
+	return detail, ok, nil
 }
 
 func (r *stubEntryReceiptRepo) GetThread(context.Context, int64) (domain.Thread, error) {
@@ -196,9 +203,6 @@ func (r *stubEntryReceiptRepo) ResolveRelayToWrite(context.Context, int64, int64
 	return domain.SessionDetail{}, false, false, nil
 }
 
-func (r *stubEntryReceiptRepo) ResolveHandoffSuccessor(context.Context, int64, int64) (domain.SessionDetail, bool, error) {
-	return domain.SessionDetail{}, false, nil
-}
 func (r *stubEntryReceiptRepo) AgentHasLiveSession(_ context.Context, agentID int64) (bool, error) {
 	return len(r.liveSessions[agentID]) > 0, nil
 }
