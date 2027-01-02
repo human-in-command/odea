@@ -82,5 +82,5 @@ export function paintThread(pill: HTMLElement, thread: PlanThread, temporary: bo
       wakeups ? sign('wakeups', String(wakeups), counted('wakeups', wakeups)) : null,
       documents ? sign('documents', String(documents), counted('documents', documents)) : null,
       wake ? sign('wake', wake.short, wake.full) : null)]);
-  if (end) appendAll(pill, [h('span', { class: 'st-signs' }, h('span', { text: end }))]);
+  if (end) appendAll(pill, [h('span', { class: 'st-signs' }, h('span', { title: end, text: end }))]);
 }

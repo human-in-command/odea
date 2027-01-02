@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addSeat, addThread, join, removableSeat, removeSeat, removeThread } from '../../../web/js/structures/structure-plan-pure.ts';
+import { addSeat, addThread, join, parsePlanJson, removableSeat, removeSeat, removeThread } from '../../../web/js/structures/structure-plan-pure.ts';
 import { editThread } from '../../../web/js/structures/structure-thread-edit-pure.ts';
 
 const names = { seat: 'New seat', thread: 'New thread' };
@@ -60,4 +60,14 @@ test('removing a seat leaves no seat opening a temporary thread that went with i
   const next = removeSeat(plan, 'dev', 'New');
   assert.deepEqual(next.templates, []);
   assert.deepEqual(next.seats[0].opens_threads.templates, []);
+});
+
+test('parsePlanJson validates JSON object with non-empty seats array', () => {
+  assert.deepEqual(parsePlanJson('   '), { error: 'empty' });
+  assert.deepEqual(parsePlanJson('{bad'), { error: 'invalid_json' });
+  assert.deepEqual(parsePlanJson('[]'), { error: 'invalid_plan' });
+  assert.deepEqual(parsePlanJson('{"seats":[]}'), { error: 'invalid_plan' });
+  const valid = parsePlanJson('{"seats":[{"key":"lead","name":"Lead"}]}');
+  assert.equal(valid.error, undefined);
+  assert.equal(valid.plan.seats[0].key, 'lead');
 });
