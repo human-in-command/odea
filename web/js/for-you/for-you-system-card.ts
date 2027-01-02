@@ -6,7 +6,7 @@ import { t } from '../i18n/i18n.ts';
 import { forYouSpaceBadge, ptState, showForYouToast } from './for-you-shared.ts';
 import { getCurrentUser, isPlatformAdmin } from '../shell/state.ts';
 import { choiceBlock } from './for-you-system-choices.ts';
-import { extraNodes, gatewayResult } from './for-you-system-parts.ts';
+import { completeContent, contentNodes, gatewayResult, keepContent } from './for-you-system-parts.ts';
 import { reconnectZone } from './for-you-system-reconnect.ts';
 import { providerName, toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
@@ -155,6 +155,7 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
   const parts = permission && !view.seen ? permissionParts(permission, hooks)
     : view.kind === 'disconnection' ? { ...seenParts(view, hooks), side: reconnectZone(view.item, () => { hooks.onSent(); hooks.onRefresh(); }) }
       : view.choices.length ? choiceParts(view, hooks) : seenParts(view, hooks);
+  const content = contentNodes(view);
   const card = h('article', { class: 'pt-card pt-fr-sys' + (permission ? ' pt-fr-perm' : '')
     + (view.kind === 'structure' ? ' pt-fr-structure' : ''),
     'aria-label': view.title },
@@ -167,7 +168,7 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
     forYouSpaceBadge(view.item),
     screenLink(view)),
   h('h2', { class: 'pt-ctitle', text: view.title }),
-  h('div', { class: 'pt-cbody pt-qtext deplie' }, view.lines.map((text) => h('p', { text })), extraNodes(view), parts.body,
+  h('div', { class: 'pt-cbody pt-qtext deplie' }, content, parts.body,
     detailsNode(view)),
   parts.answers,
   parts.side);
@@ -175,6 +176,8 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
   if (parts.end) ends.set(card, parts.end);
   card.dataset.key = view.key;
   card.dataset.sig = viewSignature(view);
+  if (view.partial) card.dataset.partial = '1';
+  keepContent(card, content);
   card.addEventListener('keydown', (ev: KeyboardEvent) => {
     const chosen = parts.chosen();
     if (ev.key !== 'Escape' || !chosen) return;
@@ -259,6 +262,18 @@ export function systemPane(list: PaneHooks) {
     else list.update();
   }
 
+  function resized(main: HTMLElement) {
+    const card = $('.pt-fr-sys', main);
+    if (card) { delete card.dataset.holds; delete card.dataset.frozen; }
+    list.resized();
+  }
+
+  function complete(card: HTMLElement, view: SystemView, main: HTMLElement) {
+    completeContent(card, view, () => resized(main));
+    delete card.dataset.partial;
+    card.dataset.sig = viewSignature(view);
+  }
+
   const build = (view: SystemView, main: HTMLElement) => systemCard(view, {
     onFlight: (on) => { if (on) ptState.sends.add(view.key); else ptState.sends.delete(view.key); },
     onSent: () => sent(view.key),
@@ -268,7 +283,7 @@ export function systemPane(list: PaneHooks) {
     },
     onKeep: () => { const row = list.open(); if (row?.key === view.key) held = row; },
     onRefresh: () => { ptState.callbacks.refreshForYou?.('geste'); },
-    onResize: () => { const card = $('.pt-fr-sys', main); if (card) delete card.dataset.holds; list.resized(); },
+    onResize: () => resized(main),
   });
 
   return {
@@ -284,6 +299,7 @@ export function systemPane(list: PaneHooks) {
       const view = wanted && shown?.key === wanted ? shown : null;
       let card = $('.pt-fr-sys', main);
       if (held && held.key !== wanted) held = null;
+      if (card && view && card.dataset.key === wanted && card.dataset.partial && !view.partial) complete(card, view, main);
       if (card && (!view || card.dataset.key !== wanted || (held?.key !== wanted && card.dataset.sig !== viewSignature(view)))) { card.remove(); card = null; }
       if (!view || !wanted) return false;
       if (!card) {
