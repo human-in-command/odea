@@ -632,7 +632,7 @@ def main():
 
         ask_lead = odea_cli(
             lead, "ask", str(own_tid),
-            "--option", "Open pier 2 now", "--option", "Wait for high tide", "--recommend", "1",
+            "--option", "Open pier 2 now", "--option", "Wait for high tide", "--recommend", "1", "--confirm",
             stdin="Should we open pier 2 immediately or wait for high tide? Option 1 clears the queue now; option 2 gives extra hull clearance.",
             as_json=True,
         )
@@ -735,8 +735,8 @@ def main():
         assert c_wait3["version"] == 2 and (c_wait3.get("waiting_change") or {}).get("version") == 3, c_wait3
 
         rc_post, out_post = odea_cli(watch, "crew", "ready", str(crew1), ok=False)
-        assert rc_post != 0 and "confirmation_required" in out_post, f"expected post-linked_at request to block ready, got rc={rc_post} {out_post}"
-        assert f"#{post_req_mid}" in out_post and f"#{pre_req_mid}" not in out_post, f"ready should cite post-linked #{post_req_mid} and ignore pre-linked #{pre_req_mid}: {out_post}"
+        assert rc_post != 0 and "confirmation_required" in out_post, f"expected open requests on dropped linked thread to block ready, got rc={rc_post} {out_post}"
+        assert f"#{post_req_mid}" in out_post and f"#{pre_req_mid}" in out_post, f"ready should cite both open requests #{pre_req_mid} and #{post_req_mid} on dropped archive-log: {out_post}"
 
         odea_cli(lead, "crew", "ready", str(crew1))
         odea_cli(watch, "crew", "ready", str(crew1), "--confirm")
@@ -745,6 +745,7 @@ def main():
         assert c_v3["version"] == 3 and c_v3.get("waiting_change") is None, c_v3
         assert sql(f"SELECT state FROM threads WHERE id = {ext_tid}") == "open", "linked thread must stay open after v3 drops archive-log"
         assert int(sql(f"SELECT count(*) FROM crew_threads WHERE thread_id = {ext_tid} AND left_plan_at IS NOT NULL")) == 1
+        assert int(sql(f"SELECT count(*) FROM thread_participants WHERE thread_id = {ext_tid} AND session_id = {outsider['sid']}")) == 1
 
         owner("POST", f"/api/v3/ui/crews/{crew1}/remove", {"reason": "Test waiting_remove cancel", "apply_now": False})
         _, c_wrem = get_crew(hw_id, crew1)
@@ -753,7 +754,7 @@ def main():
         _, c_after_cw = get_crew(hw_id, crew1)
         assert c_after_cw.get("waiting_change") is None, c_after_cw
 
-        return f"linked_at ignored pre-link #{pre_req_mid} on ready & blocked on post-link #{post_req_mid}; ApplyWaiting v1->v2 OK; auto-apply v2->v3 via ready detached ext thread open; CancelWaiting refused on evolution (409) & OK on waiting_remove"
+        return f"linked_at preserved outsider+pre-link #{pre_req_mid}; v1->v2 ready unaffected & ApplyWaiting OK; v2->v3 ready blocked on dropped archive-log (#{pre_req_mid},#{post_req_mid}) then auto-applied detaching ext thread open; CancelWaiting 409 on evolution & OK on remove"
 
     check("v1->v2 ApplyWaiting, v2->v3 auto-apply via ready, CancelWaiting, and linked_at pre/post request boundary", case5_evolution_and_linked_at)
 
