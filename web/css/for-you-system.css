@@ -18,7 +18,13 @@
 .pt-fr-sys .pt-sys-seen a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .pt-fr-sys .pt-sys-seen .btn { min-height: 44px; border-radius: 4px; }
 :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-reply { grid-template-columns: minmax(0, 1fr); }
+.pt-fr-sys .pt-free { display: grid; gap: 8px; }
+.pt-fr-sys .pt-free > .cmp-too-many { margin-top: 0; }
 .pt-fr-sys .pt-permission-reason { width: 100%; box-sizing: border-box; min-height: 42px; border-radius: 4px; }
+.pt-fr-sys textarea.pt-permission-reason { display: block; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.4; resize: vertical; }
+.pt-fr-sys textarea.pt-permission-reason:focus { outline: none; border-color: var(--accent); }
+@media (pointer: coarse) { .pt-fr-sys textarea.pt-permission-reason { font-size: 16px; } }
 
 .pt-sys-close { margin-left: auto; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--faint); padding: 4px 2px; }
 .pt-sys-close:hover { color: var(--bad); }
@@ -26,11 +32,11 @@
 .pt-structure-badge svg { width: 13px; height: 13px; }
 :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: stretch; }
 @media (min-width: 761px) {
-  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free { grid-template-columns: minmax(0, 1fr) auto; }
+  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free > * { grid-column: 1 / -1; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free > .pt-permission-reason:not([hidden]) { grid-column: 1; }
-  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free > .pt-reply { grid-column: 2; }
-  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free > .pt-reply .btn.primary { width: auto; height: 100%; padding: 0 20px; }
+  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free > .pt-reply { grid-column: 2; align-self: end; }
+  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-structure .pt-free > .pt-reply .btn.primary { width: auto; min-height: 44px; padding: 0 20px; }
 }
 .pt-structure-note:empty { display: none; }
 .pt-structure-note, .pt-structure-missing { margin: 6px 0; font-size: 13px; color: var(--muted); }

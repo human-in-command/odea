@@ -29,7 +29,7 @@ export type CardParts = {
   answers: HTMLElement|null;
   side: HTMLElement;
   chosen: (() => HTMLElement|null);
-  reason?: HTMLInputElement|null;
+  reason?: HTMLInputElement|HTMLTextAreaElement|null;
 };
 
 const names = () => ({ session: doSessionName, agent: humanAgent, tool: toolDisplayName, provider: providerName,
@@ -192,7 +192,7 @@ function systemCard(view: SystemView, hooks: SystemHooks) {
 function markOver(card: HTMLElement, view: SystemView) {
   if ($('.pt-perm-over', card)) return;
   ends.get(card)?.();
-  for (const el of (card.querySelectorAll('.pt-copt, .pt-free input, .pt-free button, .pt-sys-close, .pt-sys-seen button') as NodeListOf<HTMLButtonElement|HTMLInputElement>)) {
+  for (const el of (card.querySelectorAll('.pt-copt, .pt-free input, .pt-free textarea, .pt-free button, .pt-sys-close, .pt-sys-seen button') as NodeListOf<HTMLButtonElement|HTMLInputElement|HTMLTextAreaElement>)) {
     el.disabled = true;
   }
   const side = $('.pt-free', card) || $('.pt-sys-seen', card) || card;
