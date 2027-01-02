@@ -38,4 +38,5 @@ export const TEXTS: Record<string, string> = {
   'structures.see_more_one': 'See {n} other',
   'structures.see_more_many': 'See the {n} others',
   'structures.see_more_other': 'See the {n} others',
+  'structures.outside_writes': 'The agents of people you share an agent with may write to this seat.',
 };
