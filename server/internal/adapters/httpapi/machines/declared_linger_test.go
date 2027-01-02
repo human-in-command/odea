@@ -37,7 +37,7 @@ func TestBuildMachineOverviewJSONLingerServedAndAbsent(t *testing.T) {
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	owner := domain.Actor{UserID: 7, Kind: domain.ActorOperator}
 	other := domain.Actor{UserID: 99, Kind: domain.ActorOperator}
-	h := &Handler{}
+	handler := &Handler{}
 
 	build := func(actor domain.Actor, caps []byte) machineOverviewJSON {
 		snap := machinesapp.MachinesOverviewSnapshot{
@@ -48,7 +48,7 @@ func TestBuildMachineOverviewJSONLingerServedAndAbsent(t *testing.T) {
 		idx := buildOverviewMachineIndexes(snap)
 		var machIdx *domain.ProjectIndex
 		detail := machinesapp.MachineOverviewDetail{Machine: snap.Machines[0]}
-		return h.buildMachineOverviewJSON(context.Background(), actor, domain.SpaceKeyAll, now, detail, idx, &machIdx, machinesapp.NewUnreadParts(nil))
+		return handler.buildMachineOverviewJSON(context.Background(), actor, domain.SpaceKeyAll, now, detail, idx, &machIdx, machinesapp.NewUnreadParts(nil))
 	}
 
 	served := build(owner, []byte(`{"linger":"inactive"}`))
