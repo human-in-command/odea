@@ -157,8 +157,10 @@ func PickCrewFillReason(current, next CrewFillReason) CrewFillReason {
 func crewFillReasonRank(reason CrewFillReason) int {
 	switch reason {
 	case CrewFillNoPlace:
-		return 5
+		return 6
 	case CrewFillLevelMax:
+		return 5
+	case CrewFillNoProject:
 		return 4
 	case CrewFillNoAgent:
 		return 3

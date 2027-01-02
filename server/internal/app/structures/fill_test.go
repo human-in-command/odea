@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,10 +103,12 @@ func newFillBench() (*Service, *memoryStore, *fakeCrewFiller, *fillWorkStore) {
 	service, store := newBench()
 	seenAt := fixedClock{}.Now()
 	filler := &fakeCrewFiller{
+		repo: "shop-repo",
 		machines: []domain.ReinforcementMachine{{
 			MachineID:       1,
 			MachineName:     "nomade",
 			ConnectorSeenAt: &seenAt,
+			DeclaredRepos:   []string{"shop-repo"},
 		}},
 		failSeat: map[domain.SeatKey]error{},
 		store:    store,
@@ -373,5 +376,51 @@ func TestFillCrewPreservesAttentionThreadDetailsForAuthenticatedOwner(t *testing
 	got := view.Attention[0]
 	if got.ThreadID != 12 || got.ThreadSubject != "Launch plan" || got.MessageID != 9 {
 		t.Fatalf("FillCrew stripped attention thread details: %+v", got)
+	}
+}
+
+func TestFillCrewWithoutProjectReturnsNoProjectAndUndeclaredReturnsNoMachine(t *testing.T) {
+	service, store, filler, _ := newFillBench()
+	ctx := context.Background()
+	structureID := created(t, service, alice, supportDraft())
+
+	filler.repo = ""
+	filler.holders = nil
+	installed, err := service.Install(ctx, alice, CrewSetup{
+		StructureID: structureID, Version: 1, Name: "NoProjectCrew", Mode: domain.CrewObserves,
+	})
+	if err != nil {
+		t.Fatalf("Install without project: %v", err)
+	}
+	if len(filler.calls) != 0 {
+		t.Fatalf("no-project crew must queue 0 actions, got %d", len(filler.calls))
+	}
+	if installed.Fill == nil || len(installed.Fill.Seats) != 1 ||
+		installed.Fill.Seats[0].Status != domain.CrewFillFailed ||
+		installed.Fill.Seats[0].Reason != domain.CrewFillNoProject {
+		t.Fatalf("no-project fill = %+v, want failed/no_project", installed.Fill)
+	}
+	rendered := domain.RenderStructureInstalled(domain.StructureSheet{
+		Record:    installed.Record,
+		Version:   installed.Version,
+		Installed: &store.crews[0].Crew,
+		Fill:      installed.Fill,
+	})
+	if !strings.Contains(rendered, "no project chosen for this crew") {
+		t.Fatalf("rendered CLI summary missing no_project label:\n%s", rendered)
+	}
+
+	filler.repo = "undeclared-repo"
+	retried, err := service.FillCrew(ctx, alice, store.crews[0].ID)
+	if err != nil {
+		t.Fatalf("FillCrew with undeclared repo: %v", err)
+	}
+	if len(filler.calls) != 0 {
+		t.Fatalf("undeclared repo crew must queue 0 actions, got %d", len(filler.calls))
+	}
+	if retried.Fill == nil || len(retried.Fill.Seats) != 1 ||
+		retried.Fill.Seats[0].Status != domain.CrewFillFailed ||
+		retried.Fill.Seats[0].Reason != domain.CrewFillNoMachine {
+		t.Fatalf("undeclared repo fill = %+v, want failed/no_machine", retried.Fill)
 	}
 }

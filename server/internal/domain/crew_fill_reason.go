@@ -3,6 +3,7 @@ package domain
 type CrewFillReason string
 
 const (
+	CrewFillNoProject    CrewFillReason = "no_project"
 	CrewFillNoMachine    CrewFillReason = "no_machine"
 	CrewFillNoAgent      CrewFillReason = "no_agent"
 	CrewFillLevelMax     CrewFillReason = "level_max"
@@ -12,7 +13,7 @@ const (
 
 func AllCrewFillReasons() []CrewFillReason {
 	return []CrewFillReason{
-		CrewFillNoMachine, CrewFillNoAgent, CrewFillLevelMax, CrewFillNoPlace, CrewFillLaunchFailed,
+		CrewFillNoProject, CrewFillNoMachine, CrewFillNoAgent, CrewFillLevelMax, CrewFillNoPlace, CrewFillLaunchFailed,
 	}
 }
 
