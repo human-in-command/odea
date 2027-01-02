@@ -32,6 +32,14 @@ func TxFromContext(ctx context.Context) (pgx.Tx, bool) {
 	return st.tx, true
 }
 
+func canLockInTx(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	st, ok := ctx.Value(txContextKey{}).(txState)
+	return ok && st.tx != nil && !st.readOnly
+}
+
 func QuerierFromContext(ctx context.Context, pool *pgxpool.Pool) Querier {
 	if tx, ok := TxFromContext(ctx); ok {
 		return tx

@@ -16,7 +16,7 @@ type launchThreadCreation struct {
 	docsAttached bool
 }
 
-func (s *Service) launchCreateTargetThread(ctx context.Context, actor domain.Actor, in LaunchSessionInput, ownerUserID, initialThreadID int64) (launchThreadCreation, error) {
+func (s *Service) launchCreateTargetThread(ctx context.Context, actor domain.Actor, in LaunchSessionInput, ownerUserID, initialThreadID int64, level domain.CognitiveLevel) (launchThreadCreation, error) {
 	creation := launchThreadCreation{threadID: initialThreadID}
 	if initialThreadID == 0 && in.NewThread != nil {
 		subject := strings.TrimSpace(in.NewThread.Subject)
@@ -24,7 +24,7 @@ func (s *Service) launchCreateTargetThread(ctx context.Context, actor domain.Act
 			subject = "Session launch"
 		}
 		creation.subject = subject
-		if err := s.observeOpeningLaunch(ctx, actor, in); err != nil {
+		if err := s.observeOpeningLaunch(ctx, actor, in, level); err != nil {
 			return launchThreadCreation{}, err
 		}
 		var err error

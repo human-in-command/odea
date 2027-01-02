@@ -1,12 +1,18 @@
 package postgres_test
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	structuresapp "odea/server/internal/app/structures"
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -162,5 +168,73 @@ func TestTheFollowUpIsTheSameInBothModesPG(t *testing.T) {
 			t.Errorf("%s: requests = %+v, %v, want one that counts from its pass", mode, facts.Requests, err)
 		}
 		bench.wakesDue("the lead is awake")
+	}
+}
+
+type seatWakeEventBus struct {
+	events []ports.Event
+}
+
+func (bus *seatWakeEventBus) Publish(_ context.Context, _ string, event ports.Event) error {
+	bus.events = append(bus.events, event)
+	return nil
+}
+
+func (bus *seatWakeEventBus) Subscribe(context.Context, ...string) (ports.Subscription, error) {
+	return nil, nil
+}
+
+func TestARequestHandedToTheOwnerOnSessionEndRefreshesTheirScreenPG(t *testing.T) {
+	_, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	crew := bench.install(ledPlan(true), nil)
+	desk := bench.declare("bbbbb")
+	bench.hold(crew, "desk", desk)
+	thread := bench.personal()
+	message := bench.asked(thread, nil, desk)
+
+	bench.close(desk, apiv3.SessionEndStopRequested)
+	bench.openAt("handed to the owner", message, 0, true)
+
+	works := postgres.NewStructureObservationRepo(bench.pool).WithContentEncryption(domain.ContentEncryptionOn, bench.ring)
+	deskAgreements := structuresapp.NewAgreementDesk(postgres.NewTxManager(bench.pool), structuresapp.AgreementStores{
+		Agreements: bench.crews, Waits: bench.crews, Relays: bench.crews, Works: works, Crews: bench.crews, Locks: bench.crews, Seats: bench.crews, Callers: bench.crews,
+	}, fixedClock{bench.now}, slog.New(slog.DiscardHandler))
+	bus := &seatWakeEventBus{}
+	follower := structuresapp.NewSeatFollower(bench.crews, works, deskAgreements, bus, fixedClock{bench.now})
+	follower.SetSleeperWaker(bench.crews, nil)
+
+	if _, err := follower.FollowSeatWaits(bench.ctx); err != nil {
+		t.Fatalf("first follow tick: %v", err)
+	}
+	if _, err := follower.FollowSeatWaits(bench.ctx); err != nil {
+		t.Fatalf("second follow tick: %v", err)
+	}
+	ownerChannel := fmt.Sprintf("user_%d", bench.user)
+	if len(bus.events) != 2 || bus.events[0].Channel != ownerChannel || bus.events[0].Type != "message_created" ||
+		bus.events[1].Channel != ownerChannel || bus.events[1].Type != "request_created" {
+		t.Fatalf("events = %+v, want message_created and request_created once on %s", bus.events, ownerChannel)
+	}
+	var reqEvent domain.LiveRequestCreated
+	if err := json.Unmarshal(bus.events[1].Payload, &reqEvent); err != nil || reqEvent.ThreadID != thread || reqEvent.MessageID != message || reqEvent.Kind != domain.MessageKindRequest {
+		t.Errorf("request_created payload = %s (%v), want thread %d message %d", bus.events[1].Payload, err, thread, message)
+	}
+
+	lead := bench.declare("ccccc")
+	bench.hold(crew, "lead", lead)
+	escalated := bench.asked(thread, nil, lead)
+	bus.events = nil
+	later := func(after time.Duration) {
+		t.Helper()
+		stepFollower := structuresapp.NewSeatFollower(bench.crews, works, deskAgreements, bus, fixedClock{bench.now.Add(after)})
+		stepFollower.SetSleeperWaker(bench.crews, nil)
+		if _, err := stepFollower.FollowSeatWaits(bench.ctx); err != nil {
+			t.Fatalf("follow at +%v: %v", after, err)
+		}
+	}
+	later(2 * time.Hour)
+	later(4 * time.Hour)
+	bench.openAt("escalated to owner", escalated, 0, true)
+	if len(bus.events) != 2 || bus.events[0].Type != "message_created" || bus.events[1].Type != "request_created" {
+		t.Errorf("timeout escalation events = %+v, want 2 events once", bus.events)
 	}
 }

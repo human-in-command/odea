@@ -259,3 +259,21 @@ func TestTheCrewNamedInAnOpeningJudgesItWithItsOwnPlan(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyCountedGesturesLockTheCrew(t *testing.T) {
+	for name, tc := range map[string]struct {
+		asked AskedGesture
+		want  bool
+	}{
+		"new launch":      {AskedGesture{Kind: StructureGestureLaunchSession}, true},
+		"repeated launch": {AskedGesture{Kind: StructureGestureLaunchSession, Repeats: 9}, false},
+		"open thread":     {AskedGesture{Kind: StructureGestureOpenThread}, true},
+		"reopen thread":   {AskedGesture{Kind: StructureGestureReopenThread}, true},
+		"change level":    {AskedGesture{Kind: StructureGestureChangeLevel}, false},
+		"enter thread":    {AskedGesture{Kind: StructureGestureEnterThread}, false},
+	} {
+		if got := tc.asked.LocksCrew(); got != tc.want {
+			t.Errorf("%s: LocksCrew() = %t, want %t", name, got, tc.want)
+		}
+	}
+}
