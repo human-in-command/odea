@@ -112,6 +112,10 @@ func (store *reinforcementTestStore) ReadRelayActor(context.Context, int64) (dom
 	return domain.Actor{}, false, nil
 }
 
+func (store *reinforcementTestStore) ReadSessionRolesByAddress(context.Context, int64, []string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (store *reinforcementTestStore) TellRelay(_ context.Context, sessionID int64, line string, _ time.Time) error {
 	if store.told == nil {
 		store.told = map[int64][]string{}

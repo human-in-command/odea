@@ -1,6 +1,6 @@
 import { appendAll, clear, h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { LEVELS, closing, counted, duration, levelRange, limitText, occupancy, seatFacts, woken } from './structure-model-pure.ts';
+import { LEVELS, closing, counted, duration, levelRange, limitText, occupancy, seatFacts, wokenParts } from './structure-model-pure.ts';
 import type { LoadBadge } from './structure-figures-pure.ts';
 import type { Plan, PlanThread, Seat } from './structure-model-pure.ts';
 import type { ZoomLevel } from './structure-zoom-pure.ts';
@@ -67,11 +67,14 @@ export function paintThread(pill: HTMLElement, thread: PlanThread, temporary: bo
   pill.title = thread.goal ? `${thread.name} — ${thread.goal}` : thread.name;
   appendAll(pill, [h('b', { class: 'st-name', text: thread.name })]);
   if (level === 'far') return;
-  const wake = woken(thread, plan);
+  const wake = wokenParts(thread, plan);
   const kind = tp(temporary ? 'structures.temporary' : 'structures.standing');
   const wakeups = thread.wakeups?.length || 0;
   const documents = thread.documents?.length || 0;
   const sign = (id: string, short: string, full: string): HTMLElement => h('span', { class: `st-f-${id}`, title: full, 'aria-label': full, text: short });
+  const wakeSign = (w: NonNullable<typeof wake>): HTMLElement => h('span', { class: 'st-f-wake', title: w.full, 'aria-label': w.full },
+    h('span', { class: 'st-wake-name', text: w.first }),
+    w.more ? h('span', { class: 'st-wake-more', text: w.more }) : null);
   const end = closing(thread, plan);
   appendAll(pill, level === 'near'
     ? [thread.goal ? h('span', { class: 'st-goal', text: thread.goal }) : null,
@@ -81,6 +84,6 @@ export function paintThread(pill: HTMLElement, thread: PlanThread, temporary: bo
       sign(temporary ? 'temporary' : 'standing', kind, kind),
       wakeups ? sign('wakeups', String(wakeups), counted('wakeups', wakeups)) : null,
       documents ? sign('documents', String(documents), counted('documents', documents)) : null,
-      wake ? sign('wake', wake.short, wake.full) : null)]);
-  if (end) appendAll(pill, [h('span', { class: 'st-signs' }, h('span', { title: end, text: end }))]);
+      wake ? wakeSign(wake) : null)]);
+  if (end) appendAll(pill, [h('span', { class: 'st-signs' }, h('span', { class: 'st-end', title: end, text: end }))]);
 }

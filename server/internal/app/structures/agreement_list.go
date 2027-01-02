@@ -101,6 +101,26 @@ func (desk *AgreementDesk) describe(ctx context.Context, actor domain.Actor, agr
 	}
 	if isPresent {
 		shown.AskedBy = asker.Address()
+		shown.AskerRole = asker.SessionRole
+	}
+	if len(kept.Targets) > 0 {
+		roles, err := desk.relays.ReadSessionRolesByAddress(ctx, agreement.OwnerUserID, kept.Targets)
+		if err != nil {
+			return shown, err
+		}
+		if len(roles) > 0 {
+			targetRoles := make([]string, len(kept.Targets))
+			hasRole := false
+			for i, addr := range kept.Targets {
+				if role := roles[addr]; role != "" {
+					targetRoles[i] = role
+					hasRole = true
+				}
+			}
+			if hasRole {
+				shown.TargetRoles = targetRoles
+			}
+		}
 	}
 	if agreement.Thread == 0 {
 		shown.ThreadSubject = kept.Subject

@@ -117,7 +117,7 @@ func (r *CrewRepo) ReadRelayActor(ctx context.Context, sessionID int64) (domain.
 	var accountKind string
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT u.id, u.login, u.kind, m.id, m.name, m.is_interface, m.launches_elsewhere,
-		       relay.id, relay.code, a.id, a.name, a.agent_type, COALESCE(a.repo, '')
+		       relay.id, relay.code, COALESCE(relay.role, ''), a.id, a.name, a.agent_type, COALESCE(a.repo, '')
 		FROM sessions asked
 		LEFT JOIN session_lineages l ON l.id = asked.lineage_id
 		JOIN sessions relay ON relay.id = COALESCE(l.current_session_id, asked.id)
@@ -126,7 +126,7 @@ func (r *CrewRepo) ReadRelayActor(ctx context.Context, sessionID int64) (domain.
 		JOIN users u ON u.id = m.owner_user_id
 		WHERE asked.id = $1 AND `+keepsItsPlaceSQL+` AND m.retired_at IS NULL AND u.state = 'active'
 	`, sessionID).Scan(&actor.UserID, &actor.UserLogin, &accountKind, &actor.MachineID, &actor.MachineName, &actor.MachineIsInterface,
-		&actor.LaunchesElsewhere, &actor.SessionID, &actor.SessionCode, &actor.AgentID, &actor.AgentName, &actor.AgentType, &actor.Repo)
+		&actor.LaunchesElsewhere, &actor.SessionID, &actor.SessionCode, &actor.SessionRole, &actor.AgentID, &actor.AgentName, &actor.AgentType, &actor.Repo)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Actor{}, false, nil
 	}
@@ -135,6 +135,34 @@ func (r *CrewRepo) ReadRelayActor(ctx context.Context, sessionID int64) (domain.
 	}
 	actor.AccountKind = domain.AccountKind(accountKind)
 	return actor, true, nil
+}
+
+func (r *CrewRepo) ReadSessionRolesByAddress(ctx context.Context, ownerUserID int64, addresses []string) (map[string]string, error) {
+	if len(addresses) == 0 {
+		return nil, nil
+	}
+	roles := map[string]string{}
+	if err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
+		var address, role string
+		if err := rows.Scan(&address, &role); err != nil {
+			return err
+		}
+		if _, known := roles[address]; !known && role != "" {
+			roles[address] = role
+		}
+		return nil
+	}, `
+		SELECT a.name || '@' || m.name || '#' || s.code, COALESCE(NULLIF(relay.role, ''), s.role, '')
+		FROM sessions s
+		JOIN agents a ON a.id = s.agent_id
+		JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN session_lineages l ON l.id = s.lineage_id
+		LEFT JOIN sessions relay ON relay.id = l.current_session_id
+		WHERE COALESCE(a.user_id, m.owner_user_id) = $1
+		  AND `+sessionAddressInSQL("$2")+sessionRelaysOrderSQL, ownerUserID, addresses); err != nil {
+		return nil, fmt.Errorf("read session roles by address: %w", err)
+	}
+	return roles, nil
 }
 
 func (r *CrewRepo) TellRelay(ctx context.Context, sessionID int64, line string, now time.Time) error {

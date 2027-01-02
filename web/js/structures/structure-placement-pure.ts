@@ -18,8 +18,8 @@ const partySize = (party: Exclude<PlanParty, 'seat'>, level: ZoomLevel): Size =>
   (party === 'owner_agents' ? { width: level === 'far' ? 280 : 210, height: PARTY.height } : PARTY);
 const THREAD: Record<ZoomLevel, { plain: Size; closing: Size }> = {
   far: { plain: { width: 184, height: 38 }, closing: { width: 184, height: 38 } },
-  mid: { plain: { width: 224, height: 48 }, closing: { width: 270, height: 60 } },
-  near: { plain: { width: 250, height: 56 }, closing: { width: 270, height: 66 } },
+  mid: { plain: { width: 270, height: 48 }, closing: { width: 270, height: 60 } },
+  near: { plain: { width: 270, height: 56 }, closing: { width: 270, height: 66 } },
 };
 const THREAD_ROOM: Size = THREAD.near.closing;
 const GAP_X = 70;

@@ -27746,6 +27746,8 @@ components:
           type: string
         asker_reason:
           type: string
+        asker_role:
+          type: string
         asker_seat:
           type: string
         created_at:
@@ -27783,6 +27785,10 @@ components:
             - refused
         structure_id:
           type: integer
+        target_roles:
+          type: array
+          items:
+            type: string
         targets:
           type: array
           items:

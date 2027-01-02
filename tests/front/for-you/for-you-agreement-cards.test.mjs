@@ -54,3 +54,37 @@ test('the card names who is concerned, and the new name or goal', () => {
   assert.match(first({ gesture: 'launch_session', thread_subject: undefined, thread_id: undefined }), /launch a session in a new thread\.$/);
   assert.equal(viewOf({ gesture: 'open_thread', targets }).lines[1], 'With: reviewer@host#cd34');
 });
+
+test('the card prefers session roles, falls back when missing, and adds session codes when two roles match', () => {
+  setAppLanguage('fr');
+  const named = viewOf({
+    gesture: 'enter_thread',
+    thread_subject: 'Pilotage litiges',
+    asked_by: 'litiges-demo@nomade#ab12',
+    asker_role: 'Pilote litiges',
+    targets: ['litiges-demo@nomade#cd34'],
+    target_roles: ['Juriste conformité'],
+  });
+  assert.equal(named.lines[0], 'Pilote litiges veut faire entrer Juriste conformité dans le fil « Pilotage litiges ».');
+
+  const sameRole = viewOf({
+    gesture: 'enter_thread',
+    thread_subject: 'Pilotage litiges',
+    asked_by: 'litiges-demo@nomade#ab12',
+    asker_role: 'Analyste',
+    targets: ['litiges-demo@nomade#cd34'],
+    target_roles: ['Analyste'],
+  });
+  assert.equal(sameRole.lines[0], 'Analyste · ab12 veut faire entrer Analyste · cd34 dans le fil « Pilotage litiges ».');
+
+  const partial = viewOf({
+    gesture: 'open_thread',
+    thread_subject: 'Pilotage litiges',
+    asked_by: 'litiges-demo@nomade#ab12',
+    asker_role: 'Pilote litiges',
+    targets: ['litiges-demo@nomade#cd34', 'litiges-demo@nomade#ef56'],
+    target_roles: ['Juriste', ''],
+  });
+  assert.equal(partial.lines[0], 'Pilote litiges veut ouvrir le fil « Pilotage litiges ».');
+  assert.equal(partial.lines[1], 'Avec : Juriste, litiges-demo@nomade#ef56');
+});
