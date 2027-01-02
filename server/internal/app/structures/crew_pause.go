@@ -20,22 +20,11 @@ func (s *Service) PauseCrew(ctx context.Context, actor domain.Actor, crewID int6
 	var structureID int64
 	now := s.clock.Now().UTC()
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
-		crew, err := s.lockCrew(txCtx, editor.OwnerUserID, crewID, 0)
+		crew, caller, plan, err := s.lockCrewToPause(txCtx, editor, crewID)
 		if err != nil {
 			return err
 		}
-		caller, err := s.callerOf(txCtx, editor)
-		if err != nil {
-			return err
-		}
-		if !caller.Sees(crew) {
-			return domain.ErrNotFound
-		}
-		version, err := s.versions.GetStructureVersion(txCtx, editor.OwnerUserID, crew.StructureID, crew.Version)
-		if err != nil {
-			return err
-		}
-		if refusal := domain.CheckCrewPauseAuthority(caller, version.Plan, crew.Crew, false, false); refusal != nil {
+		if refusal := domain.CheckCrewPauseAuthority(caller, plan, crew.Crew, false, false); refusal != nil {
 			return refusal
 		}
 		structureID = crew.StructureID
@@ -64,18 +53,7 @@ func (s *Service) ResumeCrew(ctx context.Context, actor domain.Actor, crewID int
 	var missed []domain.MissedWakeupNotice
 	now := s.clock.Now().UTC()
 	if err := s.txMgr.WithinTx(ctx, func(txCtx context.Context) error {
-		crew, err := s.lockCrew(txCtx, editor.OwnerUserID, crewID, 0)
-		if err != nil {
-			return err
-		}
-		caller, err := s.callerOf(txCtx, editor)
-		if err != nil {
-			return err
-		}
-		if !caller.Sees(crew) {
-			return domain.ErrNotFound
-		}
-		version, err := s.versions.GetStructureVersion(txCtx, editor.OwnerUserID, crew.StructureID, crew.Version)
+		crew, caller, plan, err := s.lockCrewToPause(txCtx, editor, crewID)
 		if err != nil {
 			return err
 		}
@@ -85,7 +63,7 @@ func (s *Service) ResumeCrew(ctx context.Context, actor domain.Actor, crewID int
 		if !caller.IsOwner && crew.PausedAt == nil && hasUnlifted {
 			wantsLift = true
 		}
-		if refusal := domain.CheckCrewPauseAuthority(caller, version.Plan, crew.Crew, true, wantsLift); refusal != nil {
+		if refusal := domain.CheckCrewPauseAuthority(caller, plan, crew.Crew, true, wantsLift); refusal != nil {
 			return refusal
 		}
 		structureID = crew.StructureID
@@ -111,6 +89,22 @@ func (s *Service) ResumeCrew(ctx context.Context, actor domain.Actor, crewID int
 	}
 	publishMissedWakeups(ctx, s.bus, s.clock, editor.OwnerUserID, missed)
 	return s.tellAndView(ctx, editor, domain.StructureVersion{StructureID: structureID}, nil)
+}
+
+func (s *Service) lockCrewToPause(ctx context.Context, editor domain.StructureEditor, crewID int64) (domain.CrewAtWork, domain.StructureCaller, domain.StructurePlan, error) {
+	crew, err := s.lockCrew(ctx, editor.OwnerUserID, crewID, 0)
+	if err != nil {
+		return domain.CrewAtWork{}, domain.StructureCaller{}, domain.StructurePlan{}, err
+	}
+	caller, err := s.callerOf(ctx, editor)
+	if err != nil {
+		return domain.CrewAtWork{}, domain.StructureCaller{}, domain.StructurePlan{}, err
+	}
+	if !caller.Sees(crew) {
+		return domain.CrewAtWork{}, domain.StructureCaller{}, domain.StructurePlan{}, domain.ErrNotFound
+	}
+	version, err := s.versions.GetStructureVersion(ctx, editor.OwnerUserID, crew.StructureID, crew.Version)
+	return crew, caller, version.Plan, err
 }
 
 func (s *Service) PauseCrewForAgent(ctx context.Context, actor domain.Actor, crewID int64) (domain.StructureSheet, error) {
