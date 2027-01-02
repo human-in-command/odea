@@ -99,6 +99,21 @@ func TestWelcomeSheetWithoutASeatIsUnchanged(t *testing.T) {
 	}
 }
 
+func TestWelcomeSeatTemplatesNotesAfterAnswer(t *testing.T) {
+	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	plan := welcomeSeatPlan()
+	plan.Templates[0].End = PlanThreadEnd{Kind: PlanThreadEndsAfterAnswer, Seats: []SeatKey{"lead"}, Owner: true}
+	data := baseTestWelcomeData(now)
+	data.BaseRules = WelcomeBaseRules()
+	data.QuestionHuman = WelcomeAskHuman{Handle: ptrStr("alice@odea"), Name: ptrStr("Alice")}
+	ApplyWelcomeSeat(&data, &WelcomeSeat{Structure: "Support", Crew: "Shop", Plan: plan, Seat: "desk"})
+	sheet := RenderWelcomeSheet(data, now)
+	want := `from "Case of Shop" (--template case, 2 at most, closes after a reply to a request (odea request) from lead, Alice)`
+	if !strings.Contains(sheet, want) {
+		t.Errorf("after_answer note missing (%q):\n%s", want, sheet)
+	}
+}
+
 func TestWelcomeSheetShowsPendingAboveAndUnderSeats(t *testing.T) {
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
 	data := seatedWelcomeData(now, "desk", nil)

@@ -78,7 +78,7 @@ func welcomeSeatOpening(opening *SeatThreadOpening, held *WelcomeSeat, humanName
 	if opening.isNever() {
 		return text
 	}
-	if templates := welcomeSeatTemplates(opening.Templates, held); len(templates) > 0 {
+	if templates := welcomeSeatTemplates(opening.Templates, held, humanName); len(templates) > 0 {
 		text += ", from " + strings.Join(templates, ", ")
 	}
 	var requesters []string
@@ -94,10 +94,11 @@ func welcomeSeatOpening(opening *SeatThreadOpening, held *WelcomeSeat, humanName
 	return text
 }
 
-func welcomeSeatTemplates(entries []SeatThreadTemplate, held *WelcomeSeat) []string {
+func welcomeSeatTemplates(entries []SeatThreadTemplate, held *WelcomeSeat, humanName string) []string {
 	templates := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		name := FillCrewName(findPlanThread(held.Plan.Templates, entry.Template).Name, held.Crew)
+		tpl := findPlanThread(held.Plan.Templates, entry.Template)
+		name := FillCrewName(tpl.Name, held.Crew)
 		if name == "" {
 			name = string(entry.Template)
 		}
@@ -105,7 +106,22 @@ func welcomeSeatTemplates(entries []SeatThreadTemplate, held *WelcomeSeat) []str
 		if entry.AtMost != nil {
 			limit = fmt.Sprintf(", %d at most", *entry.AtMost)
 		}
-		templates = append(templates, fmt.Sprintf("%q (--template %s%s)", name, entry.Template, limit))
+		endNote := ""
+		if tpl.End.Kind == PlanThreadEndsAfterAnswer {
+			names := make([]string, 0, len(tpl.End.Seats)+1)
+			for _, seat := range tpl.End.Seats {
+				names = append(names, string(seat))
+			}
+			if tpl.End.Owner {
+				names = append(names, humanName)
+			}
+			if len(names) > 0 {
+				endNote = ", closes after a reply to a request (odea request) from " + strings.Join(names, ", ")
+			} else {
+				endNote = ", closes after a reply to a request (odea request)"
+			}
+		}
+		templates = append(templates, fmt.Sprintf("%q (--template %s%s%s)", name, entry.Template, limit, endNote))
 	}
 	return templates
 }
