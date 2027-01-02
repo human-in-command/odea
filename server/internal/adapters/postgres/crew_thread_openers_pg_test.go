@@ -20,7 +20,7 @@ func TestALostSeatLeavesItsThreadsToTheLastSeatAboveItPG(t *testing.T) {
 	plan := func(above domain.SeatKey) domain.StructurePlan {
 		drawn := supportPlan("")
 		first, second, desk := drawn.Seats[0], drawn.Seats[0], drawn.Seats[0]
-		first.Key, first.Name, second.Key, second.Name, desk.Above = "first", "First lead", "second", "Second lead", above
+		first.Key, first.Name, second.Key, second.Name, second.Above, desk.Above = "first", "First lead", "second", "Second lead", "first", above
 		drawn.Seats, drawn.Threads[0].Documents = []domain.Seat{first, second}, nil
 		drawn.Threads[0].Participants = []domain.PlanParticipant{
 			{Party: domain.PlanPartyOwner, Entry: domain.PlanParticipantPresent},
@@ -53,7 +53,7 @@ func TestALostSeatLeavesItsThreadsToTheLastSeatAboveItPG(t *testing.T) {
 	}
 	bench.aboveOpener(thread, "first")
 	bench.follow(crew, bench.create(plan("second"), nil))
-	bench.aboveOpener(thread, "second")
+	bench.aboveOpener(thread, "second", "first")
 	bench.follow(crew, bench.create(plan(""), nil))
-	bench.aboveOpener(thread, "second")
+	bench.aboveOpener(thread, "second", "first")
 }
