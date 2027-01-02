@@ -9,8 +9,7 @@ import (
 
 type handoffSide interface {
 	AutoSuccessorConfig(ctx context.Context, userID int64) domain.UserAutoSuccessorConfig
-	MaybeTriggerAutoHandoff(ctx context.Context, actor domain.Actor, it ConnectorSessionMetricInput, nature, mState string, autoCfg domain.UserAutoSuccessorConfig, now time.Time) bool
-	MaybeSendHandoffNoteReminder(ctx context.Context, sessionID int64) (bool, error)
+	MaybeTriggerAutoHandoffs(ctx context.Context, actor domain.Actor, items []AutoHandoffMetricItem, autoCfg domain.UserAutoSuccessorConfig, now time.Time) []bool
 }
 
 type launchSide interface {

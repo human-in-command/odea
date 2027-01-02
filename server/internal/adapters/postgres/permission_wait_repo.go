@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,38 +16,58 @@ import (
 
 var _ runtimeports.PermissionWaitRepository = (*OrchestrationRepo)(nil)
 
-func (r *OrchestrationRepo) LockSessionRow(ctx context.Context, sessionID int64) error {
+func (r *OrchestrationRepo) LockSessionRows(ctx context.Context, sessionIDs []int64) error {
+	if len(sessionIDs) == 0 {
+		return nil
+	}
+	ids := slices.Clone(sessionIDs)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
 	q := QuerierFromContext(ctx, r.pool)
-	var id int64
-	// FOR NO KEY UPDATE: the row lock serializes concurrent reports without
-	// blocking foreign-key inserts that reference the session row.
-	if err := q.QueryRow(ctx, `SELECT id FROM sessions WHERE id = $1 FOR NO KEY UPDATE`, sessionID).Scan(&id); err != nil {
-		return fmt.Errorf("lock session %d: %w", sessionID, err)
+	// ORDER BY id ASC + FOR NO KEY UPDATE: locks rows in ascending id order so
+	// concurrent batches never deadlock, without blocking foreign-key inserts.
+	rows, err := q.Query(ctx, `SELECT id FROM sessions WHERE id = ANY($1::bigint[]) ORDER BY id ASC FOR NO KEY UPDATE`, ids)
+	if err != nil {
+		return fmt.Errorf("lock sessions (%d): %w", len(ids), err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return fmt.Errorf("scan locked session: %w", err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("lock sessions (%d): %w", len(ids), err)
 	}
 	return nil
 }
 
-func (r *OrchestrationRepo) ListOpenPermissionWaits(ctx context.Context, sessionID int64) ([]domain.OpenPermissionWait, error) {
+func (r *OrchestrationRepo) ListOpenPermissionWaitsBatch(ctx context.Context, sessionIDs []int64) (map[int64][]domain.OpenPermissionWait, error) {
+	out := make(map[int64][]domain.OpenPermissionWait, len(sessionIDs))
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT a.id, COALESCE(a.parameters->>'since', ''), a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
+		SELECT a.target_session_id, a.id, COALESCE(a.parameters->>'since', ''), a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
 		FROM actions a
-		WHERE a.type = $1 AND a.target_session_id = $2 AND a.state = 'requested'
-		ORDER BY a.id
-	`, domain.ActionTypePermissionWait, sessionID)
+		WHERE a.type = $1 AND a.target_session_id = ANY($2::bigint[]) AND a.state = 'requested'
+		ORDER BY a.target_session_id ASC, a.id ASC
+	`, domain.ActionTypePermissionWait, sessionIDs)
 	if err != nil {
-		return nil, fmt.Errorf("list open permission waits: %w", err)
+		return nil, fmt.Errorf("list open permission waits (%d sessions): %w", len(sessionIDs), err)
 	}
 	defer rows.Close()
-	var out []domain.OpenPermissionWait
 	for rows.Next() {
 		var (
+			sessionID   int64
 			o           domain.OpenPermissionWait
 			rawPar      []byte
 			keyID       *string
 			ownerUserID int64
 		)
-		if err := rows.Scan(&o.ID, &o.Key, &rawPar, &keyID, &ownerUserID); err != nil {
+		if err := rows.Scan(&sessionID, &o.ID, &o.Key, &rawPar, &keyID, &ownerUserID); err != nil {
 			return nil, err
 		}
 		if rawPar, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, rawPar); err != nil {
@@ -58,7 +79,7 @@ func (r *OrchestrationRepo) ListOpenPermissionWaits(ctx context.Context, session
 				o.HasDescription = rec.Description != ""
 			}
 		}
-		out = append(out, o)
+		out[sessionID] = append(out[sessionID], o)
 	}
 	return out, rows.Err()
 }
@@ -286,23 +307,26 @@ var permissionRequestColumns = `pr.id, pr.request_id, pr.machine_id, pr.session_
 	pr.input_sha256, pr.options, pr.state, pr.decision, pr.reason, pr.decided_by,
 	pr.since, pr.expires_on, pr.decided_at, pr.created_at, pr.updated_at, pr.content_key_id, ` + permissionRequestOwnerUserIDSQL("pr")
 
-func (r *OrchestrationRepo) ListOpenPermissionRequestsForSession(ctx context.Context, sessionID int64) ([]domain.PermissionRequest, error) {
+func (r *OrchestrationRepo) ListOpenPermissionRequestsBatch(ctx context.Context, sessionIDs []int64) (map[int64][]domain.PermissionRequest, error) {
+	out := make(map[int64][]domain.PermissionRequest, len(sessionIDs))
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `SELECT `+permissionRequestColumns+`
 		FROM permission_requests pr
-		WHERE pr.session_id = $1 AND pr.state = 'open'
-		ORDER BY pr.id`, sessionID)
+		WHERE pr.session_id = ANY($1::bigint[]) AND pr.state = 'open'
+		ORDER BY pr.session_id ASC, pr.id ASC`, sessionIDs)
 	if err != nil {
-		return nil, fmt.Errorf("list open permission requests for session %d: %w", sessionID, err)
+		return nil, fmt.Errorf("list open permission requests (%d sessions): %w", len(sessionIDs), err)
 	}
 	defer rows.Close()
-	var out []domain.PermissionRequest
 	for rows.Next() {
 		pr, err := r.crypto.scanPermissionRequest(rows)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, pr)
+		out[pr.SessionID] = append(out[pr.SessionID], pr)
 	}
 	return out, rows.Err()
 }

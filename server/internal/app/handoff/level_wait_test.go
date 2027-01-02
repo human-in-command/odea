@@ -34,7 +34,7 @@ func (r *levelWaitRepo) EnqueueAutoHandoff(_ context.Context, sessionID, _ int64
 	return true, nil
 }
 
-func (r *levelWaitRepo) DequeueAutoHandoff(context.Context, int64) error { return nil }
+func (r *levelWaitRepo) DequeueAutoHandoffsBatch(context.Context, []int64) error { return nil }
 
 func (r *levelWaitRepo) GetOwnerLastAutoHandoffAt(context.Context, int64) (*time.Time, error) {
 	return r.lastAutoAt, nil

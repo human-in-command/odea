@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -480,21 +481,42 @@ func (s *Service) finishOldSession(
 	})
 }
 
-// FinishHandoffIfIdle finishes a predecessor session awaiting gentle end once
-// it becomes idle or once the 5-minute soft-end wait expires.
-func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (bool, error) {
-	if s.sessions == nil {
-		return false, nil
+// FinishHandoffsIfIdle finishes predecessor sessions awaiting gentle end once
+// they become idle or once the 5-minute soft-end wait expires.
+func (s *Service) FinishHandoffsIfIdle(ctx context.Context, sessionIDs []int64) (int, error) {
+	if s.sessions == nil || len(sessionIDs) == 0 {
+		return 0, nil
 	}
-	pending, err := s.stores.HandoffReturns.GetPendingEndHandoffBySession(ctx, sessionID)
+	pendingBySession, err := s.stores.HandoffReturns.GetPendingEndHandoffsBySessions(ctx, sessionIDs)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return false, nil
-		}
-		return false, err
+		return 0, err
 	}
+	if len(pendingBySession) == 0 {
+		return 0, nil
+	}
+	matchedIDs := make([]int64, 0, len(pendingBySession))
+	for sid := range pendingBySession {
+		matchedIDs = append(matchedIDs, sid)
+	}
+	slices.Sort(matchedIDs)
 	now := s.clock.Now().UTC()
-	inTurn, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, sessionID)
+	finished := 0
+	var errs []error
+	for _, sid := range matchedIDs {
+		done, ferr := s.finishPendingEndHandoff(ctx, pendingBySession[sid], now)
+		if ferr != nil {
+			errs = append(errs, ferr)
+			continue
+		}
+		if done {
+			finished++
+		}
+	}
+	return finished, errors.Join(errs...)
+}
+
+func (s *Service) finishPendingEndHandoff(ctx context.Context, pending domain.Handoff, now time.Time) (bool, error) {
+	inTurn, _ := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, pending.SessionID)
 	if domain.HandoffSoftEndShouldWait(inTurn, pending.WaitEndsAt, now) {
 		return false, nil
 	}

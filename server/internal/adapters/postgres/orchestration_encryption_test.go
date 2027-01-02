@@ -170,9 +170,10 @@ func TestOrchestrationHandoffsAndActionsEncryption(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePermissionWait: %v", err)
 	}
-	waits, err := orchV2.ListOpenPermissionWaits(ctx, sess1)
+	waitsBySession, err := orchV2.ListOpenPermissionWaitsBatch(ctx, []int64{sess1})
+	waits := waitsBySession[sess1]
 	if err != nil || len(waits) != 1 || !waits[0].HasDescription {
-		t.Fatalf("ListOpenPermissionWaits = (%+v, %v)", waits, err)
+		t.Fatalf("ListOpenPermissionWaitsBatch = (%+v, %v)", waits, err)
 	}
 	seen1, err := uiV2.MarkPermissionWaitActionSeen(ctx, pwID, "orch@odea", now.Add(time.Minute))
 	if err != nil || !seen1 {

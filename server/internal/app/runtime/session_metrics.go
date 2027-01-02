@@ -71,16 +71,11 @@ func (s *Service) PutConnectorSessionMetrics(
 	if err != nil {
 		return nil, err
 	}
-	for i, w := range work {
-		if w == nil {
-			continue
-		}
-		acks[i] = s.processConnectorMetricWorkItem(ctx, actor, w, autoCfg, observed[w.it.SessionID], now)
-	}
+	presences := s.applyConnectorSessionMetricsWork(ctx, actor, work, acks, autoCfg, observed, now)
 	if len(acks) > 0 {
 		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionMetrics{
 			MachineID: actor.MachineID,
-			Sessions:  s.liveSessionValues(ctx, acks, now),
+			Sessions:  s.liveSessionValues(ctx, acks, presences, now),
 		})
 	}
 	return acks, nil
@@ -271,27 +266,68 @@ func (s *Service) completeMetricWorkCompactionsInTx(txCtx context.Context, work 
 	return nil
 }
 
-func (s *Service) processConnectorMetricWorkItem(ctx context.Context, actor domain.Actor, w *connectorSessionMetricWork, autoCfg domain.UserAutoSuccessorConfig, observedCompactions []int64, now time.Time) ConnectorSessionAck {
-	it := w.it
-	if it.InTurn != nil {
-		inTurn := *it.InTurn
-		s.mergeSessionPresence(ctx, it.SessionID, now, func(p *ports.SessionPresence) {
-			v := inTurn
-			p.InTurn = &v
-			if inTurn {
-				markSessionPresenceBusy(p, now)
-			}
+func (s *Service) applyConnectorSessionMetricsWork(
+	ctx context.Context,
+	actor domain.Actor,
+	work []*connectorSessionMetricWork,
+	acks []ConnectorSessionAck,
+	autoCfg domain.UserAutoSuccessorConfig,
+	observed map[int64][]int64,
+	now time.Time,
+) map[int64]ports.SessionPresence {
+	takenIDs := make([]int64, 0, len(work))
+	autoItems := make([]AutoHandoffMetricItem, 0, len(work))
+	workIndices := make([]int, 0, len(work))
+	for i, w := range work {
+		if w == nil {
+			continue
+		}
+		takenIDs = append(takenIDs, w.it.SessionID)
+		autoItems = append(autoItems, AutoHandoffMetricItem{
+			Input:  w.it,
+			Nature: w.nature,
+			State:  w.mState,
 		})
+		workIndices = append(workIndices, i)
 	}
-	s.launches.MaybeRecordLaunchConfigDrift(ctx, actor, it, w.prevModel, w.prevReasoning, now)
-	autoTriggered := s.handoffs.MaybeTriggerAutoHandoff(ctx, actor, it, w.nature, w.mState, autoCfg, now)
-	if it.InTurn != nil && !*it.InTurn {
-		_, _ = s.handoffs.MaybeSendHandoffNoteReminder(ctx, it.SessionID) // best effort: the sweeper retries on failure
+	presences, presOK := s.loadPresencesForBatch(ctx, takenIDs)
+	if presOK {
+		toUpsert := make([]ports.SessionPresence, 0, len(workIndices))
+		for _, idx := range workIndices {
+			w := work[idx]
+			if w.it.InTurn == nil || w.it.SessionID <= 0 {
+				continue
+			}
+			p := presences[w.it.SessionID]
+			p.SessionID = w.it.SessionID
+			p.LastSeenAt = now
+			inTurn := *w.it.InTurn
+			p.InTurn = &inTurn
+			if inTurn {
+				markSessionPresenceBusy(&p, now)
+			}
+			presences[w.it.SessionID] = p
+			toUpsert = append(toUpsert, p)
+		}
+		s.upsertMergedPresences(ctx, toUpsert)
 	}
-	return ConnectorSessionAck{
-		SessionID:            it.SessionID,
-		Taken:                true,
-		AutoHandoffTriggered: autoTriggered,
-		ObservedCompactions:  observedCompactions,
+	for _, idx := range workIndices {
+		w := work[idx]
+		s.launches.MaybeRecordLaunchConfigDrift(ctx, actor, w.it, w.prevModel, w.prevReasoning, now)
 	}
+	var autoTriggered []bool
+	if len(autoItems) > 0 {
+		autoTriggered = s.handoffs.MaybeTriggerAutoHandoffs(ctx, actor, autoItems, autoCfg, now)
+	}
+	for k, idx := range workIndices {
+		w := work[idx]
+		triggered := k < len(autoTriggered) && autoTriggered[k]
+		acks[idx] = ConnectorSessionAck{
+			SessionID:            w.it.SessionID,
+			Taken:                true,
+			AutoHandoffTriggered: triggered,
+			ObservedCompactions:  observed[w.it.SessionID],
+		}
+	}
+	return presences
 }

@@ -24,19 +24,22 @@ func (r *OrchestrationRepo) EnqueueAutoHandoff(ctx context.Context, sessionID, o
 	return tag.RowsAffected() > 0, nil
 }
 
-func (r *OrchestrationRepo) DequeueAutoHandoff(ctx context.Context, sessionID int64) error {
+func (r *OrchestrationRepo) DequeueAutoHandoffsBatch(ctx context.Context, sessionIDs []int64) error {
+	if len(sessionIDs) == 0 {
+		return nil
+	}
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		DELETE FROM auto_handoff_queue q
-		WHERE q.session_id = $1
+		WHERE q.session_id = ANY($1::bigint[])
 		  AND NOT EXISTS (
 		      SELECT 1 FROM handoffs h
 		      WHERE h.session_id = q.session_id
 		        AND h.state = 'handoff_note'
 		        AND h.deposited_at IS NOT NULL
 		  )
-	`, sessionID); err != nil {
-		return fmt.Errorf("dequeue auto handoff for session %d: %w", sessionID, err)
+	`, sessionIDs); err != nil {
+		return fmt.Errorf("dequeue auto handoffs (%d sessions): %w", len(sessionIDs), err)
 	}
 	return nil
 }

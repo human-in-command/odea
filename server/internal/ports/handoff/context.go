@@ -16,4 +16,5 @@ type HandoffReminderRepository interface {
 	RecordHandoffNoteSignal(ctx context.Context, handoffID, breadcrumbID int64) error
 	ListHandoffNoteReminderCandidates(ctx context.Context) ([]domain.HandoffNoteReminderCandidate, error)
 	ClaimHandoffNoteReminder(ctx context.Context, handoffID int64, now, graceDueAt time.Time) (domain.Handoff, bool, error)
+	GetActiveHandoffsBySessions(ctx context.Context, sessionIDs []int64) (map[int64]domain.Handoff, error)
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"odea/server/internal/app/shared"
@@ -34,10 +35,49 @@ func (s *Service) MaybeSendHandoffNoteReminder(ctx context.Context, sessionID in
 	if err != nil {
 		return false, err
 	}
-	now := time.Now().UTC()
-	if s.clock != nil {
-		now = s.clock.Now().UTC()
+	return s.maybeSendHandoffNoteReminderFor(ctx, h, s.nowUTC())
+}
+
+func (s *Service) MaybeSendHandoffNoteReminders(ctx context.Context, sessionIDs []int64) (int, error) {
+	if s == nil || s.stores.HandoffReminders == nil || len(sessionIDs) == 0 {
+		return 0, nil
 	}
+	activeBySession, err := s.stores.HandoffReminders.GetActiveHandoffsBySessions(ctx, sessionIDs)
+	if err != nil {
+		return 0, err
+	}
+	if len(activeBySession) == 0 {
+		return 0, nil
+	}
+	matchedIDs := make([]int64, 0, len(activeBySession))
+	for sid := range activeBySession {
+		matchedIDs = append(matchedIDs, sid)
+	}
+	slices.Sort(matchedIDs)
+	now := s.nowUTC()
+	sent := 0
+	var errs []error
+	for _, sid := range matchedIDs {
+		one, rErr := s.maybeSendHandoffNoteReminderFor(ctx, activeBySession[sid], now)
+		if rErr != nil {
+			errs = append(errs, rErr)
+			continue
+		}
+		if one {
+			sent++
+		}
+	}
+	return sent, errors.Join(errs...)
+}
+
+func (s *Service) nowUTC() time.Time {
+	if s.clock != nil {
+		return s.clock.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func (s *Service) maybeSendHandoffNoteReminderFor(ctx context.Context, h domain.Handoff, now time.Time) (bool, error) {
 	input, st, err := s.handoffNoteReminderInput(ctx, h, now)
 	if err != nil {
 		return false, err

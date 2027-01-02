@@ -101,7 +101,8 @@ func TestAutomaticHandoffPublishesOnceToTheOwnerScreens(t *testing.T) {
 	it := runtimeapp.ConnectorSessionMetricInput{SessionID: h.sess.ID, ContextUsed: &used, ContextMax: &max}
 	cfg := domain.UserAutoSuccessorConfig{Enabled: true, Threshold: 100000}
 
-	if !h.svc.MaybeTriggerAutoHandoff(h.ctx, actor, it, "", "", cfg, h.now) {
+	triggered := h.svc.MaybeTriggerAutoHandoffs(h.ctx, actor, []runtimeapp.AutoHandoffMetricItem{{Input: it}}, cfg, h.now)
+	if len(triggered) != 1 || !triggered[0] {
 		t.Fatal("automatic handoff not triggered")
 	}
 	got := handoffRequestedEvents(bus)

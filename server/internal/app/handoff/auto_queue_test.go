@@ -61,6 +61,15 @@ func (e *autoQueueEphemeral) UpsertPresence(_ context.Context, p ports.SessionPr
 	return nil
 }
 
+func (e *autoQueueEphemeral) UpsertPresencesBatch(ctx context.Context, presences []ports.SessionPresence, ttl time.Duration) error {
+	for _, p := range presences {
+		if err := e.UpsertPresence(ctx, p, ttl); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (e *autoQueueEphemeral) GetPresence(_ context.Context, sessionID int64) (*ports.SessionPresence, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -254,12 +263,16 @@ func (r *autoQueueTestRepo) KeepHandoffNote(context.Context, int64, string, time
 	return domain.Handoff{}, domain.ErrNotFound
 }
 
-func (r *autoQueueTestRepo) DequeueAutoHandoff(_ context.Context, sessionID int64) error {
+func (r *autoQueueTestRepo) DequeueAutoHandoffsBatch(_ context.Context, sessionIDs []int64) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	drop := make(map[int64]bool, len(sessionIDs))
+	for _, id := range sessionIDs {
+		drop[id] = true
+	}
 	filtered := r.queue[:0]
 	for _, e := range r.queue {
-		if e.SessionID != sessionID {
+		if !drop[e.SessionID] {
 			filtered = append(filtered, e)
 		}
 	}

@@ -65,3 +65,14 @@ func (r *OrchestrationRepo) ClearAutoHandoffNotice(ctx context.Context, sessionI
 	}
 	return nil
 }
+
+func (r *OrchestrationRepo) ClearAutoHandoffNoticesBatch(ctx context.Context, sessionIDs []int64) error {
+	if len(sessionIDs) == 0 {
+		return nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `DELETE FROM auto_handoff_notices WHERE session_id = ANY($1::bigint[])`, sessionIDs); err != nil {
+		return fmt.Errorf("clear auto handoff notices (%d sessions): %w", len(sessionIDs), err)
+	}
+	return nil
+}

@@ -30,10 +30,14 @@ func (r *survivalRepo) EnqueueAutoHandoff(_ context.Context, sessionID, ownerUse
 	return true, nil
 }
 
-func (r *survivalRepo) DequeueAutoHandoff(_ context.Context, sessionID int64) error {
+func (r *survivalRepo) DequeueAutoHandoffsBatch(_ context.Context, sessionIDs []int64) error {
+	drop := make(map[int64]struct{}, len(sessionIDs))
+	for _, id := range sessionIDs {
+		drop[id] = struct{}{}
+	}
 	out := r.queue[:0]
 	for _, e := range r.queue {
-		if e.SessionID != sessionID {
+		if _, rm := drop[e.SessionID]; !rm {
 			out = append(out, e)
 		}
 	}
