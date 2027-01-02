@@ -75,8 +75,11 @@ func TestHandedOverOldSessionCommandsRefusedHTTPPG17(t *testing.T) {
 	assertRefused("write thread", http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{"content": "duplicate work"})
 	assertRefused("list threads", http.MethodGet, "/api/v3/threads", nil)
 
-	succResp, succBody := testhttp.RtJSON(t, harness.Srv, http.MethodGet, "/api/v3/threads", nil, harness.SessionHeaders(succCode))
+	succResp, succBody := testhttp.RtJSON(t, harness.Srv, http.MethodGet, "/api/v3/threads", nil, harness.SessionHeaders(predCode))
 	testhttp.MustStatus(t, succResp, succBody, http.StatusOK)
+
+	succByIDResp, succByIDBody := testhttp.RtJSON(t, harness.Srv, http.MethodGet, "/api/v3/threads", nil, harness.SessionHeaders(strconv.FormatInt(succID, 10)))
+	testhttp.MustStatus(t, succByIDResp, succByIDBody, http.StatusOK)
 
 	closeResp, closeBody := testhttp.RtJSON(t, harness.Srv, http.MethodDelete, fmt.Sprintf("/api/v3/sessions/%d", predID), map[string]any{"reason": "done"}, predHeadersByID)
 	testhttp.MustStatus(t, closeResp, closeBody, http.StatusOK)
