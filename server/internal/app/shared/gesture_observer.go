@@ -87,7 +87,9 @@ func (observer *GestureObserver) ObserveGesture(ctx context.Context, asked domai
 		unforeseen.Observed = observer.dated(unforeseen.Observed)
 		return unforeseen
 	}
-	observer.record(ctx, asked, observed)
+	if !IsObservationDeferred(ctx) {
+		observer.record(ctx, asked, observed)
+	}
 	return nil
 }
 

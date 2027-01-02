@@ -34,6 +34,25 @@ func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, 
 	return s.observeGesture(ctx, asked)
 }
 
+func (s *Service) observeLaunchBeforePreflights(ctx context.Context, actor domain.Actor, input LaunchSessionInput, originThreadID int64) error {
+	deferred := shared.DeferObservation(ctx)
+	level := domain.CognitiveLevel(strings.TrimSpace(input.Level))
+	if input.ThreadID == 0 && input.NewThread != nil {
+		if err := s.observeOpeningLaunch(deferred, actor, input, level); err != nil {
+			return err
+		}
+	}
+	var entered *int64
+	if input.ThreadID > 0 {
+		tid := input.ThreadID
+		entered = &tid
+	} else if originThreadID > 0 {
+		oid := originThreadID
+		entered = &oid
+	}
+	return s.observeLaunch(deferred, launchCreationInput{actor: actor, in: input, level: level}, entered)
+}
+
 func (s *Service) observeRepeatedLaunch(ctx context.Context, failed domain.Action) error {
 	if failed.RequesterSessionID == nil {
 		return nil

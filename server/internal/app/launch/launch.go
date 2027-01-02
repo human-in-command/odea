@@ -47,6 +47,19 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		role:           strings.TrimSpace(in.Role),
 		machineName:    prepared.machineName,
 	}
+	if err := s.launchCheckLiaison(ctx, actor, earlyRC, prepared.sel); err != nil {
+		return LaunchSessionResult{}, domain.ReadFailed(err)
+	}
+	targetThreadWritable, inTeamThread, err := s.launchCheckTargetThread(ctx, actor, in, earlyRC, prepared.sel)
+	if err != nil {
+		return LaunchSessionResult{}, domain.ReadFailed(err)
+	}
+	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
+		return LaunchSessionResult{}, err
+	}
+	if err := s.observeLaunchBeforePreflights(ctx, actor, in, prepared.originThreadID); err != nil {
+		return LaunchSessionResult{}, err
+	}
 	// #1007 C: while a launch chain of this requester is alive for this thread
 	// and role, a new ask for the same role is a 409, not a double launch. Its
 	// own confirmation flag (confirm_running) passes, as for the other 409s.
@@ -56,13 +69,6 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 	}
 	if chainRef != nil {
 		return LaunchSessionResult{}, chainRef
-	}
-	if err := s.launchCheckLiaison(ctx, actor, earlyRC, prepared.sel); err != nil {
-		return LaunchSessionResult{}, domain.ReadFailed(err)
-	}
-	targetThreadWritable, inTeamThread, err := s.launchCheckTargetThread(ctx, actor, in, earlyRC, prepared.sel)
-	if err != nil {
-		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
 	replacedID, takeoverRef, takeoverErr := s.checkPausedRole(ctx, actor, in)
 	if takeoverErr != nil {
@@ -88,9 +94,6 @@ func (s *Service) makeLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		if inst := toolaccounts.FindInstallationByIDOrTool(snap.installations, sel.InstallationID, sel.Tool); inst == nil || !domain.InstallationOffersStarter(inst.Capabilities) {
 			return LaunchSessionResult{}, domain.StarterUnavailableRefusal(mach.Name, sel.Tool)
 		}
-	}
-	if err := s.checkLaunchedSeat(ctx, actor, in.Seat); err != nil {
-		return LaunchSessionResult{}, err
 	}
 	if err := s.checkOwnerSeat(ctx, actor, in); err != nil {
 		return LaunchSessionResult{}, err

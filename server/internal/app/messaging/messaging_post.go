@@ -143,11 +143,17 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		isReq := kind == domain.MessageKindRequest
+		if err := s.observeWakeIfNeeded(shared.DeferObservation(txCtx), th, actor, isReq, in, recipients); err != nil {
+			return err
+		}
+		if err := s.validatePostQuestionPreflights(txCtx, actor, th, in, humanRecipientIDs); err != nil {
+			return err
+		}
 		timing, err := s.preparePostQuestionTiming(txCtx, actor, th, author, in, humanRecipientIDs, now)
 		if err != nil {
 			return err
 		}
-		isReq := kind == domain.MessageKindRequest
 		conductReminders, err := s.keptPostConduct(txCtx, actor, th, author, kind, isReq, in, humanRecipientIDs, firstHumanHandle, content, summary, now, &conductCapture)
 		if err != nil {
 			return err
@@ -159,10 +165,8 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err := s.checkPostGoalReview(txCtx, actor, th, author, kind, replyTo, replyToDefaulted, now); err != nil {
 			return err
 		}
-		if isReq && !in.Announcement {
-			if err := s.observeTowards(txCtx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...); err != nil {
-				return err
-			}
+		if err := s.observeWakeIfNeeded(txCtx, th, actor, isReq, in, recipients); err != nil {
+			return err
 		}
 		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, answerMode, card, timing, in, recipients, now)
 		if err != nil {

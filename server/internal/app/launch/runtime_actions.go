@@ -260,6 +260,9 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 	if err != nil {
 		return domain.Action{}, err
 	}
+	if err := s.observeEffort(shared.DeferObservation(ctx), actor, sess, level); err != nil {
+		return domain.Action{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
+	}
 	spent, err := s.checkEffortMaxLevel(ctx, actor, sess, level, approvedBy)
 	if err != nil {
 		return domain.Action{}, err

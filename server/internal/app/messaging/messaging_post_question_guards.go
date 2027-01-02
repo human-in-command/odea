@@ -52,3 +52,10 @@ func (s *Service) validatePostSelfContainedQuestion(input PostMessageInput, thre
 	}
 	return nil
 }
+
+func (s *Service) observeWakeIfNeeded(ctx context.Context, th domain.Thread, actor domain.Actor, isReq bool, in PostMessageInput, recipients []resolvedTarget) error {
+	if !isReq || in.Announcement {
+		return nil
+	}
+	return s.observeTowards(ctx, domain.AskGesture(domain.StructureGestureWake, th.ID, actor), recipients...)
+}

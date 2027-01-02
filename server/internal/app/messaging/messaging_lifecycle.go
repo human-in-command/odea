@@ -322,12 +322,18 @@ func (s *Service) closeThreadInTx(ctx context.Context, entry domain.ThreadStateE
 			return err
 		}
 		threadOwnerID = th.OwnerUserID
+		conclusion, ref := domain.ValidateThreadClose(entry, th, in.Conclusion, true, 0)
+		if ref != nil {
+			return ref
+		}
+		if err := s.observeGesture(shared.DeferObservation(txCtx), domain.AskGesture(domain.StructureGestureCloseThread, th.ID, actor)); err != nil {
+			return err
+		}
 		pending, err := s.stores.Requests.CountPendingRequests(txCtx, th.ID)
 		if err != nil {
 			return err
 		}
-		conclusion, ref := domain.ValidateThreadClose(entry, th, in.Conclusion, in.Confirm, pending)
-		if ref != nil {
+		if _, ref := domain.ValidateThreadClose(entry, th, in.Conclusion, in.Confirm, pending); ref != nil {
 			return ref
 		}
 		ident, err := s.resolveActorIdentity(txCtx, actor, now)
