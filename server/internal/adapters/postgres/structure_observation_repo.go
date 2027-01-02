@@ -102,6 +102,12 @@ func (r *StructureObservationRepo) ReadGestureSurroundings(ctx context.Context, 
 	`, agents, sessions, asked.Thread); err != nil {
 		return domain.GestureSurroundings{}, fmt.Errorf("read who a gesture touches: %w", err)
 	}
+	if asked.Repeats != 0 {
+		var err error
+		if around.Reserved, err = readReservedCrew(ctx, QuerierFromContext(ctx, r.pool), asked.Repeats); err != nil {
+			return domain.GestureSurroundings{}, err
+		}
+	}
 	return around, nil
 }
 
@@ -150,6 +156,19 @@ func (r *StructureObservationRepo) ReadCrewWork(ctx context.Context, crewID int6
 		}
 	}
 	return work, true, nil
+}
+
+func readReservedCrew(ctx context.Context, querier Querier, actionID int64) (int64, error) {
+	var crewID int64
+	err := querier.QueryRow(ctx, `
+		SELECT h.crew_id FROM seat_holds h
+		JOIN crews c ON c.id = h.crew_id AND c.removed_at IS NULL
+		WHERE h.action_id = $1 ORDER BY h.id DESC LIMIT 1
+	`, actionID).Scan(&crewID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("read the crew holding a place for launch %d: %w", actionID, err)
+	}
+	return crewID, nil
 }
 
 func readRepeatedSeat(ctx context.Context, querier Querier, crewID, actionID int64) (domain.SeatKey, error) {

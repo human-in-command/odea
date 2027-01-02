@@ -15,6 +15,7 @@ type AskedGesture struct {
 	Run         AskedRun
 	Repeats     int64
 	OpensThread bool
+	IsHandover  bool
 	Given       []GivenAgreement
 }
 
@@ -28,6 +29,8 @@ func AskGesture(kind StructureGestureKind, threadID int64, actor Actor) AskedGes
 	}
 	return AskedGesture{Kind: kind, Thread: threadID, By: RecordedActor{Agent: actor.AgentID, Session: actor.SessionID}}
 }
+
+func (asked AskedGesture) isNeverStopped() bool { return asked.Repeats != 0 || asked.IsHandover }
 
 func (asked AskedGesture) Actors() []RecordedActor {
 	actors := append([]RecordedActor{asked.By}, asked.Targets...)

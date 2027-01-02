@@ -8,14 +8,15 @@ import (
 )
 
 type GestureSurroundings struct {
-	Asked   []GestureActor
-	Present []GestureActor
-	Opener  GestureActor
-	Origin  CrewThreadOrigin
+	Asked    []GestureActor
+	Present  []GestureActor
+	Opener   GestureActor
+	Origin   CrewThreadOrigin
+	Reserved int64
 }
 
 func (around GestureSurroundings) CrewsTouchedBy(asked AskedGesture) []int64 {
-	var touched []int64
+	touched := []int64{around.Reserved}
 	for _, actor := range asked.Actors() {
 		touched = append(touched, around.find(actor).Hold.CrewID)
 	}

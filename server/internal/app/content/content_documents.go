@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -190,7 +191,7 @@ func (s *Service) ReplaceDocumentVersion(ctx context.Context, actor domain.Actor
 		return nil
 	})
 	if err != nil {
-		return ReplaceDocumentResult{}, err
+		return ReplaceDocumentResult{}, shared.TraceStoppedGesture(ctx, s.gestures, err)
 	}
 	return res, nil
 }

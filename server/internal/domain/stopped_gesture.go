@@ -16,6 +16,11 @@ func (stopped *StoppedGesture) WithoutAgreement() *Refusal {
 	if stopped.Needed == nil {
 		return stopped.Refusal
 	}
+	if stopped.Needed.Gesture == StructureGestureQuestionOwner {
+		return Conflict(apiv3.CodeStructureRefuses, stopped.Needed.Why,
+			"Deliver the document without choices, which asks nothing, then ask your question in writing: "+
+				"it will wait for the agreement of "+stopped.Needed.Approver.describe()+".")
+	}
 	return Conflict(apiv3.CodeStructureRefuses, stopped.Needed.Why,
 		"Propose a change to the structure, or ask "+stopped.Needed.Approver.describe()+" to do it.")
 }
@@ -53,6 +58,6 @@ func (work CrewWork) Settle(asked AskedGesture, around GestureSurroundings) *Sto
 
 func (work CrewWork) StopsUnread(asked AskedGesture) bool {
 	isOwner := asked.Person != 0 && asked.Person == work.Situation.Owner
-	isFree := isOwner || asked.Repeats != 0 || asked.Kind == StructureGestureReply || asked.Kind == StructureGestureAlertAbove
-	return work.Mode == CrewBlocks && !isFree && !asked.Kind.isOnlyObserved()
+	isFree := isOwner || asked.isNeverStopped() || asked.Kind == StructureGestureReply || asked.Kind == StructureGestureAlertAbove
+	return work.Mode == CrewBlocks && !isFree
 }
