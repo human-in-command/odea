@@ -283,6 +283,7 @@ type SessionDetail struct {
 	Hibernated  bool
 
 	ToolVersionMajor string
+	StructureOrigin  *StructureOrigin
 }
 
 func (s SessionDetail) Handle() string {

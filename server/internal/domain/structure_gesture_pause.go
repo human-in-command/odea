@@ -3,7 +3,7 @@ package domain
 import "slices"
 
 func (situation CrewSituation) isStoppedByPause(gesture StructureGesture, filled []SeatKey) bool {
-	if !situation.isPaused() || !situation.isConcernedBy(gesture) || situation.reachesTop(gesture) {
+	if !situation.IsPaused() || !situation.isConcernedBy(gesture) || situation.reachesTop(gesture) {
 		return false
 	}
 	isFilled := func(member CrewMember) bool {

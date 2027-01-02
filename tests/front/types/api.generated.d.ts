@@ -78,6 +78,7 @@ export interface Apiv3Action {
   tool?: string;
   attached_docs?: Apiv3AttachedDocSummary[];
   task_contract?: Apiv3TaskContract;
+  structure_origin?: Apiv3StructureOrigin;
 }
 
 /** Go: odea/shared/apiv3.ActionState */
@@ -3764,6 +3765,7 @@ export interface Apiv3Session {
   presence?: Apiv3PresenceState | null;
   presence_note?: string | null;
   presence_at?: string | null;
+  structure_origin?: Apiv3StructureOrigin;
 }
 
 /** Go: odea/shared/apiv3.SessionCacheLifetime */
@@ -9333,6 +9335,7 @@ export interface SessionUiSessionItem {
   hot_effort: boolean;
   requested_effort: SessionUiSessionActionRef | null;
   origin: SessionUiSessionOrigin;
+  structure_origin?: Apiv3StructureOrigin;
   threads: SessionUiSessionThreads;
   no_open_thread: boolean;
   last_activity: SessionUiSessionLastActivity;
@@ -11906,6 +11909,7 @@ export interface UiOverviewSession {
   recent: number;
   threads: UiOverviewSessionThread[] | null;
   structure_seat?: Apiv3ThreadStructureSeat;
+  structure_origin?: Apiv3StructureOrigin;
   handed_off: number;
   chain: string;
   handoff_codes: string[] | null;

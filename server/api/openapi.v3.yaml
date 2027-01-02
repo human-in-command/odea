@@ -27440,6 +27440,8 @@ components:
             - in_progress
             - rejected
             - requested
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         target_installation_id:
           type:
             - integer
@@ -37373,6 +37375,8 @@ components:
             - 'null'
         started_at:
           type: string
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         task_contract: {description: Carries the requester's free-form output_schema JSONB.}
         wake_mode:
           type: string
@@ -51464,6 +51468,8 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         takeover_of:
           anyOf:
             - $ref: '#/components/schemas/SessionUiSessionTakeoverOf'
@@ -59629,6 +59635,8 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+        structure_origin:
+          $ref: '#/components/schemas/Apiv3StructureOrigin'
         structure_seat:
           $ref: '#/components/schemas/Apiv3ThreadStructureSeat'
         threads:

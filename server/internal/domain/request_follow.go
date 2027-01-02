@@ -29,7 +29,7 @@ func (work CrewWork) FollowRequest(request AwaitedRequest, open map[int64]int, n
 	if work.hasNewHolder(request, open) {
 		return RequestFollow{Step: SeatWaitMoveUp, Cause: RequestMoveSeatFreed}
 	}
-	if work.Mode != CrewObserves && work.Situation.isPaused() {
+	if work.Mode != CrewObserves && work.Situation.IsPaused() {
 		return RequestFollow{Step: SeatWaitNothing}
 	}
 	return RequestFollow{Step: work.Situation.Plan.NextWaitStep(request.waitIn(work.CrewID), now), Cause: RequestMoveUnanswered}

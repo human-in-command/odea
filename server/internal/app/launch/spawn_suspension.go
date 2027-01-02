@@ -18,7 +18,11 @@ func (s *Service) claimMachineActions(ctx context.Context, actor domain.Actor, l
 	if err != nil || len(actions) == 0 {
 		return actions, err
 	}
-	return s.rejectSuspendedSpawns(ctx, actor, actions), nil
+	kept := s.rejectSuspendedSpawns(ctx, actor, actions)
+	for index := range kept {
+		kept[index] = kept[index].WithOriginFor(actor)
+	}
+	return kept, nil
 }
 
 func (s *Service) rejectSuspendedSpawns(ctx context.Context, actor domain.Actor, actions []domain.Action) []domain.Action {

@@ -1,6 +1,7 @@
 package messaging
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -260,6 +261,15 @@ func (h *Handler) handleDeleteWakeup(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) wakeupJSONForViewer(ctx context.Context, viewerUserID int64, wakeup domain.Wakeup) wakeupJSON {
+	now := h.deps.Clock.Now().UTC()
+	var agentsMap map[int64]httpx.AgentIdentityRow
+	if reads := h.reads(); reads != nil {
+		agentsMap, _ = reads.LookupAgentIdentities(ctx, viewerUserID, httpx.DedupePositiveIDsHTTP([]int64{wakeup.SetByAgent, wakeup.WithdrawnByAgent}), nil)
+	}
+	return wakeupListItem(wakeup, viewerUserID, now, agentsMap, h.deps.Location)
+}
+
 func (h *Handler) handlePauseWakeup(resp http.ResponseWriter, req *http.Request) {
 	actor, _ := httpx.ActorFromContext(req.Context())
 	threadID, err := httpx.ParsePositiveID(req.PathValue("thread_id"), "thread_id")
@@ -278,7 +288,7 @@ func (h *Handler) handlePauseWakeup(resp http.ResponseWriter, req *http.Request)
 		return
 	}
 	httpx.WriteJSON(resp, http.StatusOK, pauseWakeupPayload{
-		Wakeup: wakeupToJSON(wakeup, h.deps.Clock.Now().UTC(), h.deps.Location),
+		Wakeup: h.wakeupJSONForViewer(req.Context(), actor.UserID, wakeup),
 	})
 }
 
@@ -300,7 +310,7 @@ func (h *Handler) handleResumeWakeup(resp http.ResponseWriter, req *http.Request
 		return
 	}
 	httpx.WriteJSON(resp, http.StatusOK, pauseWakeupPayload{
-		Wakeup:                wakeupToJSON(res.Wakeup, h.deps.Clock.Now().UTC(), h.deps.Location),
+		Wakeup:                h.wakeupJSONForViewer(req.Context(), actor.UserID, res.Wakeup),
 		MissedReportMessageID: res.MissedReportMessageID,
 	})
 }

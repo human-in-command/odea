@@ -121,12 +121,12 @@ func (r *StructureObservationRepo) ReadCrewWork(ctx context.Context, crewID int6
 		lockSQL = "\n\t\tFOR NO KEY UPDATE OF c"
 	}
 	err := querier.QueryRow(ctx, `
-		SELECT c.structure_id, c.version_number, c.mode, c.paused_at IS NOT NULL, st.owner_user_id, c.created_at, v.plan, v.content_key_id
+		SELECT c.structure_id, c.version_number, c.mode, c.paused_at IS NOT NULL, st.owner_user_id, c.created_at, v.plan, v.content_key_id, v.validated_at IS NOT NULL
 		FROM crews c
 		JOIN structures st ON st.id = c.structure_id
 		JOIN structure_versions v ON v.structure_id = c.structure_id AND v.number = c.version_number
 		WHERE c.id = $1 AND c.removed_at IS NULL`+lockSQL+`
-	`, crewID).Scan(&work.StructureID, &work.Version, &mode, &work.Situation.PausedManually, &work.Situation.Owner, &work.StartedAt, &stored, &keyID)
+	`, crewID).Scan(&work.StructureID, &work.Version, &mode, &work.Situation.PausedManually, &work.Situation.Owner, &work.StartedAt, &stored, &keyID, &work.IsValidated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.CrewWork{}, false, nil
 	}

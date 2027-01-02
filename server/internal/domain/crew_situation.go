@@ -46,6 +46,16 @@ func (situation CrewSituation) heldBy(seat SeatKey) int {
 	return held
 }
 
+func (situation CrewSituation) arrivedIn(seat SeatKey) int {
+	arrived := 0
+	for _, session := range situation.Sessions {
+		if session.Seat == seat && session.Lineage != 0 {
+			arrived++
+		}
+	}
+	return arrived
+}
+
 func (situation CrewSituation) HasFreePlace(seat, countsFor SeatKey) bool {
 	if seat == "" {
 		if _, planned := situation.Plan.seat(countsFor); !planned {
@@ -93,7 +103,7 @@ func (situation CrewSituation) pausingSeats() []SeatKey {
 	return seats
 }
 
-func (situation CrewSituation) isPaused() bool {
+func (situation CrewSituation) IsPaused() bool {
 	return situation.PausedManually || len(situation.pausingSeats()) > 0
 }
 

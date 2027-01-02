@@ -82,6 +82,7 @@ type Stores struct {
 	OverviewSharing          uiports.UIOverviewSharingRepository
 	OverviewWork             uiports.UIOverviewWorkRepository
 	OverviewCrews            uiports.UIOverviewCrewsRepository
+	SessionOrigins           uiports.SessionOriginRepository
 	Browse                   uiports.UIBrowseRepository
 	TeamVisibility           uiports.UITeamVisibilityRepository
 	Visibility               uiports.UIVisibilityRepository

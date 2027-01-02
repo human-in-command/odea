@@ -271,5 +271,14 @@ func (r *OrchestrationRepo) RepeatSeatReservation(ctx context.Context, failedAct
 	`, failedActionID, nextActionID, now, ends); err != nil {
 		return fmt.Errorf("keep the place of launch %d for launch %d: %w", failedActionID, nextActionID, err)
 	}
+	if _, err := querier.Exec(ctx, `
+		INSERT INTO crew_launches (action_id, crew_id, structure_id, version_number, plan_object, plan_key, plan_constraint, calling_request_id)
+		SELECT $2::bigint, crew_id, structure_id, version_number, plan_object, plan_key, plan_constraint, calling_request_id
+		FROM crew_launches
+		WHERE action_id = $1
+		ON CONFLICT (action_id) DO NOTHING
+	`, failedActionID, nextActionID); err != nil {
+		return fmt.Errorf("keep the structure origin of launch %d for launch %d: %w", failedActionID, nextActionID, err)
+	}
 	return nil
 }

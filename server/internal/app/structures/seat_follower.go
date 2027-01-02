@@ -17,17 +17,22 @@ type agreementFollower interface {
 }
 
 type SeatFollower struct {
-	waits      structuresports.SeatWaitRepository
-	works      structuresports.CrewWorkRepository
-	agreements agreementFollower
-	bus        ports.EventBus
-	clock      ports.Clock
-	wakes      structuresports.SeatWakeRepository
-	waker      structuresports.SleeperWaker
-	txMgr      ports.TxManager
-	pauses     structuresports.CrewPauseRepository
-	levels     structuresports.OwnerAvailableLevelsReader
-	location   *time.Location
+	waits          structuresports.SeatWaitRepository
+	works          structuresports.CrewWorkRepository
+	agreements     agreementFollower
+	bus            ports.EventBus
+	clock          ports.Clock
+	wakes          structuresports.SeatWakeRepository
+	waker          structuresports.SleeperWaker
+	reinforcements structuresports.SeatReinforcementRepository
+	idle           structuresports.ReinforcementIdleRepository
+	relays         structuresports.RelayRepository
+	launcher       structuresports.SeatReinforcementLauncher
+	stopper        structuresports.SessionStopper
+	txMgr          ports.TxManager
+	pauses         structuresports.CrewPauseRepository
+	levels         structuresports.OwnerAvailableLevelsReader
+	location       *time.Location
 }
 
 func NewSeatFollower(waits structuresports.SeatWaitRepository, works structuresports.CrewWorkRepository, agreements agreementFollower, bus ports.EventBus, clock ports.Clock) *SeatFollower {
@@ -106,7 +111,9 @@ func (follower *SeatFollower) followCrew(ctx context.Context, crew domain.Follow
 	if agreements > 0 || pauseChanges > 0 {
 		shared.PublishUserEvent(ctx, follower.bus, follower.clock, work.Situation.Owner, domain.LiveStructuresChanged{})
 	}
-	return requests + agreements + pauseChanges, errors.Join(pauseErr, requestErr, agreementErr)
+	reinforced, reinforceErr := follower.followReinforcements(ctx, work)
+	stopped, idleErr := follower.followReinforcementIdle(ctx, work)
+	return requests + agreements + pauseChanges + reinforced + stopped, errors.Join(pauseErr, requestErr, agreementErr, reinforceErr, idleErr)
 }
 
 func (follower *SeatFollower) ownerLevels(ctx context.Context, ownerID int64, levelsByOwner map[int64]map[domain.CognitiveLevel]bool, levelReadErr map[int64]error) (map[domain.CognitiveLevel]bool, bool, error) {

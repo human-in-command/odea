@@ -37,7 +37,7 @@ func (s *Service) TerminateLaunchAction(ctx context.Context, actor domain.Actor,
 			Type:           created.Type,
 		})
 	}
-	return created, nil, nil
+	return created.WithOriginFor(actor), nil, nil
 }
 
 func (s *Service) loadTerminableLaunchAction(ctx context.Context, actor domain.Actor, actionID int64) (domain.Action, int64, error) {
