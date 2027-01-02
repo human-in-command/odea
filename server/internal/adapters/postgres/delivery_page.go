@@ -45,17 +45,24 @@ func (r *OrchestrationRepo) readDeliveryPage(ctx context.Context, querier Querie
 }
 
 func (r *OrchestrationRepo) selectDeliveryPage(ctx context.Context, querier Querier, state domain.DeliverySessionState, span deliveryRange, calls quietCalls) (deliveryPage, error) {
-	messages, systemMeta, err := r.fetchUndeliveredMessages(ctx, querier, state, span.afterMsgID, span.limit, calls)
-	if err != nil {
-		return deliveryPage{}, err
-	}
-	announcements, err := r.fetchAnnouncementItems(ctx, querier, state, span.afterMsgID, span.limit)
-	if err != nil {
-		return deliveryPage{}, err
-	}
-	messages = domain.WithAnnouncements(messages, announcements, span.limit)
-	if err := quietFeedbackForOthers(ctx, querier, state, messages, systemMeta); err != nil {
-		return deliveryPage{}, err
+	var (
+		messages   []domain.DeliveryItem
+		systemMeta map[int64]deliverySystemMeta
+	)
+	if !state.HandedOver {
+		var err error
+		messages, systemMeta, err = r.fetchUndeliveredMessages(ctx, querier, state, span.afterMsgID, span.limit, calls)
+		if err != nil {
+			return deliveryPage{}, err
+		}
+		announcements, err := r.fetchAnnouncementItems(ctx, querier, state, span.afterMsgID, span.limit)
+		if err != nil {
+			return deliveryPage{}, err
+		}
+		messages = domain.WithAnnouncements(messages, announcements, span.limit)
+		if err := quietFeedbackForOthers(ctx, querier, state, messages, systemMeta); err != nil {
+			return deliveryPage{}, err
+		}
 	}
 	breadcrumbs, err := r.fetchUndeliveredBreadcrumbs(ctx, querier, state, span.afterBCID, span.limit)
 	if err != nil {

@@ -178,6 +178,7 @@ type DeliverySessionState struct {
 	// The session answers again at that time, whether or not the sweeper has run.
 	CreditPausedUntil     *time.Time
 	EndedAt               *time.Time
+	HandedOver            bool
 	InboxMsgCursor        int64
 	InboxBCCursor         int64
 	DeliveryBlocked       string

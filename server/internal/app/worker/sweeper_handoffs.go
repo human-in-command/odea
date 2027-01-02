@@ -16,6 +16,28 @@ import (
 	"odea/shared/apiv3"
 )
 
+func (s *Service) RunHandoffEndsTick(ctx context.Context) (int, error) {
+	if s.stores.HandoffSweep == nil {
+		return 0, nil
+	}
+	var (
+		effects       int
+		machineEvents []pendingMachineEvent
+	)
+	now := s.clock.Now().UTC()
+	acquired, err := s.withTickLock(ctx, "handoff_ends", lockKeyHandoffEnds, func(lockCtx context.Context) error {
+		finished, events, sweepErr := s.finishPendingHandoffEnds(lockCtx, now)
+		effects = finished
+		machineEvents = events
+		return sweepErr
+	})
+	if err != nil || !acquired {
+		return 0, err
+	}
+	s.publishMachineEvents(ctx, machineEvents, now)
+	return effects, nil
+}
+
 func (s *Service) SweepHandoffs(ctx context.Context, now time.Time) (int, error) {
 	n, _, err := s.sweepHandoffs(ctx, now)
 	return n, err
@@ -225,8 +247,7 @@ func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (
 }
 
 func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.PendingHandoffEnd, now time.Time) (bool, domain.Action, error) {
-	force := pe.ImmediateEnd || now.Sub(pe.WaitEndsAt) >= s.cfg.HandoffGentleEndMaxWait
-	if !pe.SessionEnded && !force {
+	if domain.HandoffPendingEndNeedsWait(pe.SessionEnded, pe.LaunchedByAgora, pe.ImmediateEnd, true, pe.WaitEndsAt, s.cfg.HandoffGentleEndMaxWait, now) {
 		wait, err := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, pe.SessionID)
 		if err != nil && s.logger != nil {
 			s.logger.Warn("handoff gentle end: presence read failed, skipping pass",

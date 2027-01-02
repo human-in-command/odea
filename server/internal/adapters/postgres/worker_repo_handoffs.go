@@ -444,7 +444,8 @@ const pendingHandoffEndsSQL = `
 		           WHERE la.type = $1
 		             AND (la.result_session_id IS NULL OR la.result_session_id = s.id)
 		             AND (
-		                 la.result_session_id = s.id
+		                 la.id = s.spawn_action_id
+		                 OR la.result_session_id = s.id
 		                 OR (
 		                     length(btrim(COALESCE(s.session_key, ''))) > 0
 		                     AND (
@@ -468,7 +469,8 @@ const pendingHandoffEndsSQL = `
 		        WHERE la.type = $1
 		          AND (la.result_session_id IS NULL OR la.result_session_id = s.id)
 		          AND (
-		              la.result_session_id = s.id
+		              la.id = s.spawn_action_id
+		              OR la.result_session_id = s.id
 		              OR (
 		                  length(btrim(COALESCE(s.session_key, ''))) > 0
 		                  AND (
@@ -486,7 +488,7 @@ const pendingHandoffEndsSQL = `
 		              )
 		          )
 		        ORDER BY CASE
-		            WHEN la.result_session_id = s.id THEN 0
+		            WHEN la.id = s.spawn_action_id OR la.result_session_id = s.id THEN 0
 		            WHEN length(btrim(COALESCE(s.session_key, ''))) > 0 AND (
 		                btrim(COALESCE(la.result->>'session_key', '')) = btrim(s.session_key)
 		                OR btrim(COALESCE(la.parameters->>'` + apiv3.ParamSessionKey + `', '')) = btrim(s.session_key)
