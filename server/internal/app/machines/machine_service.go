@@ -5,7 +5,6 @@ import (
 	"log/slog"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
@@ -20,8 +19,6 @@ type Stores struct {
 	RepoProposals     machinesports.RepoProposals
 	AdminDetails      machinesports.AdminDetails
 	ToolUpdates       machinesports.ToolUpdates
-	ProjectCommands   machinesports.ProjectCommands
-	Tx                ports.TxManager
 	// Logger receives the WARN of a part that cannot be read; nil means slog.Default().
 	Logger *slog.Logger
 }

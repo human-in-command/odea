@@ -60,7 +60,6 @@ type Agent struct {
 	allowedGlobals []string
 	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
-	gate      mcpconf.CommandGate
 }
 
 func NewAgent(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
@@ -292,7 +291,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	mcpEnv, err := a.prepareMCP(root)
 	if err != nil {
-		return nil, contract.ProjectMCPFailure(root, err)
+		return nil, contract.NewRefusal("project MCP in %s: %v", root, err)
 	}
 	c, d, err := turnspine.DeclareLaunch(&a.Core, job, root, l, strings.TrimSpace(l.Model), "")
 	if err != nil {

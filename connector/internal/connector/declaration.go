@@ -293,7 +293,6 @@ func (c *Connector) Declare() error {
 	}
 	c.noteDeclaredConsents(body)
 	c.noteDeclaredMCP(body)
-	c.declareProjectCommands()
 	l, ignored := decodeDeclaredInstallations(raw)
 	if len(l) == 0 {
 		c.Journal("declare: no tool")

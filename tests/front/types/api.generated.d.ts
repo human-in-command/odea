@@ -3003,28 +3003,6 @@ export interface Apiv3ProjectColorChanged {
 /** Go: odea/shared/apiv3.ProjectColorName */
 export type Apiv3ProjectColorName = 'blue' | 'blush' | 'coral' | 'cornflower' | 'cyan' | 'green' | 'indigo' | 'lavender' | 'lilac' | 'lime' | 'magenta' | 'mint' | 'ocean' | 'orchid' | 'pink' | 'purple' | 'raspberry' | 'red' | 'sky' | 'teal';
 
-/** Go: odea/shared/apiv3.ProjectCommand */
-export interface Apiv3ProjectCommand {
-  server: string;
-  command: string;
-  url: string;
-}
-
-/** Go: odea/shared/apiv3.ProjectCommandState */
-export type Apiv3ProjectCommandState = 'approved' | 'changed' | 'pending';
-
-/** Go: odea/shared/apiv3.ProjectCommandsVerdict */
-export interface Apiv3ProjectCommandsVerdict {
-  folder: string;
-  fingerprint: string;
-  state: Apiv3ProjectCommandState;
-}
-
-/** Go: odea/shared/apiv3.ProjectCommandsVerdicts */
-export interface Apiv3ProjectCommandsVerdicts {
-  verdicts: Apiv3ProjectCommandsVerdict[] | null;
-}
-
 /** Go: odea/shared/apiv3.ProjectLaunchState */
 export type Apiv3ProjectLaunchState = 'excluded' | 'launchable' | 'to_approve' | 'unavailable';
 
@@ -8673,26 +8651,6 @@ export interface MachinesMachineRecordJSON {
   mine?: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/machines.projectCommandSetJSON */
-export interface MachinesProjectCommandSetJSON {
-  project: string;
-  folder: string;
-  fingerprint: string;
-  state: Apiv3ProjectCommandState;
-  commands: Apiv3ProjectCommand[] | null;
-  approved_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.projectCommandsDecidedJSON */
-export interface MachinesProjectCommandsDecidedJSON {
-  ok: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.projectCommandsJSON */
-export interface MachinesProjectCommandsJSON {
-  projects: MachinesProjectCommandSetJSON[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/messaging.messageDetailResponse */
 export interface MessagingMessageDetailResponse {
   attachment?: Apiv3MessageAttachment;
@@ -13135,7 +13093,6 @@ export interface Routes {
   'GET /api/v3/ui/logins': UiLoginsResponse;
   'GET /api/v3/ui/machines': MachinesListUIMachinesResponseJSON;
   'GET /api/v3/ui/machines/choices': UiMachineChoicesResponse;
-  'GET /api/v3/ui/machines/{id}/project-commands': MachinesProjectCommandsJSON;
   'GET /api/v3/ui/me': UiMeResponse;
   'GET /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
   'GET /api/v3/ui/message-history': UiMessageHistoryResponse;
@@ -13247,7 +13204,6 @@ export interface Routes {
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
   'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
   'POST /api/v3/connector/out-of-credit': Apiv3OutOfCreditResponse;
-  'POST /api/v3/connector/project-commands': Apiv3ProjectCommandsVerdicts;
   'POST /api/v3/connector/reconnect/{id}': Apiv3ReconnectStepResponse;
   'POST /api/v3/connector/revoke': MachinesConnectorRevokeResponseJSON;
   'POST /api/v3/connector/rotation': Apiv3RotationResponse;
@@ -13410,8 +13366,6 @@ export interface Routes {
   'POST /api/v3/ui/machines/browse': UiMachineBrowseResponse;
   'POST /api/v3/ui/machines/choices': UiMachineChoiceJSON;
   'POST /api/v3/ui/machines/choices/remove': UiMachineChoiceRemovedJSON;
-  'POST /api/v3/ui/machines/project-commands/approve': MachinesProjectCommandsDecidedJSON;
-  'POST /api/v3/ui/machines/project-commands/withdraw': MachinesProjectCommandsDecidedJSON;
   'POST /api/v3/ui/machines/projects/dismiss': UiMachineProjectDismissedJSON;
   'POST /api/v3/ui/machines/{id}/consent': Apiv3LaunchConsentRequest;
   'POST /api/v3/ui/machines/{machine_id}/tools/{tool}/update': UiMachineToolUpdateResponse;

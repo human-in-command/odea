@@ -66,10 +66,5 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("GET /api/v3/admin/machines", h.handleListAdminMachines)
 	mux.HandleFunc("POST /api/v3/projects/propose", h.handleProposeRepository)
 
-	mux.HandleFunc("POST /api/v3/connector/project-commands", h.handleReportProjectCommands)
-	mux.HandleFunc("GET /api/v3/ui/machines/{id}/project-commands", h.handleListProjectCommands)
-	mux.HandleFunc("POST /api/v3/ui/machines/project-commands/approve", h.handleApproveProjectCommands)
-	mux.HandleFunc("POST /api/v3/ui/machines/project-commands/withdraw", h.handleWithdrawProjectCommands)
-
 	return h
 }

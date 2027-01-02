@@ -219,7 +219,6 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllContentEncryptionProgressStates()),
 			valuesOf(apiv3.AllAccessStates()),
 			valuesOf(domain.AllSessionEndCardStates()),
-			valuesOf(apiv3.AllProjectCommandStates()),
 			valuesOf(apiv3.AllCredentialEntrustmentStates()),
 			valuesOf(domain.AllKeyConsumptionStates()),
 			valuesOf(domain.AllStructureVersionStates()),
