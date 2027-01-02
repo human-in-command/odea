@@ -192,7 +192,7 @@ func (l *claudeDelivery) Deliver(text string, msg *contract.DeliveryMessage) err
 	taken, derr := l.tool.depositPending(l.key, text, ident)
 	if !taken {
 		name := socketErrorName(l.tool.machine, err)
-		if errors.Is(err, fs.ErrNotExist) || name == "FileNotFoundError" {
+		if isSocketGone(l.socket, name, err) {
 			// The socket is gone when the session ended in transit (Claude Code removes it at exit): not a delivery failure.
 			return contract.NewSessionEndedRefusal(fmt.Sprintf("session ended: socket %s gone", l.path()))
 		}
@@ -217,6 +217,19 @@ func socketErrorName(m contract.Machine, err error) string {
 		return "TimeoutError"
 	}
 	return local.PyErrorName(m, err)
+}
+
+// On Windows, dialing a missing AF_UNIX socket returns WSAECONNREFUSED instead of ENOENT;
+// statting non-pipe paths distinguishes a vanished socket from a refused live one (#3618).
+func isSocketGone(path, errorName string, err error) bool {
+	if errors.Is(err, fs.ErrNotExist) || errorName == "FileNotFoundError" {
+		return true
+	}
+	if path == "" || strings.HasPrefix(strings.ToLower(strings.ReplaceAll(path, "/", `\`)), `\\.\pipe\`) {
+		return false
+	}
+	_, statErr := os.Stat(path)
+	return errors.Is(statErr, fs.ErrNotExist)
 }
 
 func (l *claudeDelivery) Pulse() (bool, string, bool) {

@@ -173,11 +173,13 @@ func TestPulseSaysRealState(t *testing.T) {
 }
 
 func TestRelayUnitUnique(t *testing.T) {
-	a, b := relayUnit("/home/x/agora"), relayUnit("/home/x/agora")
-	if a == b {
-		t.Fatalf("deux lancements, deux noms : %s", a)
-	}
-	for _, n := range []string{a, b} {
+	seen := make(map[string]bool, 64)
+	for range 64 {
+		n := relayUnit("/home/x/agora")
+		if seen[n] {
+			t.Fatalf("duplicate relay unit name: %s", n)
+		}
+		seen[n] = true
 		if !strings.HasPrefix(n, scopePrefix+shortHash("/home/x/agora")+"-") || n != machine.UnitName(n) {
 			t.Fatalf("nom d'unité invalide : %s", n)
 		}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -79,5 +80,23 @@ func TestDepositAfterSocketGoneIsSessionEnded(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "session ended") {
 		t.Errorf("reason: %q", err)
+	}
+}
+
+func TestIsSocketGoneOnConnRefused(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "gone.sock")
+	if !isSocketGone(missing, "ConnectionRefusedError", syscall.ECONNREFUSED) {
+		t.Fatal("missing socket path with ConnectionRefusedError must be treated as gone")
+	}
+	present := filepath.Join(dir, "live.sock")
+	if err := os.WriteFile(present, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if isSocketGone(present, "ConnectionRefusedError", syscall.ECONNREFUSED) {
+		t.Fatal("existing socket path with ConnectionRefusedError must not be treated as gone")
+	}
+	if isSocketGone(`\\.\pipe\missing`, "ConnectionRefusedError", syscall.ECONNREFUSED) {
+		t.Fatal("named pipe with ConnectionRefusedError must not stat as a missing file")
 	}
 }
