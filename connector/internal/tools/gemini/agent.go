@@ -132,7 +132,6 @@ type Agent struct {
 	allowedGlobals []string
 	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
-	gate      mcpconf.CommandGate
 }
 
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {

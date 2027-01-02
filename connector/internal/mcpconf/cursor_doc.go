@@ -14,12 +14,12 @@ type CursorDoc struct {
 }
 
 // Resolved and literal secret headers never appear in the returned document.
-func TranslateCursor(approved ApprovedServers, resolved map[string]map[string]string, failures map[string]string) (CursorDoc, [][2]string, []string) {
+func TranslateCursor(servers []Server, resolved map[string]map[string]string, failures map[string]string) (CursorDoc, [][2]string, []string) {
 	out := map[string]CursorServerEntry{}
 	var env [][2]string
 	var notes []string
 	taken := map[string]bool{}
-	for _, server := range approved.servers {
+	for _, server := range servers {
 		if cause, ok := failures[server.Name]; ok {
 			notes = append(notes, fmt.Sprintf("%s ignored: headersHelper failed (%s)", server.Name, cause))
 			continue

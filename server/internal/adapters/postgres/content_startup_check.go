@@ -157,12 +157,6 @@ var contentProbeSpecs = map[string]contentProbeSpec{
 	"structure_change_answers": ownerTextProbeSpec(structureAnswerTexts),
 	"structure_changes":        ownerTextProbeSpec(structureChangeTexts),
 	"structure_versions":       ownerTextProbeSpec(structureVersionTexts),
-	"project_command_sets": {
-		fromSQL:     "project_command_sets",
-		scopeKind:   domain.ContentScopeOwner,
-		scopeIDExpr: "owner_user_id",
-		cols:        []contentProbeColumn{{column: "commands"}},
-	},
 	"session_termination_requests": {
 		fromSQL:     "session_termination_requests",
 		scopeKind:   domain.ContentScopeOwner,

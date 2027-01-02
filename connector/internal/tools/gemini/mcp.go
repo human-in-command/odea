@@ -18,18 +18,6 @@ func (a *Agent) WireAllowedGlobalMCPs(allowed []string) {
 	a.mu.Unlock()
 }
 
-func (a *Agent) WireCommandGate(gate mcpconf.CommandGate) {
-	a.mu.Lock()
-	a.gate = gate
-	a.mu.Unlock()
-}
-
-func (a *Agent) commandGate() mcpconf.CommandGate {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.gate
-}
-
 func (a *Agent) allowedGlobalMCPs() []string {
 	a.mu.Lock()
 	wired := mcpconf.CloneAllowedGlobals(a.allowedGlobals)
@@ -80,12 +68,8 @@ func (a *Agent) prepareACPMCP(folder string) ([]json.RawMessage, error) {
 	if len(pr.Servers) == 0 {
 		return []json.RawMessage{}, nil
 	}
-	approved, err := mcpconf.Approve(folder, pr.Servers, a.commandGate())
-	if err != nil {
-		return nil, err
-	}
-	resolved, failures := mcpconf.ResolveHelpers(folder, approved, a.mcpHelper)
-	acpServers, err := mcpconf.ToACP(approved, resolved, failures)
+	resolved, failures := mcpconf.ResolveHelpers(folder, pr.Servers, a.mcpHelper)
+	acpServers, err := mcpconf.ToACP(pr.Servers, resolved, failures)
 	if err != nil {
 		return nil, err
 	}
