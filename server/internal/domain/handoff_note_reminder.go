@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Deterministic timing guards for the single handoff-note reminder (#858): no heuristic and no prompt text is involved.
@@ -76,23 +77,24 @@ func HandoffNoteReminderDueAt(_, now time.Time) time.Time {
 	return now.Add(HandoffNoteReminderGraceFloor)
 }
 
-func BuildHandoffNoteReminderLine(triggerKind string, dueAt time.Time) string {
-	var line string
+func BuildHandoffNoteReminderLine(sessionCode, sessionRole, triggerKind string, dueAt time.Time) string {
+	var body string
 	switch strings.TrimSpace(triggerKind) {
 	case HandoffTriggerHibernate:
-		line = "Warm hibernation reminder: your turn ended without depositing your handoff note. " +
+		body = "Warm hibernation reminder: your turn ended without depositing your handoff note. " +
 			"Deposit your handoff note now (odea help handoff-note; then odea handoff-note)"
 	case HandoffTriggerAuto:
-		line = "Auto handoff reminder: your turn ended without depositing your handoff note. " +
+		body = "Auto handoff reminder: your turn ended without depositing your handoff note. " +
 			"Deposit your handoff note now (odea help handoff-note; then odea handoff-note)"
 	default:
-		line = "Handoff reminder: your turn ended without depositing the requested handoff note. " +
+		body = "Handoff reminder: your turn ended without depositing the requested handoff note. " +
 			"Deposit your handoff note now (odea help handoff-note; then odea handoff-note)"
 	}
 	if !dueAt.IsZero() {
-		line += fmt.Sprintf(" before %s UTC.", dueAt.UTC().Format("2006-01-02 15:04"))
+		body += fmt.Sprintf(" before %s UTC.", dueAt.UTC().Format("2006-01-02 15:04"))
 	} else {
-		line += "."
+		body += "."
 	}
-	return TruncateBreadcrumbLine(line)
+	prefix := handoffNoteAddresseePrefix(sessionCode, sessionRole, HandoffBreadcrumbMax-utf8.RuneCountInString(body))
+	return TruncateBreadcrumbLine(prefix + body)
 }

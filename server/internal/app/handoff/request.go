@@ -487,11 +487,11 @@ func (s *Service) notifyRequestedHandoffNote(txCtx context.Context, c requestHan
 	sid := c.sess.ID
 	var reqLine string
 	if c.trigger == domain.HandoffTriggerHibernate {
-		reqLine = domain.HandoffHibernateLineRequest(float64(c.delayMin))
+		reqLine = domain.HandoffHibernateLineRequest(c.sess.Code, c.sess.Role, float64(c.delayMin))
 	} else if c.trigger == domain.HandoffTriggerAuto && c.in.TriggerContext != nil && c.in.TriggerThreshold != nil {
-		reqLine = domain.HandoffAutoLineRequest(*c.in.TriggerContext, *c.in.TriggerThreshold, float64(c.delayMin))
+		reqLine = domain.HandoffAutoLineRequest(c.sess.Code, c.sess.Role, *c.in.TriggerContext, *c.in.TriggerThreshold, float64(c.delayMin))
 	} else {
-		reqLine = domain.HandoffLineRequest(c.handle, float64(c.delayMin))
+		reqLine = domain.HandoffLineRequest(c.sess.Code, c.sess.Role, c.handle, float64(c.delayMin))
 	}
 	signalBCID, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, c.sess.AgentID, &sid, domain.BreadcrumbKindSignal, reqLine, c.now)
 	if bErr != nil {

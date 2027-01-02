@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"odea/server/internal/app/shared"
@@ -115,7 +116,21 @@ func (s *Service) claimAndSendHandoffNoteReminder(ctx context.Context, reminderR
 		return false, nil
 	}
 	graceDueAt := domain.HandoffNoteReminderDueAt(*h.DueAt, now)
-	line := domain.BuildHandoffNoteReminderLine(h.TriggerKind, graceDueAt)
+	var code, role string
+	if s.sessions != nil {
+		sess, err := s.sessions.GetSessionByID(ctx, h.SessionID)
+		if err != nil {
+			s.deferredLogger().WarnContext(ctx, "read session for handoff note reminder failed",
+				slog.Int64("handoff_id", h.ID),
+				slog.Int64("session_id", h.SessionID),
+				slog.String("error", err.Error()),
+			)
+		} else {
+			code = sess.Code
+			role = sess.Role
+		}
+	}
+	line := domain.BuildHandoffNoteReminderLine(code, role, h.TriggerKind, graceDueAt)
 	claimed := false
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error

@@ -12,7 +12,7 @@ import (
 )
 
 func TestHandoffLineRequestAndBounds(t *testing.T) {
-	line := HandoffLineRequest("operator", 5)
+	line := HandoffLineRequest("code", "role", "operator", 5)
 	if !strings.Contains(line, "odea help handoff-note") {
 		t.Fatalf("expected odea help handoff-note reference, got %q", line)
 	}
@@ -24,7 +24,7 @@ func TestHandoffLineRequestAndBounds(t *testing.T) {
 	}
 
 	longRequester := strings.Repeat("agent-name-", 30)
-	bounded := HandoffLineRequest(longRequester, 10)
+	bounded := HandoffLineRequest("code", "role", longRequester, 10)
 	if n := utf8.RuneCountInString(bounded); n > HandoffBreadcrumbMax {
 		t.Fatalf("bounded line length %d exceeds %d: %q", n, HandoffBreadcrumbMax, bounded)
 	}
@@ -32,12 +32,39 @@ func TestHandoffLineRequestAndBounds(t *testing.T) {
 		t.Fatalf("bounded line lost help reference: %q", bounded)
 	}
 
-	autoLine := HandoffAutoLineRequest(312000, 300000, 5)
+	autoLine := HandoffAutoLineRequest("code", "role", 312000, 300000, 5)
 	if !strings.Contains(autoLine, "312 k") || !strings.Contains(autoLine, "300 k") || !strings.Contains(autoLine, "odea help handoff-note") {
 		t.Fatalf("unexpected auto line: %q", autoLine)
 	}
 	if n := utf8.RuneCountInString(autoLine); n > HandoffBreadcrumbMax {
 		t.Fatalf("auto line length %d exceeds %d", n, HandoffBreadcrumbMax)
+	}
+
+	longRole := strings.Repeat("Senior-Reviewer-", 150)
+	roleBounded := HandoffLineRequest("code", longRole, "operator", 10)
+	if n := utf8.RuneCountInString(roleBounded); n > HandoffBreadcrumbMax {
+		t.Fatalf("long role line length %d exceeds %d", n, HandoffBreadcrumbMax)
+	}
+	if !strings.Contains(roleBounded, "odea help handoff-note") {
+		t.Fatalf("long role line lost help reference: %q", roleBounded)
+	}
+
+	bothLong := HandoffLineRequest("code", longRole, longRequester, 10)
+	if n := utf8.RuneCountInString(bothLong); n > HandoffBreadcrumbMax {
+		t.Fatalf("long role+requester line length %d exceeds %d", n, HandoffBreadcrumbMax)
+	}
+	if !strings.Contains(bothLong, "odea help handoff-note") {
+		t.Fatalf("long role+requester line lost help reference: %q", bothLong)
+	}
+
+	if got := HandoffLineRequest("", "", "operator", 5); !strings.HasPrefix(got, "Handoff requested by operator:") {
+		t.Fatalf("empty code+role line = %q, want prefix %q", got, "Handoff requested by operator:")
+	}
+	if got := HandoffLineRequest("code", "", "operator", 5); !strings.HasPrefix(got, "code: handoff note requested, you write it. Handoff requested by operator:") {
+		t.Fatalf("empty role line = %q", got)
+	}
+	if got := HandoffLineRequest("", "role", "operator", 5); !strings.HasPrefix(got, "role: handoff note requested, you write it. Handoff requested by operator:") {
+		t.Fatalf("empty code line = %q", got)
 	}
 }
 
