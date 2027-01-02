@@ -52,7 +52,7 @@ func (follower *SeatFollower) FollowSeatWaits(ctx context.Context) (int, error) 
 }
 
 func (follower *SeatFollower) wakeHolders(ctx context.Context) error {
-	if follower.waker == nil {
+	if follower.wakes == nil {
 		return nil
 	}
 	wakes, err := follower.wakes.ClaimSeatWakes(ctx)
@@ -61,6 +61,13 @@ func (follower *SeatFollower) wakeHolders(ctx context.Context) error {
 	}
 	var failures []error
 	for _, wake := range wakes {
+		if wake.OwnerUserID != 0 {
+			follower.publishOwnerRequest(ctx, wake.OwnerUserID, wake.ThreadID, wake.MessageID)
+			continue
+		}
+		if follower.waker == nil {
+			continue
+		}
 		if _, err := follower.waker.WakeHibernatedLineOfSession(ctx, wake.ThreadID, wake.SessionID); err != nil {
 			failures = append(failures, fmt.Errorf("wake session %d for its request in thread %d: %w", wake.SessionID, wake.ThreadID, err))
 		}
@@ -100,6 +107,9 @@ func (follower *SeatFollower) followRequests(ctx context.Context, work domain.Cr
 		case domain.SeatWaitNothing:
 		case domain.SeatWaitRemind:
 			isDone, err = follower.waits.RemindRequest(ctx, work.CrewID, request, now)
+		case domain.SeatWaitForget:
+			err = follower.waits.ForgetRequests(ctx, work.CrewID, []int64{request.StatusID})
+			isDone = err == nil
 		case domain.SeatWaitMoveUp:
 			isDone, err = follower.moveUp(ctx, domain.RequestMove{Work: work, Request: request, Open: open, Cause: follow.Cause}, now)
 		}
@@ -118,11 +128,17 @@ func (follower *SeatFollower) moveUp(ctx context.Context, move domain.RequestMov
 	if err != nil || !hasMoved {
 		return false, err
 	}
-	shared.PublishUserEvent(ctx, follower.bus, follower.clock, move.Work.Situation.Owner, domain.LiveMessageCreated{ThreadID: moved.Request.ThreadID})
 	if moved.IsHanded && moved.Receiver.Party == domain.PlanPartyOwner {
-		shared.PublishUserEvent(ctx, follower.bus, follower.clock, move.Work.Situation.Owner, domain.LiveRequestCreated{
-			ThreadID: moved.Request.ThreadID, MessageID: moved.Request.MessageID, Kind: domain.MessageKindRequest,
-		})
+		follower.publishOwnerRequest(ctx, move.Work.Situation.Owner, moved.Request.ThreadID, moved.Request.MessageID)
+		return true, nil
 	}
+	shared.PublishUserEvent(ctx, follower.bus, follower.clock, move.Work.Situation.Owner, domain.LiveMessageCreated{ThreadID: moved.Request.ThreadID})
 	return true, nil
+}
+
+func (follower *SeatFollower) publishOwnerRequest(ctx context.Context, ownerUserID, threadID, messageID int64) {
+	shared.PublishUserEvent(ctx, follower.bus, follower.clock, ownerUserID, domain.LiveMessageCreated{ThreadID: threadID})
+	shared.PublishUserEvent(ctx, follower.bus, follower.clock, ownerUserID, domain.LiveRequestCreated{
+		ThreadID: threadID, MessageID: messageID, Kind: domain.MessageKindRequest,
+	})
 }

@@ -32,6 +32,7 @@ func TestMessagingClosedLists(t *testing.T) {
 	checkClosedList(t, "WakeupState", AllWakeupStates(), WakeupState.Valid)
 	checkClosedList(t, "DecisionKind", AllDecisionKinds(), DecisionKind.Valid)
 	checkClosedList(t, "InviteStatus", AllInviteStatuses(), InviteStatus.Valid)
+	checkClosedList(t, "InviteWarningCode", AllInviteWarningCodes(), InviteWarningCode.Valid)
 	checkClosedList(t, "InvitePendingState", AllInvitePendingStates(), InvitePendingState.Valid)
 	checkClosedList(t, "AnnouncementState", AllAnnouncementStates(), AnnouncementState.Valid)
 	checkClosedList(t, "AnnouncementWireState", AllAnnouncementWireStates(), AnnouncementWireState.Valid)

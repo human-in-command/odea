@@ -28,9 +28,9 @@ func (s *Service) observeLaunch(ctx context.Context, input launchCreationInput, 
 	return s.observeGesture(ctx, asked)
 }
 
-func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput) error {
+func (s *Service) observeOpeningLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput, level domain.CognitiveLevel) error {
 	asked := domain.AskGesture(domain.StructureGestureLaunchSession, 0, actor)
-	asked.Seat, asked.OpensThread = domain.SeatKey(strings.TrimSpace(in.Seat)), true
+	asked.Seat, asked.OpensThread, asked.Run.Level = domain.SeatKey(strings.TrimSpace(in.Seat)), true, level
 	return s.observeGesture(ctx, asked)
 }
 

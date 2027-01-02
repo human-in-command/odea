@@ -9,16 +9,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestAutoHandoffQueueMigration000098(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000098_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000098_")); err != nil {
-		t.Fatalf("migrate pre-000098: %v", err)
-	}
 
 	now := time.Date(2026, 12, 26, 11, 0, 0, 0, time.UTC)
 	var userID, machineID, agentID, sess1, sess2, sess3 int64

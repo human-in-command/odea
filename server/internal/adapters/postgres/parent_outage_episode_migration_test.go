@@ -5,18 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestParentOutageEpisodeMigration000125(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000125_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000125_")); err != nil {
-		t.Fatalf("migrate pre-000125: %v", err)
-	}
 
 	var userID, machineID, agentID, sessID int64
 	if err := pool.QueryRow(ctx, `
@@ -48,7 +44,7 @@ func TestParentOutageEpisodeMigration000125(t *testing.T) {
 		t.Fatalf("seed session: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000125_")); err != nil {
 		t.Fatalf("migrate 000125: %v", err)
 	}
 
@@ -64,7 +60,7 @@ func TestParentOutageEpisodeMigration000125(t *testing.T) {
 		t.Fatalf("update parent_outage_episode: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000125_")); err != nil {
 		t.Fatalf("re-run migrate 000125: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT parent_outage_episode FROM sessions WHERE id = $1`, sessID).Scan(&episode); err != nil {

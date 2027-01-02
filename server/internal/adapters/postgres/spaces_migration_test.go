@@ -10,16 +10,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestSpacesMigration000045(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000045_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000045_")); err != nil {
-		t.Fatalf("migrate pre-000045: %v", err)
-	}
 
 	var aliceID, bobID int64
 	if err := pool.QueryRow(ctx, `
@@ -56,7 +53,7 @@ func TestSpacesMigration000045(t *testing.T) {
 	repoBoth := seedRepo(aliceID, "github.com/acme/both", "both-tags", []string{"work", "personal"})
 	bobRepoUntagged := seedRepo(bobID, "github.com/acme/bob-untagged", "bob-untagged", []string{})
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000045_")); err != nil {
 		t.Fatalf("migrate 000045: %v", err)
 	}
 

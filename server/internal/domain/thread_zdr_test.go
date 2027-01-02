@@ -80,19 +80,22 @@ func TestThreadZDRArrivalWarning(t *testing.T) {
 	only := func(id int64) func(ThreadSession) bool {
 		return func(s ThreadSession) bool { return s.SessionID == id }
 	}
-	if w := z.ArrivalWarning(1, true, only(2)); !strings.Contains(w, "Claude Code is not ZDR") || !strings.Contains(w, "already written") {
-		t.Errorf("warning = %q", w)
+	if code, warning := z.ArrivalNotice(1, true, only(2)); code != InviteWarningNonZDRInClientZDRThreadWithHistory || !strings.Contains(warning, "Claude Code is not ZDR") || !strings.Contains(warning, "already written") {
+		t.Errorf("notice with history = (%q, %q)", code, warning)
 	}
-	if w := z.ArrivalWarning(1, false, only(2)); w == "" || strings.Contains(w, "already written") {
-		t.Errorf("warning without history = %q", w)
+	if code, warning := z.ArrivalNotice(1, false, only(2)); code != InviteWarningNonZDRInClientZDRThread || warning == "" || strings.Contains(warning, "already written") {
+		t.Errorf("notice without history = (%q, %q)", code, warning)
 	}
-	if w := z.ArrivalWarning(1, true, only(1)); !strings.Contains(w, "works for a client") {
-		t.Errorf("warning for the client's session = %q", w)
+	if code, warning := z.ArrivalNotice(1, true, only(1)); code != InviteWarningClientZDRInNonZDRThread || !strings.Contains(warning, "works for a client") {
+		t.Errorf("notice for the client's session = (%q, %q)", code, warning)
+	}
+	if warning := z.ArrivalWarning(1, true, only(2)); !strings.Contains(warning, "Claude Code is not ZDR") || !strings.Contains(warning, "already written") {
+		t.Errorf("warning = %q", warning)
 	}
 	for _, id := range []int64{3, 4} {
 		for _, thread := range []int64{1, 2} {
-			if w := z.ArrivalWarning(thread, true, only(id)); w != "" {
-				t.Errorf("session %d in thread %d: %q, want none", id, thread, w)
+			if code, warning := z.ArrivalNotice(thread, true, only(id)); code != "" || warning != "" {
+				t.Errorf("session %d in thread %d: (%q, %q), want none", id, thread, code, warning)
 			}
 		}
 	}

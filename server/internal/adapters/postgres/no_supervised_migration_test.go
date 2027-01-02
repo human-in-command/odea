@@ -9,16 +9,14 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func TestNoSupervisedMigration000039(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000039_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000039_")); err != nil {
-		t.Fatalf("migrate pre-000039: %v", err)
-	}
 	var userID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email) VALUES ('closed-owner', 'Owner', 'closed-owner@example.test') RETURNING id
@@ -73,13 +71,10 @@ func TestNoSupervisedMigration000039(t *testing.T) {
 }
 
 func TestProjectsStartUnsupervisedMigration000041(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000041_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000041_")); err != nil {
-		t.Fatalf("migrate pre-000041: %v", err)
-	}
 	var userID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email) VALUES ('start-owner', 'Owner', 'start-owner@example.test') RETURNING id
@@ -95,7 +90,7 @@ func TestProjectsStartUnsupervisedMigration000041(t *testing.T) {
 	`, userID); err != nil {
 		t.Fatalf("seed projects: %v", err)
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000041_")); err != nil {
 		t.Fatalf("migrate 000041: %v", err)
 	}
 	closed := func() string {

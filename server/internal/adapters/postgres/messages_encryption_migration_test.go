@@ -14,13 +14,9 @@ import (
 )
 
 func TestMessagesEncryptionMigration000119(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000119_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000119_")); err != nil {
-		t.Fatalf("migrate pre-000119: %v", err)
-	}
 
 	now := time.Date(2026, 12, 29, 2, 0, 0, 0, time.UTC)
 	userID := pgSeedOne(t, ctx, pool, `INSERT INTO users (login, display_name, email, state) VALUES ('msgenc_mig', 'MsgEnc Mig', 'msgenc-mig@example.test', 'active') RETURNING id`)
@@ -33,7 +29,7 @@ func TestMessagesEncryptionMigration000119(t *testing.T) {
 		RETURNING id
 	`, threadID, userID, agentID, now)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000119_")); err != nil {
 		t.Fatalf("migrate 000119: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000119_messages_encryption.sql")
@@ -49,7 +45,7 @@ func TestMessagesEncryptionMigration000119(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000119_messages_encryption.sql'`); err != nil {
 		t.Fatalf("forget 000119: %v", err)
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000119_")); err != nil {
 		t.Fatalf("re-apply 000119 via MigrateFromFS: %v", err)
 	}
 

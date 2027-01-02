@@ -8,15 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestCredentialEntrustmentsMigration000150(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000150_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000150_")); err != nil {
-		t.Fatalf("migrate pre-000150: %v", err)
-	}
 	now := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
 	seed := seedTermination(t, ctx, pool, now)
 	machineID := pgSeedOne(t, ctx, pool, `
@@ -28,7 +26,7 @@ func TestCredentialEntrustmentsMigration000150(t *testing.T) {
 		VALUES ($1, 'anthropic', 'Work', 'api', 'anthropic:api:0011') RETURNING id
 	`, seed.userID)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000150_")); err != nil {
 		t.Fatalf("migrate 000150: %v", err)
 	}
 	const insert = `

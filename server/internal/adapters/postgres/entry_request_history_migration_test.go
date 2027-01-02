@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestEntryRequestHistoryMigration000096(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000096_")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000096_")); err != nil {
-		t.Fatalf("migrate pre-000096: %v", err)
-	}
 	var userID, machineID, creatorAgent, reqAgent, sessApproved, sessEndedApproved, sessLeftOpen, sessExpired, sessPending, threadID int64
 	seed := func(dest *int64, query string, args ...any) {
 		t.Helper()
@@ -48,7 +46,7 @@ func TestEntryRequestHistoryMigration000096(t *testing.T) {
 	seed(&idExpired, `INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, resolved_at) VALUES ($1, $2, $3, 'ended', $4) RETURNING id`, threadID, reqAgent, sessExpired, endedAt)
 	seed(&idPending, `INSERT INTO entry_requests (thread_id, agent_id, session_id, reason) VALUES ($1, $2, $3, 'waiting') RETURNING id`, threadID, reqAgent, sessPending)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000096_")); err != nil {
 		t.Fatalf("migrate 000096: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000096_entry_request_history.sql")

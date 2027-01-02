@@ -12,13 +12,10 @@ import (
 )
 
 func TestDeckTitleSearchMarksMigration000157(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000157_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000157_")); err != nil {
-		t.Fatalf("migrate pre-000157: %v", err)
-	}
 	var deckID int64
 	if err := pool.QueryRow(ctx, `
 		WITH owner AS (
@@ -40,7 +37,7 @@ func TestDeckTitleSearchMarksMigration000157(t *testing.T) {
 		t.Fatalf("seed deck: %v", err)
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000157_")); err != nil {
 		t.Fatalf("migrate 000157: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000157_deck_title_search_marks.sql")

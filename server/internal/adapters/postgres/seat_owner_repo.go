@@ -23,7 +23,7 @@ func checkSeatOfOwnerCrew(ctx context.Context, querier Querier, crypto contentCr
 	if err != nil {
 		return fmt.Errorf("read crew %d: %w", launch.CrewID, err)
 	}
-	_, planned, _, err := readCrewSeat(ctx, querier, crypto, launch.OwnerUserID, launch.CrewID, launch.Seat)
+	_, planned, err := readCrewSeat(ctx, querier, crypto, launch.OwnerUserID, launch.CrewID, launch.Seat)
 	if err == nil && !planned {
 		err = fmt.Errorf("seat %s of crew %d: %w", launch.Seat, launch.CrewID, domain.ErrSeatNotPlanned)
 	}

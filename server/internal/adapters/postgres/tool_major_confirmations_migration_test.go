@@ -12,13 +12,10 @@ import (
 )
 
 func TestToolMajorConfirmationsMigration000158(t *testing.T) {
-	pool, _ := testpg.NewEmptyDatabase(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000158_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000158_")); err != nil {
-		t.Fatalf("migrate pre-000158: %v", err)
-	}
 	var machineID int64
 	if err := pool.QueryRow(ctx, `
 		WITH owner AS (

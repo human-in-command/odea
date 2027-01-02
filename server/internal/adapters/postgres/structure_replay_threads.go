@@ -66,6 +66,10 @@ type replayEventFacts struct {
 	Confirmed bool   `json:"confirmed"`
 }
 
+func (facts replayEventFacts) isRequested() bool {
+	return facts.Cause == "" || facts.Cause == string(domain.InviteCauseRequested)
+}
+
 type replayDocumentFacts struct {
 	Action     domain.DocumentAction `json:"action"`
 	IsDeck     bool                  `json:"deck"`
@@ -125,7 +129,7 @@ func (reading *structureReplayReading) readThreadEvents(ctx context.Context) err
 
 func (row replayEventRow) asGesture() (domain.RecordedGesture, bool) {
 	gesture := row.gesture
-	isRequested := row.facts.Cause == "" || row.facts.Cause == string(domain.InviteCauseRequested)
+	isRequested := row.facts.isRequested()
 	switch row.event {
 	case domain.MessageEventInvited, domain.MessageEventJoined:
 		gesture.Kind = domain.StructureGestureEnterThread

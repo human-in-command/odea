@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestAutoAnswerEventsMigration000084(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000084_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000084_")); err != nil {
-		t.Fatalf("migrate pre-000084: %v", err)
-	}
 	seed := func(query string, args ...any) int64 {
 		t.Helper()
 		var id int64
@@ -32,7 +30,7 @@ func TestAutoAnswerEventsMigration000084(t *testing.T) {
 	threadID := seed(`INSERT INTO threads (subject, created_by, scope, owner_user_id) VALUES ('events', $1, 'personal', $2) RETURNING id`, agentID, userID)
 	old := seed(`INSERT INTO messages (thread_id, owner_user_id, kind, content, event) VALUES ($1, $2, 'system', 'closed', 'question_reminder') RETURNING id`, threadID, userID)
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000084_")); err != nil {
 		t.Fatalf("migrate 000084: %v", err)
 	}
 	insert := `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, event) VALUES ($1, $2, 'message', $3, 'x', $4)`

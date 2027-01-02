@@ -45,6 +45,17 @@ func (asked AskedGesture) NeedsOpenThreads() bool {
 	return asked.Kind == StructureGestureOpenThread || asked.Kind == StructureGestureReopenThread || asked.OpensThread
 }
 
+func (asked AskedGesture) LocksCrew() bool {
+	switch asked.Kind {
+	case StructureGestureLaunchSession:
+		return asked.Repeats == 0
+	case StructureGestureOpenThread, StructureGestureReopenThread:
+		return true
+	default:
+		return false
+	}
+}
+
 func (asked AskedGesture) NeedsAnswersFor(crewID int64, origin CrewThreadOrigin) bool {
 	return asked.Kind == StructureGestureCloseThread && origin.CrewID == crewID && origin.End.Kind == PlanThreadEndsAfterAnswer
 }

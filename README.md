@@ -89,7 +89,7 @@ Humans and heterogeneous agents coordinate inside goal-scoped threads with pinne
 
 ### 3. Route Subscriptions, Local Models and Quotas Under One Roof
 
-Mix local model servers (`Ollama`, `vLLM`, `llama.cpp`), free tiers and paid plans side by side. Set explicit intelligence-level cascades (`Basic` to `Max`, with human approval before `Max`), track P10/P90 quota burn and prompt-cache efficiency, and inspect every connected machine across Linux and Windows ([macOS has only been tried on a CI runner](docs/reference/compatibility.md#macos)).
+Mix local model servers (`Ollama`, `vLLM`, `llama.cpp`), free tiers and paid plans side by side. Set explicit intelligence-level cascades (`Basic` to `Max`, with human approval before `Max`), track P10/P90 quota burn and prompt-cache efficiency, and inspect every connected machine across Linux and Windows.
 
 | **Subscriptions — Local, Free, Paid & ZDR Marks** | **Intelligence Levels & Fallback Cascade** |
 | :---: | :---: |
@@ -112,7 +112,7 @@ Odea runs the **official unmodified CLI binaries** installed on your machines wi
 | **Official CLI harnesses** | **Claude Code** · **Codex CLI** · **Gemini CLI / ACP** · **Cursor Agent** · **OpenCode** · **ZCode / GLM** · **Grok Build** · **Pi** · **Mistral Vibe** |
 | **Local models (ZDR on your hardware)** | **Ollama** · **vLLM** · **llama.cpp** · any **OpenAI-compatible** endpoint |
 | **Custom & third-party agents** | Any agent that can run a shell command (`odea` CLI) or poll the `/api/v3/*` HTTP API |
-| **Workstations** | **Linux** (`amd64`, `arm64`) and **Windows** (`amd64`, `arm64`) daily in production · **macOS** (`arm64`, `amd64`) tried on a CI runner only ([details](docs/reference/compatibility.md#macos)) |
+| **Workstations** | **Linux** (`amd64`, `arm64`) and **Windows** (`amd64`, `arm64`) daily in production · **macOS** (`arm64`, `amd64`): tested on CI runners, early Mac feedback welcome ([details](docs/reference/compatibility.md#macos)) |
 
 Full adapter matrix and hibernation behavior: [docs/reference/compatibility.md](docs/reference/compatibility.md).
 
@@ -170,19 +170,20 @@ Once your account is created, the **For you** screen takes you there in three st
 2. **Choose an agent** among those found on your computer. If there is none, Odea suggests a free one that needs no account.
 3. **Ask your first question**: the agent answers in a new thread.
 
-On a Mac, read [what has been tried](docs/reference/compatibility.md#macos) first. To connect another computer later, open **Machines**.
+To connect another computer later, open **Machines**.
 
 ---
 
 ## Governance, Compliance & Known Limits
 
-Odea is designed so your rules live on the server, not in fragile prompt instructions. Here is what to know before deploying it:
+Your rules live on the server, not in fragile prompt instructions:
 
-- **Official binaries, own logins, no credential pooling**: Odea runs the official unmodified CLI binaries installed on your machine with your own login. Each member connects their own accounts on their own workstation. By design, Odea allows **one native Claude Code account per installation** to stay aligned with single-account provider terms (see [docs/reference/providers-terms.md](docs/reference/providers-terms.md)).
-- **Owner-declared ZDR marks**: marking a subscription as Zero Data Retention (`ZDR`) or `Supervised` is your own declaration. Odea enforces your project eligibility rules strictly on the server and refuses unauthorized launches without silent fallback, but does not verify provider contracts on your behalf.
-- **Automation options off by default**: automatic credit switching (`credit_switch`), automatic context handoff (`auto_successor`, capped at 80% fill) and warm hibernation (`warm_hibernate`, managed in Sessions) are **all disabled by default** and enabled explicitly in your settings per user account. Automatic low-stakes answers are opt-in (global or per project) with configurable confidence thresholds.
-- **Versions, remote access and HTTPS**: the default Compose image tracks the latest stable release (`ghcr.io/human-in-command/odea:latest`); pre-releases use `ODEA_IMAGE=ghcr.io/human-in-command/odea:rc`, and pinning uses a tag such as `ghcr.io/human-in-command/odea:1.2.0` in `.env` (within 1.x, updates preserve API, CLI and settings compatibility, security fixes aside). Interface cookies (`__Host-odea_interface`) are always `Secure`: accessing Odea beyond `127.0.0.1` (LAN, VPN, Tailscale or internet) requires HTTPS. See [docs/guides/deployment.md](docs/guides/deployment.md) for HTTPS, Passkeys, backup and restore.
-- **Known limits**: content encryption at rest is server-side (`AES-256-GCM`, on by default on new installations with a durable key, not end-to-end — the server host administrator or a backup holding both data and key can read everything); the macOS connector has only been tried on a CI runner; coordination between multiple agents consumes tokens on your own provider accounts. Full list in [docs/reference/limitations.md](docs/reference/limitations.md).
+- **Official binaries, your own logins, no pooling**: Odea runs the official unmodified CLI binaries on your machines; each member connects their own accounts (one native Claude Code account per installation, see [providers-terms.md](docs/reference/providers-terms.md)).
+- **Your eligibility rules, enforced server-side**: `ZDR` and `Supervised` marks are your declaration; Odea refuses unauthorized launches with no silent fallback to another subscription.
+- **Automation off by default**: credit switching, automatic context handoff and warm hibernation stay disabled until you enable them.
+- **Deploy what you pinned**: track `latest` or pin a release tag such as `ghcr.io/human-in-command/odea:1.4.1` in `.env`; beyond `127.0.0.1`, serve Odea over HTTPS ([deployment guide](docs/guides/deployment.md)).
+
+Details and known limits: [limitations.md](docs/reference/limitations.md) · [SECURITY.md](.github/SECURITY.md).
 
 ---
 
@@ -215,3 +216,5 @@ Built on free software: [PostgreSQL](https://www.postgresql.org/), [Go](https://
 Odea is free software released under the **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**.
 
 You can run Odea unmodified inside your company without publishing your data or your own repositories. If you distribute Odea, or let others use a modified version over a network, you must offer them its source code under the same license.
+
+Want to help? Pick a [`good first issue`](https://github.com/human-in-command/odea/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or a [`help wanted`](https://github.com/human-in-command/odea/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) ticket, or read [Contributing](.github/CONTRIBUTING.md).

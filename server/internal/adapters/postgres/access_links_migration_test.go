@@ -14,17 +14,15 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
 )
 
 func TestAccountAccessLinksMigration000147(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000147_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000147_")); err != nil {
-		t.Fatalf("migrate pre-000147: %v", err)
-	}
 	var userID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email)

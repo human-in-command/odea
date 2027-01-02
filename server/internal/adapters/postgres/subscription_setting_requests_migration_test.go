@@ -8,15 +8,13 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestSubscriptionSettingRequestsMigration000153(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000153_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000153_")); err != nil {
-		t.Fatalf("migrate pre-000153: %v", err)
-	}
 	now := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
 	seed := seedTermination(t, ctx, pool, now)
 	machineID := pgSeedOne(t, ctx, pool, `
@@ -35,7 +33,7 @@ func TestSubscriptionSettingRequestsMigration000153(t *testing.T) {
 	`
 	before := pgSeedOne(t, ctx, pool, keyRequest, seed.userID, account("Before", "anthropic:api:0011"), machineID, now.Add(time.Hour))
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000153_")); err != nil {
 		t.Fatalf("migrate 000153: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000153_subscription_setting_requests.sql")

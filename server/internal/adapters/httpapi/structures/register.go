@@ -10,14 +10,15 @@ import (
 
 type Handler struct {
 	svc    *structuresapp.Service
+	reads  *httpx.ReadModel
 	logger *slog.Logger
 }
 
-func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logger) *Handler {
+func Register(mux *http.ServeMux, svc *structuresapp.Service, reads *httpx.ReadModel, logger *slog.Logger) *Handler {
 	if mux == nil || svc == nil {
 		return nil
 	}
-	handler := &Handler{svc: svc, logger: logger}
+	handler := &Handler{svc: svc, reads: reads, logger: logger}
 	mux.HandleFunc("GET /api/v3/structures", handler.handleAgentList)
 	mux.HandleFunc("POST /api/v3/structures", handler.handleAgentCreate)
 	mux.HandleFunc("GET /api/v3/structures/{structure_id}", handler.handleAgentRead)
@@ -52,6 +53,7 @@ func Register(mux *http.ServeMux, svc *structuresapp.Service, logger *slog.Logge
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/archive", handler.handleArchive)
 	mux.HandleFunc("POST /api/v3/ui/structures/{structure_id}/restore", handler.handleRestore)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions", handler.handlePlaceSession)
+	mux.HandleFunc("DELETE /api/v3/ui/crews/{crew_id}/seats/{seat_key}/sessions/{session_id}", handler.handleFreeSession)
 	mux.HandleFunc("GET /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link", handler.handleReadThreadLink)
 	mux.HandleFunc("POST /api/v3/ui/crews/{crew_id}/threads/{thread_key}/link", handler.handleLinkThread)
 	return handler
@@ -62,7 +64,7 @@ func (handler *Handler) answer(resp http.ResponseWriter, req *http.Request, stat
 		httpx.WriteError(resp, req, handler.logger, err)
 		return
 	}
-	httpx.WriteJSON(resp, status, structureToJSON(view))
+	httpx.WriteJSON(resp, status, structureToJSON(view, handler.seatedSessions(req.Context(), view.Occupants)))
 }
 
 func versionPath(req *http.Request) (int64, int, error) {

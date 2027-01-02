@@ -125,3 +125,102 @@ func TestLateSessionAlreadySeatedLosesNothingPG(t *testing.T) {
 	bench.open(elsewhere, late)
 	bench.open(crew)
 }
+
+func TestReturningSessionRespectsSessionsUnderPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	plan := supportPlan("")
+	plan.Seats[0].Above = "lead"
+	plan.Seats[0].HeldBy = domain.PlanCount{AtMost: 2}
+	underLead := 1
+	lead := plan.Seats[0]
+	lead.Key, lead.Name, lead.Above, lead.HeldBy, lead.SessionsUnder = "lead", "Lead", "", domain.PlanCount{AtMost: 1}, &underLead
+	plan.Seats = append(plan.Seats, lead)
+	crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{
+		StructureID: bench.create(plan, nil), Version: 1, Name: "Shop", Mode: domain.CrewObserves, CreatedAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create crew: %v", err)
+	}
+	leadSess, first, second := bench.declare("aaaaa"), bench.declare("bbbbb"), bench.declare("ccccc")
+	bench.hold(crew, "lead", leadSess)
+	bench.hold(crew, "desk", first)
+	bench.close(first, apiv3.SessionEndSessionLeft)
+
+	helperAct, _ := bench.launchInto(leadSess, "")
+	helper := bench.arrive(helperAct, "ddddd")
+	blocked := bench.resume(first, "eeeee", bench.now.Add(time.Minute))
+	bench.open(crew, leadSess, helper)
+	bench.told(blocked, 1)
+
+	bench.close(helper, apiv3.SessionEndSessionLeft)
+	bench.hold(crew, "desk", second)
+	bench.resume(helper, "fffff", bench.now.Add(2*time.Minute))
+	bench.open(crew, leadSess, second)
+}
+
+func TestReturningSessionRespectsBlockModeLevelsPG(t *testing.T) {
+	ctx, bench := newStructureBench(t, pgRing(t, "v1", "a1", ""))
+	for rank, model := range map[int]string{
+		domain.BasicRank:    "test-basic",
+		domain.StandardRank: "test-std",
+		domain.MaxRank:      "test-max",
+	} {
+		pgExec(t, ctx, bench.pool, `INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id) VALUES ($1, 'claude-code', '', $2, $3)`, bench.user, rank, model)
+	}
+	plan := supportPlan("")
+	plan.Seats[0].HeldBy = domain.PlanCount{AtMost: 2}
+	plan.Seats[0].Levels = domain.SeatLevels{Lowest: domain.CognitiveLevelStandard, Highest: domain.CognitiveLevelExpert}
+	crew, err := bench.crews.CreateCrew(ctx, bench.user, domain.Crew{
+		StructureID: bench.create(plan, nil), Version: 1, Name: "Strict", Mode: domain.CrewBlocks, CreatedAt: bench.now,
+	})
+	if err != nil {
+		t.Fatalf("create crew: %v", err)
+	}
+	resumeWith := func(closed int64, code, model string, at time.Time) int64 {
+		t.Helper()
+		session := bench.declare(code)
+		pgExec(t, ctx, bench.pool, `UPDATE sessions SET started_at = $2, model = $3 WHERE id = $1`, session, at, model)
+		if err := bench.sessionRepo().LinkResumedSession(ctx, closed, session, at); err != nil {
+			t.Fatalf("resume %d with %s: %v", closed, model, err)
+		}
+		return session
+	}
+	for _, tc := range []struct {
+		name  string
+		codes [2]string
+		model string
+		admit bool
+	}{
+		{"below lowest", [2]string{"a0001", "a0002"}, "test-basic", false},
+		{"unknown model", [2]string{"b0001", "b0002"}, "unranked-model", false},
+		{"above highest", [2]string{"c0001", "c0002"}, "test-max", false},
+		{"within range", [2]string{"d0001", "d0002"}, "test-std", true},
+	} {
+		initial := bench.declare(tc.codes[0])
+		bench.hold(crew, "desk", initial)
+		bench.close(initial, apiv3.SessionEndSessionLeft)
+		returned := resumeWith(initial, tc.codes[1], tc.model, bench.now.Add(time.Minute))
+		if tc.admit {
+			bench.open(crew, returned)
+			bench.told(returned, 0)
+			bench.close(returned, apiv3.SessionEndSessionLeft)
+		} else {
+			bench.open(crew)
+			bench.told(returned, 1)
+		}
+	}
+
+	sleeper := bench.declare("e0001")
+	bench.hold(crew, "desk", sleeper)
+	handoff := bench.pending(sleeper, domain.HandoffStateHibernated)
+	bench.close(sleeper, apiv3.SessionEndHibernated)
+	if _, err := postgres.NewUIRepo(bench.pool).RevokeMachine(ctx, bench.machine, bench.now, "alice", "lost"); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	woken := bench.declare("e0002")
+	pgExec(t, ctx, bench.pool, `UPDATE sessions SET model = 'test-basic' WHERE id = $1`, woken)
+	pgExec(t, ctx, bench.pool, `UPDATE handoffs SET state = 'launch', due_at = $2 WHERE id = $1`, handoff, bench.now.Add(time.Hour))
+	bench.attach(handoff, sleeper, woken)
+	bench.open(crew)
+	bench.told(woken, 1)
+}

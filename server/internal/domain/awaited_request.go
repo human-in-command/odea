@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 type AwaitedRequest struct {
 	StatusID       int64
 	Request        RequestFollowupRequest
@@ -23,7 +25,8 @@ func OpenRequestsByLineage(requests []AwaitedRequest) map[int64]int {
 
 func (request AwaitedRequest) isAtRequester(crewID int64) bool {
 	asked := request.Requester.memberOf(crewID).Seat
-	return asked != "" && request.Wait.Seat == asked && request.Holder.memberOf(crewID).Seat != asked
+	return asked != "" && request.Wait.Seat == asked && request.Holder.memberOf(crewID).Seat != asked &&
+		len(request.Wait.LeftSeats) > 0 && !slices.Contains(request.Wait.LeftSeats, asked)
 }
 
 func (request AwaitedRequest) waitIn(crewID int64) SeatWait {

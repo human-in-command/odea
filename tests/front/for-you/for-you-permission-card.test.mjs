@@ -1,6 +1,8 @@
-import { test as nodeTest, mock } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
+
+let activeTimers = null;
 
 function test(name, fn) {
   return nodeTest(name, async (t) => {
@@ -13,9 +15,13 @@ function test(name, fn) {
     const savedCallbacks = { ...ptState.callbacks };
     ptState.callbacks.refreshForYou = () => {};
     await chooseLanguage('en');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    activeTimers = t.mock.timers;
     try {
       return await fn(t);
     } finally {
+      activeTimers = null;
+      t.mock.timers.reset();
       for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
       Object.assign(ptState.callbacks, savedCallbacks);
       await chooseLanguage('fr');
@@ -30,7 +36,7 @@ function test(name, fn) {
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
-const signalled = () => new Promise((resolve) => setTimeout(resolve, 100));
+const signalled = async () => { activeTimers.tick(100); await settle(); };
 const press = (el) => el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
 
 const request = (more = {}) => ({ id: 7, type: 'permission_request', session_id: 3, session_role: 'Analyst', repo: 'ledger',
@@ -147,9 +153,8 @@ test('an input that cannot be shown whole has a notice in place of "Allow"', asy
   } finally { restore(); }
 });
 
-test('over while open: said, nothing can be pressed, then the next one opens', async () => {
+test('over while open: said, nothing can be pressed, then the next one opens', async (t) => {
   const { dom, restore } = environment();
-  mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const p = request({ id: 11 });
     const { card, allow, deny, send, pane, moves } = await show(dom, p);
@@ -163,16 +168,15 @@ test('over while open: said, nothing can be pressed, then the next one opens', a
     details.open = true;
     details.dispatchEvent({ type: 'toggle' });
     for (const el of [allow, deny, send]) assert.equal(el.disabled, true, 'a redraw keeps it over');
-    mock.timers.tick(2999);
+    t.mock.timers.tick(2999);
     assert.deepEqual(moves, []);
-    mock.timers.tick(1);
+    t.mock.timers.tick(1);
     assert.deepEqual(moves, [['q4', undefined]]);
-  } finally { mock.timers.reset(); restore(); }
+  } finally { restore(); }
 });
 
-test('over with nothing to move to: said once, never again', async () => {
+test('over with nothing to move to: said once, never again', async (t) => {
   const { dom, restore } = environment();
-  mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const p = request({ id: 14 });
     const { card, ptState } = await show(dom, p);
@@ -182,17 +186,16 @@ test('over with nothing to move to: said once, never again', async () => {
       update: () => updates.push(1), show: () => {}, resized: () => {} });
     pane.watch(row(p), () => []);
     pane.watch(row(p), () => []);
-    mock.timers.tick(3000);
+    t.mock.timers.tick(3000);
     pane.watch(row(p), () => []);
-    mock.timers.tick(3000);
+    t.mock.timers.tick(3000);
     assert.equal(updates.length, 1);
     assert.ok(ptState.sysSettled.has('sys-permission-14') && card);
-  } finally { mock.timers.reset(); restore(); }
+  } finally { restore(); }
 });
 
-test('an expired request refused by the server is over too', async () => {
+test('an expired request refused by the server is over too', async (t) => {
   const { dom, restore } = environment();
-  mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const { card, deny, send, posted, pane, moves } = await show(dom, request({ id: 12 }),
       { '/api/v3/ui/permissions/12/answer': [409, { error: 'expired', why: 'w', what_to_do: 'd' }] });
@@ -203,9 +206,9 @@ test('an expired request refused by the server is over too', async () => {
     pane.show(card.parentNode, card.parentNode.querySelector('section'), pane.kept('sys-permission-12'));
     for (const el of [deny, send, card.querySelector('.pt-permission-reason')]) assert.equal(el.disabled, true);
     assert.equal(posted.length, 1);
-    mock.timers.tick(3000);
+    t.mock.timers.tick(3000);
     assert.deepEqual(moves, [['q4', undefined]]);
-  } finally { mock.timers.reset(); restore(); }
+  } finally { restore(); }
 });
 
 test('a wait this screen cannot answer keeps its instruction and "Seen"', async () => {

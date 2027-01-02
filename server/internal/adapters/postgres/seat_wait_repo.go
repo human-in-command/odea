@@ -121,7 +121,9 @@ var awaitedRequestsSQL = `
 	LEFT JOIN seat_holds asking ON asking.crew_id = $1 AND asking.lineage_id = qs.lineage_id AND asking.ended_at IS NULL
 	     AND asking.stops_since IS NULL
 	WHERE EXISTS (SELECT 1 FROM followed) AND ` + openRequestRowSQL("m", "rs") + ` AND rs.left_at IS NULL
-	  AND ((wait.id IS NULL AND held.id IS NOT NULL) OR wait.seat_key IS NOT NULL)
+	  AND (wait.seat_key IS NOT NULL OR (wait.id IS NULL AND held.id IS NOT NULL AND NOT EXISTS (
+	        SELECT 1 FROM seat_waits other JOIN crews following ON following.id = other.crew_id AND following.removed_at IS NULL
+	        WHERE other.request_status_id = rs.id AND other.crew_id <> $1 AND other.seat_key IS NOT NULL)))
 	ORDER BY m.id, rs.id`
 
 func (r *CrewRepo) ListAwaitedRequests(ctx context.Context, crewID int64) ([]domain.AwaitedRequest, error) {
@@ -191,12 +193,19 @@ func (r *CrewRepo) RemindRequest(ctx context.Context, crewID int64, request doma
 		if err := r.saveRequestWait(txCtx, crewID, request.StatusID, wait); err != nil {
 			return err
 		}
-		if _, err := QuerierFromContext(txCtx, r.pool).Exec(txCtx, `UPDATE seat_waits SET wakes_holder = TRUE WHERE request_status_id = $1`, request.StatusID); err != nil {
-			return fmt.Errorf("ask to wake the holder of request status %d: %w", request.StatusID, err)
+		if err := r.markSeatWake(txCtx, request.StatusID, true); err != nil {
+			return err
 		}
 		return r.TellRelay(txCtx, request.Holder.Session, request.ReminderLine(), now)
 	})
 	return isWaiting, err
+}
+
+func (r *CrewRepo) markSeatWake(ctx context.Context, statusID int64, wakes bool) error {
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `UPDATE seat_waits SET wakes_holder = $2 WHERE request_status_id = $1`, statusID, wakes); err != nil {
+		return fmt.Errorf("mark wake state of request status %d: %w", statusID, err)
+	}
+	return nil
 }
 
 func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, wait domain.SeatWait) error {
@@ -208,6 +217,16 @@ func (r *CrewRepo) saveRequestWait(ctx context.Context, crewID, statusID int64, 
 		              reminded_at = EXCLUDED.reminded_at, has_announced = EXCLUDED.has_announced, left_seats = EXCLUDED.left_seats
 	`, crewID, statusID, nonEmptyStringPtr(string(wait.Seat)), wait.AskedAt, timeOrNull(wait.RemindedAt), wait.HasAnnounced, seatTexts(wait.LeftSeats)); err != nil {
 		return fmt.Errorf("keep since when crew %d waits for request status %d: %w", crewID, statusID, err)
+	}
+	return nil
+}
+
+func (r *CrewRepo) ForgetRequests(ctx context.Context, crewID int64, statusIDs []int64) error {
+	if len(statusIDs) == 0 {
+		return nil
+	}
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `DELETE FROM seat_waits WHERE request_status_id = ANY($1::bigint[]) AND crew_id = $2`, statusIDs, crewID); err != nil {
+		return fmt.Errorf("forget the waits of request statuses %v in crew %d: %w", statusIDs, crewID, err)
 	}
 	return nil
 }

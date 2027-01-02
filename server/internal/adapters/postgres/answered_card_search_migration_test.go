@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	memoryports "odea/server/internal/ports/memory"
+	"odea/server/internal/testpg"
 )
 
 // Word for word the search text before 000086: the reference for "same results".
@@ -23,12 +24,9 @@ const searchedCardTextBefore000086 = `concat_ws(' ', m.content, m.answer_text, (
 	) AS o(idx)))`
 
 func TestAnsweredCardSearchIndexMigration000086(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000086_")
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000086_")); err != nil {
-		t.Fatalf("migrate pre-000086: %v", err)
-	}
 	userID, agentID, threadID := seedAnsweredCards(ctx, t, pool)
 
 	words := []string{"needle", "postgres", "sqlite", "écrit", "ecrit", "question", "absent"}

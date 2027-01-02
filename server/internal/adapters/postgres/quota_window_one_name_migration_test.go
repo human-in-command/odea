@@ -8,16 +8,14 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/testpg"
 )
 
 func TestQuotaWindowOneNameMigration000088(t *testing.T) {
-	pool, _ := startTestPostgres(t)
+	pool := testpg.NewDatabaseBeforeMigration(t, "000088_")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000088_")); err != nil {
-		t.Fatalf("migrate pre-000088: %v", err)
-	}
 	var owner, account int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, state) VALUES ('qw', 'Qw', 'qw@example.test', 'active') RETURNING id
@@ -76,7 +74,7 @@ func TestQuotaWindowOneNameMigration000088(t *testing.T) {
 		}
 	}
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsThrough(t, "000088_")); err != nil {
 		t.Fatalf("migrate 000088: %v", err)
 	}
 	check()
